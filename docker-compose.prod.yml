@@ -1,0 +1,14 @@
+services:
+  backend:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  postgres:
+    deploy:
+      resources:
+        limits:
+          memory: 512M

@@ -1,0 +1,23 @@
+# Environment files
+.env
+.env.dev
+.env.prod
+.env.local
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Build outputs (safety net - 각 하위 디렉토리에도 있음)
+**/build/
+**/dist/
+**/node_modules/
+**/.gradle/
