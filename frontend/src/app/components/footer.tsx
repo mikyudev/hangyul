@@ -11,15 +11,20 @@ export function Footer() {
           <div>
             <div className="flex items-center gap-2">
               <div className="h-7 w-7 rounded-lg bg-gradient-to-br from-[#7FA68F] to-[#4F7A6A]" />
-              <span className="text-[17px] tracking-tight text-[#1E2A24]" style={{ fontWeight: 600 }}>
+              <span
+                className="text-[17px] tracking-tight text-[#1E2A24]"
+                style={{ fontWeight: 600 }}
+              >
                 한결
               </span>
             </div>
             <p className="mt-4 max-w-xs text-[13px] leading-relaxed text-[#4B5A52]">
-              요양시설의 기록을 보호자가 안심할 수 있는 소식으로 이어주는
-              AI 커뮤니케이션 플랫폼.
+              요양시설의 기록을 보호자가 안심할 수 있는 소식으로 이어주는 AI
+              커뮤니케이션 플랫폼.
             </p>
-            <p className="mt-6 text-[12px] text-[#7b8a83]">pyokyungbo@gmail.com</p>
+            <p className="mt-6 text-[12px] text-[#7b8a83]">
+              pyokyungbo@gmail.com
+            </p>
           </div>
           {cols.map((c) => (
             <div key={c.title}>
@@ -29,7 +34,10 @@ export function Footer() {
               <ul className="mt-4 space-y-2">
                 {c.links.map((l) => (
                   <li key={l}>
-                    <a href={l === "관리자 페이지" ? "/admin/login" : "#"} className="text-[14px] text-[#1E2A24] hover:text-[#4F7A6A]">
+                    <a
+                      href={l === "관리자 페이지" ? "/admin/login" : "#"}
+                      className="text-[14px] text-[#1E2A24] hover:text-[#4F7A6A]"
+                    >
                       {l}
                     </a>
                   </li>
