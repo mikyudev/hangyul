@@ -15,7 +15,7 @@ pipeline {
                 withCredentials([string(credentialsId: 'mattermost-webhook-url', variable: 'MM_URL')]) {
                     mattermostSend(
                         endpoint: MM_URL,
-                        channel: '삐용삐용',
+                        channel: '우리서버정상영업합니다',
                         color: '#439FE0',
                         message: "🚀 **빌드 시작** - `${env.JOB_NAME}` #${env.BUILD_NUMBER}\n브랜치: `${env.BRANCH_NAME}`\n<${env.BUILD_URL}|빌드 진행 보기>"
                     )
