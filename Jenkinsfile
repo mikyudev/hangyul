@@ -7,17 +7,32 @@ pipeline {
     }
 
     stages {
-        stage('Notify Start') {
-            when {
-                branch 'develop'
+        stage('Notification') {
+            steps{
+                echo 'jenkins build notification!'
             }
-            steps {
-                withCredentials([string(credentialsId: 'mattermost-webhook-url', variable: 'MM_URL')]) {
-                    mattermostSend(
-                        endpoint: MM_URL,
-                        color: '#439FE0',
-                        message: "🚀 **빌드 시작** - `${env.JOB_NAME}` #${env.BUILD_NUMBER}\n브랜치: `${env.BRANCH_NAME}`\n<${env.BUILD_URL}|빌드 진행 보기>"
-                    )
+            post {
+                success {
+                    script {
+                        def Author_ID = sh(script: "git show -s --pretty=%an", returnStdout: true).trim()
+                        def Author_Name = sh(script: "git show -s --pretty=%ae", returnStdout: true).trim()
+                        mattermostSend(color: 'good',
+                            message: "빌드 성공: ${env.JOB_NAME} #${env.BUILD_NUMBER} by ${Author_ID}(${Author_Name})\n(<${env.BUILD_URL}|Details>)",
+                            endpoint: 'https://meeting.ssafy.com/hooks/4rt47unqg3yh8gj5wi6n83rr1w',
+                            channel: '우리서버정상영업합니다'
+                                )
+                    }
+                }
+                failure {
+                    script {
+                        def Author_ID = sh(script: "git show -s --pretty=%an", returnStdout: true).trim()
+                        def Author_Name = sh(script: "git show -s --pretty=%ae", returnStdout: true).trim()
+                        mattermostSend(color: 'danger',
+                            message: "빌드 실패: ${env.JOB_NAME} #${env.BUILD_NUMBER} by ${Author_ID}(${Author_Name})\n(<${env.BUILD_URL}|Details>)",
+                            endpoint: 'https://meeting.ssafy.com/hooks/4rt47unqg3yh8gj5wi6n83rr1w',
+                            channel: '우리서버정상영업합니다'
+                                )
+                    }
                 }
             }
         }
