@@ -19,7 +19,7 @@ export function Footer() {
               요양시설의 기록을 보호자가 안심할 수 있는 소식으로 이어주는
               AI 커뮤니케이션 플랫폼.
             </p>
-            <p className="mt-6 text-[12px] text-[#7b8a83]">contact@hangyeol.example</p>
+            <p className="mt-6 text-[12px] text-[#7b8a83]">pyokyungbo@gmail.com</p>
           </div>
           {cols.map((c) => (
             <div key={c.title}>
