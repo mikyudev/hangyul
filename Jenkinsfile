@@ -19,7 +19,7 @@ pipeline {
                         mattermostSend(color: 'good',
                             message: "빌드 성공: ${env.JOB_NAME} #${env.BUILD_NUMBER} by ${Author_ID}(${Author_Name})\n(<${env.BUILD_URL}|Details>)",
                             endpoint: 'https://meeting.ssafy.com/hooks/4rt47unqg3yh8gj5wi6n83rr1w',
-                            channel: '우리서버정상영업합니다'
+                            channel: 'ym5yfb9zjf8x9bpag6199fgyth'
                                 )
                     }
                 }
@@ -30,7 +30,7 @@ pipeline {
                         mattermostSend(color: 'danger',
                             message: "빌드 실패: ${env.JOB_NAME} #${env.BUILD_NUMBER} by ${Author_ID}(${Author_Name})\n(<${env.BUILD_URL}|Details>)",
                             endpoint: 'https://meeting.ssafy.com/hooks/4rt47unqg3yh8gj5wi6n83rr1w',
-                            channel: '우리서버정상영업합니다'
+                            channel: 'ym5yfb9zjf8x9bpag6199fgyth'
                                 )
                     }
                 }
