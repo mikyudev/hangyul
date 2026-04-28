@@ -1,14 +1,13 @@
 package com.ssafy.k14f207.backend.auth.security.oauth2;
 
-import com.practice.OAuth2.global.exception.OAuth2AuthenticationProcessingException;
-import com.practice.OAuth2.domain.user.entity.AuthProvider;
-import com.practice.OAuth2.domain.user.entity.User;
-import com.practice.OAuth2.domain.user.repository.UserRepository;
-import com.practice.OAuth2.global.security.UserPrincipal;
-import com.practice.OAuth2.global.security.oauth2.user.OAuth2UserInfo;
-import com.practice.OAuth2.global.security.oauth2.user.OAuth2UserInfoFactory;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.Query;
+
+import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
+import com.ssafy.k14f207.backend.auth.security.oauth2.user.OAuth2UserInfo;
+import com.ssafy.k14f207.backend.auth.security.oauth2.user.OAuth2UserInfoFactory;
+import com.ssafy.k14f207.backend.global.exception.OAuth2AuthenticationProcessingException;
+import com.ssafy.k14f207.backend.nursing.user.entity.AuthProvider;
+import com.ssafy.k14f207.backend.nursing.user.entity.User;
+import com.ssafy.k14f207.backend.nursing.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.core.AuthenticationException;

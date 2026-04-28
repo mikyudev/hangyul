@@ -1,21 +1,19 @@
 package com.ssafy.k14f207.backend.auth.service;
 
-import com.practice.OAuth2.domain.auth.dto.TokenResponse;
-import com.practice.OAuth2.domain.auth.entity.RefreshToken;
-import com.practice.OAuth2.domain.auth.repository.RefreshTokenRepository;
-import com.practice.OAuth2.global.exception.BadRequestException;
-import com.practice.OAuth2.global.security.TokenProvider;
-import com.practice.OAuth2.global.security.UserPrincipal;
+
+import com.ssafy.k14f207.backend.auth.dto.TokenResponse;
+import com.ssafy.k14f207.backend.auth.entity.RefreshToken;
+import com.ssafy.k14f207.backend.auth.repository.RefreshTokenRepository;
+import com.ssafy.k14f207.backend.auth.security.TokenProvider;
+import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
+import com.ssafy.k14f207.backend.global.exception.BadRequestException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.redisson.api.RLock;
-import org.redisson.api.RedissonClient;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
