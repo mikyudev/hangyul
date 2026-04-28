@@ -97,6 +97,30 @@ export function useLandingMotion() {
         },
       });
 
+      gsap.to("[data-hero-copy]", {
+        y: -46,
+        autoAlpha: 0,
+        filter: "blur(8px)",
+        ease: "none",
+        scrollTrigger: {
+          trigger: "[data-preview-shell]",
+          start: "top 86%",
+          end: "top 36%",
+          scrub: 0.7,
+        },
+      });
+
+      gsap.to("[data-hero-showcase]", {
+        y: -22,
+        ease: "none",
+        scrollTrigger: {
+          trigger: "[data-preview-shell]",
+          start: "top 82%",
+          end: "bottom 42%",
+          scrub: 0.6,
+        },
+      });
+
       gsap.utils.toArray<HTMLElement>("[data-section-reveal]").forEach((section) => {
         const heading = section.querySelector("[data-section-heading]");
         const items = section.querySelectorAll("[data-reveal-item]");
@@ -137,6 +161,55 @@ export function useLandingMotion() {
             }
           );
         }
+      });
+
+      gsap.utils.toArray<HTMLElement>("[data-flow-group]").forEach((group) => {
+        const cards = group.querySelectorAll<HTMLElement>("[data-flow-card]");
+        const groupId = group.dataset.flowGroup;
+
+        if (!cards.length) {
+          return;
+        }
+
+        const fromVars =
+          groupId === "setup"
+            ? { x: -42, y: 0, scale: 1, autoAlpha: 0, filter: "blur(8px)" }
+            : groupId === "processing"
+              ? { x: 0, y: 18, scale: 0.88, autoAlpha: 0, filter: "blur(10px)" }
+              : { x: 0, y: 46, scale: 0.96, autoAlpha: 0, filter: "blur(8px)" };
+
+        gsap.fromTo(
+          cards,
+          fromVars,
+          {
+            x: 0,
+            y: 0,
+            scale: 1,
+            autoAlpha: 1,
+            filter: "blur(0px)",
+            duration: groupId === "processing" ? 0.82 : 0.68,
+            stagger: groupId === "output" ? 0.12 : 0.06,
+            ease: groupId === "processing" ? "back.out(1.35)" : "power3.out",
+            scrollTrigger: {
+              trigger: group,
+              start: "top 76%",
+            },
+          }
+        );
+      });
+
+      gsap.to("[data-ai-card]", {
+        boxShadow:
+          "0 0 0 1px rgba(127,166,143,0.34), 0 18px 52px -28px rgba(79,122,106,0.72)",
+        duration: 1.18,
+        ease: "sine.inOut",
+        repeat: -1,
+        yoyo: true,
+        scrollTrigger: {
+          trigger: '[data-flow-group="processing"]',
+          start: "top 78%",
+          toggleActions: "play pause resume pause",
+        },
       });
     });
 
