@@ -1,46 +1,132 @@
+const policyLinks = [
+  { label: "이용약관", href: "#terms" },
+  { label: "개인정보처리방침", href: "#privacy" },
+];
+
+const companyInfo = [
+  { label: "상호", value: "한결서원" },
+  { label: "대표자", value: "표경보" },
+  { label: "주소", value: "부산광역시 강서구 명지오션시티9로 50" },
+  {
+    label: "사업자등록번호",
+    value: "418-14-75126",
+    action: {
+      label: "사업자정보확인",
+      href: "https://www.ftc.go.kr/bizCommPop.do?wrkr_no=4181475126",
+    },
+  },
+  { label: "업종", value: "응용 소프트웨어 개발 및 공급업" },
+  { label: "통신판매업신고번호", value: "0116-341-5152-404" },
+  { label: "호스팅서비스 제공자", value: " Amazon Web Services, Inc." },
+];
+
 export function Footer() {
-  const cols = [
-    { title: "서비스", links: ["소개", "기능", "이용 흐름", "FAQ"] },
-    { title: "사용자", links: ["보호자 페이지", "관리자 페이지", "도움말"] },
-    { title: "회사", links: ["팀 소개", "문의하기", "개인정보처리방침"] },
-  ];
   return (
-    <footer className="border-t border-black/5 bg-[#FAFAF7]">
-      <div className="mx-auto max-w-[1280px] px-8 py-16">
-        <div className="grid gap-12 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
+    <footer className="border-t border-[#DDD9CE] bg-[#F4F3EE] text-[#111813]">
+      <div className="mx-auto max-w-[1280px] px-6 py-10 sm:px-8 lg:px-10">
+        <div className="flex flex-col gap-6 border-b border-[#DDD9CE] pb-8 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <div className="flex items-center gap-2">
-              <div className="h-7 w-7 rounded-lg bg-gradient-to-br from-[#7FA68F] to-[#4F7A6A]" />
-              <span className="text-[17px] tracking-tight text-[#1E2A24]" style={{ fontWeight: 600 }}>
-                한결
-              </span>
-            </div>
-            <p className="mt-4 max-w-xs text-[13px] leading-relaxed text-[#4B5A52]">
-              요양시설의 기록을 보호자가 안심할 수 있는 소식으로 이어주는
-              AI 커뮤니케이션 플랫폼.
+            <p className="text-[13px] text-[#71766F]">
+              요양시설 소식 관리 플랫폼
             </p>
-            <p className="mt-6 text-[12px] text-[#7b8a83]">pyokyungbo@gmail.com</p>
+            <h2
+              className="mt-2 text-[28px] leading-tight"
+              style={{ fontWeight: 750 }}
+            >
+              한결
+            </h2>
           </div>
-          {cols.map((c) => (
-            <div key={c.title}>
-              <div className="text-[12px] uppercase tracking-[0.18em] text-[#7b8a83]">
-                {c.title}
-              </div>
-              <ul className="mt-4 space-y-2">
-                {c.links.map((l) => (
-                  <li key={l}>
-                    <a href={l === "관리자 페이지" ? "/admin/login" : "#"} className="text-[14px] text-[#1E2A24] hover:text-[#4F7A6A]">
-                      {l}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+
+          <nav
+            aria-label="푸터 정책 링크"
+            className="flex flex-wrap gap-x-5 gap-y-2"
+          >
+            {policyLinks.map((link) => (
+              <a
+                key={link.label}
+                href={link.href}
+                className="text-[15px] text-[#111813] underline underline-offset-4 transition-colors hover:text-[#4F7A6A]"
+              >
+                {link.label}
+              </a>
+            ))}
+          </nav>
         </div>
-        <div className="mt-14 flex flex-col items-start justify-between gap-3 border-t border-black/5 pt-6 text-[12px] text-[#7b8a83] md:flex-row md:items-center">
-          <span>© 2026 한결. All rights reserved.</span>
-          <span>Made with care for families and caregivers.</span>
+
+        <div className="grid gap-8 py-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(280px,0.8fr)]">
+          <section aria-labelledby="company-info-title">
+            <h3
+              id="company-info-title"
+              className="text-[16px]"
+              style={{ fontWeight: 700 }}
+            >
+              회사 정보
+            </h3>
+            <dl className="mt-4 grid gap-x-8 gap-y-3 text-[14px] leading-relaxed text-[#626860] sm:grid-cols-2">
+              {companyInfo.map((item) => (
+                <div key={item.label} className="flex flex-col gap-0.5">
+                  <dt className="text-[12px] text-[#8A8E87]">{item.label}</dt>
+                  <dd className="text-[#4A5049]">
+                    <span>{item.value}</span>
+                    {item.action ? (
+                      <a
+                        href={item.action.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="ml-2 inline-flex text-[#111813] underline underline-offset-4 transition-colors hover:text-[#4F7A6A]"
+                      >
+                        {item.action.label}
+                      </a>
+                    ) : null}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          <section
+            aria-labelledby="customer-center-title"
+            className="border-t border-[#DDD9CE] pt-8 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0"
+          >
+            <h3
+              id="customer-center-title"
+              className="text-[16px]"
+              style={{ fontWeight: 700 }}
+            >
+              고객센터
+            </h3>
+            <div className="mt-4 space-y-3 text-[14px] leading-relaxed text-[#626860]">
+              <p>
+                이메일{" "}
+                <a
+                  href="mailto:pyokyungbo@gmail.com"
+                  className="text-[#111813] underline underline-offset-4 transition-colors hover:text-[#4F7A6A]"
+                >
+                  pyokyungbo@gmail.com
+                </a>
+              </p>
+              <p>
+                운영시간: 평일 10:00~18:00
+                <br />
+                점심 12:00~13:00, 주말·공휴일 휴무
+              </p>
+            </div>
+          </section>
+        </div>
+
+        <div className="flex flex-col gap-3 border-t border-[#DDD9CE] pt-6 text-[13px] text-[#71766F] md:flex-row md:items-center md:justify-between">
+          <p>Copyright © 한결서원. All rights reserved.</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {policyLinks.map((link) => (
+              <a
+                key={link.label}
+                href={link.href}
+                className="underline underline-offset-4 transition-colors hover:text-[#4F7A6A]"
+              >
+                {link.label}
+              </a>
+            ))}
+          </div>
         </div>
       </div>
     </footer>

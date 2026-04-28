@@ -39,15 +39,20 @@ export function AdminLoginPage() {
 
         <div className="relative mx-auto max-w-[1180px] px-5 py-10 sm:px-8 lg:py-16">
           <div className="mb-8 rounded-[30px] border border-[#DCE6F2] bg-white/82 px-6 py-5 shadow-[0_18px_60px_-52px_rgba(28,64,108,0.38)]">
-            <p className="text-[13px] uppercase tracking-[0.16em] text-[#5792CF]">Hangyeol Admin Portal</p>
+            <p className="text-[13px] uppercase tracking-[0.16em] text-[#5792CF]">
+              Hangyeol Admin Portal
+            </p>
             <div className="mt-2 flex flex-col justify-between gap-3 lg:flex-row lg:items-end">
               <div>
-                <h1 className="text-[32px] tracking-[-0.045em] text-[#14233A] sm:text-[40px]" style={{ fontWeight: 760 }}>
+                <h1
+                  className="text-[32px] tracking-[-0.045em] text-[#14233A] sm:text-[40px]"
+                  style={{ fontWeight: 760 }}
+                >
                   시설 운영자를 위한 안전한 접속
                 </h1>
                 <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-[#5D6B7B]">
-                  한결 관리자 페이지는 입소자 기록과 보호자 메시지를 다루는 업무 공간입니다.
-                  인증된 계정으로 로그인해 주세요.
+                  한결 관리자 페이지는 입소자 기록과 보호자 메시지를 다루는 업무
+                  공간입니다. 인증된 계정으로 로그인해 주세요.
                 </p>
               </div>
               <div className="rounded-2xl bg-[#EEF6FF] px-4 py-3 text-[13px] text-[#2467B2]">
@@ -69,7 +74,7 @@ export function AdminLoginPage() {
       <footer className="border-t border-[#DCE6F2] bg-white">
         <div className="mx-auto flex max-w-[1180px] flex-col gap-2 px-5 py-6 text-[13px] text-[#6B7785] sm:px-8 md:flex-row md:items-center md:justify-between">
           <span>© 2026 한결. 안전한 돌봄 소통을 위한 관리자 서비스.</span>
-          <span>로그인 관련 문의: contact@hangyeol.example</span>
+          <span>로그인 관련 문의: pyokyungbo@gmail.com</span>
         </div>
       </footer>
     </div>
