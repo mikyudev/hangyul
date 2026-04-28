@@ -81,26 +81,26 @@ export function ValidationPreviewTable({
         labels={labels}
       />
 
-      <div className="rounded-[30px] border border-[#DCE6F2] bg-white p-5 shadow-[0_18px_60px_-52px_rgba(28,64,108,0.34)]">
+      <div className="border border-[#D8DEE8] bg-white p-4 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.34)]">
         <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
           <div>
-            <p className="text-[13px] uppercase tracking-[0.16em] text-[#5792CF]">Spreadsheet Preview</p>
-            <h2 className="mt-2 text-[28px] tracking-[-0.04em] text-[#14233A]" style={{ fontWeight: 780 }}>
+            <p className="text-[12px] uppercase text-[#6E7786]">Spreadsheet Preview</p>
+            <h2 className="mt-1 text-[22px] text-[#172033]" style={{ fontWeight: 780 }}>
               업로드 데이터 미리보기
             </h2>
-            <p className="mt-2 text-[15px] leading-relaxed text-[#667486]">
+            <p className="mt-1.5 text-[13px] leading-relaxed text-[#687383]">
               등록 전에 행별 검수 결과를 확인해 주세요. 수정이 필요한 행은 배경색과 상태 배지로 표시됩니다.
             </p>
           </div>
           <FilterTabs value={filter} onChange={setFilter} />
         </div>
 
-        <div className="mt-6 max-h-[460px] overflow-auto rounded-[24px] border border-[#DCE6F2]">
+        <div className="mt-4 max-h-[420px] overflow-auto border border-[#D8DEE8]">
           <table className="min-w-[1050px] w-full border-collapse bg-white text-left">
-            <thead className="sticky top-0 z-10 bg-[#F4F8FC] text-[15px] text-[#253B55]">
+            <thead className="sticky top-0 z-10 bg-[#EEF1F5] text-[13px] text-[#4F5968]">
               {kind === "residents" ? <ResidentHeader /> : <GuardianHeader />}
             </thead>
-            <tbody className="divide-y divide-[#E7EEF6] text-[15px] text-[#253B55]">
+            <tbody className="divide-y divide-[#E3E7EE] text-[13px] text-[#303A49]">
               {filteredRows.map((row) =>
                 kind === "residents" ? (
                   <ResidentRow key={row.id} row={row as ResidentPreviewRow} />
@@ -119,14 +119,14 @@ export function ValidationPreviewTable({
 function ResidentHeader() {
   return (
     <tr>
-      <th className="w-16 border-r border-[#DCE6F2] px-4 py-4 text-center">행</th>
-      <th className="px-5 py-4">입소자 이름</th>
-      <th className="px-5 py-4">생년월일</th>
-      <th className="px-5 py-4">성별</th>
-      <th className="px-5 py-4">층 / 호실</th>
-      <th className="px-5 py-4">입소일</th>
-      <th className="px-5 py-4">상태</th>
-      <th className="px-5 py-4">검수 결과</th>
+      <th className="w-16 border-r border-[#D8DEE8] px-3 py-3 text-center">행</th>
+      <th className="px-4 py-3">입소자 이름</th>
+      <th className="px-4 py-3">생년월일</th>
+      <th className="px-4 py-3">성별</th>
+      <th className="px-4 py-3">층 / 호실</th>
+      <th className="px-4 py-3">입소일</th>
+      <th className="px-4 py-3">상태</th>
+      <th className="px-4 py-3">검수 결과</th>
     </tr>
   );
 }
@@ -134,14 +134,14 @@ function ResidentHeader() {
 function GuardianHeader() {
   return (
     <tr>
-      <th className="w-16 border-r border-[#DCE6F2] px-4 py-4 text-center">행</th>
-      <th className="px-5 py-4">보호자 이름</th>
-      <th className="px-5 py-4">연락처</th>
-      <th className="px-5 py-4">관계</th>
-      <th className="px-5 py-4">연결된 입소자</th>
-      <th className="px-5 py-4">수신 채널</th>
-      <th className="px-5 py-4">상태</th>
-      <th className="px-5 py-4">검수 결과</th>
+      <th className="w-16 border-r border-[#D8DEE8] px-3 py-3 text-center">행</th>
+      <th className="px-4 py-3">보호자 이름</th>
+      <th className="px-4 py-3">연락처</th>
+      <th className="px-4 py-3">관계</th>
+      <th className="px-4 py-3">연결된 입소자</th>
+      <th className="px-4 py-3">수신 채널</th>
+      <th className="px-4 py-3">상태</th>
+      <th className="px-4 py-3">검수 결과</th>
     </tr>
   );
 }
@@ -149,14 +149,14 @@ function GuardianHeader() {
 function ResidentRow({ row }: { row: ResidentPreviewRow }) {
   return (
     <tr className={`${rowClass(row.validation)} align-middle`}>
-      <td className="border-r border-[#E7EEF6] px-4 py-5 text-center text-[#8A98A8]">{row.id}</td>
-      <td className="px-5 py-5 text-[#14233A]" style={{ fontWeight: 720 }}>{row.name || "-"}</td>
-      <td className="px-5 py-5">{row.birthDate || "필수값 없음"}</td>
-      <td className="px-5 py-5">{row.gender}</td>
-      <td className="px-5 py-5">{row.room}</td>
-      <td className="px-5 py-5">{row.admissionDate}</td>
-      <td className="px-5 py-5">{row.status}</td>
-      <td className="px-5 py-5"><SetupStatusBadge status={row.validation} /></td>
+      <td className="border-r border-[#E3E7EE] px-3 py-3 text-center text-[#8A98A8]">{row.id}</td>
+      <td className="px-4 py-3 text-[#172033]" style={{ fontWeight: 720 }}>{row.name || "-"}</td>
+      <td className="px-4 py-3">{row.birthDate || "필수값 없음"}</td>
+      <td className="px-4 py-3">{row.gender}</td>
+      <td className="px-4 py-3">{row.room}</td>
+      <td className="px-4 py-3">{row.admissionDate}</td>
+      <td className="px-4 py-3">{row.status}</td>
+      <td className="px-4 py-3"><SetupStatusBadge status={row.validation} /></td>
     </tr>
   );
 }
@@ -164,14 +164,14 @@ function ResidentRow({ row }: { row: ResidentPreviewRow }) {
 function GuardianRow({ row }: { row: GuardianPreviewRow }) {
   return (
     <tr className={`${rowClass(row.validation)} align-middle`}>
-      <td className="border-r border-[#E7EEF6] px-4 py-5 text-center text-[#8A98A8]">{row.id}</td>
-      <td className="px-5 py-5 text-[#14233A]" style={{ fontWeight: 720 }}>{row.name || "-"}</td>
-      <td className="px-5 py-5">{row.phone || "필수값 없음"}</td>
-      <td className="px-5 py-5">{row.relation}</td>
-      <td className="px-5 py-5">{row.residentName}</td>
-      <td className="px-5 py-5">{row.channel}</td>
-      <td className="px-5 py-5">{row.status}</td>
-      <td className="px-5 py-5"><SetupStatusBadge status={row.validation} /></td>
+      <td className="border-r border-[#E3E7EE] px-3 py-3 text-center text-[#8A98A8]">{row.id}</td>
+      <td className="px-4 py-3 text-[#172033]" style={{ fontWeight: 720 }}>{row.name || "-"}</td>
+      <td className="px-4 py-3">{row.phone || "필수값 없음"}</td>
+      <td className="px-4 py-3">{row.relation}</td>
+      <td className="px-4 py-3">{row.residentName}</td>
+      <td className="px-4 py-3">{row.channel}</td>
+      <td className="px-4 py-3">{row.status}</td>
+      <td className="px-4 py-3"><SetupStatusBadge status={row.validation} /></td>
     </tr>
   );
 }
