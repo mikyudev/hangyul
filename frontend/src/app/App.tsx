@@ -3,9 +3,7 @@ import { Nav } from "./components/nav";
 import { Hero } from "./components/hero";
 import { ValueCards } from "./components/value-cards";
 import { FlowSection } from "./components/flow-section";
-import { TwoAudiences } from "./components/two-audiences";
 import { FeatureGrid } from "./components/feature-grid";
-import { PreviewSection } from "./components/preview-section";
 import { TimeSaving } from "./components/time-saving";
 import { Faq } from "./components/faq";
 import { FinalCta } from "./components/final-cta";
@@ -41,6 +39,14 @@ const ResidentManagementPage = lazy(() =>
   })),
 );
 
+const AdminSendsPage = lazy(() =>
+  import("./pages/admin-sends-page").then((module) => ({ default: module.AdminSendsPage }))
+);
+
+const AdminWeeklyPage = lazy(() =>
+  import("./pages/admin-weekly-page").then((module) => ({ default: module.AdminWeeklyPage }))
+);
+
 const FirstTimeSetupPage = lazy(() =>
   import("./pages/first-time-setup-page").then((module) => ({
     default: module.FirstTimeSetupPage,
@@ -73,9 +79,7 @@ function LandingPage() {
         <Hero />
         <ValueCards />
         <FlowSection />
-        <TwoAudiences />
         <FeatureGrid />
-        <PreviewSection />
         <TimeSaving />
         <Faq />
         <FinalCta />
@@ -147,6 +151,30 @@ export default function App() {
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <ResidentManagementPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/admin/sends") {
+    if (!isInitialSetupComplete()) {
+      return <RedirectTo to={getRequiredSetupPath()} />;
+    }
+
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <AdminSendsPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/admin/weekly") {
+    if (!isInitialSetupComplete()) {
+      return <RedirectTo to={getRequiredSetupPath()} />;
+    }
+
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <AdminWeeklyPage />
       </Suspense>
     );
   }
