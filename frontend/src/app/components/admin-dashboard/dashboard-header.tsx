@@ -26,8 +26,13 @@ const navItems: Array<{ label: string; icon: LucideIcon; href: string; match: st
 
 function PortalBrand() {
   return (
-    <a href="/admin/dashboard" aria-label="한결 관리자 홈" className="flex items-center">
-      <LogoText className="text-[42px] leading-none text-[#111813] sm:text-[48px]" />
+    <a href="/admin/dashboard" aria-label="한결 관리자 홈" className="evergreen-logo-hover flex items-center">
+      <LogoText
+        withMark
+        className="text-[30px] leading-none text-[#111813] sm:text-[34px]"
+        markClassName="h-9 w-9 sm:h-10 sm:w-10"
+        textClassName="tracking-[-0.04em]"
+      />
     </a>
   );
 }

@@ -55,7 +55,8 @@ const initialSendRecords: SendRecord[] = [
     template: "일일 안부 안내 (TPL-B)",
     total: 42,
     channel: "카카오 알림톡",
-    preview: "오늘은 식사와 프로그램 참여가 안정적이었고, 전반적으로 편안한 하루를 보내셨습니다.",
+    preview:
+      "오늘은 식사와 프로그램 참여가 안정적이었고, 전반적으로 편안한 하루를 보내셨습니다.",
   },
   {
     id: "s-002",
@@ -63,7 +64,8 @@ const initialSendRecords: SendRecord[] = [
     template: "일일 안부 안내 (TPL-B)",
     total: 42,
     channel: "카카오 알림톡",
-    preview: "일부 어르신께서 점심 식사량이 적으셨으나, 저녁에는 무리 없이 식사하셨습니다.",
+    preview:
+      "일부 어르신께서 점심 식사량이 적으셨으나, 저녁에는 무리 없이 식사하셨습니다.",
   },
   {
     id: "s-003",
@@ -71,7 +73,8 @@ const initialSendRecords: SendRecord[] = [
     template: "주간 요약 (TPL-W)",
     total: 42,
     channel: "카카오 알림톡 + SMS",
-    preview: "이번 주는 가족사진 액자만들기 프로그램이 진행되었고, 다수의 어르신께서 즐거워하셨습니다.",
+    preview:
+      "이번 주는 가족사진 액자만들기 프로그램이 진행되었고, 다수의 어르신께서 즐거워하셨습니다.",
   },
   {
     id: "s-004",
@@ -87,7 +90,8 @@ const initialSendRecords: SendRecord[] = [
     template: "외래 일정 안내 (TPL-V)",
     total: 3,
     channel: "카카오 알림톡",
-    preview: "내일 외래 진료가 예정되어 있습니다. 출발 시간과 동행자를 확인해 주세요.",
+    preview:
+      "내일 외래 진료가 예정되어 있습니다. 출발 시간과 동행자를 확인해 주세요.",
   },
   {
     id: "s-006",
@@ -103,7 +107,8 @@ const initialSendRecords: SendRecord[] = [
     template: "긴급 안내 (TPL-U)",
     total: 1,
     channel: "SMS",
-    preview: "보호자님, 어르신 외래 일정이 변경되었습니다. 가능하실 때 연락 부탁드립니다.",
+    preview:
+      "보호자님, 어르신 외래 일정이 변경되었습니다. 가능하실 때 연락 부탁드립니다.",
   },
   {
     id: "s-008",
@@ -137,21 +142,24 @@ const initialResidentSendRecords: ResidentSendRecord[] = [
         date: "2026.04.27 18:00",
         template: "일일 안부 안내 (TPL-B)",
         channel: "카카오 알림톡",
-        preview: "오늘은 식사와 프로그램 참여가 안정적이었고, 편안한 하루를 보내셨습니다.",
+        preview:
+          "오늘은 식사와 프로그램 참여가 안정적이었고, 편안한 하루를 보내셨습니다.",
       },
       {
         id: "h-001-2",
         date: "2026.04.26 18:00",
         template: "일일 안부 안내 (TPL-B)",
         channel: "카카오 알림톡",
-        preview: "점심 식사량이 평소보다 적으셨으나, 저녁에는 무리 없이 식사하셨습니다.",
+        preview:
+          "점심 식사량이 평소보다 적으셨으나, 저녁에는 무리 없이 식사하셨습니다.",
       },
       {
         id: "h-001-3",
         date: "2026.04.25 18:00",
         template: "주간 요약 (TPL-W)",
         channel: "카카오 알림톡 + SMS",
-        preview: "이번 주는 가족사진 액자만들기 프로그램에 즐겁게 참여하셨습니다.",
+        preview:
+          "이번 주는 가족사진 액자만들기 프로그램에 즐겁게 참여하셨습니다.",
       },
       {
         id: "h-001-4",
@@ -203,7 +211,8 @@ const initialResidentSendRecords: ResidentSendRecord[] = [
         date: "2026.04.23 18:00",
         template: "외래 일정 안내 (TPL-V)",
         channel: "카카오 알림톡",
-        preview: "내일 외래 진료가 예정되어 있습니다. 출발 시간을 확인해 주세요.",
+        preview:
+          "내일 외래 진료가 예정되어 있습니다. 출발 시간을 확인해 주세요.",
       },
     ],
   },
@@ -258,7 +267,8 @@ const initialResidentSendRecords: ResidentSendRecord[] = [
         date: "2026.04.21 09:30",
         template: "긴급 안내 (TPL-U)",
         channel: "SMS",
-        preview: "보호자님, 어르신 외래 일정이 변경되었습니다. 연락 부탁드립니다.",
+        preview:
+          "보호자님, 어르신 외래 일정이 변경되었습니다. 연락 부탁드립니다.",
       },
       {
         id: "h-004-3",
@@ -364,6 +374,14 @@ function compareText(a: string, b: string) {
   return a.localeCompare(b, "ko-KR", { numeric: true });
 }
 
+function compareSendRecord(a: SendRecord, b: SendRecord, key: SortKey) {
+  if (key === "date") return parseSendDate(a.date) - parseSendDate(b.date);
+  if (key === "template") return compareText(a.template, b.template);
+  if (key === "channel") return compareText(a.channel, b.channel);
+  if (key === "sender") return compareText(a.sender, b.sender);
+  return a.total - b.total;
+}
+
 function ToolbarShell({ children }: { children: ReactNode }) {
   return (
     <section className="border border-[#D8DEE8] bg-white px-5 py-4 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
@@ -393,8 +411,10 @@ function SelectField({
           className="h-10 w-full appearance-none border border-[#CAD3DF] bg-white px-3 pr-8 text-[13px] text-[#182235] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
         >
           {options.map((option) => {
-            const optionValue = typeof option === "string" ? option : option.value;
-            const optionLabel = typeof option === "string" ? option : option.label;
+            const optionValue =
+              typeof option === "string" ? option : option.value;
+            const optionLabel =
+              typeof option === "string" ? option : option.label;
             return (
               <option key={optionValue} value={optionValue}>
                 {optionLabel}
@@ -483,19 +503,29 @@ function SortHeader<TKey extends string>({
   align?: "left" | "right" | "center";
 }) {
   const active = sortKey === activeKey;
-  const Icon = active ? (direction === "asc" ? ArrowUp : ArrowDown) : ChevronsUpDown;
+  const Icon = active
+    ? direction === "asc"
+      ? ArrowUp
+      : ArrowDown
+    : ChevronsUpDown;
 
   return (
     <button
       type="button"
       onClick={() => onSort(sortKey)}
       className={`inline-flex w-full items-center gap-1 text-[12px] text-[#4F5968] transition hover:text-[#172033] ${
-        align === "right" ? "justify-end" : align === "center" ? "justify-center" : "justify-start"
+        align === "right"
+          ? "justify-end"
+          : align === "center"
+            ? "justify-center"
+            : "justify-start"
       }`}
       style={{ fontWeight: 760 }}
     >
       {label}
-      <Icon className={`h-3.5 w-3.5 ${active ? "text-[#263247]" : "text-[#9AA3AE]"}`} />
+      <Icon
+        className={`h-3.5 w-3.5 ${active ? "text-[#263247]" : "text-[#9AA3AE]"}`}
+      />
     </button>
   );
 }
@@ -514,7 +544,10 @@ function PageToolbar({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <p className="text-[12px] uppercase text-[#6E7786]">Send History</p>
-          <h1 className="mt-1 text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
+          <h1
+            className="mt-1 text-[28px] text-[#172033]"
+            style={{ fontWeight: 780 }}
+          >
             발송 내역
           </h1>
           <p className="mt-1 text-[13px] text-[#677180]">
@@ -573,9 +606,15 @@ function SummaryStrip({ records }: { records: SendRecord[] }) {
     <section className="border border-[#D8DEE8] bg-white">
       <div className="grid grid-cols-2 divide-x divide-[#E3E7EE]">
         {stats.map((stat) => (
-          <div key={stat.label} className="flex items-baseline justify-between gap-3 px-5 py-3">
+          <div
+            key={stat.label}
+            className="flex items-baseline justify-between gap-3 px-5 py-3"
+          >
             <span className="text-[12px] text-[#6E7786]">{stat.label}</span>
-            <span className="text-[18px] tabular-nums text-[#172033]" style={{ fontWeight: 800 }}>
+            <span
+              className="text-[18px] tabular-nums text-[#172033]"
+              style={{ fontWeight: 800 }}
+            >
               {stat.value}
             </span>
           </div>
@@ -675,7 +714,10 @@ function SendSheet({
       <div className="flex items-center justify-between border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-3">
         <div>
           <p className="text-[12px] uppercase text-[#6E7786]">Send Sheet</p>
-          <h2 className="text-[20px] text-[#172033]" style={{ fontWeight: 780 }}>
+          <h2
+            className="text-[20px] text-[#172033]"
+            style={{ fontWeight: 780 }}
+          >
             발송 내역 표
           </h2>
         </div>
@@ -689,32 +731,69 @@ function SendSheet({
           <thead className="bg-[#EEF1F5]">
             <tr className="border-b border-[#C9D1DC]">
               <th className="w-[160px] border-r border-[#D8DEE8] px-3 py-3">
-                <SortHeader label="발송 일시" sortKey="date" activeKey={sortKey} direction={sortDirection} onSort={onSort} />
+                <SortHeader
+                  label="발송 일시"
+                  sortKey="date"
+                  activeKey={sortKey}
+                  direction={sortDirection}
+                  onSort={onSort}
+                />
               </th>
               <th className="min-w-[200px] border-r border-[#D8DEE8] px-3 py-3">
-                <SortHeader label="템플릿" sortKey="template" activeKey={sortKey} direction={sortDirection} onSort={onSort} />
+                <SortHeader
+                  label="템플릿"
+                  sortKey="template"
+                  activeKey={sortKey}
+                  direction={sortDirection}
+                  onSort={onSort}
+                />
               </th>
               <th className="w-[180px] border-r border-[#D8DEE8] px-3 py-3">
-                <SortHeader label="채널" sortKey="channel" activeKey={sortKey} direction={sortDirection} onSort={onSort} />
+                <SortHeader
+                  label="채널"
+                  sortKey="channel"
+                  activeKey={sortKey}
+                  direction={sortDirection}
+                  onSort={onSort}
+                />
               </th>
               <th className="w-[88px] border-r border-[#D8DEE8] px-3 py-3">
-                <SortHeader label="대상" sortKey="total" activeKey={sortKey} direction={sortDirection} onSort={onSort} align="right" />
+                <SortHeader
+                  label="대상"
+                  sortKey="total"
+                  activeKey={sortKey}
+                  direction={sortDirection}
+                  onSort={onSort}
+                  align="right"
+                />
               </th>
-              <th className="min-w-[300px] border-r border-[#D8DEE8] px-3 py-3 text-[12px] text-[#4F5968]" style={{ fontWeight: 760 }}>
+              <th
+                className="min-w-[300px] border-r border-[#D8DEE8] px-3 py-3 text-[12px] text-[#4F5968]"
+                style={{ fontWeight: 760 }}
+              >
                 본문 미리보기
               </th>
-              <th className="w-[80px] px-3 py-3 text-center text-[12px] text-[#4F5968]" style={{ fontWeight: 760 }}>
+              <th
+                className="w-[80px] px-3 py-3 text-center text-[12px] text-[#4F5968]"
+                style={{ fontWeight: 760 }}
+              >
                 작업
               </th>
             </tr>
           </thead>
           <tbody>
             {records.map((record) => (
-              <tr key={record.id} className="border-b border-[#E3E7EE] text-[13px] transition last:border-b-0 hover:bg-[#F8FAFC]">
+              <tr
+                key={record.id}
+                className="border-b border-[#E3E7EE] text-[13px] transition last:border-b-0 hover:bg-[#F8FAFC]"
+              >
                 <td className="border-r border-[#E3E7EE] px-3 py-3 tabular-nums text-[#303A49]">
                   {record.date}
                 </td>
-                <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#172033]" style={{ fontWeight: 760 }}>
+                <td
+                  className="border-r border-[#E3E7EE] px-3 py-3 text-[#172033]"
+                  style={{ fontWeight: 760 }}
+                >
                   {record.template}
                 </td>
                 <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#303A49]">
@@ -728,7 +807,11 @@ function SendSheet({
                 </td>
                 <td className="px-3 py-3">
                   <div className="flex justify-center">
-                    <IconAction label={`${record.template} 상세보기`} icon={Eye} onClick={() => onView(record.id)} />
+                    <IconAction
+                      label={`${record.template} 상세보기`}
+                      icon={Eye}
+                      onClick={() => onView(record.id)}
+                    />
                   </div>
                 </td>
               </tr>
@@ -783,10 +866,12 @@ function ResidentSendFilters({
             label="정렬 기준"
             value={sortKey}
             onChange={(value) => onSortKeyChange(value as ResidentSortKey)}
-            options={Object.entries(residentSortLabels).map(([value, label]) => ({
-              value,
-              label,
-            }))}
+            options={Object.entries(residentSortLabels).map(
+              ([value, label]) => ({
+                value,
+                label,
+              }),
+            )}
           />
           <SelectField
             label="정렬 방향"
@@ -838,7 +923,10 @@ function ResidentSendSheet({
       <div className="flex items-center justify-between border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-3">
         <div>
           <p className="text-[12px] uppercase text-[#6E7786]">Resident Sheet</p>
-          <h2 className="text-[20px] text-[#172033]" style={{ fontWeight: 780 }}>
+          <h2
+            className="text-[20px] text-[#172033]"
+            style={{ fontWeight: 780 }}
+          >
             어르신별 발송 내역
           </h2>
         </div>
@@ -851,23 +939,57 @@ function ResidentSendSheet({
         <table className="min-w-[960px] w-full border-collapse text-left">
           <thead className="bg-[#EEF1F5]">
             <tr className="border-b border-[#C9D1DC]">
-              <th className="w-[44px] border-r border-[#D8DEE8] px-3 py-3" aria-label="펼치기" />
+              <th
+                className="w-[44px] border-r border-[#D8DEE8] px-3 py-3"
+                aria-label="펼치기"
+              />
               <th className="min-w-[160px] border-r border-[#D8DEE8] px-3 py-3">
-                <SortHeader label="어르신" sortKey="name" activeKey={sortKey} direction={sortDirection} onSort={onSort} />
+                <SortHeader
+                  label="어르신"
+                  sortKey="name"
+                  activeKey={sortKey}
+                  direction={sortDirection}
+                  onSort={onSort}
+                />
               </th>
               <th className="w-[120px] border-r border-[#D8DEE8] px-3 py-3">
-                <SortHeader label="호실" sortKey="room" activeKey={sortKey} direction={sortDirection} onSort={onSort} />
+                <SortHeader
+                  label="호실"
+                  sortKey="room"
+                  activeKey={sortKey}
+                  direction={sortDirection}
+                  onSort={onSort}
+                />
               </th>
               <th className="w-[120px] border-r border-[#D8DEE8] px-3 py-3">
-                <SortHeader label="누적 발송" sortKey="totalSent" activeKey={sortKey} direction={sortDirection} onSort={onSort} align="right" />
+                <SortHeader
+                  label="누적 발송"
+                  sortKey="totalSent"
+                  activeKey={sortKey}
+                  direction={sortDirection}
+                  onSort={onSort}
+                  align="right"
+                />
               </th>
               <th className="w-[180px] border-r border-[#D8DEE8] px-3 py-3">
-                <SortHeader label="최근 발송" sortKey="lastSent" activeKey={sortKey} direction={sortDirection} onSort={onSort} />
+                <SortHeader
+                  label="최근 발송"
+                  sortKey="lastSent"
+                  activeKey={sortKey}
+                  direction={sortDirection}
+                  onSort={onSort}
+                />
               </th>
-              <th className="min-w-[200px] border-r border-[#D8DEE8] px-3 py-3 text-[12px] text-[#4F5968]" style={{ fontWeight: 760 }}>
+              <th
+                className="min-w-[200px] border-r border-[#D8DEE8] px-3 py-3 text-[12px] text-[#4F5968]"
+                style={{ fontWeight: 760 }}
+              >
                 주 채널
               </th>
-              <th className="w-[80px] px-3 py-3 text-center text-[12px] text-[#4F5968]" style={{ fontWeight: 760 }}>
+              <th
+                className="w-[80px] px-3 py-3 text-center text-[12px] text-[#4F5968]"
+                style={{ fontWeight: 760 }}
+              >
                 작업
               </th>
             </tr>
@@ -891,7 +1013,10 @@ function ResidentSendSheet({
                         }`}
                       />
                     </td>
-                    <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#172033]" style={{ fontWeight: 760 }}>
+                    <td
+                      className="border-r border-[#E3E7EE] px-3 py-3 text-[#172033]"
+                      style={{ fontWeight: 760 }}
+                    >
                       {record.residentName}
                     </td>
                     <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#303A49]">
@@ -906,7 +1031,10 @@ function ResidentSendSheet({
                     <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#303A49]">
                       {record.primaryChannel}
                     </td>
-                    <td className="px-3 py-3" onClick={(event) => event.stopPropagation()}>
+                    <td
+                      className="px-3 py-3"
+                      onClick={(event) => event.stopPropagation()}
+                    >
                       <div className="flex justify-center">
                         <IconAction
                           label={`${record.residentName} 발송 이력`}
@@ -919,37 +1047,56 @@ function ResidentSendSheet({
                   {expanded ? (
                     <tr className="border-b border-[#E3E7EE] bg-[#FAFBFC]">
                       <td colSpan={7} className="px-5 py-4">
-                        <p className="text-[12px] uppercase text-[#6E7786]">Message Timeline</p>
+                        <p className="text-[12px] uppercase text-[#6E7786]">
+                          Message Timeline
+                        </p>
                         <h3
                           className="mt-1 text-[15px] text-[#172033]"
                           style={{ fontWeight: 760 }}
                         >
-                          {record.residentName} · {record.room} 보호자에게 보낸 메시지
+                          {record.residentName} · {record.room} 보호자에게 보낸
+                          메시지
                         </h3>
                         <div className="mt-3 overflow-x-auto border border-[#E3E7EE] bg-white">
                           <table className="min-w-[760px] w-full border-collapse text-left text-[13px]">
                             <thead className="bg-[#F4F6F8] text-[12px] text-[#4F5968]">
                               <tr className="border-b border-[#E3E7EE]">
-                                <th className="w-[160px] border-r border-[#E3E7EE] px-3 py-2">발송 일시</th>
-                                <th className="min-w-[180px] border-r border-[#E3E7EE] px-3 py-2">템플릿</th>
-                                <th className="w-[160px] border-r border-[#E3E7EE] px-3 py-2">채널</th>
-                                <th className="min-w-[300px] px-3 py-2">본문 미리보기</th>
+                                <th className="w-[160px] border-r border-[#E3E7EE] px-3 py-2">
+                                  발송 일시
+                                </th>
+                                <th className="min-w-[180px] border-r border-[#E3E7EE] px-3 py-2">
+                                  템플릿
+                                </th>
+                                <th className="w-[160px] border-r border-[#E3E7EE] px-3 py-2">
+                                  채널
+                                </th>
+                                <th className="min-w-[300px] px-3 py-2">
+                                  본문 미리보기
+                                </th>
                               </tr>
                             </thead>
                             <tbody>
                               {record.history.map((entry) => (
-                                <tr key={entry.id} className="border-b border-[#E3E7EE] last:border-b-0">
+                                <tr
+                                  key={entry.id}
+                                  className="border-b border-[#E3E7EE] last:border-b-0"
+                                >
                                   <td className="border-r border-[#E3E7EE] px-3 py-2 tabular-nums text-[#303A49]">
                                     {entry.date}
                                   </td>
-                                  <td className="border-r border-[#E3E7EE] px-3 py-2 text-[#172033]" style={{ fontWeight: 740 }}>
+                                  <td
+                                    className="border-r border-[#E3E7EE] px-3 py-2 text-[#172033]"
+                                    style={{ fontWeight: 740 }}
+                                  >
                                     {entry.template}
                                   </td>
                                   <td className="border-r border-[#E3E7EE] px-3 py-2 text-[#303A49]">
                                     {entry.channel}
                                   </td>
                                   <td className="px-3 py-2 text-[#303A49]">
-                                    <p className="line-clamp-1">{entry.preview}</p>
+                                    <p className="line-clamp-1">
+                                      {entry.preview}
+                                    </p>
                                   </td>
                                 </tr>
                               ))}
@@ -982,13 +1129,21 @@ function SendsView() {
   const [channelFilter, setChannelFilter] = useState<ChannelFilter>("전체");
   const [sortKey, setSortKey] = useState<SortKey>("date");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
-  const [residentChannelFilter, setResidentChannelFilter] = useState<ChannelFilter>("전체");
-  const [residentSortKey, setResidentSortKey] = useState<ResidentSortKey>("totalSent");
-  const [residentSortDirection, setResidentSortDirection] = useState<SortDirection>("desc");
-  const [expandedResidentId, setExpandedResidentId] = useState<string | null>(null);
+  const [residentChannelFilter, setResidentChannelFilter] =
+    useState<ChannelFilter>("전체");
+  const [residentSortKey, setResidentSortKey] =
+    useState<ResidentSortKey>("totalSent");
+  const [residentSortDirection, setResidentSortDirection] =
+    useState<SortDirection>("desc");
+  const [expandedResidentId, setExpandedResidentId] = useState<string | null>(
+    null,
+  );
 
   const channels = useMemo(
-    () => Array.from(new Set(records.map((record) => record.channel))) as ChannelType[],
+    () =>
+      Array.from(
+        new Set(records.map((record) => record.channel)),
+      ) as ChannelType[],
     [records],
   );
 
@@ -1008,7 +1163,8 @@ function SendsView() {
     const direction = sortDirection === "asc" ? 1 : -1;
     return [...filtered].sort((a, b) => {
       let result = 0;
-      if (sortKey === "date") result = parseSendDate(a.date) - parseSendDate(b.date);
+      if (sortKey === "date")
+        result = parseSendDate(a.date) - parseSendDate(b.date);
       if (sortKey === "template") result = compareText(a.template, b.template);
       if (sortKey === "channel") result = compareText(a.channel, b.channel);
       if (sortKey === "total") result = a.total - b.total;
@@ -1027,13 +1183,20 @@ function SendsView() {
     const direction = residentSortDirection === "asc" ? 1 : -1;
     return [...filtered].sort((a, b) => {
       let result = 0;
-      if (residentSortKey === "name") result = compareText(a.residentName, b.residentName);
+      if (residentSortKey === "name")
+        result = compareText(a.residentName, b.residentName);
       if (residentSortKey === "room") result = compareText(a.room, b.room);
       if (residentSortKey === "totalSent") result = a.totalSent - b.totalSent;
-      if (residentSortKey === "lastSent") result = parseSendDate(a.lastSent) - parseSendDate(b.lastSent);
+      if (residentSortKey === "lastSent")
+        result = parseSendDate(a.lastSent) - parseSendDate(b.lastSent);
       return result * direction;
     });
-  }, [residentRecords, residentChannelFilter, residentSortKey, residentSortDirection]);
+  }, [
+    residentRecords,
+    residentChannelFilter,
+    residentSortKey,
+    residentSortDirection,
+  ]);
 
   function handleSort(key: SortKey) {
     if (sortKey === key) {
@@ -1046,11 +1209,15 @@ function SendsView() {
 
   function handleResidentSort(key: ResidentSortKey) {
     if (residentSortKey === key) {
-      setResidentSortDirection((current) => (current === "asc" ? "desc" : "asc"));
+      setResidentSortDirection((current) =>
+        current === "asc" ? "desc" : "asc",
+      );
       return;
     }
     setResidentSortKey(key);
-    setResidentSortDirection(key === "totalSent" || key === "lastSent" ? "desc" : "asc");
+    setResidentSortDirection(
+      key === "totalSent" || key === "lastSent" ? "desc" : "asc",
+    );
   }
 
   function resetFilters() {
@@ -1075,12 +1242,18 @@ function SendsView() {
   }
 
   function handleToggleResident(residentId: string) {
-    setExpandedResidentId((current) => (current === residentId ? null : residentId));
+    setExpandedResidentId((current) =>
+      current === residentId ? null : residentId,
+    );
   }
 
   return (
     <div className="space-y-5">
-      <PageToolbar activeTab={activeTab} onTabChange={setActiveTab} onExport={handleExport} />
+      <PageToolbar
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        onExport={handleExport}
+      />
       <SummaryStrip records={records} />
 
       {activeTab === "batch" ? (
@@ -1146,7 +1319,10 @@ export function AdminSendsPage() {
 
       <footer className="border-t border-[#D8DEE8] bg-white">
         <div className="mx-auto flex max-w-[1320px] flex-col gap-2 px-5 py-6 text-[13px] text-[#687383] sm:px-8 md:flex-row md:items-center md:justify-between">
-          <span>© 2026 한결 관리자 포털. 보호자에게 보낸 알림 내역을 안전하게 보관합니다.</span>
+          <span>
+            © 2026 한결 관리자 포털. 보호자에게 보낸 알림 내역을 안전하게
+            보관합니다.
+          </span>
           <span>운영 지원: pyokyungbo@gmail.com</span>
         </div>
       </footer>

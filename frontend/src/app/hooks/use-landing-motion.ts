@@ -29,7 +29,7 @@ export function useLandingMotion() {
     gsap.ticker.lagSmoothing(0);
 
     const context = gsap.context(() => {
-      gsap.set("[data-hero-reveal], [data-trust-tabs], [data-hero-showcase]", {
+      gsap.set("[data-hero-reveal], [data-trust-tabs]", {
         autoAlpha: 0,
       });
 
@@ -54,12 +54,6 @@ export function useLandingMotion() {
           { y: -18, autoAlpha: 0, scale: 0.96 },
           { y: 0, autoAlpha: 1, scale: 1, duration: 0.72 },
           "-=0.34"
-        )
-        .fromTo(
-          "[data-hero-showcase]",
-          { y: 52, autoAlpha: 0, scale: 0.965, filter: "blur(12px)" },
-          { y: 0, autoAlpha: 1, scale: 1, filter: "blur(0px)", duration: 1 },
-          "-=0.5"
         );
 
       gsap.to("[data-hero-parallax]", {
@@ -73,18 +67,6 @@ export function useLandingMotion() {
         },
       });
 
-      gsap.to("[data-depth-layer]", {
-        y: -34,
-        ease: "none",
-        stagger: 0.08,
-        scrollTrigger: {
-          trigger: "[data-preview-shell]",
-          start: "top 72%",
-          end: "bottom 20%",
-          scrub: true,
-        },
-      });
-
       gsap.to("[data-trust-tabs]", {
         y: 10,
         scale: 0.99,
@@ -94,30 +76,6 @@ export function useLandingMotion() {
           start: "top 70%",
           end: "bottom 45%",
           scrub: 0.45,
-        },
-      });
-
-      gsap.to("[data-hero-copy]", {
-        y: -46,
-        autoAlpha: 0,
-        filter: "blur(8px)",
-        ease: "none",
-        scrollTrigger: {
-          trigger: "[data-preview-shell]",
-          start: "top 86%",
-          end: "top 36%",
-          scrub: 0.7,
-        },
-      });
-
-      gsap.to("[data-hero-showcase]", {
-        y: -22,
-        ease: "none",
-        scrollTrigger: {
-          trigger: "[data-preview-shell]",
-          start: "top 82%",
-          end: "bottom 42%",
-          scrub: 0.6,
         },
       });
 
