@@ -26,7 +26,10 @@ S14P31F207/
 │       ├── backend.md              # 백엔드 공통 개발 규칙
 │       └── ai.md                   # AI 서버 공통 개발 규칙
 ├── docs/
-│   └── requirements.md             # 요구사항 및 기능 명세
+│   ├── requirements.md             # 요구사항 및 기능 명세
+│   └── sql/
+│       ├── README.md               # SQL 참고 자료 안내 (실행용 아님)
+│       └── schema.sql              # 스키마 참고용 SQL (사용자 직접 추가/관리)
 ├── frontend/                       # React 19 기반 프런트엔드
 │   └── CLAUDE.md
 ├── backend/                        # Spring Boot 3.5.13 / Java 21 기반 백엔드
