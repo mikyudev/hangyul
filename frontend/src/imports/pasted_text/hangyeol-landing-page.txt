@@ -1,0 +1,196 @@
+Design a clean desktop landing page for a Korean elderly-care communication SaaS called “한결”.
+
+This is not the product dashboard.
+This is the very first public landing page users see before login, signup, and onboarding.
+
+Main goal of the landing page:
+Introduce the service clearly and warmly, explain the value quickly, and guide users to either the guardian-facing page or the admin/manager workflow.
+
+Reference direction:
+Use a clean, spacious, modern SaaS landing page structure similar in feel to premium minimal product websites like visitors.now.
+Keep the layout elegant, wide, and highly readable.
+Do not make it look like a crowded portal or admin dashboard.
+Use generous whitespace, strong hierarchy, soft cards, and a calm premium tone.
+
+Canvas:
+- Desktop-first
+- 1440px wide landing page mockup
+- Long scrolling page
+- Clear section-by-section storytelling structure
+- Animation is not required in Figma, but leave clear placeholder areas for future motion / GSAP / AE assets
+
+Visual style:
+- warm, trustworthy, calm, human-centered
+- modern Korean SaaS
+- clean neutral background
+- soft sage green, muted teal, warm beige, soft blue-gray accents
+- subtle card shadows
+- rounded corners
+- large readable typography
+- service should feel reassuring, not overly clinical, not too playful
+
+Brand context:
+This service helps nursing homes and care facilities upload counseling / nursing / daily life records,
+use AI to extract and refine the text,
+review and edit results,
+group common elements,
+filter by resident/floor,
+upload photos,
+preview and save messages,
+and finally send AlimTalk notifications to guardians.
+
+The landing page should communicate both:
+1. the emotional value for guardians
+2. the practical workflow value for facility staff
+
+Top navigation:
+Create a very minimal top navigation bar with:
+- logo
+- 서비스
+- 기능
+- 이용 흐름
+- FAQ
+- 보호자 페이지 button
+- 관리자 페이지 button
+
+Hero section:
+Design a clean first screen with:
+- small category badge above headline
+- strong headline
+- short supporting sentence
+- two primary buttons
+  1. 보호자 페이지
+  2. 관리자 페이지
+- one large centered visual / mockup / animation placeholder box
+- one small instruction under the hero like “스크롤을 내려 서비스 소개 보기”
+
+Suggested hero copy direction:
+“요양원의 기록을, 보호자가 안심할 수 있는 소식으로.”
+Supporting line:
+“상담·간호·생활일지를 업로드하면 AI가 정리하고, 실무자는 빠르게 검토해 보호자에게 전달합니다.”
+
+Important:
+In the hero visual area, place a large rectangular placeholder box for future animated content.
+Label it as something like:
+“future motion graphic / service animation area”
+or
+“AE / GSAP animation placeholder”
+This placeholder should be positioned properly and look intentional in the design.
+
+Section 2: trust / value highlights
+Create 3 clean value cards below hero:
+- 업로드 한 번으로 기록 정리
+- AI 초안 생성 후 사람 검토
+- 보호자에게 안심 메시지 전달
+
+These should be short and visually lightweight, like premium SaaS benefit cards.
+
+Section 3: service introduction with flow
+Create a section that introduces the service flow in a clean, structured way.
+This should visually summarize the MVP workflow in a friendly landing-page format.
+
+Use a horizontal or vertical flow layout with soft cards / steps:
+1. 로그인 / 회원가입
+2. 최초 온보딩
+3. 입소자 등록
+4. 보호자 등록
+5. 기본 데이터 구축
+6. 파일 업로드
+7. AI 텍스트 추출 및 정제
+8. 데이터 분석 결과 확인
+9. 편집 및 미리보기
+10. 공통 요소 그룹화 / 민감 정보 수정 / 필터링
+11. 사진 업로드 및 임시 저장
+12. 최종 알림톡 송신
+
+Do not make it look like a technical flowchart.
+Turn it into a polished landing-page storytelling section.
+
+Section 4: for two user groups
+Create a split section for the two major user groups:
+- 보호자에게는 어떤 가치가 있는지
+- 관리자 / 사회복지사 / 간호팀에게는 어떤 가치가 있는지
+
+Use two large side-by-side cards or panels.
+
+Guardian side examples:
+- 부모님의 하루를 더 자주 확인
+- 요양원 소식을 부담 없이 이해
+- 안심할 수 있는 짧고 정리된 메시지
+
+Admin side examples:
+- 여러 기록을 한 번에 업로드
+- 비슷한 내용을 AI가 정리
+- 빠르게 검토하고 일괄 발송
+
+Section 5: key feature grid
+Create a clean feature grid like a SaaS feature showcase.
+Use 4~6 rectangular feature cards.
+
+Suggested cards:
+- 파일 업로드
+- AI 텍스트 추출
+- 데이터 분석 결과 확인
+- 공통 요소 그룹화
+- 민감 정보 수정
+- 사진 업로드 및 임시 저장
+- 미리보기 및 최종 발송
+- 알림톡 송신
+
+Mix text and mockup placeholder blocks inside the cards.
+
+Section 6: preview / product shots
+Create a section that shows key product preview blocks.
+These should be large rectangular mockup/image placeholders for:
+- 추출 결과 목록 화면
+- AI 초안 검토 화면
+- 편집 / 승인 화면
+- 보호자 메시지 미리보기 화면
+
+Important:
+These are still landing-page product previews, not full dashboard screens.
+Use polished presentation blocks with proper spacing.
+
+Section 7: time-saving section
+Create a section emphasizing speed and efficiency.
+Show a 3-step simplified card layout:
+
+1. 업로드
+2. 검토
+3. 발송
+
+Short supporting message:
+“하루, 3일, 혹은 주 1회 발송도 오래 걸리지 않도록 설계했습니다.”
+
+Section 8: FAQ
+Create a neat FAQ accordion section.
+Examples:
+- 어떤 파일을 업로드할 수 있나요?
+- 보호자 메시지는 어떻게 보내지나요?
+- AI 초안은 수정할 수 있나요?
+- 민감 정보는 어떻게 처리되나요?
+- 여러 입소자를 한 번에 검토할 수 있나요?
+
+Section 9: final CTA
+Create a final large CTA section near the bottom.
+Headline example:
+“보호자와 더 자주, 더 안심되는 소통을 시작해보세요.”
+Buttons:
+- 관리자 페이지 보기
+- 서비스 문의하기
+
+Footer:
+Simple footer with logo, short service description, links, and contact placeholder.
+
+Important design instruction:
+Because animation will be added later in development,
+Figma should clearly reserve properly sized rectangular zones for future motion graphics, scroll visuals, and scene transitions.
+Do not fake overly complex animation in Figma.
+Instead, use labeled visual placeholders that communicate where those animated elements will later be implemented.
+
+Overall feel:
+- elegant SaaS landing page
+- emotionally warm but structurally clean
+- not too text-heavy
+- good for scrolling introduction
+- balanced between family reassurance and admin efficiency
