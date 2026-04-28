@@ -18,6 +18,10 @@ backend/
     └── main/
         └── java/com/ssafy/k14f207/backend/
             ├── BackendApplication.java
+            ├── management/
+            │   └── CLAUDE.md
+            ├── records/
+            │   └── CLAUDE.md
             ├── nursing/
             │   └── CLAUDE.md
             ├── auth/
@@ -36,7 +40,9 @@ backend/
 
 | 도메인 | 위치 | 큰 책임 |
 | --- | --- | --- |
-| `nursing` | `com.ssafy.k14f207.backend.nursing` | 어르신/보호자/돌봄기록 관리, 엑셀 업로드/파싱/매칭, AI 정제 요청 발행과 결과 저장 |
+| `management` | `com.ssafy.k14f207.backend.management` | 어르신/보호자/프로그램 관리, 보호자 수신 정책, 계정 매핑에 필요한 기준 정보 관리 |
+| `records` | `com.ssafy.k14f207.backend.records` | 돌봄기록 관리, 엑셀 업로드/파싱/매칭, AI 정제 요청 발행과 결과 저장, 직원 검토/편집/승인 |
+| `nursing` | `com.ssafy.k14f207.backend.nursing` | 간호사 근무 일정 관리, 간호사 라운딩 일정 관리 |
 | `auth` | `com.ssafy.k14f207.backend.auth` | 시설 계정 인증, 보호자 카카오 OAuth2 인증, JWT/Refresh Token, 권한 격리 기준 |
 | `notif` | `com.ssafy.k14f207.backend.notif` | 카카오 비즈 알림톡 발송, 예약 발송, 발송 이력 관리, 재발송 |
 | `portal` | `com.ssafy.k14f207.backend.portal` | 보호자 상세페이지 API, 보호자 접근 검증, 보호자 노출 데이터 제어 |
@@ -117,7 +123,9 @@ CRUD 처리 원칙({받은 정보} = DTO, 헤더, 쿼리 파라미터, 경로 �
 
 | 작업 유형 | 참조 문서 |
 | --- | --- |
-| 어르신 / 보호자 / 돌봄기록 / 엑셀 파싱 / AI 정제 요청 | `nursing/CLAUDE.md` |
+| 어르신 / 보호자 / 프로그램 관리 | `management/CLAUDE.md` |
+| 돌봄기록 / 엑셀 업로드·파싱 / AI 정제 요청 / 초안 편집·승인 | `records/CLAUDE.md` |
+| 간호사 근무 일정 / 간호사 라운딩 일정 | `nursing/CLAUDE.md` |
 | 시설 로그인 / 보호자 카카오 OAuth2 / JWT / Refresh Token / 권한 격리 | `auth/CLAUDE.md` |
 | 알림톡 발송 / 예약 발송 / 발송 이력 / 재발송 | `notif/CLAUDE.md` |
 | 보호자 상세페이지 / 상세 조회 / 보호자 접근 검증 | `portal/CLAUDE.md` |

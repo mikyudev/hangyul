@@ -109,7 +109,9 @@ frontend/
 - 변경되는 API의 요청/응답 형식과 권한 정책은 `backend/CLAUDE.md` 및 관련 도메인 문서에서 확인한다.
 - 보호자 화면 변경 시에는 `backend/.../portal/CLAUDE.md`도 함께 확인한다.
 - 알림톡/발송 이력 표시 관련 화면 변경 시에는 `backend/.../notif/CLAUDE.md`도 함께 확인한다.
-- 어르신/보호자/돌봄기록 관련 화면 변경 시에는 `backend/.../nursing/CLAUDE.md`도 함께 확인한다.
+- 어르신/보호자/프로그램 관리 화면 변경 시에는 `backend/.../management/CLAUDE.md`도 함께 확인한다.
+- 돌봄기록/업로드/정제/승인 화면 변경 시에는 `backend/.../records/CLAUDE.md`도 함께 확인한다.
+- 간호사 근무/라운딩 일정 화면 변경 시에는 `backend/.../nursing/CLAUDE.md`도 함께 확인한다.
 
 ---
 

@@ -35,7 +35,11 @@ S14P31F207/
 ├── backend/                        # Spring Boot 3.5.13 / Java 21 기반 백엔드
 │   ├── CLAUDE.md
 │   └── src/main/java/com/ssafy/k14f207/backend/
-│       ├── nursing/                # 어르신/보호자/돌봄기록/엑셀/AI 정제 요청
+│       ├── management/             # 어르신/보호자/프로그램 관리
+│       │   └── CLAUDE.md
+│       ├── records/                # 돌봄기록/엑셀/AI 정제 요청/편집·승인
+│       │   └── CLAUDE.md
+│       ├── nursing/                # 간호사 근무/라운딩 일정 관리
 │       │   └── CLAUDE.md
 │       ├── auth/                   # 인증/인가
 │       │   └── CLAUDE.md
