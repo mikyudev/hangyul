@@ -29,6 +29,14 @@ const ResidentManagementPage = lazy(() =>
   import("./pages/resident-management-page").then((module) => ({ default: module.ResidentManagementPage }))
 );
 
+const AdminSendsPage = lazy(() =>
+  import("./pages/admin-sends-page").then((module) => ({ default: module.AdminSendsPage }))
+);
+
+const AdminWeeklyPage = lazy(() =>
+  import("./pages/admin-weekly-page").then((module) => ({ default: module.AdminWeeklyPage }))
+);
+
 const FirstTimeSetupPage = lazy(() =>
   import("./pages/first-time-setup-page").then((module) => ({ default: module.FirstTimeSetupPage }))
 );
@@ -130,6 +138,30 @@ export default function App() {
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <ResidentManagementPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/admin/sends") {
+    if (!isInitialSetupComplete()) {
+      return <RedirectTo to={getRequiredSetupPath()} />;
+    }
+
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <AdminSendsPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/admin/weekly") {
+    if (!isInitialSetupComplete()) {
+      return <RedirectTo to={getRequiredSetupPath()} />;
+    }
+
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <AdminWeeklyPage />
       </Suspense>
     );
   }

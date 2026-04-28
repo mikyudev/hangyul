@@ -17,8 +17,8 @@ const navItems: Array<{ label: string; icon: LucideIcon; href: string; match: st
   { label: "업무 홈", icon: Home, href: "/admin/dashboard", match: ["/admin/dashboard"] },
   { label: "입소자 관리", icon: UsersRound, href: "/admin/residents", match: ["/admin/residents"] },
   { label: "문서 업로드", icon: FileUp, href: "/admin/workflow", match: ["/admin/workflow"] },
-  { label: "발송 내역", icon: Send, href: "/admin/workflow#send", match: [] },
-  { label: "일주일 알림", icon: CalendarDays, href: "/admin/workflow#weekly", match: [] },
+  { label: "발송 내역", icon: Send, href: "/admin/sends", match: ["/admin/sends"] },
+  { label: "일주일 알림", icon: CalendarDays, href: "/admin/weekly", match: ["/admin/weekly"] },
 ];
 
 function PortalBrand() {

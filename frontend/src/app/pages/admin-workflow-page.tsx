@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -7,9 +7,9 @@ import {
   CheckCircle2,
   ChevronRight,
   ClipboardList,
-  Eye,
   FileCheck2,
   FileSpreadsheet,
+  FileText,
   FolderKanban,
   MessageCircle,
   PencilLine,
@@ -27,8 +27,8 @@ import {
   type ResidentPreviewRecord,
 } from "../components/admin-workflow/extraction-preview-page";
 
-type WorkflowStepId = "upload" | "extraction" | "grouping" | "preview" | "send";
-type WorkflowStage = "idle" | "uploaded" | "extracted" | "grouped" | "previewed" | "sendReady";
+type WorkflowStepId = "upload" | "review" | "send";
+type WorkflowStage = "idle" | "uploaded" | "reviewed";
 
 type WorkflowStep = {
   id: WorkflowStepId;
@@ -60,24 +60,20 @@ type DraftGroup = {
 const stageRank: Record<WorkflowStage, number> = {
   idle: 0,
   uploaded: 1,
-  extracted: 2,
-  grouped: 3,
-  previewed: 4,
-  sendReady: 5,
+  reviewed: 2,
 };
 
 const workflowSteps: WorkflowStep[] = [
-  { id: "upload", label: "업로드", desc: "엑셀 3종 등록", icon: UploadCloud, requiredStage: "uploaded" },
-  { id: "extraction", label: "추출 결과", desc: "파싱/매칭 확인", icon: FileCheck2, requiredStage: "extracted" },
-  { id: "grouping", label: "수정/그룹화", desc: "초안 편집", icon: FolderKanban, requiredStage: "grouped" },
-  { id: "preview", label: "미리보기", desc: "보호자 화면 확인", icon: Eye, requiredStage: "previewed" },
-  { id: "send", label: "송신", desc: "승인 후 발송", icon: Send, requiredStage: "sendReady" },
+  { id: "upload", label: "문서 업로드", desc: "엑셀·PDF 등록", icon: UploadCloud, requiredStage: "uploaded" },
+  { id: "review", label: "결과 수정 및 그룹화", desc: "필터·편집·그룹화", icon: FolderKanban, requiredStage: "reviewed" },
+  { id: "send", label: "송신", desc: "미리보기 후 발송", icon: Send, requiredStage: "reviewed" },
 ];
 
 const uploadedDocuments: UploadedDocument[] = [
-  { id: "care", name: "2026-04-27_케어기록.xlsx", kind: "CARE_RECORD", rows: "148행", status: "검증 완료" },
-  { id: "program", name: "운영기록지_4월4주.xlsx", kind: "PROGRAM_LOG", rows: "6개 시트", status: "검증 완료" },
-  { id: "consult", name: "상담일지_4월.xlsx", kind: "CONSULTATION_LOG", rows: "12건", status: "확인 필요" },
+  { id: "care", name: "장기요양급여 제공기록지.xlsx", kind: "CARE_RECORD", rows: "47명 · 312건", status: "검증 완료" },
+  { id: "program", name: "프로그램 운영기록지.xlsx", kind: "PROGRAM_LOG", rows: "9개 프로그램 · 참여 41명", status: "검증 완료" },
+  { id: "consult", name: "상담일지.xlsx", kind: "CONSULTATION_LOG", rows: "47명 · 124건", status: "확인 필요" },
+  { id: "newsletter", name: "가정통신문.pdf", kind: "NEWSLETTER", rows: "표준 안내문", status: "검증 완료" },
 ];
 
 const residentPreviewRecords: ResidentPreviewRecord[] = [
@@ -109,8 +105,8 @@ const residentPreviewRecords: ResidentPreviewRecord[] = [
 
 const extractionStats = [
   { label: "매칭된 어르신", value: "46명", desc: "자동 매칭 43명, 후보 확인 3명", icon: UsersRound, tone: "blue" },
-  { label: "케어 기록", value: "148건", desc: "식사, 활력징후, 수면 기록 포함", icon: ClipboardList, tone: "green" },
-  { label: "프로그램", value: "6건", desc: "참여자 기준 자동 그룹 생성", icon: Sparkles, tone: "purple" },
+  { label: "케어 기록", value: "148건", desc: "식사, 활력징후, 수면 기록 포함", icon: ClipboardList, tone: "blue" },
+  { label: "프로그램", value: "6건", desc: "참여자 기준 자동 그룹 생성", icon: Sparkles, tone: "blue" },
   { label: "확인 필요", value: "7건", desc: "상담일지 보호자 노출 검토", icon: AlertTriangle, tone: "orange" },
 ];
 
@@ -222,24 +218,26 @@ function WorkflowShell({
   return (
     <section
       id={id}
-      className="scroll-mt-[176px] rounded-lg border border-[#DCE6F2] bg-white p-5 shadow-[0_18px_56px_-48px_rgba(28,64,108,0.38)] sm:p-6 lg:p-7"
+      className="scroll-mt-[176px] rounded-lg border border-[#DCE6F2] bg-white p-4 shadow-[0_18px_56px_-48px_rgba(28,64,108,0.38)] sm:p-5"
     >
-      <div className="flex flex-col gap-4 border-b border-[#E6EEF7] pb-5 lg:flex-row lg:items-start lg:justify-between">
-        <div className="flex gap-4">
-          <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-lg bg-[#EEF6FF] text-[#256FC1]">
-            <Icon className="h-6 w-6" />
+      <div className="flex flex-col gap-3 border-b border-[#E6EEF7] pb-3 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#EEF6FF] text-[#256FC1]">
+            <Icon className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-[13px] uppercase tracking-[0.16em] text-[#5792CF]">{eyebrow}</p>
-            <h2 className="mt-1 text-[28px] leading-tight tracking-[-0.02em] text-[#14233A]" style={{ fontWeight: 820 }}>
+            <p className="text-[11px] uppercase tracking-[0.18em] text-[#5792CF]" style={{ fontWeight: 720 }}>
+              {eyebrow}
+            </p>
+            <h2 className="mt-0.5 text-[20px] leading-tight tracking-[-0.02em] text-[#14233A]" style={{ fontWeight: 820 }}>
               {number}. {title}
             </h2>
-            <p className="mt-2 max-w-3xl text-[16px] leading-relaxed text-[#667486]">{desc}</p>
+            <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-[#667486]">{desc}</p>
           </div>
         </div>
       </div>
 
-      <div className="mt-6">{children}</div>
+      <div className="mt-4">{children}</div>
     </section>
   );
 }
@@ -256,16 +254,16 @@ function WorkflowStageGuard({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-[280px] items-center justify-center rounded-lg border border-dashed border-[#BBD2EA] bg-[#FBFDFF] p-8 text-center">
+    <div className="flex min-h-[200px] items-center justify-center rounded-lg border border-dashed border-[#BBD2EA] bg-[#FBFDFF] p-6 text-center">
       <div>
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-lg bg-[#EEF6FF] text-[#256FC1]">
-          <Icon className="h-6 w-6" />
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-[#EEF6FF] text-[#256FC1]">
+          <Icon className="h-5 w-5" />
         </div>
-        <p className="mt-4 text-[22px] text-[#14233A]" style={{ fontWeight: 840 }}>
+        <p className="mt-3 text-[16px] text-[#14233A]" style={{ fontWeight: 800 }}>
           {title}
         </p>
-        <p className="mx-auto mt-2 max-w-xl text-[16px] leading-relaxed text-[#667486]">{desc}</p>
-        {action ? <div className="mt-5">{action}</div> : null}
+        <p className="mx-auto mt-1 max-w-xl text-[13px] leading-relaxed text-[#667486]">{desc}</p>
+        {action ? <div className="mt-4">{action}</div> : null}
       </div>
     </div>
   );
@@ -299,13 +297,13 @@ function WorkflowStepper({ activeStepId, stage }: { activeStepId: WorkflowStepId
                     active
                       ? "border-[#256FC1] bg-[#EEF6FF] text-[#14233A] shadow-[0_12px_28px_-24px_rgba(37,111,193,0.72)]"
                       : available
-                        ? "border-[#D7E8DC] bg-[#FBFEFC] text-[#253B55]"
+                        ? "border-[#DCE6F2] bg-white text-[#253B55]"
                         : "border-[#E3ECF6] bg-white text-[#667486] hover:border-[#BBD2EA] hover:bg-[#FBFDFF]"
                   }`}
                 >
                   <span
                     className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                      active ? "bg-[#256FC1] text-white" : available ? "bg-[#E7F4EC] text-[#317657]" : "bg-[#F2F5F8] text-[#7A8898]"
+                      active ? "bg-[#256FC1] text-white" : available ? "bg-[#DBE9F8] text-[#1F5FA7]" : "bg-[#F2F5F8] text-[#7A8898]"
                     }`}
                   >
                     {complete ? <Check className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
@@ -360,62 +358,14 @@ function MobileStepSummary({ activeStepId }: { activeStepId: WorkflowStepId }) {
   );
 }
 
-function PageIntro({ stage }: { stage: WorkflowStage }) {
-  const metrics = isStageAtLeast(stage, "extracted")
-    ? [
-        ["추출 대상", "46명"],
-        ["확인 필요", "7건"],
-        ["예상 완료", "8분"],
-      ]
-    : isStageAtLeast(stage, "uploaded")
-      ? [
-          ["업로드", "3건"],
-          ["처리 상태", "대기"],
-          ["다음 단계", "추출"],
-        ]
-      : [
-          ["업로드", "0건"],
-          ["처리 상태", "준비"],
-          ["다음 단계", "업로드"],
-        ];
-
-  return (
-    <section className="px-1 py-2 lg:py-3">
-      <div className="inline-flex items-center gap-2 rounded-full bg-[#EEF6FF] px-3 py-1.5 text-[14px] text-[#256FC1]">
-        <UploadCloud className="h-4 w-4" />
-        문서 업로드 워크플로우
-      </div>
-      <div className="mt-5 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="text-[34px] leading-tight tracking-[-0.03em] text-[#14233A] sm:text-[42px]" style={{ fontWeight: 840 }}>
-            업로드부터 송신까지 한 화면에서 처리
-          </h1>
-          <p className="mt-4 max-w-3xl text-[17px] leading-relaxed text-[#5D6B7B]">
-            파일을 올리기 전에는 이후 단계의 더미 데이터가 보이지 않습니다. 실제 업무처럼 업로드, 추출, 검토가 끝날 때마다 다음 내용이 열립니다.
-          </p>
-        </div>
-        <div className="grid grid-cols-3 gap-2 text-center sm:min-w-[360px]">
-          {metrics.map(([label, value]) => (
-            <div key={label} className="rounded-lg bg-white px-3 py-3 shadow-[0_10px_28px_-24px_rgba(28,64,108,0.42)] ring-1 ring-[#E1EAF4]">
-              <p className="text-[12px] text-[#667486]">{label}</p>
-              <p className="mt-1 text-[22px] text-[#14233A]" style={{ fontWeight: 820 }}>
-                {value}
-              </p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 function UploadSection({ stage, onUpload }: { stage: WorkflowStage; onUpload: () => void }) {
   const [selectedKind, setSelectedKind] = useState("CARE_RECORD");
   const hasUpload = isStageAtLeast(stage, "uploaded");
-  const kinds = [
-    { id: "CARE_RECORD", label: "케어 기록", desc: "어르신명, 기록일자, 담당팀, 기록내용" },
-    { id: "PROGRAM_LOG", label: "운영기록지", desc: "프로그램 메타와 참여자 목록" },
-    { id: "CONSULTATION_LOG", label: "상담일지", desc: "상담일시, 대상자, 내용, 조치내용" },
+  const kinds: Array<{ id: string; label: string; desc: string; icon: LucideIcon }> = [
+    { id: "CARE_RECORD", label: "장기요양급여 제공기록지", desc: "활력징후·식사·투약·욕창 등 일자별 기록", icon: FileSpreadsheet },
+    { id: "PROGRAM_LOG", label: "프로그램 운영기록지", desc: "프로그램 일시·참여자·참여도/만족도/수행도", icon: ClipboardList },
+    { id: "CONSULTATION_LOG", label: "상담일지", desc: "신체활동·인지·건강간호·기능회복훈련 특이사항", icon: PencilLine },
+    { id: "NEWSLETTER", label: "가정통신문", desc: "보호자 발송용 안내문(PDF)", icon: FileText },
   ];
 
   return (
@@ -427,90 +377,94 @@ function UploadSection({ stage, onUpload }: { stage: WorkflowStage; onUpload: ()
       title="문서 업로드"
       desc="파일 종류를 먼저 선택한 뒤 엑셀 파일을 올립니다. 업로드 즉시 확장자, 용량, 필수 컬럼을 검증합니다."
     >
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <div className="space-y-4">
-          <div className="grid gap-2">
-            {kinds.map((kind) => (
-              <button
-                key={kind.id}
-                type="button"
-                onClick={() => setSelectedKind(kind.id)}
-                className={`flex items-start gap-3 rounded-lg border p-4 text-left transition ${
-                  selectedKind === kind.id ? "border-[#256FC1] bg-[#EEF6FF]" : "border-[#DCE6F2] bg-white hover:border-[#BBD2EA]"
-                }`}
-              >
-                <span
-                  className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-                    selectedKind === kind.id ? "bg-[#256FC1] text-white" : "bg-[#F2F5F8] text-[#7A8898]"
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <div className="space-y-3">
+          <div className="grid gap-1.5">
+            {kinds.map((kind) => {
+              const KindIcon = kind.icon;
+              const isSelected = selectedKind === kind.id;
+              return (
+                <button
+                  key={kind.id}
+                  type="button"
+                  onClick={() => setSelectedKind(kind.id)}
+                  className={`flex items-start gap-2.5 rounded-lg border p-3 text-left transition ${
+                    isSelected ? "border-[#256FC1] bg-[#EEF6FF]" : "border-[#DCE6F2] bg-white hover:border-[#BBD2EA]"
                   }`}
                 >
-                  {selectedKind === kind.id ? <Check className="h-4 w-4" /> : <FileSpreadsheet className="h-4 w-4" />}
-                </span>
-                <span>
-                  <span className="block text-[16px] text-[#14233A]" style={{ fontWeight: 760 }}>
-                    {kind.label}
+                  <span
+                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${
+                      isSelected ? "bg-[#256FC1] text-white" : "bg-[#EEF1F7] text-[#5D6B7B]"
+                    }`}
+                  >
+                    {isSelected ? <Check className="h-3.5 w-3.5" /> : <KindIcon className="h-3.5 w-3.5" />}
                   </span>
-                  <span className="mt-1 block text-[13px] leading-relaxed text-[#667486]">{kind.desc}</span>
-                </span>
-              </button>
-            ))}
+                  <span>
+                    <span className="block text-[14px] text-[#14233A]" style={{ fontWeight: 760 }}>
+                      {kind.label}
+                    </span>
+                    <span className="mt-0.5 block text-[12px] leading-relaxed text-[#7A8898]">{kind.desc}</span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
-          <div className="rounded-lg border border-[#E1EAF4] bg-[#FBFDFF] p-4">
-            <p className="text-[15px] text-[#253B55]" style={{ fontWeight: 760 }}>
+          <div className="rounded-lg border border-[#E1EAF4] bg-[#FBFDFF] p-3">
+            <p className="text-[13px] text-[#253B55]" style={{ fontWeight: 760 }}>
               업로드 전 확인
             </p>
-            <ul className="mt-3 space-y-2 text-[14px] leading-relaxed text-[#667486]">
+            <ul className="mt-2 space-y-1.5 text-[12px] leading-relaxed text-[#667486]">
               <li className="flex gap-2">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 text-[#317657]" />
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 text-[#256FC1]" />
                 .xlsx 파일, 최대 50MB까지 허용
               </li>
               <li className="flex gap-2">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 text-[#317657]" />
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 text-[#256FC1]" />
                 같은 기간 자료는 중복 여부를 먼저 안내
               </li>
               <li className="flex gap-2">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 text-[#317657]" />
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 text-[#256FC1]" />
                 상담일지는 보호자 노출 여부를 별도로 검토
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="space-y-4">
-          <div className="rounded-lg border-2 border-dashed border-[#AAC8E8] bg-[#FBFDFF] p-7 text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-lg bg-[#EEF6FF] text-[#256FC1]">
-              <UploadCloud className="h-8 w-8" />
+        <div className="space-y-3">
+          <div className="rounded-lg border-2 border-dashed border-[#AAC8E8] bg-[#FBFDFF] p-5 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-[#EEF6FF] text-[#256FC1]">
+              <UploadCloud className="h-6 w-6" />
             </div>
-            <h3 className="mt-5 text-[24px] tracking-[-0.02em] text-[#14233A]" style={{ fontWeight: 820 }}>
+            <h3 className="mt-3 text-[17px] tracking-[-0.02em] text-[#14233A]" style={{ fontWeight: 820 }}>
               파일을 끌어오거나 선택해 주세요
             </h3>
-            <p className="mx-auto mt-3 max-w-md text-[15px] leading-relaxed text-[#667486]">
-              선택된 종류: <span className="text-[#256FC1]">{selectedKind}</span>. 검증이 끝나면 다음 단계에서 결과를 확인합니다.
+            <p className="mx-auto mt-1.5 max-w-md text-[12px] leading-relaxed text-[#667486]">
+              선택된 종류: <span className="text-[#256FC1]">{selectedKind}</span>. 검증 후 다음 단계에서 결과를 확인합니다.
             </p>
             <button
               type="button"
               onClick={onUpload}
-              className="mt-6 inline-flex h-12 items-center gap-2 rounded-lg bg-[#256FC1] px-5 text-[16px] text-white transition hover:bg-[#1F5FA7]"
+              className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-[#256FC1] px-4 text-[14px] text-white transition hover:bg-[#1F5FA7]"
               style={{ fontWeight: 760 }}
             >
-              <FileSpreadsheet className="h-5 w-5" />
+              <FileSpreadsheet className="h-4 w-4" />
               {hasUpload ? "업로드 다시 처리" : "샘플 업로드 완료 처리"}
             </button>
           </div>
 
           {hasUpload ? (
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               {uploadedDocuments.map((file) => (
-                <div key={file.id} className="flex items-center gap-4 rounded-lg border border-[#E1EAF4] bg-white p-4">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#EEF6FF] text-[#256FC1]">
-                    <FileCheck2 className="h-5 w-5" />
+                <div key={file.id} className="flex items-center gap-3 rounded-lg border border-[#E1EAF4] bg-white p-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EEF6FF] text-[#256FC1]">
+                    <FileCheck2 className="h-4 w-4" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] text-[#14233A]" style={{ fontWeight: 760 }}>
+                    <p className="truncate text-[13px] text-[#14233A]" style={{ fontWeight: 760 }}>
                       {file.name}
                     </p>
-                    <p className="mt-1 text-[13px] text-[#7A8898]">
+                    <p className="mt-0.5 text-[11px] text-[#7A8898]">
                       {file.kind} · {file.rows}
                     </p>
                   </div>
@@ -527,67 +481,65 @@ function UploadSection({ stage, onUpload }: { stage: WorkflowStage; onUpload: ()
   );
 }
 
-function ExtractionSection({
+function ReviewSection({
   stage,
-  onExtractionComplete,
   onReviewComplete,
 }: {
   stage: WorkflowStage;
-  onExtractionComplete: () => void;
   onReviewComplete: () => void;
 }) {
   const hasUpload = isStageAtLeast(stage, "uploaded");
-  const hasExtraction = isStageAtLeast(stage, "extracted");
+  const isReviewed = isStageAtLeast(stage, "reviewed");
 
   return (
     <WorkflowShell
-      id="extraction"
+      id="review"
       number="2"
-      icon={FileCheck2}
-      eyebrow="Extraction"
-      title="추출 결과"
-      desc="업로드된 원본에서 어르신과 기록을 매칭한 결과입니다. 필터와 페이지네이션으로 많은 어르신도 빠르게 검토합니다."
+      icon={FolderKanban}
+      eyebrow="Review"
+      title="결과 수정 및 그룹화"
+      desc="추출된 어르신별 기록을 필터로 검토하고, 그룹별 안내 문구를 다듬습니다."
     >
       {!hasUpload ? (
-        <WorkflowStageGuard icon={UploadCloud} title="업로드 후 확인할 수 있습니다" desc="먼저 1단계에서 문서를 업로드해야 추출 미리보기와 필터가 열립니다." />
-      ) : !hasExtraction ? (
         <WorkflowStageGuard
-          icon={FileCheck2}
-          title="추출 처리를 기다리는 중입니다"
-          desc="업로드된 문서 3건이 검증되었습니다. 추출 완료 후 어르신별 미리보기 표가 표시됩니다."
-          action={
-            <button type="button" onClick={onExtractionComplete} className="h-12 rounded-lg bg-[#256FC1] px-5 text-[16px] text-white" style={{ fontWeight: 780 }}>
-              추출 완료 상태로 보기
-            </button>
-          }
+          icon={UploadCloud}
+          title="업로드 후 확인할 수 있습니다"
+          desc="먼저 1단계에서 문서를 업로드하면 추출 결과 표와 자동 그룹이 표시됩니다."
         />
       ) : (
         <div className="space-y-5">
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-4">
             {extractionStats.map((stat) => (
-              <div key={stat.label} className="rounded-lg border border-[#E1EAF4] bg-[#FBFDFF] p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[14px] text-[#667486]">{stat.label}</p>
-                    <p className="mt-2 text-[30px] leading-none tracking-[-0.03em] text-[#14233A]" style={{ fontWeight: 840 }}>
-                      {stat.value}
-                    </p>
-                  </div>
-                  <span className={`flex h-11 w-11 items-center justify-center rounded-lg ${toneClass[stat.tone as keyof typeof toneClass]}`}>
-                    <stat.icon className="h-5 w-5" />
+              <div key={stat.label} className="rounded-lg border border-[#E1EAF4] bg-[#FBFDFF] p-2.5">
+                <div className="flex items-center gap-2.5">
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${toneClass[stat.tone as keyof typeof toneClass]}`}>
+                    <stat.icon className="h-4 w-4" />
                   </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline gap-1.5">
+                      <p className="text-[12px] text-[#667486]">{stat.label}</p>
+                      <p className="text-[17px] leading-none tracking-[-0.02em] text-[#14233A]" style={{ fontWeight: 820 }}>
+                        {stat.value}
+                      </p>
+                    </div>
+                    <p className="mt-1 truncate text-[11px] text-[#7A8898]">{stat.desc}</p>
+                  </div>
                 </div>
-                <p className="mt-3 text-[13px] leading-relaxed text-[#7A8898]">{stat.desc}</p>
               </div>
             ))}
           </div>
 
-          <ExtractionPreviewPage records={residentPreviewRecords} />
+          <ExtractionPreviewPage records={residentPreviewRecords} groups={draftGroups} />
 
-          {!isStageAtLeast(stage, "grouped") ? (
+          {!isReviewed ? (
             <div className="flex justify-end">
-              <button type="button" onClick={onReviewComplete} className="inline-flex h-12 items-center gap-2 rounded-lg bg-[#256FC1] px-5 text-[16px] text-white" style={{ fontWeight: 780 }}>
-                추출 검토 완료
+              <button
+                type="button"
+                onClick={onReviewComplete}
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#256FC1] px-4 text-[14px] text-white"
+                style={{ fontWeight: 760 }}
+              >
+                결과 검토 완료
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>
@@ -598,304 +550,197 @@ function ExtractionSection({
   );
 }
 
-function GroupingSection({ stage, onGroupingComplete }: { stage: WorkflowStage; onGroupingComplete: () => void }) {
-  const enabled = isStageAtLeast(stage, "grouped");
-  const [selectedGroupId, setSelectedGroupId] = useState(draftGroups[0].id);
-  const selectedGroup = useMemo(() => draftGroups.find((group) => group.id === selectedGroupId) ?? draftGroups[0], [selectedGroupId]);
-
-  return (
-    <WorkflowShell
-      id="grouping"
-      number="3"
-      icon={FolderKanban}
-      eyebrow="Edit"
-      title="수정/그룹화"
-      desc="비슷한 초안은 그룹으로 묶고, 민감하거나 개별 확인이 필요한 내용은 카드 위에서 바로 수정합니다."
-    >
-      {!enabled ? (
-        <WorkflowStageGuard icon={FileCheck2} title="추출 검토 후 열립니다" desc="어르신별 추출 결과를 확인해야 수정/그룹화 초안이 표시됩니다." />
-      ) : (
-        <div className="grid gap-5 2xl:grid-cols-[minmax(0,1fr)_420px]">
-          <div className="space-y-3">
-            {draftGroups.map((group) => (
-              <button
-                key={group.id}
-                type="button"
-                onClick={() => setSelectedGroupId(group.id)}
-                className={`block w-full rounded-lg border bg-white p-4 text-left transition hover:border-[#BBD2EA] ${
-                  selectedGroupId === group.id ? "border-[#256FC1] ring-4 ring-[#256FC1]/10" : "border-[#DCE6F2]"
-                }`}
-              >
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-[20px] tracking-[-0.02em] text-[#14233A]" style={{ fontWeight: 820 }}>
-                        {group.title}
-                      </h3>
-                      <span className={`rounded-lg px-2.5 py-1 text-[12px] ${group.tone === "green" ? toneClass.green : group.tone === "orange" ? toneClass.orange : toneClass.blue}`}>
-                        {group.status}
-                      </span>
-                    </div>
-                    <p className="mt-3 text-[15px] leading-relaxed text-[#4E6074]">{group.message}</p>
-                  </div>
-                  <div className="shrink-0 rounded-lg bg-[#F6FAFE] px-4 py-3 text-center">
-                    <p className="text-[26px] leading-none text-[#14233A]" style={{ fontWeight: 840 }}>
-                      {group.count}
-                    </p>
-                    <p className="mt-1 text-[12px] text-[#7A8898]">대상자</p>
-                  </div>
-                </div>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {group.residents.map((resident) => (
-                    <span key={resident} className="rounded-full bg-[#F2F5F8] px-3 py-1.5 text-[13px] text-[#4E6074]">
-                      {resident}
-                    </span>
-                  ))}
-                  {group.count > group.residents.length ? (
-                    <span className="rounded-full bg-[#EEF6FF] px-3 py-1.5 text-[13px] text-[#256FC1]">+{group.count - group.residents.length}명</span>
-                  ) : null}
-                </div>
-              </button>
-            ))}
-          </div>
-
-          <div className="rounded-lg border border-[#DCE6F2] bg-[#FBFDFF] p-4">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#EEF6FF] text-[#256FC1]">
-                <PencilLine className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="text-[17px] text-[#14233A]" style={{ fontWeight: 820 }}>
-                  선택 초안 편집
-                </p>
-                <p className="mt-0.5 text-[13px] text-[#667486]">{selectedGroup.title}</p>
-              </div>
-            </div>
-
-            <label className="mt-5 block">
-              <span className="text-[14px] text-[#253B55]" style={{ fontWeight: 760 }}>
-                보호자 안내 문구
-              </span>
-              <textarea
-                defaultValue={selectedGroup.message}
-                key={selectedGroup.id}
-                className="mt-2 min-h-[170px] w-full resize-none rounded-lg border border-[#CFE0F2] bg-white p-4 text-[15px] leading-relaxed text-[#14233A] outline-none focus:border-[#256FC1] focus:ring-4 focus:ring-[#256FC1]/10"
-                maxLength={200}
-              />
-            </label>
-
-            <div className="mt-4 rounded-lg border border-[#F0DEB9] bg-[#FFF9F1] p-3 text-[14px] leading-relaxed text-[#8A6330]">
-              이름, 전화번호, 질병명처럼 민감한 표현은 발송 전에 한 번 더 확인해 주세요.
-            </div>
-
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
-              <button type="button" className="h-11 rounded-lg border border-[#DCE6F2] bg-white text-[14px] text-[#4E6074]" style={{ fontWeight: 720 }}>
-                임시 저장
-              </button>
-              <button type="button" onClick={onGroupingComplete} className="h-11 rounded-lg bg-[#256FC1] text-[14px] text-white" style={{ fontWeight: 760 }}>
-                미리보기로 진행
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </WorkflowShell>
-  );
-}
-
-function PreviewSection({ stage, onPreviewComplete }: { stage: WorkflowStage; onPreviewComplete: () => void }) {
-  const enabled = isStageAtLeast(stage, "previewed");
-
-  return (
-    <WorkflowShell
-      id="preview"
-      number="4"
-      icon={Eye}
-      eyebrow="Preview"
-      title="미리보기"
-      desc="보호자가 알림톡과 상세페이지에서 보게 될 내용을 미리 확인합니다. 사진, 프로그램, 상담 노출 항목까지 함께 점검합니다."
-    >
-      {!enabled ? (
-        <WorkflowStageGuard icon={FolderKanban} title="수정/그룹화 후 열립니다" desc="초안 편집과 승인 처리가 끝나야 보호자 미리보기 데이터가 표시됩니다." />
-      ) : (
-        <div className="grid gap-5 xl:grid-cols-[380px_minmax(0,1fr)]">
-          <div className="rounded-lg bg-[#DDEAF6] p-4">
-            <div className="rounded-lg bg-white p-5 shadow-[0_20px_48px_-36px_rgba(48,68,90,0.45)]">
-              <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#EAF7F0] text-[#317657]">
-                  <MessageCircle className="h-5 w-5" />
-                </span>
-                <div>
-                  <p className="text-[15px] text-[#253B55]" style={{ fontWeight: 800 }}>
-                    한결요양원 알림
-                  </p>
-                  <p className="mt-0.5 text-[12px] text-[#7A8898]">오늘 오후 6시 발송 예정</p>
-                </div>
-              </div>
-              <div className="mt-5 rounded-lg border border-[#E1EAF4] bg-[#FBFDFF] p-4">
-                <p className="text-[18px] leading-relaxed text-[#14233A]" style={{ fontWeight: 820 }}>
-                  김영숙 어르신 오늘의 안부
-                </p>
-                <p className="mt-3 text-[15px] leading-relaxed text-[#4E6074]">
-                  오늘은 식사와 프로그램 참여가 안정적이었고, 전반적으로 편안한 하루를 보내셨습니다.
-                </p>
-                <button type="button" className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#43A875] text-[15px] text-white" style={{ fontWeight: 760 }}>
-                  자세히 보기
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              </div>
-              <p className="mt-4 text-[12px] leading-relaxed text-[#7A8898]">수신 거부는 시설로 연락해 주세요. 본 메시지는 동의 보호자에게만 발송됩니다.</p>
-            </div>
-          </div>
-
-          <div className="rounded-lg border border-[#DCE6F2] bg-[#FBFDFF] p-4">
-            <div className="flex flex-col gap-3 border-b border-[#E1EAF4] pb-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <h3 className="text-[20px] text-[#14233A]" style={{ fontWeight: 820 }}>
-                  보호자 상세페이지 미리보기
-                </h3>
-                <p className="mt-1 text-[14px] text-[#667486]">2026.04.27 · 김영숙 어르신 · 한결요양원</p>
-              </div>
-              <button type="button" className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#BBD2EA] bg-white px-3 text-[14px] text-[#256FC1]" style={{ fontWeight: 720 }}>
-                새 탭 미리보기
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mt-4 grid gap-3 md:grid-cols-2">
-              {[
-                ["식사 상태", "아침 3/4 · 점심 1 · 저녁 3/4", "정상"],
-                ["활력징후", "혈압 122/78 · 체온 36.5°C", "정상"],
-                ["프로그램", "오후 원예 활동 참여", "노출"],
-                ["상담 내용", "표시 안 함", "OFF"],
-              ].map(([label, value, badge]) => (
-                <div key={label} className="rounded-lg border border-[#E1EAF4] bg-white p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-[14px] text-[#667486]">{label}</p>
-                    <span className="rounded-full bg-[#F2F5F8] px-2.5 py-1 text-[12px] text-[#4E6074]">{badge}</span>
-                  </div>
-                  <p className="mt-3 text-[16px] leading-relaxed text-[#14233A]" style={{ fontWeight: 760 }}>
-                    {value}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-4 rounded-lg border border-[#D7E8DC] bg-[#FBFEFC] p-4">
-              <div className="flex items-start gap-3">
-                <ShieldCheck className="mt-0.5 h-5 w-5 text-[#317657]" />
-                <div>
-                  <p className="text-[15px] text-[#253B55]" style={{ fontWeight: 760 }}>
-                    권한 확인
-                  </p>
-                  <p className="mt-1 text-[14px] leading-relaxed text-[#667486]">
-                    보호자 상세페이지는 카카오 OAuth 인증 후 본인과 연결된 어르신 데이터만 노출됩니다.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {!isStageAtLeast(stage, "sendReady") ? (
-              <div className="mt-4 flex justify-end">
-                <button type="button" onClick={onPreviewComplete} className="inline-flex h-12 items-center gap-2 rounded-lg bg-[#256FC1] px-5 text-[16px] text-white" style={{ fontWeight: 780 }}>
-                  미리보기 확인 완료
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              </div>
-            ) : null}
-          </div>
-        </div>
-      )}
-    </WorkflowShell>
-  );
-}
-
 function SendSection({ stage }: { stage: WorkflowStage }) {
-  const enabled = isStageAtLeast(stage, "sendReady");
+  const enabled = isStageAtLeast(stage, "reviewed");
 
   return (
     <WorkflowShell
       id="send"
-      number="5"
+      number="3"
       icon={Send}
       eyebrow="Send"
       title="송신"
-      desc="승인된 초안을 발송 대기열에 넣습니다. 실제 발송 전 대상자와 제외 조건을 마지막으로 확인합니다."
+      desc="보호자가 받게 될 화면을 확인하고, 대상과 조건을 마지막으로 점검한 뒤 발송합니다."
     >
       {!enabled ? (
-        <WorkflowStageGuard icon={Eye} title="미리보기 확인 후 열립니다" desc="보호자 미리보기까지 확인해야 송신 준비 상태와 최종 버튼이 표시됩니다." />
+        <WorkflowStageGuard
+          icon={FolderKanban}
+          title="결과 수정 및 그룹화 후 열립니다"
+          desc="2단계에서 검토와 편집을 마쳐야 송신 화면이 활성화됩니다."
+        />
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="rounded-lg border border-[#DCE6F2] bg-[#FBFDFF] p-4">
-            <div className="flex flex-col gap-4 border-b border-[#E1EAF4] pb-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h3 className="text-[20px] text-[#14233A]" style={{ fontWeight: 820 }}>
-                  발송 대상 요약
-                </h3>
-                <p className="mt-1 text-[14px] text-[#667486]">동의, 매칭, 퇴소 여부를 기준으로 자동 산정됩니다.</p>
-              </div>
-              <span className="inline-flex h-10 items-center justify-center rounded-lg bg-[#EEF6FF] px-3 text-[14px] text-[#256FC1]" style={{ fontWeight: 760 }}>
-                TPL-B 일일 안내
-              </span>
-            </div>
+        <div className="space-y-5">
+          <div>
+            <p className="text-[13px] text-[#253B55]" style={{ fontWeight: 760 }}>
+              보호자가 받게 될 화면 미리보기
+            </p>
+            <p className="mt-0.5 text-[12px] text-[#7A8898]">알림톡 카드와 상세페이지를 동시에 확인합니다.</p>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              {[
-                ["발송 가능", "42명", "CONSENTED + kakao_uid"],
-                ["제외", "4명", "미동의/퇴소/매칭 실패"],
-                ["예약 시간", "18:00", "시설 기본값"],
-              ].map(([label, value, desc]) => (
-                <div key={label} className="rounded-lg border border-[#E1EAF4] bg-white p-4">
-                  <p className="text-[13px] text-[#667486]">{label}</p>
-                  <p className="mt-2 text-[30px] leading-none text-[#14233A]" style={{ fontWeight: 840 }}>
-                    {value}
+            <div className="mt-2.5 grid gap-3 xl:grid-cols-[300px_minmax(0,1fr)]">
+              <div className="rounded-lg bg-[#DDEAF6] p-3">
+                <div className="rounded-lg bg-white p-4 shadow-[0_20px_48px_-36px_rgba(48,68,90,0.45)]">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#EEF6FF] text-[#256FC1]">
+                      <MessageCircle className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <p className="text-[13px] text-[#253B55]" style={{ fontWeight: 780 }}>
+                        한결요양원 알림
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[#7A8898]">오늘 오후 6시 발송 예정</p>
+                    </div>
+                  </div>
+                  <div className="mt-3 rounded-lg border border-[#E1EAF4] bg-[#FBFDFF] p-3">
+                    <p className="text-[14px] leading-snug text-[#14233A]" style={{ fontWeight: 800 }}>
+                      김영숙 어르신 오늘의 안부
+                    </p>
+                    <p className="mt-2 text-[12px] leading-relaxed text-[#4E6074]">
+                      오늘은 식사와 프로그램 참여가 안정적이었고, 전반적으로 편안한 하루를 보내셨습니다.
+                    </p>
+                    <button
+                      type="button"
+                      className="mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-[#256FC1] text-[13px] text-white"
+                      style={{ fontWeight: 720 }}
+                    >
+                      자세히 보기
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <p className="mt-2 text-[11px] leading-relaxed text-[#7A8898]">
+                    수신 거부는 시설로 연락해 주세요. 본 메시지는 동의 보호자에게만 발송됩니다.
                   </p>
-                  <p className="mt-3 text-[12px] leading-relaxed text-[#7A8898]">{desc}</p>
                 </div>
-              ))}
-            </div>
+              </div>
 
-            <div className="mt-4 space-y-2">
-              {finalChecks.map((item) => (
-                <div key={item} className="flex items-center gap-3 rounded-lg border border-[#E1EAF4] bg-white px-4 py-3">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E7F4EC] text-[#317657]">
-                    <Check className="h-4 w-4" />
-                  </span>
-                  <span className="text-[15px] text-[#4E6074]">{item}</span>
+              <div className="rounded-lg border border-[#DCE6F2] bg-[#FBFDFF] p-3">
+                <div className="flex flex-col gap-2 border-b border-[#E1EAF4] pb-3 lg:flex-row lg:items-center lg:justify-between">
+                  <div>
+                    <h3 className="text-[14px] text-[#14233A]" style={{ fontWeight: 800 }}>
+                      보호자 상세페이지
+                    </h3>
+                    <p className="mt-0.5 text-[12px] text-[#667486]">2026.04.28 · 김영숙 어르신 · 한결요양원</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[#BBD2EA] bg-white px-3 text-[12px] text-[#256FC1]"
+                    style={{ fontWeight: 720 }}
+                  >
+                    새 탭 미리보기
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
                 </div>
-              ))}
+
+                <div className="mt-3 grid gap-2 md:grid-cols-2">
+                  {[
+                    ["식사 상태", "아침 3/4 · 점심 1 · 저녁 3/4", "정상"],
+                    ["활력징후", "혈압 122/78 · 체온 36.5°C", "정상"],
+                    ["프로그램", "오후 원예 활동 참여", "노출"],
+                    ["상담 내용", "표시 안 함", "OFF"],
+                  ].map(([label, value, badge]) => (
+                    <div key={label} className="rounded-lg border border-[#E1EAF4] bg-white p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[12px] text-[#667486]">{label}</p>
+                        <span className="rounded-full bg-[#F2F5F8] px-2 py-0.5 text-[11px] text-[#4E6074]">{badge}</span>
+                      </div>
+                      <p className="mt-1 text-[13px] leading-relaxed text-[#14233A]" style={{ fontWeight: 720 }}>
+                        {value}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-3 rounded-lg border border-[#CFE0F2] bg-[#FBFDFF] p-2.5">
+                  <div className="flex items-start gap-2">
+                    <ShieldCheck className="mt-0.5 h-4 w-4 text-[#256FC1]" />
+                    <p className="text-[12px] leading-relaxed text-[#4E6074]">
+                      보호자 상세페이지는 카카오 OAuth 인증 후 본인과 연결된 어르신 데이터만 노출됩니다.
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="rounded-lg border border-[#CFE0F2] bg-white p-4">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#EEF6FF] text-[#256FC1]">
-                <CalendarClock className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="text-[17px] text-[#14233A]" style={{ fontWeight: 820 }}>
-                  최종 작업
-                </p>
-                <p className="mt-0.5 text-[13px] text-[#667486]">발송 전 테스트 권장</p>
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="rounded-lg border border-[#DCE6F2] bg-[#FBFDFF] p-3">
+              <div className="flex flex-col gap-2 border-b border-[#E1EAF4] pb-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h3 className="text-[14px] text-[#14233A]" style={{ fontWeight: 800 }}>
+                    발송 대상 요약
+                  </h3>
+                  <p className="mt-0.5 text-[12px] text-[#667486]">동의·매칭·퇴소 여부 기준으로 자동 산정됩니다.</p>
+                </div>
+                <span className="inline-flex h-8 items-center justify-center rounded-lg bg-[#EEF6FF] px-2.5 text-[12px] text-[#256FC1]" style={{ fontWeight: 720 }}>
+                  TPL-B 일일 안내
+                </span>
+              </div>
+
+              <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                {[
+                  ["발송 가능", "42명", "CONSENTED + kakao_uid"],
+                  ["제외", "4명", "미동의/퇴소/매칭 실패"],
+                  ["예약 시간", "18:00", "시설 기본값"],
+                ].map(([label, value, desc]) => (
+                  <div key={label} className="rounded-lg border border-[#E1EAF4] bg-white p-3">
+                    <p className="text-[12px] text-[#667486]">{label}</p>
+                    <p className="mt-1 text-[20px] leading-none text-[#14233A]" style={{ fontWeight: 820 }}>
+                      {value}
+                    </p>
+                    <p className="mt-2 text-[11px] leading-relaxed text-[#7A8898]">{desc}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-3 space-y-1.5">
+                {finalChecks.map((item) => (
+                  <div key={item} className="flex items-center gap-2.5 rounded-lg border border-[#E1EAF4] bg-white px-3 py-2">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#EEF6FF] text-[#256FC1]">
+                      <Check className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="text-[12px] text-[#4E6074]">{item}</span>
+                  </div>
+                ))}
               </div>
             </div>
 
-            <div className="mt-5 grid gap-2">
-              <button type="button" className="h-12 rounded-lg border border-[#DCE6F2] bg-white text-[15px] text-[#4E6074]" style={{ fontWeight: 720 }}>
-                임시 저장
-              </button>
-              <button type="button" className="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-[#BBD2EA] bg-[#EEF6FF] text-[15px] text-[#256FC1]" style={{ fontWeight: 760 }}>
-                <MessageCircle className="h-4 w-4" />
-                테스트 발송
-              </button>
-              <button type="button" className="inline-flex h-[52px] items-center justify-center gap-2 rounded-lg bg-[#256FC1] px-5 py-3 text-[17px] text-white shadow-[0_18px_34px_-24px_rgba(37,111,193,0.8)]" style={{ fontWeight: 800 }}>
-                <Send className="h-5 w-5" />
-                발송 대기열에 넣기
-              </button>
-            </div>
+            <div className="rounded-lg border border-[#CFE0F2] bg-white p-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#EEF6FF] text-[#256FC1]">
+                  <CalendarClock className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-[14px] text-[#14233A]" style={{ fontWeight: 800 }}>
+                    최종 작업
+                  </p>
+                  <p className="mt-0.5 text-[12px] text-[#667486]">발송 전 테스트 권장</p>
+                </div>
+              </div>
 
-            <div className="mt-5 rounded-lg bg-[#F6FAFE] p-4 text-[14px] leading-relaxed text-[#667486]">
-              승인된 초안은 다음 발송 사이클에 처리됩니다. 데이터가 부족한 어르신은 자동으로 스킵되고 보호자에게 메시지가 발송되지 않습니다.
+              <div className="mt-3 grid gap-1.5">
+                <button type="button" className="h-10 rounded-lg border border-[#DCE6F2] bg-white text-[13px] text-[#4E6074]" style={{ fontWeight: 720 }}>
+                  임시 저장
+                </button>
+                <button
+                  type="button"
+                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-[#BBD2EA] bg-[#EEF6FF] text-[13px] text-[#256FC1]"
+                  style={{ fontWeight: 720 }}
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  테스트 발송
+                </button>
+                <button
+                  type="button"
+                  className="inline-flex h-12 items-center justify-center gap-1.5 rounded-lg bg-[#256FC1] px-4 text-[14px] text-white shadow-[0_18px_34px_-24px_rgba(37,111,193,0.8)]"
+                  style={{ fontWeight: 760 }}
+                >
+                  <Send className="h-4 w-4" />
+                  발송 대기열에 넣기
+                </button>
+              </div>
+
+              <div className="mt-3 rounded-lg bg-[#F6FAFE] p-3 text-[12px] leading-relaxed text-[#667486]">
+                승인된 초안은 다음 발송 사이클에 처리됩니다. 데이터가 부족한 어르신은 자동으로 스킵됩니다.
+              </div>
             </div>
           </div>
         </div>
@@ -916,16 +761,21 @@ export function AdminWorkflowPage() {
         <div className="relative mx-auto max-w-[1320px] px-5 py-6 sm:px-8 lg:py-8">
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_272px]">
             <div className="min-w-0 space-y-6">
-              <PageIntro stage={stage} />
               <MobileStepSummary activeStepId={activeStepId} />
-              <UploadSection stage={stage} onUpload={() => setStage("uploaded")} />
-              <ExtractionSection
+              <UploadSection
                 stage={stage}
-                onExtractionComplete={() => setStage("extracted")}
-                onReviewComplete={() => setStage("grouped")}
+                onUpload={() => {
+                  setStage("uploaded");
+                  setTimeout(() => scrollToStep("review"), 80);
+                }}
               />
-              <GroupingSection stage={stage} onGroupingComplete={() => setStage("previewed")} />
-              <PreviewSection stage={stage} onPreviewComplete={() => setStage("sendReady")} />
+              <ReviewSection
+                stage={stage}
+                onReviewComplete={() => {
+                  setStage("reviewed");
+                  setTimeout(() => scrollToStep("send"), 80);
+                }}
+              />
               <SendSection stage={stage} />
             </div>
 
