@@ -11,26 +11,48 @@ import { Faq } from "./components/faq";
 import { FinalCta } from "./components/final-cta";
 import { Footer } from "./components/footer";
 import { useLandingMotion } from "./hooks/use-landing-motion";
-import { getRequiredSetupPath, isInitialSetupComplete, isResidentSetupComplete } from "./lib/setup-state";
+import {
+  getRequiredSetupPath,
+  isInitialSetupComplete,
+  isResidentSetupComplete,
+} from "./lib/setup-state";
 
 const AdminLoginPage = lazy(() =>
-  import("./pages/admin-login-page").then((module) => ({ default: module.AdminLoginPage }))
+  import("./pages/admin-login-page").then((module) => ({
+    default: module.AdminLoginPage,
+  })),
 );
 
 const AdminDashboardPage = lazy(() =>
-  import("./pages/admin-dashboard-page").then((module) => ({ default: module.AdminDashboardPage }))
+  import("./pages/admin-dashboard-page").then((module) => ({
+    default: module.AdminDashboardPage,
+  })),
 );
 
 const AdminWorkflowPage = lazy(() =>
-  import("./pages/admin-workflow-page").then((module) => ({ default: module.AdminWorkflowPage }))
+  import("./pages/admin-workflow-page").then((module) => ({
+    default: module.AdminWorkflowPage,
+  })),
 );
 
 const ResidentManagementPage = lazy(() =>
-  import("./pages/resident-management-page").then((module) => ({ default: module.ResidentManagementPage }))
+  import("./pages/resident-management-page").then((module) => ({
+    default: module.ResidentManagementPage,
+  })),
+);
+
+const AdminSendsPage = lazy(() =>
+  import("./pages/admin-sends-page").then((module) => ({ default: module.AdminSendsPage }))
+);
+
+const AdminWeeklyPage = lazy(() =>
+  import("./pages/admin-weekly-page").then((module) => ({ default: module.AdminWeeklyPage }))
 );
 
 const FirstTimeSetupPage = lazy(() =>
-  import("./pages/first-time-setup-page").then((module) => ({ default: module.FirstTimeSetupPage }))
+  import("./pages/first-time-setup-page").then((module) => ({
+    default: module.FirstTimeSetupPage,
+  })),
 );
 
 function AdminRouteFallback() {
@@ -82,7 +104,10 @@ export default function App() {
     );
   }
 
-  if (pathname === "/admin/setup/residents" || pathname === "/admin/setup/guardians") {
+  if (
+    pathname === "/admin/setup/residents" ||
+    pathname === "/admin/setup/guardians"
+  ) {
     if (isInitialSetupComplete()) {
       return <RedirectTo to="/admin/dashboard" />;
     }
@@ -130,6 +155,30 @@ export default function App() {
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <ResidentManagementPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/admin/sends") {
+    if (!isInitialSetupComplete()) {
+      return <RedirectTo to={getRequiredSetupPath()} />;
+    }
+
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <AdminSendsPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/admin/weekly") {
+    if (!isInitialSetupComplete()) {
+      return <RedirectTo to={getRequiredSetupPath()} />;
+    }
+
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <AdminWeeklyPage />
       </Suspense>
     );
   }

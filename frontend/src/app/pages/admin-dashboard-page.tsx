@@ -22,8 +22,11 @@ export function AdminDashboardPage() {
 
       <footer className="border-t border-[#DCE6F2] bg-white">
         <div className="mx-auto flex max-w-[1240px] flex-col gap-2 px-5 py-6 text-[13px] text-[#6B7785] sm:px-8 md:flex-row md:items-center md:justify-between">
-          <span>© 2026 한결 관리자 포털. 매일 필요한 요양원 소통 업무만 빠르게 확인합니다.</span>
-          <span>운영 지원: contact@hangyeol.example</span>
+          <span>
+            © 2026 한결 관리자 포털. 매일 필요한 요양원 소통 업무만 빠르게
+            확인합니다.
+          </span>
+          <span>운영 지원: pyokyungbo@gmail.com</span>
         </div>
       </footer>
     </div>

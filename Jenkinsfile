@@ -7,6 +7,22 @@ pipeline {
     }
 
     stages {
+        stage('Notify Start') {
+            when {
+                branch 'develop'
+            }
+            steps {
+                withCredentials([string(credentialsId: 'mattermost-webhook-url', variable: 'MM_URL')]) {
+                    mattermostSend(
+                        endpoint: MM_URL,
+                        channel: 'ci-noti',
+                        color: '#439FE0',
+                        message: "🚀 **빌드 시작** - `${env.JOB_NAME}` #${env.BUILD_NUMBER}\n브랜치: `${env.BRANCH_NAME}`\n<${env.BUILD_URL}|빌드 진행 보기>"
+                    )
+                }
+            }
+        }
+
         stage('Checkout') {
             steps {
                 checkout scm
@@ -51,10 +67,32 @@ pipeline {
 
     post {
         success {
-            echo "✅ Build success: ${env.BRANCH_NAME}"
+            withCredentials([string(credentialsId: 'mattermost-webhook-url', variable: 'MM_URL')]) {
+                script {
+                    def authorName = sh(script: "git show -s --pretty=%an", returnStdout: true).trim()
+                    def authorEmail = sh(script: "git show -s --pretty=%ae", returnStdout: true).trim()
+                    mattermostSend(
+                        endpoint: MM_URL,
+                        channel: 'ci-noti',
+                        color: 'good',
+                        message: "✅ **빌드 성공** - `${env.JOB_NAME}` #${env.BUILD_NUMBER}\n브랜치: `${env.BRANCH_NAME}`\n작성자: ${authorName} (${authorEmail})\n<${env.BUILD_URL}|빌드 상세 보기>"
+                    )
+                }
+            }
         }
         failure {
-            echo "❌ Build failure: ${env.BRANCH_NAME}"
+            withCredentials([string(credentialsId: 'mattermost-webhook-url', variable: 'MM_URL')]) {
+                script {
+                    def authorName = sh(script: "git show -s --pretty=%an", returnStdout: true).trim()
+                    def authorEmail = sh(script: "git show -s --pretty=%ae", returnStdout: true).trim()
+                    mattermostSend(
+                        endpoint: MM_URL,
+                        channel: 'ci-noti',
+                        color: 'danger',
+                        message: "❌ **빌드 실패** - `${env.JOB_NAME}` #${env.BUILD_NUMBER}\n브랜치: `${env.BRANCH_NAME}`\n작성자: ${authorName} (${authorEmail})\n<${env.BUILD_URL}|빌드 로그 확인>"
+                    )
+                }
+            }
         }
         always {
             sh 'rm -f .env.dev || true'
