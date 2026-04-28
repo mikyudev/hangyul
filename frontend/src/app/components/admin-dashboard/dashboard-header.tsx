@@ -2,10 +2,10 @@ import { useState } from "react";
 import {
   Bell,
   CalendarDays,
-  FileUp,
   Home,
   LogOut,
   Menu,
+  MessageCircle,
   Search,
   Send,
   Settings,
@@ -19,7 +19,7 @@ import { LogoText } from "../logo-text";
 const navItems: Array<{ label: string; icon: LucideIcon; href: string; match: string[] }> = [
   { label: "업무 홈", icon: Home, href: "/admin/dashboard", match: ["/admin/dashboard"] },
   { label: "입소자 관리", icon: UsersRound, href: "/admin/residents", match: ["/admin/residents"] },
-  { label: "문서 업로드", icon: FileUp, href: "/admin/workflow", match: ["/admin/workflow"] },
+  { label: "알림톡 발송", icon: MessageCircle, href: "/admin/workflow", match: ["/admin/workflow"] },
   { label: "발송 내역", icon: Send, href: "/admin/sends", match: ["/admin/sends"] },
   { label: "일주일 알림", icon: CalendarDays, href: "/admin/weekly", match: ["/admin/weekly"] },
 ];
@@ -70,16 +70,18 @@ function MenuToggle({
 function PortalMainHeader({
   menuOpen,
   onMenuToggle,
+  showMenuToggle = true,
 }: {
   menuOpen: boolean;
   onMenuToggle: () => void;
+  showMenuToggle?: boolean;
 }) {
   return (
     <div className="border-b border-[#E1E6ED] bg-white">
       <div className="mx-auto flex min-h-[88px] max-w-[1440px] items-center gap-4 px-5 py-3 sm:px-8">
         <div className="flex shrink-0 items-center gap-5">
           <PortalBrand />
-          <MenuToggle open={menuOpen} onClick={onMenuToggle} />
+          {showMenuToggle ? <MenuToggle open={menuOpen} onClick={onMenuToggle} /> : null}
         </div>
 
         <label className="hidden h-12 min-w-0 flex-1 max-w-[560px] items-center rounded-full border border-[#C7DAEE] bg-[#FBFDFF] px-5 transition focus-within:border-[#263247] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#263247]/10 md:flex">
@@ -118,6 +120,42 @@ function PortalMainHeader({
         </div>
       </div>
     </div>
+  );
+}
+
+function PersistentNavBar() {
+  const pathname = window.location.pathname;
+  const hash = window.location.hash;
+
+  return (
+    <nav className="border-b border-[#D9E0EA] bg-[#FAFBFC]" aria-label="관리자 주요 메뉴">
+      <div className="mx-auto grid max-w-[1440px] gap-2 px-5 py-3 sm:grid-cols-2 sm:px-8 lg:grid-cols-5">
+        {navItems.map((item) => {
+          const active = item.match.includes(pathname) || (item.href.includes("#") && `${pathname}${hash}` === item.href);
+          return (
+            <a
+              key={item.label}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={`group relative flex h-12 items-center justify-center gap-2 overflow-hidden border px-4 text-[15px] transition-all duration-300 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247] ${
+                active
+                  ? "border-[#263247] bg-[#263247] text-white"
+                  : "border-[#D4DCE7] bg-white text-[#4E5866] hover:border-[#AEB8C8] hover:bg-[#F3F6FB] hover:text-[#1C2B46]"
+              }`}
+              style={{ fontWeight: 760 }}
+            >
+              <span
+                className={`absolute inset-x-0 bottom-0 h-[3px] origin-left bg-[#1C2B46] transition-transform duration-300 ${
+                  active ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
+                }`}
+              />
+              <item.icon className="relative h-5 w-5" />
+              <span className="relative">{item.label}</span>
+            </a>
+          );
+        })}
+      </div>
+    </nav>
   );
 }
 
@@ -173,16 +211,18 @@ function AdminMenuPanel({
   );
 }
 
-export function DashboardHeader() {
+export function DashboardHeader({ variant = "menu" }: { variant?: "menu" | "bar" }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const showMenu = variant === "menu";
 
   return (
     <header className="sticky top-0 z-40 bg-white shadow-[0_16px_42px_-38px_rgba(28,64,108,0.45)]">
       <PortalMainHeader
-        menuOpen={menuOpen}
+        menuOpen={showMenu ? menuOpen : false}
         onMenuToggle={() => setMenuOpen((current) => !current)}
+        showMenuToggle={showMenu}
       />
-      <AdminMenuPanel open={menuOpen} onClose={() => setMenuOpen(false)} />
+      {showMenu ? <AdminMenuPanel open={menuOpen} onClose={() => setMenuOpen(false)} /> : <PersistentNavBar />}
     </header>
   );
 }

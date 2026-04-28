@@ -26,15 +26,15 @@ const helpItems: HelpItem[] = [
 
 export function HelpPanel() {
   return (
-    <aside className="space-y-4">
-      <div className="rounded-[30px] border border-[#DCE6F2] bg-white p-6 shadow-[0_18px_60px_-48px_rgba(28,64,108,0.35)]">
-        <div className="text-[13px] uppercase tracking-[0.16em] text-[#5792CF]">Admin Guide</div>
-        <h2 className="mt-3 text-[25px] tracking-[-0.04em] text-[#14233A]" style={{ fontWeight: 720 }}>
+    <aside className="space-y-3">
+      <div className="border border-[#D8DEE8] bg-white p-5 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.38)]">
+        <div className="text-[12px] uppercase text-[#6E7786]">Admin Guide</div>
+        <h2 className="mt-3 text-[22px] text-[#172033]" style={{ fontWeight: 780 }}>
           한결 관리자 페이지는
           <br />
           시설 업무를 차분하게 이어갑니다.
         </h2>
-        <p className="mt-4 text-[14px] leading-relaxed text-[#5D6B7B]">
+        <p className="mt-3 text-[14px] leading-relaxed text-[#596371]">
           로그인 후 온보딩, 입소자 등록, 보호자 연결, 기록 업로드와 발송 관리를
           순서대로 진행할 수 있습니다.
         </p>
@@ -44,17 +44,17 @@ export function HelpPanel() {
         {helpItems.map((item) => (
           <div
             key={item.title}
-            className="rounded-[24px] border border-[#DCE6F2] bg-white/92 p-5 shadow-[0_14px_45px_-42px_rgba(28,64,108,0.45)]"
+            className="border border-[#D8DEE8] bg-white p-4"
           >
-            <div className="flex gap-4">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#EEF6FF] text-[#2467B2]">
+            <div className="flex gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center bg-[#EEF1F5] text-[#263247]">
                 <item.icon className="h-5 w-5" />
               </span>
               <div>
-                <h3 className="text-[16px] tracking-[-0.02em] text-[#14233A]" style={{ fontWeight: 700 }}>
+                <h3 className="text-[15px] text-[#172033]" style={{ fontWeight: 760 }}>
                   {item.title}
                 </h3>
-                <p className="mt-1 text-[14px] leading-relaxed text-[#657486]">{item.desc}</p>
+                <p className="mt-1 text-[13px] leading-relaxed text-[#687383]">{item.desc}</p>
               </div>
             </div>
           </div>
