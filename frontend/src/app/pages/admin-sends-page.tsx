@@ -375,6 +375,14 @@ function compareText(a: string, b: string) {
   return a.localeCompare(b, "ko-KR", { numeric: true });
 }
 
+function compareSendRecord(a: SendRecord, b: SendRecord, key: SortKey) {
+  if (key === "date") return parseSendDate(a.date) - parseSendDate(b.date);
+  if (key === "template") return compareText(a.template, b.template);
+  if (key === "channel") return compareText(a.channel, b.channel);
+  if (key === "sender") return compareText(a.sender, b.sender);
+  return a.total - b.total;
+}
+
 function ToolbarShell({ children }: { children: ReactNode }) {
   return (
     <section className="border border-[#D8DEE8] bg-white px-5 py-4 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
@@ -1023,15 +1031,7 @@ function SendsView() {
     });
 
     const direction = sortDirection === "asc" ? 1 : -1;
-    return [...filtered].sort((a, b) => {
-      let result = 0;
-      if (sortKey === "date") result = parseSendDate(a.date) - parseSendDate(b.date);
-      if (sortKey === "template") result = compareText(a.template, b.template);
-      if (sortKey === "channel") result = compareText(a.channel, b.channel);
-      if (sortKey === "sender") result = compareText(a.sender, b.sender);
-      if (sortKey === "total") result = a.total - b.total;
-      return result * direction;
-    });
+    return [...filtered].sort((a, b) => compareSendRecord(a, b, sortKey) * direction);
   }, [records, channelFilter, sortKey, sortDirection]);
 
   const filteredResidentRecords = useMemo(() => {
