@@ -1,0 +1,39 @@
+package com.ssafy.k14f207.backend.auth.security.oauth2.user;
+
+
+import com.ssafy.k14f207.backend.global.exception.OAuth2AuthenticationProcessingException;
+import com.ssafy.k14f207.backend.nursing.user.entity.AuthProvider;
+
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+public class OAuth2UserInfoFactory {
+
+    public static OAuth2UserInfo getOAuth2UserInfo(OAuth2UserRequest oAuth2UserRequest, Map<String, Object> attributes) {
+        String registrationId = oAuth2UserRequest.getClientRegistration().getRegistrationId();
+
+       if (registrationId.equalsIgnoreCase(AuthProvider.kakao.toString())) {
+            return makeKakaoUserInfo(attributes);
+        }
+        else {
+            throw new OAuth2AuthenticationProcessingException("Sorry! Login with " + registrationId + " is not supported yet.");
+        }
+    }
+
+
+
+    public static OAuth2UserInfo makeKakaoUserInfo(Map<String, Object> attributes){
+        Map<String, Object> kakaoUserInfo = new HashMap<>();
+        kakaoUserInfo.put("id", String.valueOf(attributes.get("id")));
+        LinkedHashMap<String, Object> temporaryProperties = (LinkedHashMap<String, Object>) attributes.get("properties");
+        kakaoUserInfo.put("nickname", temporaryProperties.get("nickname"));
+        kakaoUserInfo.put("picture", temporaryProperties.get("profile_image"));
+        LinkedHashMap<String, Object> temporaryProperties2 = (LinkedHashMap<String, Object>) attributes.get("kakao_account");
+        kakaoUserInfo.put("email", temporaryProperties2.get("email"));
+
+        return new KakaoOAuth2UserInfo(kakaoUserInfo);
+    }
+
+
+}
