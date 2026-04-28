@@ -122,6 +122,7 @@ CRUD 처리 원칙({받은 정보} = DTO, 헤더, 쿼리 파라미터, 경로 �
 | 알림톡 발송 / 예약 발송 / 발송 이력 / 재발송 | `notif/CLAUDE.md` |
 | 보호자 상세페이지 / 상세 조회 / 보호자 접근 검증 | `portal/CLAUDE.md` |
 | 공통 응답 / 예외 처리 / SecurityConfig / Kafka 공통 설정 / 감사 로그 / 보존·파기 | `global/CLAUDE.md` |
+| DB 스키마 참고 SQL 확인 | `../docs/sql/schema.sql` |
 
 여러 도메인이 얽힌 작업은 관련 도메인 문서를 함께 확인한다.
 

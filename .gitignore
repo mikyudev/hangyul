@@ -3,6 +3,7 @@
 .env.dev
 .env.prod
 .env.local
+.env.monitoring
 
 # IDE
 .idea/
