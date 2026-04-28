@@ -3,7 +3,12 @@ import { LogoText } from "../logo-text";
 export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
     <a href="/" aria-label="한결 서비스 소개로 이동" className="flex items-center gap-3">
-      <LogoText className="text-[28px] leading-none text-[#171D1A]" />
+      <LogoText
+        withMark
+        className="text-[28px] leading-none text-[#171D1A]"
+        markClassName="h-9 w-9"
+        textClassName="tracking-[-0.03em]"
+      />
       {!compact && (
         <span>
           <span className="block text-[12px] text-[#6B7785]">

@@ -9,7 +9,10 @@ import {
   FileSpreadsheet,
   Filter,
   FolderKanban,
+  Files,
   MessageCircle,
+  PanelLeftClose,
+  PanelLeftOpen,
   RotateCcw,
   Search,
   Send,
@@ -26,7 +29,8 @@ import {
 
 type ReviewStatus = "정상" | "확인 필요" | "오류";
 type DocumentType = "케어기록" | "프로그램" | "상담일지" | "가정통신문";
-type SortMode = "이름순" | "최신순" | "오래된순";
+type SortMode = "이름순" | "업로드일";
+type SortDirection = "오름차순" | "내림차순";
 type ViewMode = "all" | "needs";
 
 type UploadRow = {
@@ -35,6 +39,11 @@ type UploadRow = {
   room: string;
   floor: string;
   documentName: string;
+  documents: Array<{
+    type: DocumentType;
+    date: string;
+    fileName: string;
+  }>;
   documentType: DocumentType;
   activity: string;
   groupId: string;
@@ -44,6 +53,7 @@ type UploadRow = {
   consultation: string;
   status: ReviewStatus;
   memo: string;
+  personalGreeting?: string;
   updatedAt: string;
   selected: boolean;
 };
@@ -129,7 +139,7 @@ const groupDefinitions = {
 const extractionStats = [
   { label: "매칭된 입소자", value: "36명", desc: "파일 기준 자동 매칭", icon: UsersRound, tone: "bg-[#EEF1F5] text-[#263247]" },
   { label: "자동 그룹", value: "4개", desc: "정상/특이/오류 분류", icon: FolderKanban, tone: "bg-[#E9F1EC] text-[#2F6B48]" },
-  { label: "활동 필터", value: "6개", desc: "업로드 데이터에서 추출", icon: Sparkles, tone: "bg-[#F2F0FF] text-[#6657C7]" },
+  { label: "활동 필터", value: "6개", desc: "업로드 데이터에서 추출", icon: Sparkles, tone: "bg-[#EEF1F5] text-[#4E5866]" },
   { label: "확인 필요", value: "13건", desc: "특이사항 및 오류 포함", icon: AlertTriangle, tone: "bg-[#FFF2DA] text-[#A86516]" },
 ];
 
@@ -151,6 +161,27 @@ function createUploadRows(): UploadRow[] {
       room,
       floor,
       documentName: `${documentType}_${name}_${updatedAt.slice(0, 10)}.xlsx`,
+      documents: [
+        {
+          type: "케어기록",
+          date: updatedAt.slice(0, 10),
+          fileName: `케어기록_${name}_${updatedAt.slice(0, 10)}.xlsx`,
+        },
+        {
+          type: "프로그램",
+          date: updatedAt.slice(0, 10),
+          fileName: `프로그램_${name}_${updatedAt.slice(0, 10)}.xlsx`,
+        },
+        ...(index % 3 === 0
+          ? [
+              {
+                type: "상담일지" as DocumentType,
+                date: updatedAt.slice(0, 10),
+                fileName: `상담일지_${name}_${updatedAt.slice(0, 10)}.xlsx`,
+              },
+            ]
+          : []),
+      ],
       documentType,
       activity,
       groupId: group.id,
@@ -194,7 +225,7 @@ function toPreviewRecords(rows: UploadRow[]): ResidentPreviewRecord[] {
   }));
 }
 
-function buildDraftGroups(rows: UploadRow[]): DraftGroupSummary[] {
+function buildDraftGroups(rows: UploadRow[], groupGreetings: Record<string, string>): DraftGroupSummary[] {
   return Object.values(groupDefinitions)
     .map((group) => {
       const residents = rows.filter((row) => row.groupId === group.id).map((row) => row.name);
@@ -203,11 +234,15 @@ function buildDraftGroups(rows: UploadRow[]): DraftGroupSummary[] {
         title: group.title,
         count: residents.length,
         residents,
-        message: group.message,
+        message: groupGreetings[group.id] ?? group.message,
         status: group.status,
       };
     })
     .filter((group) => group.count > 0);
+}
+
+function createInitialGroupGreetings() {
+  return Object.fromEntries(Object.values(groupDefinitions).map((group) => [group.id, group.message]));
 }
 
 function SelectField({
@@ -218,7 +253,7 @@ function SelectField({
 }: {
   label: string;
   value: string;
-  options: string[];
+  options: Array<string | { value: string; label: string }>;
   onChange: (value: string) => void;
 }) {
   return (
@@ -231,11 +266,15 @@ function SelectField({
         onChange={(event) => onChange(event.target.value)}
         className="h-11 w-full appearance-none border border-[#CAD3DF] bg-white px-3 text-[14px] text-[#182235] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
       >
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
+        {options.map((option) => {
+          const optionValue = typeof option === "string" ? option : option.value;
+          const optionLabel = typeof option === "string" ? option : option.label;
+          return (
+            <option key={optionValue} value={optionValue}>
+              {optionLabel}
+            </option>
+          );
+        })}
       </select>
     </label>
   );
@@ -392,17 +431,19 @@ function EmptyState({ isUploading }: { isUploading: boolean }) {
 function ResultTable({
   rows,
   selectedId,
+  groupGreetings,
   onSelectRow,
   onToggleRow,
 }: {
   rows: UploadRow[];
   selectedId?: string;
+  groupGreetings: Record<string, string>;
   onSelectRow: (id: string) => void;
   onToggleRow: (id: string) => void;
 }) {
   return (
     <div className="overflow-x-auto border border-[#D8DEE8] bg-white">
-      <table className="min-w-[1220px] w-full border-collapse text-left">
+      <table className="min-w-[1480px] w-full border-collapse text-left">
         <thead className="bg-[#EEF1F5] text-[12px] text-[#4F5968]">
           <tr>
             <th className="w-[58px] border-r border-[#D8DEE8] px-4 py-3">선택</th>
@@ -412,7 +453,8 @@ function ResultTable({
             <th className="border-r border-[#D8DEE8] px-4 py-3">프로그램</th>
             <th className="border-r border-[#D8DEE8] px-4 py-3">상담일지</th>
             <th className="border-r border-[#D8DEE8] px-4 py-3">상태</th>
-            <th className="px-4 py-3">문서</th>
+            <th className="border-r border-[#D8DEE8] px-4 py-3">인사말</th>
+            <th className="px-4 py-3">문서 묶음</th>
           </tr>
         </thead>
         <tbody>
@@ -456,11 +498,48 @@ function ResultTable({
               <td className="border-r border-[#E3E7EE] px-4 py-3">
                 <StatusBadge status={row.status} />
               </td>
-              <td className="px-4 py-3 text-[12px] text-[#687383]">{row.documentName}</td>
+              <td className="max-w-[260px] border-r border-[#E3E7EE] px-4 py-3 text-[13px] text-[#4E5866]">
+                <p className="line-clamp-2">{row.personalGreeting ?? groupGreetings[row.groupId]}</p>
+              </td>
+              <td className="px-4 py-3">
+                <DocumentCell row={row} />
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+function DocumentCell({ row }: { row: UploadRow }) {
+  const visibleDocuments = row.documents.slice(0, 2);
+  const hiddenCount = Math.max(0, row.documents.length - visibleDocuments.length);
+
+  return (
+    <div className="min-w-[260px]">
+      <p className="inline-flex items-center gap-1.5 text-[12px] text-[#263247]" style={{ fontWeight: 780 }}>
+        <Files className="h-3.5 w-3.5" />
+        {row.documents.length}개 문서
+      </p>
+      <div className="mt-1.5 grid gap-1">
+        {visibleDocuments.map((document) => (
+          <div
+            key={document.fileName}
+            className="flex min-w-0 items-center gap-1.5 border border-[#E3E7EE] bg-[#FAFBFC] px-2 py-1 text-[11px] text-[#687383]"
+          >
+            <span className="shrink-0 bg-[#EEF1F5] px-1.5 py-0.5 text-[#263247]" style={{ fontWeight: 720 }}>
+              {document.type}
+            </span>
+            <span className="truncate" title={document.fileName}>
+              {document.fileName}
+            </span>
+          </div>
+        ))}
+        {hiddenCount > 0 ? (
+          <span className="text-[11px] text-[#7A8898]">외 {hiddenCount}개 파일 더 있음</span>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -518,64 +597,6 @@ function Pagination({
   );
 }
 
-function PreviewPanel({ row }: { row?: UploadRow }) {
-  if (!row) {
-    return (
-      <aside className="border border-[#D8DEE8] bg-white p-4">
-        <p className="text-[12px] uppercase text-[#6E7786]">Preview</p>
-        <h2 className="mt-1 text-[20px] text-[#172033]" style={{ fontWeight: 820 }}>
-          선택한 입소자 미리보기
-        </h2>
-        <div className="mt-4 border border-dashed border-[#B8C2D0] bg-[#FAFBFC] p-6 text-center text-[14px] text-[#687383]">
-          표에서 입소자를 선택하면 보호자에게 전달될 메시지를 확인할 수 있습니다.
-        </div>
-      </aside>
-    );
-  }
-
-  return (
-    <aside className="preview-panel-motion border border-[#D8DEE8] bg-white p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[12px] uppercase text-[#6E7786]">Kakao Preview</p>
-          <h2 className="mt-1 text-[20px] text-[#172033]" style={{ fontWeight: 820 }}>
-            {row.name} 보호자 메시지
-          </h2>
-        </div>
-        <StatusBadge status={row.status} />
-      </div>
-
-      <div className="mt-4 bg-[#EEF1F5] p-4">
-        <div className="rounded-sm bg-[#FFF4C7] p-4 shadow-[0_12px_26px_-24px_rgba(20,35,58,0.45)]">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#263247] text-white">
-              <MessageCircle className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="text-[14px] text-[#172033]" style={{ fontWeight: 800 }}>
-                한결요양원 알림
-              </p>
-              <p className="text-[12px] text-[#6A6A55]">{row.floor} · {row.room}</p>
-            </div>
-          </div>
-          <div className="mt-4 rounded-sm bg-white p-4">
-            <p className="text-[13px] text-[#687383]">오늘의 상태</p>
-            <p className="mt-1 text-[16px] leading-relaxed text-[#172033]" style={{ fontWeight: 800 }}>
-              {row.care}
-            </p>
-            <p className="mt-3 text-[13px] leading-relaxed text-[#4E5866]">
-              {row.name} 어르신은 {row.program}하셨습니다. {row.consultation}
-            </p>
-            <div className="mt-4 border-t border-[#ECE6C8] pt-3 text-[13px] leading-relaxed text-[#4E5866]">
-              보호자님께 전달될 문구: {row.memo}
-            </div>
-          </div>
-        </div>
-      </div>
-    </aside>
-  );
-}
-
 function ExtractionStats() {
   return (
     <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -601,12 +622,137 @@ function ExtractionStats() {
   );
 }
 
+function GroupGreetingEditor({
+  groups,
+  selectedGroupId,
+  groupGreetings,
+  onSelectGroup,
+  onGreetingChange,
+}: {
+  groups: DraftGroupSummary[];
+  selectedGroupId: string;
+  groupGreetings: Record<string, string>;
+  onSelectGroup: (groupId: string) => void;
+  onGreetingChange: (groupId: string, value: string) => void;
+}) {
+  const selectedGroup = groups.find((group) => group.id === selectedGroupId) ?? groups[0];
+
+  if (!selectedGroup) return null;
+
+  return (
+    <section className="border-x border-[#D8DEE8] bg-white px-4 py-4">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,0.86fr)_minmax(360px,1fr)]">
+        <div>
+          <p className="text-[12px] uppercase text-[#6E7786]">Greeting Groups</p>
+          <h3 className="mt-1 text-[18px] text-[#172033]" style={{ fontWeight: 820 }}>
+            그룹별 인사말
+          </h3>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {groups.map((group) => (
+              <button
+                key={group.id}
+                type="button"
+                onClick={() => onSelectGroup(group.id)}
+                className={`border p-3 text-left transition ${
+                  selectedGroup.id === group.id
+                    ? "border-[#263247] bg-[#EEF1F5]"
+                    : "border-[#D8DEE8] bg-[#FAFBFC] hover:bg-white"
+                }`}
+              >
+                <span className="block text-[14px] text-[#172033]" style={{ fontWeight: 780 }}>
+                  {group.title}
+                </span>
+                <span className="mt-1 block text-[12px] text-[#687383]">
+                  {group.count}명 · {group.status}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <label className="block">
+          <span className="mb-1.5 block text-[12px] text-[#687383]" style={{ fontWeight: 720 }}>
+            {selectedGroup.title} 공통 인사말
+          </span>
+          <textarea
+            value={groupGreetings[selectedGroup.id] ?? selectedGroup.message}
+            onChange={(event) => onGreetingChange(selectedGroup.id, event.target.value)}
+            className="min-h-[156px] w-full resize-none border border-[#CAD3DF] bg-white p-3 text-[14px] leading-relaxed text-[#182235] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
+          />
+          <p className="mt-1 text-[12px] text-[#7A8898]">
+            이 문구는 개인 인사말을 따로 수정하지 않은 {selectedGroup.count}명에게 공통 적용됩니다.
+          </p>
+        </label>
+      </div>
+    </section>
+  );
+}
+
+function GuardianGroupPreview({
+  groups,
+  groupGreetings,
+}: {
+  groups: DraftGroupSummary[];
+  groupGreetings: Record<string, string>;
+}) {
+  return (
+    <section className="border-t border-[#D8DEE8] bg-[#FAFBFC] p-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[12px] uppercase text-[#6E7786]">Guardian Preview</p>
+          <h3 className="mt-1 text-[18px] text-[#172033]" style={{ fontWeight: 820 }}>
+            보호자 수신 예시
+          </h3>
+        </div>
+        <p className="text-[12px] text-[#687383]">그룹별 인사말 + 입소자별 추출 데이터 조합</p>
+      </div>
+
+      <div className="mt-4 grid gap-3 lg:grid-cols-2 2xl:grid-cols-4">
+        {groups.map((group) => (
+          <article key={group.id} className="border border-[#D8DEE8] bg-white p-3">
+            <div className="rounded-sm bg-[#FFF4C7] p-3">
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#263247] text-white">
+                  <MessageCircle className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-[13px] text-[#172033]" style={{ fontWeight: 800 }}>
+                    한결요양원 알림
+                  </p>
+                  <p className="text-[11px] text-[#766B3C]">{group.count}명 그룹</p>
+                </div>
+              </div>
+              <div className="mt-3 rounded-sm bg-white p-3">
+                <p className="text-[13px] text-[#172033]" style={{ fontWeight: 800 }}>
+                  {group.title}
+                </p>
+                <p className="mt-2 line-clamp-4 text-[12px] leading-relaxed text-[#4E5866]">
+                  {groupGreetings[group.id] ?? group.message}
+                </p>
+                <button
+                  type="button"
+                  className="mt-3 flex h-8 w-full items-center justify-center bg-[#263247] text-[12px] text-white"
+                  style={{ fontWeight: 720 }}
+                >
+                  자세히 보기
+                </button>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function GroupingReviewSection({
   records,
   groups,
+  groupGreetings,
 }: {
   records: ResidentPreviewRecord[];
   groups: DraftGroupSummary[];
+  groupGreetings: Record<string, string>;
 }) {
   return (
     <section className="preview-panel-motion border border-[#D8DEE8] bg-white">
@@ -617,9 +763,9 @@ function GroupingReviewSection({
               <FolderKanban className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-[12px] uppercase text-[#6E7786]">Review & Grouping</p>
+              <p className="text-[12px] uppercase text-[#6E7786]">Grouping & Photos</p>
               <h2 className="mt-1 text-[22px] text-[#172033]" style={{ fontWeight: 820 }}>
-                결과 수정 및 그룹화
+                그룹화 및 활동사진
               </h2>
               <p className="mt-1 text-[14px] leading-relaxed text-[#596371]">
                 동일한 안내 문구로 발송할 정상 입소자와 특이사항 입소자를 자동 그룹으로 묶고,
@@ -635,9 +781,9 @@ function GroupingReviewSection({
       </div>
 
       <div className="space-y-4 p-4">
-        <ExtractionStats />
         <ExtractionPreviewPage records={records} groups={groups} />
       </div>
+      <GuardianGroupPreview groups={groups} groupGreetings={groupGreetings} />
     </section>
   );
 }
@@ -658,10 +804,15 @@ export function AdminWorkflowPage() {
   const [statusFilter, setStatusFilter] = useState("전체");
   const [documentTypeFilter, setDocumentTypeFilter] = useState("전체");
   const [activityFilter, setActivityFilter] = useState("전체");
-  const [sortMode, setSortMode] = useState<SortMode>("최신순");
+  const [groupFilter, setGroupFilter] = useState("전체");
+  const [selectedGroupId, setSelectedGroupId] = useState("common");
+  const [groupGreetings, setGroupGreetings] = useState<Record<string, string>>(createInitialGroupGreetings);
+  const [sortMode, setSortMode] = useState<SortMode>("업로드일");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("내림차순");
   const [viewMode, setViewMode] = useState<ViewMode>("all");
   const [selectedId, setSelectedId] = useState<string>();
   const [page, setPage] = useState(1);
+  const [controlsOpen, setControlsOpen] = useState(true);
 
   const startUpload = (nextFileName: string) => {
     if (uploadTimerRef.current) {
@@ -715,19 +866,21 @@ export function AdminWorkflowPage() {
     setStatusFilter("전체");
     setDocumentTypeFilter("전체");
     setActivityFilter("전체");
-    setSortMode("최신순");
+    setGroupFilter("전체");
+    setSortMode("업로드일");
+    setSortDirection("내림차순");
     setViewMode("all");
     setPage(1);
   };
 
-  const selectedRow = rows.find((row) => row.id === selectedId);
   const selectedCount = rows.filter((row) => row.selected).length;
 
   const floors = useMemo(() => ["전체", ...Array.from(new Set(rows.map((row) => row.floor)))], [rows]);
   const rooms = useMemo(() => ["전체", ...Array.from(new Set(rows.map((row) => row.room)))], [rows]);
   const activities = useMemo(() => ["전체", ...Array.from(new Set(rows.map((row) => row.activity)))], [rows]);
   const previewRecords = useMemo(() => (uploaded ? toPreviewRecords(rows) : []), [rows, uploaded]);
-  const draftGroups = useMemo(() => (uploaded ? buildDraftGroups(rows) : []), [rows, uploaded]);
+  const draftGroups = useMemo(() => (uploaded ? buildDraftGroups(rows, groupGreetings) : []), [groupGreetings, rows, uploaded]);
+  const selectedGroup = draftGroups.find((group) => group.id === selectedGroupId) ?? draftGroups[0];
 
   const filteredRows = useMemo(() => {
     if (!uploaded) return [];
@@ -736,7 +889,17 @@ export function AdminWorkflowPage() {
     const result = rows.filter((row) => {
       const matchesSearch =
         !mergedSearch ||
-        [row.name, row.room, row.floor, row.documentName, row.documentType, row.care, row.program, row.consultation]
+        [
+          row.name,
+          row.room,
+          row.floor,
+          row.documentName,
+          row.documentType,
+          row.care,
+          row.program,
+          row.consultation,
+          row.documents.map((document) => `${document.type} ${document.fileName} ${document.date}`).join(" "),
+        ]
           .join(" ")
           .toLowerCase()
           .includes(mergedSearch);
@@ -745,30 +908,26 @@ export function AdminWorkflowPage() {
       const matchesStatus = statusFilter === "전체" || row.status === statusFilter;
       const matchesDocument = documentTypeFilter === "전체" || row.documentType === documentTypeFilter;
       const matchesActivity = activityFilter === "전체" || row.activity === activityFilter;
+      const matchesGroup = groupFilter === "전체" || row.groupId === groupFilter;
       const matchesView = viewMode === "all" || row.status !== "정상";
 
-      return matchesSearch && matchesFloor && matchesRoom && matchesStatus && matchesDocument && matchesActivity && matchesView;
+      return matchesSearch && matchesFloor && matchesRoom && matchesStatus && matchesDocument && matchesActivity && matchesGroup && matchesView;
     });
 
     return result.sort((a, b) => {
-      if (sortMode === "이름순") return a.name.localeCompare(b.name, "ko");
-      if (sortMode === "오래된순") return a.updatedAt.localeCompare(b.updatedAt);
-      return b.updatedAt.localeCompare(a.updatedAt);
+      let compared = 0;
+      if (sortMode === "이름순") compared = a.name.localeCompare(b.name, "ko");
+      if (sortMode === "업로드일") compared = a.updatedAt.localeCompare(b.updatedAt);
+      return sortDirection === "오름차순" ? compared : compared * -1;
     });
-  }, [activityFilter, documentTypeFilter, floorFilter, quickSearch, rows, roomFilter, searchTerm, sortMode, statusFilter, uploaded, viewMode]);
+  }, [activityFilter, documentTypeFilter, floorFilter, groupFilter, quickSearch, rows, roomFilter, searchTerm, sortDirection, sortMode, statusFilter, uploaded, viewMode]);
 
   const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const pagedRows = filteredRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
-  const updateSelectedMemo = (memo: string) => {
-    if (!selectedId) return;
-    setRows((current) => current.map((row) => (row.id === selectedId ? { ...row, memo } : row)));
-  };
-
-  const updateSelectedStatus = (status: ReviewStatus) => {
-    if (!selectedId) return;
-    setRows((current) => current.map((row) => (row.id === selectedId ? { ...row, status } : row)));
+  const updateGroupGreeting = (groupId: string, greeting: string) => {
+    setGroupGreetings((current) => ({ ...current, [groupId]: greeting }));
   };
 
   const toggleRow = (id: string) => {
@@ -794,19 +953,42 @@ export function AdminWorkflowPage() {
     <div className="min-h-screen bg-[#F6F6F2] text-[#172033]">
       <DashboardHeader />
 
-      <main className="admin-dashboard-enter pb-8">
-        <div className="mx-auto max-w-[1680px] px-4 py-5 sm:px-6">
-          <div className="grid gap-5 xl:grid-cols-[0.7fr_2.3fr]">
-            <aside className="space-y-4 xl:sticky xl:top-[104px] xl:self-start">
+      <main className="admin-dashboard-enter relative h-[calc(100vh-88px)] overflow-hidden">
+        {!controlsOpen ? (
+          <button
+            type="button"
+            onClick={() => setControlsOpen(true)}
+            className="workflow-control-float absolute left-4 top-5 z-30 flex h-12 w-12 items-center justify-center rounded-[18px] border border-[#C9D1DC] bg-white text-[#263247] shadow-[0_16px_34px_-22px_rgba(20,35,58,0.55)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[#263247] hover:bg-[#F4F6F8] hover:shadow-[0_18px_38px_-20px_rgba(20,35,58,0.65)] active:translate-y-0 active:scale-95 sm:left-6"
+            aria-label="관리 도구 열기"
+            title="관리 도구 열기"
+          >
+            <PanelLeftOpen className="h-[18px] w-[18px]" />
+          </button>
+        ) : null}
+        <div className="mx-auto h-full max-w-[1680px] px-4 py-5 sm:px-6">
+          <div className={`grid h-full min-h-0 gap-5 ${controlsOpen ? "xl:grid-cols-[0.7fr_2.3fr]" : "xl:grid-cols-1"}`}>
+            {controlsOpen ? (
+            <aside className="workflow-controls-panel min-h-0 space-y-4 overflow-y-auto pr-1">
               <section className="border border-[#D8DEE8] bg-white p-4 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.42)]">
-                <div className="flex items-center gap-2">
-                  <Filter className="h-5 w-5 text-[#263247]" />
-                  <div>
-                    <p className="text-[12px] uppercase text-[#6E7786]">Control</p>
-                    <h2 className="text-[20px] text-[#172033]" style={{ fontWeight: 820 }}>
-                      관리 도구
-                    </h2>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Filter className="h-5 w-5 text-[#263247]" />
+                    <div>
+                      <p className="text-[12px] uppercase text-[#6E7786]">Control</p>
+                      <h2 className="text-[20px] text-[#172033]" style={{ fontWeight: 820 }}>
+                        관리 도구
+                      </h2>
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setControlsOpen(false)}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#C9D1DC] bg-white text-[#263247] transition hover:bg-[#F4F6F8]"
+                    aria-label="관리 도구 접기"
+                    title="관리 도구 접기"
+                  >
+                    <PanelLeftClose className="h-4 w-4" />
+                  </button>
                 </div>
 
                 <div className="mt-4 space-y-3">
@@ -864,13 +1046,32 @@ export function AdminWorkflowPage() {
                         setPage(1);
                       }}
                     />
+                    <SelectField
+                      label="자동 그룹"
+                      value={groupFilter}
+                      options={["전체", ...draftGroups.map((group) => ({ value: group.id, label: group.title }))]}
+                      onChange={(value) => {
+                        setGroupFilter(value);
+                        if (value !== "전체") setSelectedGroupId(value);
+                        setPage(1);
+                      }}
+                    />
                   </div>
                   <SelectField
                     label="정렬"
                     value={sortMode}
-                    options={["최신순", "오래된순", "이름순"]}
+                    options={["업로드일", "이름순"]}
                     onChange={(value) => {
                       setSortMode(value as SortMode);
+                      setPage(1);
+                    }}
+                  />
+                  <SelectField
+                    label="정렬 방향"
+                    value={sortDirection}
+                    options={["내림차순", "오름차순"]}
+                    onChange={(value) => {
+                      setSortDirection(value as SortDirection);
                       setPage(1);
                     }}
                   />
@@ -885,48 +1086,10 @@ export function AdminWorkflowPage() {
                   </button>
                 </div>
               </section>
-
-              <section className="border border-[#D8DEE8] bg-white p-4">
-                <p className="text-[12px] uppercase text-[#6E7786]">Inline Edit</p>
-                <h2 className="mt-1 text-[20px] text-[#172033]" style={{ fontWeight: 820 }}>
-                  간단 수정
-                </h2>
-                {selectedRow ? (
-                  <div className="mt-4 space-y-3">
-                    <div className="border border-[#E3E7EE] bg-[#FAFBFC] p-3">
-                      <p className="text-[17px] text-[#172033]" style={{ fontWeight: 820 }}>
-                        {selectedRow.name}
-                      </p>
-                      <p className="mt-1 text-[13px] text-[#687383]">
-                        {selectedRow.floor} · {selectedRow.room} · {selectedRow.documentType}
-                      </p>
-                    </div>
-                    <SelectField
-                      label="상태 변경"
-                      value={selectedRow.status}
-                      options={["정상", "확인 필요", "오류"]}
-                      onChange={(value) => updateSelectedStatus(value as ReviewStatus)}
-                    />
-                    <label className="block">
-                      <span className="mb-1.5 block text-[12px] text-[#687383]" style={{ fontWeight: 720 }}>
-                        전달 문구 / 메모
-                      </span>
-                      <textarea
-                        value={selectedRow.memo}
-                        onChange={(event) => updateSelectedMemo(event.target.value)}
-                        className="min-h-[120px] w-full resize-none border border-[#CAD3DF] bg-white p-3 text-[14px] leading-relaxed text-[#182235] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
-                      />
-                    </label>
-                  </div>
-                ) : (
-                  <p className="mt-4 border border-dashed border-[#B8C2D0] bg-[#FAFBFC] p-4 text-[14px] leading-relaxed text-[#687383]">
-                    업로드 후 표에서 입소자를 선택하면 상태와 보호자 전달 문구를 바로 수정할 수 있습니다.
-                  </p>
-                )}
-              </section>
             </aside>
+            ) : null}
 
-            <section className="min-w-0 space-y-4">
+            <section className="min-h-0 min-w-0 space-y-4 overflow-y-auto pr-1">
               <UploadWorkspace
                 fileName={fileName}
                 isDragging={isDragging}
@@ -943,7 +1106,9 @@ export function AdminWorkflowPage() {
                 onInputChange={handleInputChange}
               />
 
-              <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_360px]">
+              {uploaded ? <ExtractionStats /> : null}
+
+              <div className="min-w-0">
                 <section className="min-w-0">
                   <div className="border border-[#D8DEE8] bg-white p-4">
                     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -999,12 +1164,27 @@ export function AdminWorkflowPage() {
                   </div>
 
                   {uploaded ? (
+                    <GroupGreetingEditor
+                      groups={draftGroups}
+                      selectedGroupId={selectedGroup?.id ?? selectedGroupId}
+                      groupGreetings={groupGreetings}
+                      onSelectGroup={(groupId) => {
+                        setSelectedGroupId(groupId);
+                        setGroupFilter(groupId);
+                        setPage(1);
+                      }}
+                      onGreetingChange={updateGroupGreeting}
+                    />
+                  ) : null}
+
+                  {uploaded ? (
                     <div className="preview-panel-motion">
                       {pagedRows.length > 0 ? (
                         <>
                           <ResultTable
                             rows={pagedRows}
                             selectedId={selectedId}
+                            groupGreetings={groupGreetings}
                             onSelectRow={setSelectedId}
                             onToggleRow={toggleRow}
                           />
@@ -1020,11 +1200,9 @@ export function AdminWorkflowPage() {
                     <EmptyState isUploading={isUploading} />
                   )}
                 </section>
-
-                <PreviewPanel row={selectedRow} />
               </div>
 
-              {uploaded ? <GroupingReviewSection records={previewRecords} groups={draftGroups} /> : null}
+              {uploaded ? <GroupingReviewSection records={previewRecords} groups={draftGroups} groupGreetings={groupGreetings} /> : null}
 
               <div className="sticky bottom-0 z-20 border border-[#D8DEE8] bg-white/95 p-3 shadow-[0_-18px_44px_-34px_rgba(20,35,58,0.45)] backdrop-blur">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

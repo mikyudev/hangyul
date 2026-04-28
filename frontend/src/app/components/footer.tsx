@@ -31,7 +31,12 @@ export function Footer() {
             <p className="text-[13px] text-[#71766F]">
               요양시설 소식 관리 플랫폼
             </p>
-            <LogoText className="mt-2 text-[30px] leading-tight text-[#111813]" />
+            <LogoText
+              withMark
+              className="mt-2 text-[28px] leading-tight text-[#111813]"
+              markClassName="h-9 w-9"
+              textClassName="tracking-[-0.03em]"
+            />
           </div>
 
           <nav
