@@ -17,7 +17,7 @@ const companyInfo = [
   },
   { label: "업종", value: "응용 소프트웨어 개발 및 공급업" },
   { label: "통신판매업신고번호", value: "0116-341-5152-404" },
-  { label: "호스팅서비스 제공자", value: "표경보" },
+  { label: "호스팅서비스 제공자", value: " Amazon Web Services, Inc." },
 ];
 
 export function Footer() {
@@ -26,13 +26,21 @@ export function Footer() {
       <div className="mx-auto max-w-[1280px] px-6 py-10 sm:px-8 lg:px-10">
         <div className="flex flex-col gap-6 border-b border-[#DDD9CE] pb-8 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <p className="text-[13px] text-[#71766F]">요양시설 소식 관리 플랫폼</p>
-            <h2 className="mt-2 text-[28px] leading-tight" style={{ fontWeight: 750 }}>
-              한결서원
+            <p className="text-[13px] text-[#71766F]">
+              요양시설 소식 관리 플랫폼
+            </p>
+            <h2
+              className="mt-2 text-[28px] leading-tight"
+              style={{ fontWeight: 750 }}
+            >
+              한결
             </h2>
           </div>
 
-          <nav aria-label="푸터 정책 링크" className="flex flex-wrap gap-x-5 gap-y-2">
+          <nav
+            aria-label="푸터 정책 링크"
+            className="flex flex-wrap gap-x-5 gap-y-2"
+          >
             {policyLinks.map((link) => (
               <a
                 key={link.label}
@@ -47,7 +55,11 @@ export function Footer() {
 
         <div className="grid gap-8 py-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(280px,0.8fr)]">
           <section aria-labelledby="company-info-title">
-            <h3 id="company-info-title" className="text-[16px]" style={{ fontWeight: 700 }}>
+            <h3
+              id="company-info-title"
+              className="text-[16px]"
+              style={{ fontWeight: 700 }}
+            >
               회사 정보
             </h3>
             <dl className="mt-4 grid gap-x-8 gap-y-3 text-[14px] leading-relaxed text-[#626860] sm:grid-cols-2">
@@ -76,7 +88,11 @@ export function Footer() {
             aria-labelledby="customer-center-title"
             className="border-t border-[#DDD9CE] pt-8 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0"
           >
-            <h3 id="customer-center-title" className="text-[16px]" style={{ fontWeight: 700 }}>
+            <h3
+              id="customer-center-title"
+              className="text-[16px]"
+              style={{ fontWeight: 700 }}
+            >
               고객센터
             </h3>
             <div className="mt-4 space-y-3 text-[14px] leading-relaxed text-[#626860]">
