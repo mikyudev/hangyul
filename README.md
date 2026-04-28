@@ -144,4 +144,66 @@ docker compose --env-file .env.dev \
 
 **npm ci 에러**
 - 로컬 Node 버전과 Docker 내부 Node 버전 차이로 `package-lock.json`이 안 맞을 수 있음. Dockerfile에서 `npm install` 사용 중.
-# Webhook test 2
+
+## 모니터링
+
+EC2 #1에 Prometheus + Grafana 모니터링 스택이 별도 Docker Compose로 운영됩니다.
+
+### 접속 정보
+
+| 서비스 | URL | 용도 |
+|---|---|---|
+| Grafana | http://k14f207.p.ssafy.io:3000 | 대시보드 시각화 |
+| Prometheus | http://k14f207.p.ssafy.io:9090 | 메트릭 수집/쿼리 |
+
+### 수집 대상
+
+| Exporter | 수집 대상 | 주요 메트릭 |
+|---|---|---|
+| node_exporter | EC2 호스트 시스템 | CPU, 메모리, 디스크, 네트워크 |
+| cAdvisor | Docker 컨테이너 | 컨테이너별 CPU, 메모리, 상태 |
+
+### 대시보드 목록
+
+| 이름 | Grafana ID | 용도 |
+|---|---|---|
+| Node Exporter Full | 1860 | EC2 호스트 모니터링 |
+| cAdvisor Exporter | 19792 | Docker 컨테이너 모니터링 |
+
+### 구동/종료
+
+모니터링은 앱 스택과 독립적으로 EC2에서 직접 관리합니다.
+
+```bash
+# 구동
+cd ~/monitoring
+docker compose up -d
+
+# 종료
+cd ~/monitoring
+docker compose down
+
+# 상태 확인
+docker compose ps
+```
+
+### 파일 구조
+
+```
+~/monitoring/
+├── docker-compose.yml
+├── .env
+├── prometheus/
+│   └── prometheus.yml
+└── grafana/
+    └── provisioning/
+        └── datasources/
+            └── prometheus.yml
+```
+
+### 주의사항
+
+- 모니터링 스택은 앱 배포(Jenkins)와 무관하게 24/7 상시 가동합니다.
+- `.env` 파일에 Grafana 관리자 계정이 있으니 외부 노출 금지.
+- Grafana 볼륨(`grafana_data`) 삭제 시 대시보드 설정 초기화됩니다.
+- EC2 #2(prod) 추가 시 prometheus.yml에 scrape 대상 추가 필요.
