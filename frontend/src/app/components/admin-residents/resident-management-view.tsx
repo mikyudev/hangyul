@@ -1193,14 +1193,14 @@ export function ResidentManagementView() {
       <section className="border border-[#D8DEE8] bg-white px-5 py-4">
         <div className="flex flex-col gap-3 text-[14px] text-[#596371] sm:flex-row sm:items-center sm:justify-between">
           <span>
-            표에서 선택한 입소자와 보호자 정보는 문서 업로드, AI 검토, 메시지 발송 대상과 연결됩니다.
+            표에서 선택한 입소자와 보호자 정보는 알림톡 발송, AI 검토, 메시지 발송 대상과 연결됩니다.
           </span>
           <a
             href="/admin/workflow"
             className="inline-flex items-center gap-1 text-[#263247]"
             style={{ fontWeight: 760 }}
           >
-            문서 업로드로 이동
+            알림톡 발송으로 이동
             <ChevronRight className="h-4 w-4" />
           </a>
         </div>

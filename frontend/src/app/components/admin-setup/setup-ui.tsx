@@ -13,7 +13,7 @@ const statusClass: Record<ValidationStatus, string> = {
 
 export function SetupCard({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-[32px] border border-[#DCE6F2] bg-white shadow-[0_24px_80px_-58px_rgba(28,64,108,0.42)] ${className}`}>
+    <section className={`border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.42)] ${className}`}>
       {children}
     </section>
   );
@@ -21,7 +21,7 @@ export function SetupCard({ children, className = "" }: { children: ReactNode; c
 
 export function SetupStatusBadge({ status }: { status: ValidationStatus }) {
   return (
-    <span className={`inline-flex whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] ring-1 ${statusClass[status]}`}>
+    <span className={`inline-flex whitespace-nowrap rounded px-2.5 py-1 text-[12px] ring-1 ${statusClass[status]}`}>
       {status}
     </span>
   );
@@ -34,36 +34,36 @@ export function SetupStepper({ step }: { step: 1 | 2 }) {
   ];
 
   return (
-    <div className="rounded-[30px] border border-[#DCE6F2] bg-white p-4 shadow-[0_18px_60px_-52px_rgba(28,64,108,0.36)]">
-      <div className="grid gap-3 md:grid-cols-2">
+    <div className="border border-[#D8DEE8] bg-white p-3">
+      <div className="grid gap-2 md:grid-cols-2">
         {steps.map((item) => {
           const active = item.n === step;
           const done = item.n < step;
           return (
             <div
               key={item.n}
-              className={`rounded-[24px] border p-5 ${
+              className={`border p-4 ${
                 active
-                  ? "border-[#BBD2EA] bg-[#EEF6FF]"
+                  ? "border-[#263247] bg-[#EEF1F5]"
                   : done
                     ? "border-[#CFE8D8] bg-[#F3FAF5]"
-                    : "border-[#E1EAF4] bg-[#FBFDFF]"
+                    : "border-[#D8DEE8] bg-[#FAFBFC]"
               }`}
             >
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3">
                 <span
-                  className={`flex h-12 w-12 items-center justify-center rounded-2xl text-[18px] ${
-                    active ? "bg-[#256FC1] text-white" : done ? "bg-[#4E8061] text-white" : "bg-white text-[#7A8898]"
+                  className={`flex h-9 w-9 items-center justify-center text-[15px] ${
+                    active ? "bg-[#263247] text-white" : done ? "bg-[#3F7251] text-white" : "bg-white text-[#7A8898]"
                   }`}
                   style={{ fontWeight: 760 }}
                 >
                   {item.n}
                 </span>
                 <div>
-                  <div className="text-[19px] tracking-[-0.03em] text-[#14233A]" style={{ fontWeight: 760 }}>
+                  <div className="text-[16px] text-[#172033]" style={{ fontWeight: 760 }}>
                     {item.title}
                   </div>
-                  <div className="mt-1 text-[14px] text-[#667486]">{item.desc}</div>
+                  <div className="mt-0.5 text-[13px] text-[#687383]">{item.desc}</div>
                 </div>
               </div>
             </div>
@@ -93,7 +93,7 @@ export function UploadSummaryCard({
   };
 }) {
   const items = [
-    { label: labels.total, value: total, tone: "text-[#14233A]", bg: "bg-[#F4F8FC]" },
+    { label: labels.total, value: total, tone: "text-[#172033]", bg: "bg-[#F4F6F8]" },
     { label: labels.valid, value: valid, tone: "text-[#4E8061]", bg: "bg-[#EDF7F1]" },
     { label: labels.duplicate, value: duplicate, tone: "text-[#B7761F]", bg: "bg-[#FFF6E8]" },
     { label: labels.needsReview, value: needsReview, tone: "text-[#C75454]", bg: "bg-[#FFF0F0]" },
@@ -102,9 +102,9 @@ export function UploadSummaryCard({
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {items.map((item) => (
-        <div key={item.label} className={`rounded-[22px] ${item.bg} p-5`}>
-          <div className="text-[14px] text-[#667486]">{item.label}</div>
-          <div className={`mt-2 text-[34px] leading-none tracking-[-0.05em] ${item.tone}`} style={{ fontWeight: 800 }}>
+        <div key={item.label} className={`border border-[#D8DEE8] ${item.bg} p-4`}>
+          <div className="text-[13px] text-[#687383]">{item.label}</div>
+          <div className={`mt-2 text-[28px] leading-none ${item.tone}`} style={{ fontWeight: 800 }}>
             {item.value}
           </div>
         </div>
@@ -134,10 +134,10 @@ export function FilterTabs({
           key={filter.value}
           type="button"
           onClick={() => onChange(filter.value)}
-          className={`rounded-full px-4 py-2 text-[14px] transition ${
+          className={`border px-3.5 py-2 text-[13px] transition ${
             value === filter.value
-              ? "bg-[#256FC1] text-white"
-              : "border border-[#DCE6F2] bg-white text-[#4E6074] hover:border-[#BBD2EA] hover:text-[#256FC1]"
+              ? "border-[#263247] bg-[#263247] text-white"
+              : "border-[#D8DEE8] bg-white text-[#4E5866] hover:bg-[#F4F6F8]"
           }`}
         >
           {filter.label}
