@@ -1,5 +1,6 @@
 package com.ssafy.k14f207.backend.nursing.user.service;
 
+import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
 import com.ssafy.k14f207.backend.global.exception.ResourceNotFoundException;
 import com.ssafy.k14f207.backend.nursing.user.dto.UserInfoRequest;
 import com.ssafy.k14f207.backend.nursing.user.dto.UserInfoResponse;

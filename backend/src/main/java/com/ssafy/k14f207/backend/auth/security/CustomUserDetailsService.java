@@ -1,5 +1,7 @@
 package com.ssafy.k14f207.backend.auth.security;
 
+import com.ssafy.k14f207.backend.global.exception.ResourceNotFoundException;
+import com.ssafy.k14f207.backend.nursing.user.entity.User;
 import com.ssafy.k14f207.backend.nursing.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -7,10 +9,6 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-/**
- * Created by rajeevkumarsingh on 02/08/17.
- */
 
 @Service
 @RequiredArgsConstructor

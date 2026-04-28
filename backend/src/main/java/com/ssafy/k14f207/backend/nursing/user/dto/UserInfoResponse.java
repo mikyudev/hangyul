@@ -1,13 +1,12 @@
 package com.ssafy.k14f207.backend.nursing.user.dto;
 
 
+import com.ssafy.k14f207.backend.nursing.user.entity.AuthProvider;
 import com.ssafy.k14f207.backend.nursing.user.entity.User;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-
-import java.security.AuthProvider;
 
 @NoArgsConstructor
 @AllArgsConstructor
