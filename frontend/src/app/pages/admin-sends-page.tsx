@@ -18,7 +18,7 @@ type InnerTab = "batch" | "by-resident";
 type ChannelType = "카카오 알림톡" | "카카오 알림톡 + SMS" | "SMS";
 type ChannelFilter = "전체" | ChannelType;
 type SortDirection = "asc" | "desc";
-type SortKey = "date" | "template" | "channel" | "sender" | "total";
+type SortKey = "date" | "template" | "channel" | "total";
 type ResidentSortKey = "name" | "room" | "totalSent" | "lastSent";
 
 type SendRecord = {
@@ -27,7 +27,6 @@ type SendRecord = {
   template: string;
   total: number;
   channel: ChannelType;
-  sender: string;
   preview: string;
 };
 
@@ -56,7 +55,6 @@ const initialSendRecords: SendRecord[] = [
     template: "일일 안부 안내 (TPL-B)",
     total: 42,
     channel: "카카오 알림톡",
-    sender: "박민정 선생님",
     preview: "오늘은 식사와 프로그램 참여가 안정적이었고, 전반적으로 편안한 하루를 보내셨습니다.",
   },
   {
@@ -65,7 +63,6 @@ const initialSendRecords: SendRecord[] = [
     template: "일일 안부 안내 (TPL-B)",
     total: 42,
     channel: "카카오 알림톡",
-    sender: "박민정 선생님",
     preview: "일부 어르신께서 점심 식사량이 적으셨으나, 저녁에는 무리 없이 식사하셨습니다.",
   },
   {
@@ -74,7 +71,6 @@ const initialSendRecords: SendRecord[] = [
     template: "주간 요약 (TPL-W)",
     total: 42,
     channel: "카카오 알림톡 + SMS",
-    sender: "박민정 선생님",
     preview: "이번 주는 가족사진 액자만들기 프로그램이 진행되었고, 다수의 어르신께서 즐거워하셨습니다.",
   },
   {
@@ -83,7 +79,6 @@ const initialSendRecords: SendRecord[] = [
     template: "일일 안부 안내 (TPL-B)",
     total: 41,
     channel: "카카오 알림톡",
-    sender: "이지원 선생님",
     preview: "오후 원예 활동에 다수 어르신께서 적극적으로 참여하셨습니다.",
   },
   {
@@ -92,7 +87,6 @@ const initialSendRecords: SendRecord[] = [
     template: "외래 일정 안내 (TPL-V)",
     total: 3,
     channel: "카카오 알림톡",
-    sender: "박민정 선생님",
     preview: "내일 외래 진료가 예정되어 있습니다. 출발 시간과 동행자를 확인해 주세요.",
   },
   {
@@ -101,7 +95,6 @@ const initialSendRecords: SendRecord[] = [
     template: "일일 안부 안내 (TPL-B)",
     total: 42,
     channel: "카카오 알림톡",
-    sender: "이지원 선생님",
     preview: "오늘 어르신들의 컨디션은 전반적으로 양호하였습니다.",
   },
   {
@@ -110,7 +103,6 @@ const initialSendRecords: SendRecord[] = [
     template: "긴급 안내 (TPL-U)",
     total: 1,
     channel: "SMS",
-    sender: "박민정 선생님",
     preview: "보호자님, 어르신 외래 일정이 변경되었습니다. 가능하실 때 연락 부탁드립니다.",
   },
   {
@@ -119,7 +111,6 @@ const initialSendRecords: SendRecord[] = [
     template: "주간 요약 (TPL-W)",
     total: 42,
     channel: "카카오 알림톡 + SMS",
-    sender: "박민정 선생님",
     preview: "지난 주 한 주간의 어르신 안부와 활동을 정리합니다.",
   },
   {
@@ -128,7 +119,6 @@ const initialSendRecords: SendRecord[] = [
     template: "일일 안부 안내 (TPL-B)",
     total: 42,
     channel: "카카오 알림톡",
-    sender: "박민정 선생님",
     preview: "오늘은 부활절 행사가 있었고 모두 즐거워하셨습니다.",
   },
 ];
@@ -347,7 +337,6 @@ const sortLabels: Record<SortKey, string> = {
   date: "발송 일시",
   template: "템플릿",
   channel: "채널",
-  sender: "발송자",
   total: "대상",
 };
 
@@ -696,7 +685,7 @@ function SendSheet({
       </div>
 
       <div className="overflow-x-auto">
-        <table className="min-w-[1080px] w-full border-collapse text-left">
+        <table className="min-w-[940px] w-full border-collapse text-left">
           <thead className="bg-[#EEF1F5]">
             <tr className="border-b border-[#C9D1DC]">
               <th className="w-[160px] border-r border-[#D8DEE8] px-3 py-3">
@@ -707,9 +696,6 @@ function SendSheet({
               </th>
               <th className="w-[180px] border-r border-[#D8DEE8] px-3 py-3">
                 <SortHeader label="채널" sortKey="channel" activeKey={sortKey} direction={sortDirection} onSort={onSort} />
-              </th>
-              <th className="w-[140px] border-r border-[#D8DEE8] px-3 py-3">
-                <SortHeader label="발송자" sortKey="sender" activeKey={sortKey} direction={sortDirection} onSort={onSort} />
               </th>
               <th className="w-[88px] border-r border-[#D8DEE8] px-3 py-3">
                 <SortHeader label="대상" sortKey="total" activeKey={sortKey} direction={sortDirection} onSort={onSort} align="right" />
@@ -733,9 +719,6 @@ function SendSheet({
                 </td>
                 <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#303A49]">
                   {record.channel}
-                </td>
-                <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#303A49]">
-                  {record.sender}
                 </td>
                 <td className="border-r border-[#E3E7EE] px-3 py-3 text-right tabular-nums text-[#303A49]">
                   {record.total}명
@@ -1028,7 +1011,6 @@ function SendsView() {
       if (sortKey === "date") result = parseSendDate(a.date) - parseSendDate(b.date);
       if (sortKey === "template") result = compareText(a.template, b.template);
       if (sortKey === "channel") result = compareText(a.channel, b.channel);
-      if (sortKey === "sender") result = compareText(a.sender, b.sender);
       if (sortKey === "total") result = a.total - b.total;
       return result * direction;
     });
