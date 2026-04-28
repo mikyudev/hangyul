@@ -277,19 +277,7 @@
   animation: evergreen-trunk-hover 860ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.evergreen-logo-replay {
-  cursor: default;
-}
-
-.evergreen-logo-replay:hover .evergreen-trunk {
-  animation: evergreen-trunk-hover 860ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 .evergreen-logo-hover:hover .evergreen-leaf {
-  animation: evergreen-leaf-hover 620ms cubic-bezier(0.2, 0.92, 0.2, 1.12) both;
-}
-
-.evergreen-logo-replay:hover .evergreen-leaf {
   animation: evergreen-leaf-hover 620ms cubic-bezier(0.2, 0.92, 0.2, 1.12) both;
 }
 
@@ -297,23 +285,11 @@
   animation-delay: 180ms;
 }
 
-.evergreen-logo-replay:hover .evergreen-leaf-bottom {
-  animation-delay: 180ms;
-}
-
 .evergreen-logo-hover:hover .evergreen-leaf-mid {
   animation-delay: 320ms;
 }
 
-.evergreen-logo-replay:hover .evergreen-leaf-mid {
-  animation-delay: 320ms;
-}
-
 .evergreen-logo-hover:hover .evergreen-leaf-top {
-  animation-delay: 460ms;
-}
-
-.evergreen-logo-replay:hover .evergreen-leaf-top {
   animation-delay: 460ms;
 }
 
@@ -454,9 +430,7 @@
   .evergreen-logo-mark--grow .evergreen-trunk,
   .evergreen-logo-mark--grow .evergreen-leaf,
   .evergreen-logo-hover:hover .evergreen-trunk,
-  .evergreen-logo-hover:hover .evergreen-leaf,
-  .evergreen-logo-replay:hover .evergreen-trunk,
-  .evergreen-logo-replay:hover .evergreen-leaf {
+  .evergreen-logo-hover:hover .evergreen-leaf {
     animation: none;
   }
 

@@ -231,7 +231,7 @@ export function Hero() {
         <div className="flex flex-1 flex-col items-center justify-center text-center">
           <div className="relative mx-auto flex w-full max-w-[860px] items-center justify-center">
             <div className="pointer-events-none absolute inset-[-140px] bg-[radial-gradient(circle_at_50%_40%,rgba(242,247,241,0.72)_0%,rgba(242,247,241,0.34)_34%,rgba(242,247,241,0)_70%)]" />
-            <div className="evergreen-logo-replay relative flex flex-col items-center">
+            <div className="relative flex flex-col items-center">
               <EvergreenLogoMark grow className="h-[clamp(168px,24svh,238px)] w-[clamp(124px,17svh,174px)]" />
               <span data-hero-reveal>
                 <LogoText
