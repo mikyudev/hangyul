@@ -3,9 +3,7 @@ import { Nav } from "./components/nav";
 import { Hero } from "./components/hero";
 import { ValueCards } from "./components/value-cards";
 import { FlowSection } from "./components/flow-section";
-import { TwoAudiences } from "./components/two-audiences";
 import { FeatureGrid } from "./components/feature-grid";
-import { PreviewSection } from "./components/preview-section";
 import { TimeSaving } from "./components/time-saving";
 import { Faq } from "./components/faq";
 import { FinalCta } from "./components/final-cta";
@@ -81,9 +79,7 @@ function LandingPage() {
         <Hero />
         <ValueCards />
         <FlowSection />
-        <TwoAudiences />
         <FeatureGrid />
-        <PreviewSection />
         <TimeSaving />
         <Faq />
         <FinalCta />
