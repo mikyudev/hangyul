@@ -115,8 +115,7 @@ export function AdminWeeklyPage() {
           <div className="grid gap-5 xl:grid-cols-[0.9fr_1.4fr]">
             <section className="border border-[#D8DEE8] bg-white">
               <div className="border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-4">
-                <p className="text-[12px] uppercase text-[#6E7786]">Source Records</p>
-                <h2 className="mt-1 text-[20px] text-[#172033]" style={{ fontWeight: 800 }}>
+                <h2 className="text-[20px] text-[#172033]" style={{ fontWeight: 800 }}>
                   종합할 발송기록 선택
                 </h2>
               </div>
@@ -155,8 +154,7 @@ export function AdminWeeklyPage() {
 
             <section className="border border-[#D8DEE8] bg-white">
               <div className="border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-4">
-                <p className="text-[12px] uppercase text-[#6E7786]">Weekly Preview</p>
-                <h2 className="mt-1 text-[20px] text-[#172033]" style={{ fontWeight: 800 }}>
+                <h2 className="text-[20px] text-[#172033]" style={{ fontWeight: 800 }}>
                   보호자 종합 메시지 초안
                 </h2>
               </div>

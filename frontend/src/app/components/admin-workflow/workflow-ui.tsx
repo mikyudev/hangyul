@@ -16,12 +16,10 @@ export function WorkflowCard({
 }
 
 export function WorkflowSectionHeader({
-  eyebrow,
   title,
   desc,
   action,
 }: {
-  eyebrow?: string;
   title: string;
   desc?: string;
   action?: ReactNode;
@@ -29,8 +27,7 @@ export function WorkflowSectionHeader({
   return (
     <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
       <div>
-        {eyebrow && <p className="text-[12px] uppercase tracking-[0.16em] text-[#5792CF]">{eyebrow}</p>}
-        <h2 className="mt-1 text-[26px] tracking-[-0.045em] text-[#14233A]" style={{ fontWeight: 800 }}>
+        <h2 className="text-[26px] tracking-[-0.045em] text-[#14233A]" style={{ fontWeight: 800 }}>
           {title}
         </h2>
         {desc && <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-[#667486]">{desc}</p>}

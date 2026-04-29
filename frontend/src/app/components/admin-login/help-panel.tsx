@@ -28,8 +28,7 @@ export function HelpPanel() {
   return (
     <aside className="space-y-3">
       <div className="border border-[#D8DEE8] bg-white p-5 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.38)]">
-        <div className="text-[12px] uppercase text-[#6E7786]">Admin Guide</div>
-        <h2 className="mt-3 text-[22px] text-[#172033]" style={{ fontWeight: 780 }}>
+        <h2 className="text-[22px] text-[#172033]" style={{ fontWeight: 780 }}>
           한결 관리자 페이지는
           <br />
           시설 업무를 차분하게 이어갑니다.

@@ -36,8 +36,7 @@ export function AdminNoticesPage() {
           <section className="border border-[#D8DEE8] bg-white px-5 py-4 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-[12px] uppercase text-[#6E7786]">Notices</p>
-                <h1 className="mt-1 text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
+                <h1 className="text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
                   공지사항
                 </h1>
                 <p className="mt-1 text-[13px] text-[#677180]">
