@@ -463,24 +463,28 @@ function InnerTabs({
 
   return (
     <div className="inline-flex border border-[#C9D1DC] bg-[#F4F6F8] p-1">
-      {tabs.map((tab) => {
+      {tabs.map((tab, index) => {
         const active = activeTab === tab.id;
 
         return (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => onChange(tab.id)}
-            className={`relative flex h-10 min-w-[108px] items-center justify-center gap-2 overflow-hidden px-4 text-[14px] transition-all duration-300 ${
-              active
-                ? "bg-[#263247] text-white"
-                : "text-[#596371] hover:bg-white hover:text-[#182235]"
-            }`}
-            style={{ fontWeight: 760 }}
-          >
-            <tab.icon className="h-4 w-4" />
-            {tab.label}
-          </button>
+          <Fragment key={tab.id}>
+            {index > 0 ? (
+              <span aria-hidden="true" className="my-1 w-px self-stretch bg-[#D4DCE7]" />
+            ) : null}
+            <button
+              type="button"
+              onClick={() => onChange(tab.id)}
+              className={`relative flex h-10 min-w-[108px] items-center justify-center gap-2 overflow-hidden px-4 text-[14px] transition-all duration-300 ${
+                active
+                  ? "bg-[#263247] text-white"
+                  : "text-[#596371] hover:bg-white hover:text-[#182235]"
+              }`}
+              style={{ fontWeight: 760 }}
+            >
+              <tab.icon className="h-4 w-4" />
+              {tab.label}
+            </button>
+          </Fragment>
         );
       })}
     </div>

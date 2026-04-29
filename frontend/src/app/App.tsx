@@ -47,6 +47,18 @@ const AdminWeeklyPage = lazy(() =>
   import("./pages/admin-weekly-page").then((module) => ({ default: module.AdminWeeklyPage }))
 );
 
+const AdminMypagePage = lazy(() =>
+  import("./pages/admin-mypage-page").then((module) => ({ default: module.AdminMypagePage }))
+);
+
+const AdminNoticesPage = lazy(() =>
+  import("./pages/admin-notices-page").then((module) => ({ default: module.AdminNoticesPage }))
+);
+
+const AdminInquiryPage = lazy(() =>
+  import("./pages/admin-inquiry-page").then((module) => ({ default: module.AdminInquiryPage }))
+);
+
 const FirstTimeSetupPage = lazy(() =>
   import("./pages/first-time-setup-page").then((module) => ({
     default: module.FirstTimeSetupPage,
@@ -175,6 +187,42 @@ export default function App() {
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <AdminWeeklyPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/admin/mypage") {
+    if (!isInitialSetupComplete()) {
+      return <RedirectTo to={getRequiredSetupPath()} />;
+    }
+
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <AdminMypagePage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/admin/notices") {
+    if (!isInitialSetupComplete()) {
+      return <RedirectTo to={getRequiredSetupPath()} />;
+    }
+
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <AdminNoticesPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/admin/inquiry") {
+    if (!isInitialSetupComplete()) {
+      return <RedirectTo to={getRequiredSetupPath()} />;
+    }
+
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <AdminInquiryPage />
       </Suspense>
     );
   }
