@@ -8,6 +8,8 @@ export type Resident = {
   floor: string;
   room: string;
   birthDate: string;
+  admissionDate: string;
+  careLevel: string;
   status: ResidentStatus;
   guardianIds: string[];
 };
