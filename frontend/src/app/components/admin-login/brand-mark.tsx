@@ -4,10 +4,11 @@ export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
     <a href="/" aria-label="한결 서비스 소개로 이동" className="flex items-center gap-3">
       <LogoText
+        label="한결"
         withMark
         className="text-[28px] leading-none text-[#171D1A]"
         markClassName="h-9 w-9"
-        textClassName="tracking-[-0.03em]"
+        textClassName="tracking-normal"
       />
       {!compact && (
         <span>

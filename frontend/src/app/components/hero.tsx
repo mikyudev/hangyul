@@ -211,6 +211,46 @@ function PreviewMockup({ activeId }: { activeId: keyof typeof previewCopy }) {
   );
 }
 
+function EuonymusAnnotation() {
+  return (
+    <div
+      className="euonymus-annotation pointer-events-none absolute left-[84%] top-[14%] hidden h-[84px] w-[204px] overflow-visible text-black sm:block"
+      aria-hidden="true"
+    >
+      <svg
+        viewBox="0 0 112 70"
+        className="absolute left-0 top-[20px] h-[52px] w-[102px] overflow-visible"
+        fill="none"
+      >
+        <path
+          className="euonymus-annotation-arrow"
+          pathLength={1}
+          d="M96 12C78 17 64 29 53 44C47 52 58 58 64 50C70 41 60 37 49 42C35 48 22 52 9 56"
+          stroke="currentColor"
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          className="euonymus-annotation-arrow-head"
+          pathLength={1}
+          d="M9 56L24 44M9 56L28 61"
+          stroke="currentColor"
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span
+        className="euonymus-annotation-label absolute left-[110px] top-[7px] whitespace-nowrap text-[20px] text-black"
+        style={{ fontWeight: 780 }}
+      >
+        사철나무
+      </span>
+    </div>
+  );
+}
+
 export function Hero() {
   const [activeId, setActiveId] = useState<keyof typeof previewCopy>("facility");
   const activeCopy = previewCopy[activeId];
@@ -232,7 +272,10 @@ export function Hero() {
           <div className="relative mx-auto flex w-full max-w-[860px] items-center justify-center">
             <div className="pointer-events-none absolute inset-[-140px] bg-[radial-gradient(circle_at_50%_40%,rgba(242,247,241,0.72)_0%,rgba(242,247,241,0.34)_34%,rgba(242,247,241,0)_70%)]" />
             <div className="relative flex flex-col items-center">
-              <EvergreenLogoMark grow className="h-[clamp(168px,24svh,238px)] w-[clamp(124px,17svh,174px)]" />
+              <div className="relative">
+                <EvergreenLogoMark grow className="h-[clamp(168px,24svh,238px)] w-[clamp(124px,17svh,174px)]" />
+                <EuonymusAnnotation />
+              </div>
               <span data-hero-reveal>
                 <LogoText
                   className="mt-[-2px] text-[clamp(58px,8.2svh,80px)] leading-none text-black"
@@ -247,8 +290,9 @@ export function Hero() {
             className="mt-9 max-w-[960px] text-[clamp(22px,3.45svh,32px)] leading-[1.66] text-[#6D746B]"
             style={{ fontWeight: 700 }}
           >
-            상담·간호·생활일지를 업로드하면 AI가 정리하고, 실무자는 빠르게 검토해
-            보호자에게 전달합니다.
+            상담·간호·생활일지를 업로드하면 AI가 정리하고,
+            <br className="hidden sm:block" />
+            실무자는 빠르게 검토해 보호자에게 전달합니다.
           </p>
 
           <div data-hero-reveal className="mt-8 flex flex-wrap items-center justify-center gap-5">
