@@ -147,11 +147,8 @@ export function PreviewSection() {
   return (
     <section data-section-reveal className="mx-auto max-w-[1280px] px-5 py-28 sm:px-8">
       <div data-section-heading className="mx-auto max-w-2xl text-center">
-        <span className="text-[12px] uppercase tracking-[0.18em] text-[#4F7A6A]">
-          Product Preview
-        </span>
         <h2
-          className="mt-3 tracking-tight text-[#1E2A24]"
+          className="tracking-tight text-[#1E2A24]"
           style={{ fontSize: "38px", lineHeight: 1.2, fontWeight: 500, letterSpacing: "-0.01em" }}
         >
           실제 화면에서 만나는 한결

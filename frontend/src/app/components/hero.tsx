@@ -267,7 +267,7 @@ export function Hero() {
       <div className="pointer-events-none absolute left-[7%] top-[22%] h-80 w-80 rounded-full bg-[#E7DAC2]/28 blur-3xl" />
       <div className="pointer-events-none absolute right-[7%] top-[22%] h-96 w-96 rounded-full bg-[#C5DCCF]/36 blur-3xl" />
 
-      <div className="relative mx-auto flex min-h-[100svh] max-w-[1280px] flex-col px-5 pb-7 pt-[92px] sm:px-8 sm:pb-9 sm:pt-[104px] lg:pt-[112px]">
+      <div className="relative mx-auto flex min-h-[100svh] max-w-[1280px] flex-col px-5 pb-7 pt-12 sm:px-8 sm:pb-9 sm:pt-14 lg:pt-16">
         <div className="flex flex-1 flex-col items-center justify-center text-center">
           <div className="relative mx-auto flex w-full max-w-[860px] items-center justify-center">
             <div className="pointer-events-none absolute inset-[-140px] bg-[radial-gradient(circle_at_50%_40%,rgba(242,247,241,0.72)_0%,rgba(242,247,241,0.34)_34%,rgba(242,247,241,0)_70%)]" />
@@ -287,12 +287,10 @@ export function Hero() {
 
           <p
             data-hero-reveal
-            className="mt-9 max-w-[960px] text-[clamp(22px,3.45svh,32px)] leading-[1.66] text-[#6D746B]"
+            className="mt-8 text-[clamp(24px,3.7svh,36px)] leading-tight text-[#5B665D]"
             style={{ fontWeight: 700 }}
           >
-            상담·간호·생활일지를 업로드하면 AI가 정리하고,
-            <br className="hidden sm:block" />
-            실무자는 빠르게 검토해 보호자에게 전달합니다.
+            요양원 알림 서비스
           </p>
 
           <div data-hero-reveal className="mt-8 flex flex-wrap items-center justify-center gap-5">
@@ -321,8 +319,7 @@ export function Hero() {
         className="relative mx-auto max-w-[1320px] px-5 pb-28 pt-20 sm:px-8"
       >
         <div data-section-heading className="mx-auto max-w-3xl text-center">
-          <p className="text-[14px] uppercase tracking-[0.28em] text-[#7B8279]">Preview</p>
-          <h2 className="mt-3 text-[34px] leading-tight text-[#1F2A21] sm:text-[48px]" style={{ fontWeight: 700 }}>
+          <h2 className="text-[34px] leading-tight text-[#1F2A21] sm:text-[48px]" style={{ fontWeight: 700 }}>
             한결이 정리하는 업무 화면
           </h2>
           <p className="mt-4 text-[18px] leading-relaxed text-[#6D746B]">
@@ -370,8 +367,7 @@ export function Hero() {
         >
           <div className="flex flex-col gap-4 border-b border-[#EEF1ED] px-3 pb-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-[13px] uppercase tracking-[0.22em] text-[#7B8279]">Live Preview</p>
-              <h3 className="mt-2 text-[28px] text-[#1F2A21]" style={{ fontWeight: 700 }}>
+              <h3 className="text-[28px] text-[#1F2A21]" style={{ fontWeight: 700 }}>
                 {activeCopy.title}
               </h3>
               <p className="mt-2 text-[15px] text-[#6D746B]">{activeCopy.caption}</p>

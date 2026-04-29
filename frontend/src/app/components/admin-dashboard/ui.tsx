@@ -34,21 +34,16 @@ export function AdminCard({
 }
 
 export function CardHeader({
-  eyebrow,
   title,
   action,
 }: {
-  eyebrow?: string;
   title: string;
   action?: ReactNode;
 }) {
   return (
     <div className="flex items-start justify-between gap-4">
       <div>
-        {eyebrow && (
-          <p className="text-[12px] uppercase text-[#6E7786]">{eyebrow}</p>
-        )}
-        <h2 className="mt-1 text-[20px] text-[#172033]" style={{ fontWeight: 780 }}>
+        <h2 className="text-[20px] text-[#172033]" style={{ fontWeight: 780 }}>
           {title}
         </h2>
       </div>

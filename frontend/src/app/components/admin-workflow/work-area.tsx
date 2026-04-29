@@ -36,7 +36,6 @@ export function WorkArea() {
     <div className="space-y-5">
       <WorkflowCard className="p-6 lg:p-7">
         <WorkflowSectionHeader
-          eyebrow="Review Control"
           title="그룹 검토 및 필터"
           desc="비슷한 내용은 공통 그룹으로 묶고, 특이사항만 따로 확인해 검토 시간을 줄입니다."
         />
@@ -183,7 +182,7 @@ function GroupedReviewCard({
 function ContentEditorPanel({ group }: { group: ReviewGroup }) {
   return (
     <WorkflowCard className="p-6">
-      <WorkflowSectionHeader eyebrow="Edit Message" title="수정 / 임시 저장" />
+      <WorkflowSectionHeader title="수정 / 임시 저장" />
       <div className="mt-5 space-y-4">
         <label className="block">
           <span className="text-[14px] text-[#253B55]" style={{ fontWeight: 700 }}>제목</span>
@@ -219,7 +218,7 @@ function ContentEditorPanel({ group }: { group: ReviewGroup }) {
 function PhotoUploadPanel() {
   return (
     <WorkflowCard className="p-6">
-      <WorkflowSectionHeader eyebrow="Optional Photo" title="사진 첨부" desc="사진은 선택 사항입니다." />
+      <WorkflowSectionHeader title="사진 첨부" desc="사진은 선택 사항입니다." />
       <div className="mt-5 rounded-[24px] border-2 border-dashed border-[#BBD2EA] bg-[#FBFDFF] p-5 text-center">
         <Camera className="mx-auto h-8 w-8 text-[#256FC1]" />
         <p className="mt-3 text-[15px] text-[#5D6B7B]">사진을 업로드하면 미리보기 메시지에 함께 표시됩니다.</p>

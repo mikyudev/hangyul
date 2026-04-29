@@ -264,8 +264,7 @@ function PageToolbar({
     <ToolbarShell>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <p className="text-[12px] uppercase text-[#6E7786]">Resident Management</p>
-          <h1 className="mt-1 text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
+          <h1 className="text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
             입소자 데이터 관리
           </h1>
         </div>
@@ -478,13 +477,12 @@ function ResidentSheet({
     <section className="overflow-hidden border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
       <div className="flex items-center justify-between border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-3">
         <div>
-          <p className="text-[12px] uppercase text-[#6E7786]">Resident Sheet</p>
           <h2 className="text-[20px] text-[#172033]" style={{ fontWeight: 780 }}>
             입소자 현황표
           </h2>
         </div>
         <span className="border border-[#D8DEE8] bg-white px-3 py-1 text-[12px] text-[#596371]">
-          Excel-like view
+          표 보기
         </span>
       </div>
 
@@ -620,7 +618,6 @@ function SelectedGuardianPanel({
     <section className="border border-[#D8DEE8] bg-white">
       <div className="flex flex-col gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-[12px] uppercase text-[#6E7786]">Linked Guardians</p>
           <h2 className="text-[20px] text-[#172033]" style={{ fontWeight: 780 }}>
             선택 입소자 보호자
           </h2>
@@ -783,7 +780,6 @@ function GuardianSheet({
     <section className="overflow-hidden border border-[#D8DEE8] bg-white">
       <div className="flex items-center justify-between border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-3">
         <div>
-          <p className="text-[12px] uppercase text-[#6E7786]">Guardian Sheet</p>
           <h2 className="text-[20px] text-[#172033]" style={{ fontWeight: 780 }}>
             보호자 현황표
           </h2>

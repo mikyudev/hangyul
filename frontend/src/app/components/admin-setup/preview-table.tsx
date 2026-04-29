@@ -84,8 +84,7 @@ export function ValidationPreviewTable({
       <div className="border border-[#D8DEE8] bg-white p-4 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.34)]">
         <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
           <div>
-            <p className="text-[12px] uppercase text-[#6E7786]">Spreadsheet Preview</p>
-            <h2 className="mt-1 text-[22px] text-[#172033]" style={{ fontWeight: 780 }}>
+            <h2 className="text-[22px] text-[#172033]" style={{ fontWeight: 780 }}>
               업로드 데이터 미리보기
             </h2>
             <p className="mt-1.5 text-[13px] leading-relaxed text-[#687383]">

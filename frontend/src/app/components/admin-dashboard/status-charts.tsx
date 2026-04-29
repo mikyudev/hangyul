@@ -49,7 +49,6 @@ export function StatusCharts() {
   return (
     <AdminCard className="p-5 lg:p-6">
       <CardHeader
-        eyebrow="Care Facility Overview"
         title="입소자 현황 요약"
         action={<span className="border border-[#D8DEE8] bg-white px-3 py-1.5 text-[13px] text-[#596371]">오늘 기준</span>}
       />
