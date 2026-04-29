@@ -11,26 +11,28 @@ export function LoginCard({ onLogin }: { onLogin?: () => void }) {
   };
 
   return (
-    <section className="border border-[#D8DEE8] bg-white p-5 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.42)] sm:p-6">
-      <div className="flex items-start justify-between gap-6">
-        <div>
-          <div className="inline-flex items-center gap-2 border border-[#D8DEE8] bg-[#FAFBFC] px-3 py-1 text-[13px] text-[#263247]">
-            <ShieldCheck className="h-4 w-4" />
-            인증된 시설 관리자 전용
-          </div>
-          <h1 className="mt-4 text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
-            관리자 로그인
-          </h1>
-          <p className="mt-2 max-w-md text-[14px] leading-relaxed text-[#596371]">
-            시설 직원은 로그인 후 입소자와 보호자 소통 업무, 기록 업로드,
-            발송 관리를 이용할 수 있습니다.
-          </p>
+    <section className="border border-[#D8DEE8] bg-white p-5 shadow-[0_18px_44px_-34px_rgba(20,35,58,0.55)] sm:p-6">
+      <div>
+        <div className="inline-flex items-center gap-2 border border-[#D8DEE8] bg-[#FAFBFC] px-3 py-1.5 text-[13px] text-[#263247]">
+          <ShieldCheck className="h-4 w-4" />
+          안전한 관리자 접속
         </div>
+        <h2 className="mt-4 text-[26px] text-[#172033]" style={{ fontWeight: 780 }}>
+          관리자 로그인
+        </h2>
+        <p className="mt-2 max-w-md text-[14px] leading-relaxed text-[#596371]">
+          시설 운영 계정으로 로그인하면 보호자 안내와 발송 업무를 바로 이어갈 수
+          있습니다.
+        </p>
       </div>
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         <div>
-          <label htmlFor="admin-id" className="block text-[13px] text-[#303A49]" style={{ fontWeight: 700 }}>
+          <label
+            htmlFor="admin-id"
+            className="block text-[13px] text-[#303A49]"
+            style={{ fontWeight: 700 }}
+          >
             아이디 또는 이메일
           </label>
           <div className="mt-2 flex items-center border border-[#CAD3DF] bg-white px-3 transition focus-within:border-[#263247] focus-within:ring-2 focus-within:ring-[#263247]/10">
@@ -40,14 +42,18 @@ export function LoginCard({ onLogin }: { onLogin?: () => void }) {
               name="admin-id"
               type="text"
               autoComplete="username"
-              placeholder="예: admin@hangyeol.kr"
+              placeholder="admin@hangyeol.kr"
               className="h-12 min-w-0 flex-1 bg-transparent px-3 text-[15px] text-[#172033] outline-none placeholder:text-[#9AA3AE]"
             />
           </div>
         </div>
 
         <div>
-          <label htmlFor="admin-password" className="block text-[13px] text-[#303A49]" style={{ fontWeight: 700 }}>
+          <label
+            htmlFor="admin-password"
+            className="block text-[13px] text-[#303A49]"
+            style={{ fontWeight: 700 }}
+          >
             비밀번호
           </label>
           <div className="mt-2 flex items-center border border-[#CAD3DF] bg-white px-3 transition focus-within:border-[#263247] focus-within:ring-2 focus-within:ring-[#263247]/10">
@@ -57,7 +63,7 @@ export function LoginCard({ onLogin }: { onLogin?: () => void }) {
               name="admin-password"
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
-              placeholder="비밀번호를 입력해 주세요"
+              placeholder="비밀번호를 입력하세요"
               className="h-12 min-w-0 flex-1 bg-transparent px-3 text-[15px] text-[#172033] outline-none placeholder:text-[#9AA3AE]"
             />
             <button
@@ -83,7 +89,7 @@ export function LoginCard({ onLogin }: { onLogin?: () => void }) {
           </label>
           <div className="flex items-center gap-2 text-[14px]">
             <button type="button" className="text-[14px] text-[#263247] hover:underline">
-              회원가입
+              계정 신청
             </button>
             <span className="text-[#C3CED8]">|</span>
             <button type="button" className="text-[14px] text-[#263247] hover:underline">
@@ -101,7 +107,7 @@ export function LoginCard({ onLogin }: { onLogin?: () => void }) {
         </button>
 
         <p className="border border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3 text-center text-[13px] leading-relaxed text-[#687383]">
-          안전한 관리자 접속 환경을 위해 로그인 후 이용해 주세요.
+          허가된 관리자만 접속할 수 있습니다. 공용 기기에서는 사용 후 로그아웃해 주세요.
         </p>
       </form>
     </section>
