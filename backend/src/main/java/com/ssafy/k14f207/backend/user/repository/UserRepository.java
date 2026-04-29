@@ -1,6 +1,6 @@
-package com.ssafy.k14f207.backend.nursing.user.repository;
+package com.ssafy.k14f207.backend.user.repository;
 
-import com.ssafy.k14f207.backend.nursing.user.entity.User;
+import com.ssafy.k14f207.backend.user.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;

@@ -1,11 +1,11 @@
-package com.ssafy.k14f207.backend.nursing.user.service;
+package com.ssafy.k14f207.backend.user.service;
 
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
 import com.ssafy.k14f207.backend.global.exception.ResourceNotFoundException;
-import com.ssafy.k14f207.backend.nursing.user.dto.UserInfoRequest;
-import com.ssafy.k14f207.backend.nursing.user.dto.UserInfoResponse;
-import com.ssafy.k14f207.backend.nursing.user.entity.User;
-import com.ssafy.k14f207.backend.nursing.user.repository.UserRepository;
+import com.ssafy.k14f207.backend.user.dto.UserInfoRequest;
+import com.ssafy.k14f207.backend.user.dto.UserInfoResponse;
+import com.ssafy.k14f207.backend.user.entity.User;
+import com.ssafy.k14f207.backend.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

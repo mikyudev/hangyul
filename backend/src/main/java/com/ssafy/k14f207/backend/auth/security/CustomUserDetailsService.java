@@ -1,8 +1,8 @@
 package com.ssafy.k14f207.backend.auth.security;
 
 import com.ssafy.k14f207.backend.global.exception.ResourceNotFoundException;
-import com.ssafy.k14f207.backend.nursing.user.entity.User;
-import com.ssafy.k14f207.backend.nursing.user.repository.UserRepository;
+import com.ssafy.k14f207.backend.user.entity.User;
+import com.ssafy.k14f207.backend.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;

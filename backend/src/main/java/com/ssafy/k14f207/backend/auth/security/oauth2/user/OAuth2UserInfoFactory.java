@@ -2,7 +2,7 @@ package com.ssafy.k14f207.backend.auth.security.oauth2.user;
 
 
 import com.ssafy.k14f207.backend.global.exception.OAuth2AuthenticationProcessingException;
-import com.ssafy.k14f207.backend.nursing.user.entity.AuthProvider;
+import com.ssafy.k14f207.backend.user.entity.AuthProvider;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 
 import java.util.HashMap;

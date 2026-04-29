@@ -1,8 +1,8 @@
-package com.ssafy.k14f207.backend.nursing.user.dto;
+package com.ssafy.k14f207.backend.user.dto;
 
 
-import com.ssafy.k14f207.backend.nursing.user.entity.AuthProvider;
-import com.ssafy.k14f207.backend.nursing.user.entity.User;
+import com.ssafy.k14f207.backend.user.entity.AuthProvider;
+import com.ssafy.k14f207.backend.user.entity.User;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;

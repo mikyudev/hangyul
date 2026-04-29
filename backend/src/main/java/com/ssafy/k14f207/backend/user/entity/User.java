@@ -1,4 +1,4 @@
-package com.ssafy.k14f207.backend.nursing.user.entity;
+package com.ssafy.k14f207.backend.user.entity;
 
 import com.ssafy.k14f207.backend.global.common.BaseEntity;
 import jakarta.persistence.*;

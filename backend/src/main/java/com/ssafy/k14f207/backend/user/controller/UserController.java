@@ -1,11 +1,11 @@
-package com.ssafy.k14f207.backend.nursing.user.controller;
+package com.ssafy.k14f207.backend.user.controller;
 
 
 import com.ssafy.k14f207.backend.auth.security.CurrentUser;
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
-import com.ssafy.k14f207.backend.nursing.user.dto.UserInfoRequest;
-import com.ssafy.k14f207.backend.nursing.user.dto.UserInfoResponse;
-import com.ssafy.k14f207.backend.nursing.user.service.UserInfoService;
+import com.ssafy.k14f207.backend.user.dto.UserInfoRequest;
+import com.ssafy.k14f207.backend.user.dto.UserInfoResponse;
+import com.ssafy.k14f207.backend.user.service.UserInfoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;

@@ -1,4 +1,4 @@
-package com.ssafy.k14f207.backend.nursing.user.dto;
+package com.ssafy.k14f207.backend.user.dto;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;

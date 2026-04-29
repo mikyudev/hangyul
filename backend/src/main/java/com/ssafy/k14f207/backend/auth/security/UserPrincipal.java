@@ -1,6 +1,6 @@
 package com.ssafy.k14f207.backend.auth.security;
 
-import com.ssafy.k14f207.backend.nursing.user.entity.User;
+import com.ssafy.k14f207.backend.user.entity.User;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
