@@ -111,9 +111,9 @@ AI Agent와 팀원은 작업 시 작업 영역에 필요한 문서만 선택적�
 
 ## 6. 문서 갱신 원칙
 
-이 프로젝트의 모든 `CLAUDE.md`와 `docs/requirements.md`는 AI Agent가 수정 가능하다.
-이 프로젝트의 모든 `CLAUDE.md`와 `docs/requirements.md`는 AI Agent와 팀원이 현재 프로젝트를 이해하고 작업할 수 있도록 돕는 작업 기준 문서이다.
-즉 이 프로젝트의 모든 `CLAUDE.md`와 `docs/requirements.md`는 고정 문서가 아니라, AI Agent가 계속 수정하며 관리하는 문서다.
+- 이 프로젝트의 모든 `CLAUDE.md`와 `docs/requirements.md`는 AI Agent가 수정 가능하다.
+- 이 프로젝트의 모든 `CLAUDE.md`와 `docs/requirements.md`는 AI Agent와 팀원이 현재 프로젝트를 이해하고 작업할 수 있도록 돕는 작업 기준 문서이다.
+- 즉 이 프로젝트의 모든 `CLAUDE.md`와 `docs/requirements.md`는 고정 문서가 아니라, AI Agent가 계속 수정하며 관리하는 문서다.
 
 요구사항, 구조, 책임, 규칙이 바뀌면 AI Agent가 갱신한다.
 
