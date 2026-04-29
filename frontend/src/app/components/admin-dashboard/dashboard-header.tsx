@@ -9,7 +9,6 @@ import {
   MessageCircle,
   Search,
   Send,
-  X,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
@@ -169,35 +168,40 @@ function NotificationBell() {
   );
 }
 
-function MenuToggle({
+function MenuTrigger({
   open,
-  onClick,
+  onHoverOpen,
+  onHoverClose,
 }: {
   open: boolean;
-  onClick: () => void;
+  onHoverOpen: () => void;
+  onHoverClose: () => void;
 }) {
-  const Icon = open ? X : Menu;
-
   return (
     <button
       type="button"
-      onClick={onClick}
-      aria-label={open ? "관리자 메뉴 닫기" : "관리자 메뉴 열기"}
+      onMouseEnter={onHoverOpen}
+      onMouseLeave={onHoverClose}
+      onFocus={onHoverOpen}
+      onBlur={onHoverClose}
+      aria-label="관리자 메뉴"
       aria-expanded={open}
       className="flex h-13 w-13 shrink-0 items-center justify-center text-[#111813] transition hover:bg-[#F2F4F7] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247] sm:h-14 sm:w-14"
     >
-      <Icon className="h-9 w-9" strokeWidth={2.8} />
+      <Menu className="h-9 w-9" strokeWidth={2.8} />
     </button>
   );
 }
 
 function PortalMainHeader({
   menuOpen,
-  onMenuToggle,
+  onMenuHoverOpen,
+  onMenuHoverClose,
   showMenuToggle = true,
 }: {
   menuOpen: boolean;
-  onMenuToggle: () => void;
+  onMenuHoverOpen: () => void;
+  onMenuHoverClose: () => void;
   showMenuToggle?: boolean;
 }) {
   return (
@@ -205,7 +209,9 @@ function PortalMainHeader({
       <div className="mx-auto flex min-h-[88px] max-w-[1440px] items-center gap-4 px-5 py-3 sm:px-8">
         <div className="flex shrink-0 items-center gap-5">
           <PortalBrand />
-          {showMenuToggle ? <MenuToggle open={menuOpen} onClick={onMenuToggle} /> : null}
+          {showMenuToggle ? (
+            <MenuTrigger open={menuOpen} onHoverOpen={onMenuHoverOpen} onHoverClose={onMenuHoverClose} />
+          ) : null}
         </div>
 
         <label className="hidden h-12 min-w-0 flex-1 max-w-[560px] items-center rounded-full border border-[#C7DAEE] bg-[#FBFDFF] px-5 transition focus-within:border-[#263247] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#263247]/10 md:flex">
@@ -218,7 +224,6 @@ function PortalMainHeader({
         </label>
 
         <div className="ml-auto flex items-center gap-2">
-          <NotificationBell />
           <a
             href="/admin/mypage"
             aria-label="시설 관리자 마이페이지로 이동"
@@ -234,6 +239,7 @@ function PortalMainHeader({
               <span className="mt-1 block text-[11px] text-[#7A8898]">시설 관리자 계정</span>
             </span>
           </a>
+          <NotificationBell />
         </div>
       </div>
     </div>
@@ -330,16 +336,46 @@ function AdminMenuPanel({
 
 export function DashboardHeader({ variant = "menu" }: { variant?: "menu" | "bar" }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const closeTimerRef = useRef<number | undefined>(undefined);
   const showMenu = variant === "menu";
+
+  function cancelClose() {
+    if (closeTimerRef.current !== undefined) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = undefined;
+    }
+  }
+
+  function handleHoverOpen() {
+    cancelClose();
+    setMenuOpen(true);
+  }
+
+  function handleHoverClose() {
+    cancelClose();
+    closeTimerRef.current = window.setTimeout(() => {
+      setMenuOpen(false);
+      closeTimerRef.current = undefined;
+    }, 150);
+  }
+
+  useEffect(() => () => cancelClose(), []);
 
   return (
     <header className="sticky top-0 z-40 bg-white shadow-[0_16px_42px_-38px_rgba(28,64,108,0.45)]">
       <PortalMainHeader
         menuOpen={showMenu ? menuOpen : false}
-        onMenuToggle={() => setMenuOpen((current) => !current)}
+        onMenuHoverOpen={handleHoverOpen}
+        onMenuHoverClose={handleHoverClose}
         showMenuToggle={showMenu}
       />
-      {showMenu ? <AdminMenuPanel open={menuOpen} onClose={() => setMenuOpen(false)} /> : <PersistentNavBar />}
+      {showMenu ? (
+        <div onMouseEnter={handleHoverOpen} onMouseLeave={handleHoverClose}>
+          <AdminMenuPanel open={menuOpen} onClose={() => setMenuOpen(false)} />
+        </div>
+      ) : (
+        <PersistentNavBar />
+      )}
     </header>
   );
 }
