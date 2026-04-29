@@ -13,14 +13,17 @@ public class AppProperties {
     private final Auth auth = new Auth();
     private final OAuth2 oauth2 = new OAuth2();
 
+    // Spring @ConfigurationProperties Java Bean 바인딩에서 yml 값 주입을 위해
+    // @Setter를 유지한다. 도메인/DTO 영역에서는 @Setter를 사용하지 않는다.
     @Setter
     @Getter
     public static class Auth {
         private String tokenSecret;
-        private long tokenExpirationMsec; // yml의 tokenExpirationMsec와 자동 매핑 (Setter 필요)
-
+        private long tokenExpirationMsec;
     }
 
+    // Spring @ConfigurationProperties Java Bean 바인딩에서 yml 값 주입을 위해
+    // @Setter를 유지한다. 도메인/DTO 영역에서는 @Setter를 사용하지 않는다.
     @Setter
     @Getter
     public static final class OAuth2 {

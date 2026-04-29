@@ -102,8 +102,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
     }
 
     private User updateExistingUser(User existingUser, OAuth2UserInfo oAuth2UserInfo) {
-        existingUser.setName(oAuth2UserInfo.getName());
-        existingUser.setProfileImageUrl(oAuth2UserInfo.getImageUrl());
+        existingUser.updateOAuth2Profile(oAuth2UserInfo.getName(), oAuth2UserInfo.getImageUrl());
         return userRepository.save(existingUser);
     }
 

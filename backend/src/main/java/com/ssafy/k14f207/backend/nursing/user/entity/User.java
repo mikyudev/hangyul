@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 
 
 @Entity
-@Getter @Setter
+@Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @SQLDelete(sql = "UPDATE users SET deleted_at = NOW() WHERE user_id = ?")
 @Where(clause = "deleted_at IS NULL")
@@ -62,5 +62,10 @@ public class User extends BaseEntity {
 
     public void updateUserProfile(String nickname) {
         this.nickname = nickname;
+    }
+
+    public void updateOAuth2Profile(String name, String profileImageUrl) {
+        this.name = name;
+        this.profileImageUrl = profileImageUrl;
     }
 }

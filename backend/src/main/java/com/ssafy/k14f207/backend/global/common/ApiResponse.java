@@ -1,12 +1,11 @@
 package com.ssafy.k14f207.backend.global.common;
 
 import lombok.Getter;
-import lombok.Setter;
 
-@Getter @Setter
+@Getter
 public class ApiResponse {
-    private boolean success;
-    private String message;
+    private final boolean success;
+    private final String message;
 
     public ApiResponse(boolean success, String message) {
         this.success = success;
