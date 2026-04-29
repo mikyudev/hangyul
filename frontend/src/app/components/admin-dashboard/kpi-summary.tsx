@@ -14,35 +14,35 @@ export function KpiSummary() {
   return (
     <AdminCard className="overflow-hidden">
       <div className="grid gap-0 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.45fr)]">
-        <div className="border-b border-[#DCE6F2] bg-[#FBFDFF] p-6 lg:border-b-0 lg:border-r lg:p-7">
+        <div className="border-b border-[#D8DEE8] bg-[#FAFBFC] p-5 lg:border-b-0 lg:border-r lg:p-6">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-2 rounded-full bg-[#EEF6FF] px-3 py-1.5 text-[13px] text-[#256FC1]">
+            <span className="inline-flex items-center gap-2 border border-[#D8DEE8] bg-white px-3 py-1.5 text-[13px] text-[#263247]">
               <ShieldCheck className="h-4 w-4" />
               한결요양원 · 생활지원팀
             </span>
-            <span className="inline-flex items-center gap-2 rounded-full bg-[#EDF7F1] px-3 py-1.5 text-[13px] text-[#4E8061]">
+            <span className="inline-flex items-center gap-2 bg-[#E9F1EC] px-3 py-1.5 text-[13px] text-[#3F7251]">
               <CalendarClock className="h-4 w-4" />
               2026.04.24 금
             </span>
           </div>
-          <h1 className="mt-5 text-[32px] tracking-[-0.05em] text-[#14233A] sm:text-[42px]" style={{ fontWeight: 800 }}>
+          <h1 className="mt-5 text-[30px] text-[#172033] sm:text-[36px]" style={{ fontWeight: 800 }}>
             오늘 확인할 운영 현황
           </h1>
-          <p className="mt-3 max-w-xl text-[16px] leading-relaxed text-[#5D6B7B]">
+          <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-[#596371]">
             입소자 상태와 보호자 송신 업무를 숫자로 먼저 확인하고,
             필요한 작업만 바로 처리하세요.
           </p>
         </div>
 
-        <div className="grid grid-cols-2 divide-x divide-y divide-[#E7EEF6] md:grid-cols-3">
+        <div className="grid grid-cols-2 divide-x divide-y divide-[#E3E7EE] md:grid-cols-3">
           {kpis.map((kpi) => (
-            <div key={kpi.label} className="min-h-[132px] p-5 sm:p-6">
-              <p className="text-[13px] text-[#667486]">{kpi.label}</p>
-              <div className="mt-4 flex items-end gap-1.5">
-                <span className="text-[38px] leading-none tracking-[-0.06em] text-[#14233A]" style={{ fontWeight: 820 }}>
+            <div key={kpi.label} className="min-h-[116px] p-4 sm:p-5">
+              <p className="text-[13px] text-[#687383]">{kpi.label}</p>
+              <div className="mt-3 flex items-end gap-1.5">
+                <span className="text-[34px] leading-none text-[#172033]" style={{ fontWeight: 820 }}>
                   {kpi.value}
                 </span>
-                <span className="pb-1 text-[15px] text-[#7A8898]">{kpi.unit}</span>
+                <span className="pb-1 text-[14px] text-[#7A8898]">{kpi.unit}</span>
               </div>
             </div>
           ))}
