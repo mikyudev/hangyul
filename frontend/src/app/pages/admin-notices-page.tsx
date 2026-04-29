@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, Check, MessageSquareText, Paperclip } from "lucide-react";
+import { ArrowRight, Check, Paperclip } from "lucide-react";
 import { DashboardHeader } from "../components/admin-dashboard/dashboard-header";
 import { categoryDotColor, initialNotices, type NoticeCategory } from "../lib/notices";
 import {
@@ -142,22 +142,17 @@ export function AdminNoticesPage() {
 
           <a
             href="/admin/inquiry"
-            className="mt-5 flex items-start justify-between gap-4 border border-[#D8DEE8] bg-white px-5 py-4 transition hover:border-[#AEB8C8] hover:bg-[#F8FAFD] shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]"
+            className="mt-5 flex items-center justify-between gap-4 border border-[#D8DEE8] bg-white px-5 py-4 transition hover:border-[#AEB8C8] hover:bg-[#F8FAFD] shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]"
           >
-            <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center bg-[#EEF6FF] text-[#256FC1]">
-                <MessageSquareText className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="text-[14px] text-[#172033]" style={{ fontWeight: 760 }}>
-                  찾는 답변이 없으신가요?
-                </p>
-                <p className="mt-0.5 text-[12.5px] text-[#677180]">
-                  운영팀에 직접 문의를 남기실 수 있습니다.
-                </p>
-              </div>
+            <div>
+              <p className="text-[14px] text-[#172033]" style={{ fontWeight: 760 }}>
+                찾는 답변이 없으신가요?
+              </p>
+              <p className="mt-0.5 text-[12.5px] text-[#677180]">
+                운영팀에 직접 문의를 남기실 수 있습니다.
+              </p>
             </div>
-            <span className="inline-flex items-center gap-1 self-center text-[13px] text-[#256FC1]" style={{ fontWeight: 700 }}>
+            <span className="inline-flex items-center gap-1 text-[13px] text-[#256FC1]" style={{ fontWeight: 700 }}>
               문의하기
               <ArrowRight className="h-4 w-4" />
             </span>

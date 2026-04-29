@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2, MessageSquareText, Send } from "lucide-react";
+import { CheckCircle2, Send } from "lucide-react";
 import { DashboardHeader } from "../components/admin-dashboard/dashboard-header";
 import {
   initialInquiries,
@@ -80,16 +80,13 @@ export function AdminInquiryPage() {
           </section>
 
           <section className={`${cardClass} mt-5`}>
-            <header className="flex items-start gap-3 border-b border-[#E1E6ED] px-5 py-4">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#EEF6FF] text-[#256FC1]">
-                <MessageSquareText className="h-[18px] w-[18px]" />
-              </span>
-              <div>
-                <p className="text-[11px] uppercase text-[#6E7786]">New Inquiry</p>
-                <h2 className="text-[16px] text-[#14233A]" style={{ fontWeight: 760 }}>
-                  새 문의 작성
-                </h2>
-              </div>
+            <header className="border-b border-[#E1E6ED] px-5 py-4">
+              <p className="text-[11px] uppercase tracking-[0.06em] text-[#6E7786]" style={{ fontWeight: 700 }}>
+                New Inquiry
+              </p>
+              <h2 className="mt-1 text-[16px] text-[#14233A]" style={{ fontWeight: 760 }}>
+                새 문의 작성
+              </h2>
             </header>
 
             <form onSubmit={handleSubmit} className="px-5 py-5">
