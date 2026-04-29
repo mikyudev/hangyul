@@ -1,11 +1,14 @@
 import { useMemo, useRef, useState, type ChangeEvent, type DragEvent, type RefObject } from "react";
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   ArrowRight,
   CalendarClock,
   Check,
   ChevronLeft,
   ChevronRight,
+  ChevronsUpDown,
   ClipboardList,
   FileSpreadsheet,
   Filter,
@@ -31,8 +34,8 @@ import { getScheduledSendSettings } from "../lib/notification-settings";
 
 type ReviewStatus = "정상" | "확인 필요" | "오류";
 type DocumentType = "케어기록" | "프로그램" | "상담일지" | "가정통신문";
-type SortMode = "이름순" | "업로드일";
-type SortDirection = "오름차순" | "내림차순";
+type SortField = "name" | "group" | "care" | "program" | "consultation" | "status" | "greeting" | "updatedAt";
+type SortDirection = "asc" | "desc";
 type ViewMode = "all" | "needs";
 
 type UploadRow = {
@@ -313,6 +316,39 @@ function SearchInput({
   );
 }
 
+function SortableHeader({
+  label,
+  field,
+  activeField,
+  direction,
+  className = "",
+  onSort,
+}: {
+  label: string;
+  field: SortField;
+  activeField: SortField;
+  direction: SortDirection;
+  className?: string;
+  onSort: (field: SortField) => void;
+}) {
+  const active = activeField === field;
+  const Icon = active ? (direction === "asc" ? ArrowUp : ArrowDown) : ChevronsUpDown;
+
+  return (
+    <th className={`border-r border-[#D8DEE8] px-4 py-3 ${className}`}>
+      <button
+        type="button"
+        onClick={() => onSort(field)}
+        className="flex w-full items-center justify-between gap-2 text-left text-[#4F5968] transition hover:text-[#172033]"
+        style={{ fontWeight: active ? 820 : 760 }}
+      >
+        <span>{label}</span>
+        <Icon className={`h-4 w-4 shrink-0 ${active ? "text-[#263247]" : "text-[#9AA5B3]"}`} />
+      </button>
+    </th>
+  );
+}
+
 function UploadWorkspace({
   fileName,
   isDragging,
@@ -434,14 +470,20 @@ function ResultTable({
   rows,
   selectedId,
   groupGreetings,
+  sortField,
+  sortDirection,
   onSelectRow,
   onToggleRow,
+  onSort,
 }: {
   rows: UploadRow[];
   selectedId?: string;
   groupGreetings: Record<string, string>;
+  sortField: SortField;
+  sortDirection: SortDirection;
   onSelectRow: (id: string) => void;
   onToggleRow: (id: string) => void;
+  onSort: (field: SortField) => void;
 }) {
   return (
     <div className="overflow-x-auto border border-[#D8DEE8] bg-white">
@@ -449,14 +491,32 @@ function ResultTable({
         <thead className="bg-[#EEF1F5] text-[12px] text-[#4F5968]">
           <tr>
             <th className="w-[58px] border-r border-[#D8DEE8] px-4 py-3">선택</th>
-            <th className="border-r border-[#D8DEE8] px-4 py-3">이름 / 호실</th>
-            <th className="border-r border-[#D8DEE8] px-4 py-3">자동 그룹 / 활동</th>
-            <th className="border-r border-[#D8DEE8] px-4 py-3">케어기록</th>
-            <th className="border-r border-[#D8DEE8] px-4 py-3">프로그램</th>
-            <th className="border-r border-[#D8DEE8] px-4 py-3">상담일지</th>
-            <th className="border-r border-[#D8DEE8] px-4 py-3">상태</th>
-            <th className="border-r border-[#D8DEE8] px-4 py-3">인사말</th>
-            <th className="px-4 py-3">문서 묶음</th>
+            <SortableHeader label="이름 / 호실" field="name" activeField={sortField} direction={sortDirection} onSort={onSort} />
+            <SortableHeader label="자동 그룹 / 활동" field="group" activeField={sortField} direction={sortDirection} onSort={onSort} />
+            <SortableHeader label="케어기록" field="care" activeField={sortField} direction={sortDirection} onSort={onSort} />
+            <SortableHeader label="프로그램" field="program" activeField={sortField} direction={sortDirection} onSort={onSort} />
+            <SortableHeader label="상담일지" field="consultation" activeField={sortField} direction={sortDirection} onSort={onSort} />
+            <SortableHeader label="상태" field="status" activeField={sortField} direction={sortDirection} onSort={onSort} />
+            <SortableHeader label="인사말" field="greeting" activeField={sortField} direction={sortDirection} onSort={onSort} />
+            <th className="px-4 py-3">
+              <button
+                type="button"
+                onClick={() => onSort("updatedAt")}
+                className="flex w-full items-center justify-between gap-2 text-left text-[#4F5968] transition hover:text-[#172033]"
+                style={{ fontWeight: sortField === "updatedAt" ? 820 : 760 }}
+              >
+                <span>문서 묶음</span>
+                {sortField === "updatedAt" ? (
+                  sortDirection === "asc" ? (
+                    <ArrowUp className="h-4 w-4 shrink-0 text-[#263247]" />
+                  ) : (
+                    <ArrowDown className="h-4 w-4 shrink-0 text-[#263247]" />
+                  )
+                ) : (
+                  <ChevronsUpDown className="h-4 w-4 shrink-0 text-[#9AA5B3]" />
+                )}
+              </button>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -627,29 +687,42 @@ function ExtractionStats() {
 function GroupGreetingEditor({
   groups,
   selectedGroupId,
+  selectedResident,
   groupGreetings,
   onSelectGroup,
   onGreetingChange,
+  onPersonalGreetingChange,
+  onPersonalGreetingReset,
 }: {
   groups: DraftGroupSummary[];
   selectedGroupId: string;
+  selectedResident?: UploadRow;
   groupGreetings: Record<string, string>;
   onSelectGroup: (groupId: string) => void;
   onGreetingChange: (groupId: string, value: string) => void;
+  onPersonalGreetingChange: (residentId: string, value: string) => void;
+  onPersonalGreetingReset: (residentId: string) => void;
 }) {
   const selectedGroup = groups.find((group) => group.id === selectedGroupId) ?? groups[0];
+  const residentGroup = selectedResident
+    ? groups.find((group) => group.id === selectedResident.groupId)
+    : undefined;
+  const residentDefaultGreeting = selectedResident
+    ? groupGreetings[selectedResident.groupId] ?? residentGroup?.message ?? ""
+    : "";
+  const residentGreeting = selectedResident?.personalGreeting ?? residentDefaultGreeting;
+  const hasPersonalGreeting = selectedResident?.personalGreeting !== undefined;
 
   if (!selectedGroup) return null;
 
   return (
     <section className="border-x border-[#D8DEE8] bg-white px-4 py-4">
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,0.86fr)_minmax(360px,1fr)]">
-        <div>
-          <p className="text-[12px] uppercase text-[#6E7786]">Greeting Groups</p>
-          <h3 className="mt-1 text-[18px] text-[#172033]" style={{ fontWeight: 820 }}>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,0.86fr)_minmax(360px,1fr)] xl:items-start">
+        <div className="min-w-0">
+          <h3 className="mb-2 text-[18px] leading-[1.25] text-[#172033]" style={{ fontWeight: 820 }}>
             그룹별 인사말
           </h3>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             {groups.map((group) => (
               <button
                 key={group.id}
@@ -672,8 +745,8 @@ function GroupGreetingEditor({
           </div>
         </div>
 
-        <label className="block">
-          <span className="mb-1.5 block text-[12px] text-[#687383]" style={{ fontWeight: 720 }}>
+        <label className="block min-w-0">
+          <span className="mb-2 block text-[12px] leading-[1.5] text-[#687383]" style={{ fontWeight: 720 }}>
             {selectedGroup.title} 공통 인사말
           </span>
           <textarea
@@ -685,8 +758,58 @@ function GroupGreetingEditor({
             이 문구는 개인 인사말을 따로 수정하지 않은 {selectedGroup.count}명에게 공통 적용됩니다.
           </p>
         </label>
+        <label className="block border border-[#D8DEE8] bg-[#FAFBFC] p-3 xl:col-span-2">
+          <span className="flex items-center justify-between gap-2">
+            <span className="text-[12px] text-[#687383]" style={{ fontWeight: 720 }}>
+              {selectedResident ? `${selectedResident.name} 개인 인사말` : "개인 인사말"}
+            </span>
+            {selectedResident ? (
+              <button
+                type="button"
+                onClick={() => onPersonalGreetingReset(selectedResident.id)}
+                disabled={!hasPersonalGreeting}
+                className="text-[12px] text-[#263247] transition hover:underline disabled:text-[#A8B1BF] disabled:hover:no-underline"
+                style={{ fontWeight: 720 }}
+              >
+                기본값 사용
+              </button>
+            ) : null}
+          </span>
+          <textarea
+            value={residentGreeting}
+            onChange={(event) => {
+              if (!selectedResident) return;
+              onPersonalGreetingChange(selectedResident.id, event.target.value);
+            }}
+            disabled={!selectedResident}
+            className="mt-1.5 min-h-[142px] w-full resize-none border border-[#CAD3DF] bg-white p-3 text-[14px] leading-relaxed text-[#182235] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12 disabled:bg-[#F4F6F8] disabled:text-[#8B98A8]"
+          />
+          <p className="mt-1 text-[12px] text-[#7A8898]">
+            {selectedResident
+              ? hasPersonalGreeting
+                ? "이 입소자에게만 개인 인사말이 적용됩니다."
+                : `${residentGroup?.title ?? selectedResident.groupTitle} 기본 인사말을 사용 중입니다.`
+              : "입소자별 추출 결과에서 행을 선택하면 개인 인사말을 수정할 수 있습니다."}
+          </p>
+        </label>
       </div>
     </section>
+  );
+}
+
+function ResultSearchBar({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="border-x border-[#D8DEE8] bg-white px-4 py-3">
+      <div className="mx-auto w-full max-w-[420px]">
+        <SearchInput value={value} onChange={onChange} placeholder="입소자 이름 / 호실 / 상태 / 인사말 검색" />
+      </div>
+    </div>
   );
 }
 
@@ -809,8 +932,8 @@ export function AdminWorkflowPage() {
   const [groupFilter, setGroupFilter] = useState("전체");
   const [selectedGroupId, setSelectedGroupId] = useState("common");
   const [groupGreetings, setGroupGreetings] = useState<Record<string, string>>(createInitialGroupGreetings);
-  const [sortMode, setSortMode] = useState<SortMode>("업로드일");
-  const [sortDirection, setSortDirection] = useState<SortDirection>("내림차순");
+  const [sortField, setSortField] = useState<SortField>("updatedAt");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [viewMode, setViewMode] = useState<ViewMode>("all");
   const [selectedId, setSelectedId] = useState<string>();
   const [page, setPage] = useState(1);
@@ -841,6 +964,7 @@ export function AdminWorkflowPage() {
           const nextRows = createUploadRows();
           setRows(nextRows);
           setSelectedId(nextRows[0]?.id);
+          setSelectedGroupId(nextRows[0]?.groupId ?? "common");
           setUploaded(true);
           setIsUploading(false);
         }, 180);
@@ -870,8 +994,8 @@ export function AdminWorkflowPage() {
     setDocumentTypeFilter("전체");
     setActivityFilter("전체");
     setGroupFilter("전체");
-    setSortMode("업로드일");
-    setSortDirection("내림차순");
+    setSortField("updatedAt");
+    setSortDirection("desc");
     setViewMode("all");
     setPage(1);
   };
@@ -884,6 +1008,7 @@ export function AdminWorkflowPage() {
   const previewRecords = useMemo(() => (uploaded ? toPreviewRecords(rows) : []), [rows, uploaded]);
   const draftGroups = useMemo(() => (uploaded ? buildDraftGroups(rows, groupGreetings) : []), [groupGreetings, rows, uploaded]);
   const selectedGroup = draftGroups.find((group) => group.id === selectedGroupId) ?? draftGroups[0];
+  const selectedRow = rows.find((row) => row.id === selectedId);
 
   const filteredRows = useMemo(() => {
     if (!uploaded) return [];
@@ -896,11 +1021,14 @@ export function AdminWorkflowPage() {
           row.name,
           row.room,
           row.floor,
+          row.groupTitle,
           row.documentName,
           row.documentType,
           row.care,
           row.program,
           row.consultation,
+          row.status,
+          row.personalGreeting ?? groupGreetings[row.groupId],
           row.documents.map((document) => `${document.type} ${document.fileName} ${document.date}`).join(" "),
         ]
           .join(" ")
@@ -917,13 +1045,28 @@ export function AdminWorkflowPage() {
       return matchesSearch && matchesFloor && matchesRoom && matchesStatus && matchesDocument && matchesActivity && matchesGroup && matchesView;
     });
 
+    const statusOrder: Record<ReviewStatus, number> = { 정상: 0, "확인 필요": 1, 오류: 2 };
+    const getSortValue = (row: UploadRow) => {
+      if (sortField === "name") return `${row.name} ${row.room}`;
+      if (sortField === "group") return `${row.groupTitle} ${row.activity}`;
+      if (sortField === "care") return row.care;
+      if (sortField === "program") return row.program;
+      if (sortField === "consultation") return row.consultation;
+      if (sortField === "status") return statusOrder[row.status];
+      if (sortField === "greeting") return row.personalGreeting ?? groupGreetings[row.groupId] ?? "";
+      return row.updatedAt;
+    };
+
     return result.sort((a, b) => {
-      let compared = 0;
-      if (sortMode === "이름순") compared = a.name.localeCompare(b.name, "ko");
-      if (sortMode === "업로드일") compared = a.updatedAt.localeCompare(b.updatedAt);
-      return sortDirection === "오름차순" ? compared : compared * -1;
+      const aValue = getSortValue(a);
+      const bValue = getSortValue(b);
+      const compared =
+        typeof aValue === "number" && typeof bValue === "number"
+          ? aValue - bValue
+          : String(aValue).localeCompare(String(bValue), "ko");
+      return sortDirection === "asc" ? compared : compared * -1;
     });
-  }, [activityFilter, documentTypeFilter, floorFilter, groupFilter, quickSearch, rows, roomFilter, searchTerm, sortDirection, sortMode, statusFilter, uploaded, viewMode]);
+  }, [activityFilter, documentTypeFilter, floorFilter, groupFilter, groupGreetings, quickSearch, rows, roomFilter, searchTerm, sortDirection, sortField, statusFilter, uploaded, viewMode]);
 
   const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -931,6 +1074,35 @@ export function AdminWorkflowPage() {
 
   const updateGroupGreeting = (groupId: string, greeting: string) => {
     setGroupGreetings((current) => ({ ...current, [groupId]: greeting }));
+  };
+
+  const updatePersonalGreeting = (residentId: string, greeting: string) => {
+    setRows((current) =>
+      current.map((row) => (row.id === residentId ? { ...row, personalGreeting: greeting } : row)),
+    );
+  };
+
+  const resetPersonalGreeting = (residentId: string) => {
+    setRows((current) =>
+      current.map((row) => {
+        if (row.id !== residentId) return row;
+        const { personalGreeting, ...rest } = row;
+        return rest;
+      }),
+    );
+  };
+
+  const selectRow = (id: string) => {
+    setSelectedId(id);
+    const row = rows.find((item) => item.id === id);
+    if (row) setSelectedGroupId(row.groupId);
+  };
+
+  const updateSort = (field: SortField) => {
+    const nextDirection = sortField === field ? (sortDirection === "asc" ? "desc" : "asc") : field === "updatedAt" ? "desc" : "asc";
+    setSortField(field);
+    setSortDirection(nextDirection);
+    setPage(1);
   };
 
   const toggleRow = (id: string) => {
@@ -1060,24 +1232,6 @@ export function AdminWorkflowPage() {
                       }}
                     />
                   </div>
-                  <SelectField
-                    label="정렬"
-                    value={sortMode}
-                    options={["업로드일", "이름순"]}
-                    onChange={(value) => {
-                      setSortMode(value as SortMode);
-                      setPage(1);
-                    }}
-                  />
-                  <SelectField
-                    label="정렬 방향"
-                    value={sortDirection}
-                    options={["내림차순", "오름차순"]}
-                    onChange={(value) => {
-                      setSortDirection(value as SortDirection);
-                      setPage(1);
-                    }}
-                  />
                   <button
                     type="button"
                     onClick={handleReset}
@@ -1152,16 +1306,6 @@ export function AdminWorkflowPage() {
                         >
                           확인 필요만 보기
                         </button>
-                        <div className="min-w-[260px] flex-1">
-                          <SearchInput
-                            value={quickSearch}
-                            onChange={(value) => {
-                              setQuickSearch(value);
-                              setPage(1);
-                            }}
-                            placeholder="빠른 필터링"
-                          />
-                        </div>
                       </div>
                     </div>
                   </div>
@@ -1170,13 +1314,27 @@ export function AdminWorkflowPage() {
                     <GroupGreetingEditor
                       groups={draftGroups}
                       selectedGroupId={selectedGroup?.id ?? selectedGroupId}
+                      selectedResident={selectedRow}
                       groupGreetings={groupGreetings}
                       onSelectGroup={(groupId) => {
                         setSelectedGroupId(groupId);
                         setGroupFilter(groupId);
+                        setSelectedId(rows.find((row) => row.groupId === groupId)?.id);
                         setPage(1);
                       }}
                       onGreetingChange={updateGroupGreeting}
+                      onPersonalGreetingChange={updatePersonalGreeting}
+                      onPersonalGreetingReset={resetPersonalGreeting}
+                    />
+                  ) : null}
+
+                  {uploaded ? (
+                    <ResultSearchBar
+                      value={quickSearch}
+                      onChange={(value) => {
+                        setQuickSearch(value);
+                        setPage(1);
+                      }}
                     />
                   ) : null}
 
@@ -1188,8 +1346,11 @@ export function AdminWorkflowPage() {
                             rows={pagedRows}
                             selectedId={selectedId}
                             groupGreetings={groupGreetings}
-                            onSelectRow={setSelectedId}
+                            sortField={sortField}
+                            sortDirection={sortDirection}
+                            onSelectRow={selectRow}
                             onToggleRow={toggleRow}
+                            onSort={updateSort}
                           />
                           <Pagination page={currentPage} pageCount={pageCount} onPageChange={setPage} />
                         </>
