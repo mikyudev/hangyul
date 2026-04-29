@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 
 export function LoginCard({ onLogin }: { onLogin?: () => void }) {
   const [showPassword, setShowPassword] = useState(false);
@@ -11,31 +11,21 @@ export function LoginCard({ onLogin }: { onLogin?: () => void }) {
   };
 
   return (
-    <section className="border border-[#D8DEE8] bg-white p-5 shadow-[0_18px_44px_-34px_rgba(20,35,58,0.55)] sm:p-6">
-      <div>
-        <div className="inline-flex items-center gap-2 border border-[#D8DEE8] bg-[#FAFBFC] px-3 py-1.5 text-[13px] text-[#263247]">
-          <ShieldCheck className="h-4 w-4" />
-          안전한 관리자 접속
-        </div>
-        <h2 className="mt-4 text-[26px] text-[#172033]" style={{ fontWeight: 780 }}>
-          관리자 로그인
-        </h2>
-        <p className="mt-2 max-w-md text-[14px] leading-relaxed text-[#596371]">
-          시설 운영 계정으로 로그인하면 보호자 안내와 발송 업무를 바로 이어갈 수
-          있습니다.
-        </p>
-      </div>
+    <section className="rounded-[22px] border border-[#D8DEE8] bg-white p-5 shadow-[0_20px_48px_-34px_rgba(20,35,58,0.55)] sm:p-6">
+      <h1 className="text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
+        관리자 로그인
+      </h1>
 
-      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
         <div>
           <label
             htmlFor="admin-id"
             className="block text-[13px] text-[#303A49]"
             style={{ fontWeight: 700 }}
           >
-            아이디 또는 이메일
+            아이디
           </label>
-          <div className="mt-2 flex items-center border border-[#CAD3DF] bg-white px-3 transition focus-within:border-[#263247] focus-within:ring-2 focus-within:ring-[#263247]/10">
+          <div className="mt-2 flex items-center rounded-[14px] border border-[#CAD3DF] bg-white px-3 transition focus-within:border-[#263247] focus-within:ring-2 focus-within:ring-[#263247]/10">
             <Mail className="h-5 w-5 text-[#8CA0B3]" />
             <input
               id="admin-id"
@@ -56,20 +46,20 @@ export function LoginCard({ onLogin }: { onLogin?: () => void }) {
           >
             비밀번호
           </label>
-          <div className="mt-2 flex items-center border border-[#CAD3DF] bg-white px-3 transition focus-within:border-[#263247] focus-within:ring-2 focus-within:ring-[#263247]/10">
+          <div className="mt-2 flex items-center rounded-[14px] border border-[#CAD3DF] bg-white px-3 transition focus-within:border-[#263247] focus-within:ring-2 focus-within:ring-[#263247]/10">
             <LockKeyhole className="h-5 w-5 text-[#8CA0B3]" />
             <input
               id="admin-password"
               name="admin-password"
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
-              placeholder="비밀번호를 입력하세요"
+              placeholder="비밀번호"
               className="h-12 min-w-0 flex-1 bg-transparent px-3 text-[15px] text-[#172033] outline-none placeholder:text-[#9AA3AE]"
             />
             <button
               type="button"
               onClick={() => setShowPassword((value) => !value)}
-              className="p-2 text-[#687383] transition hover:bg-[#F4F6F8] hover:text-[#263247] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247]"
+              className="rounded-[10px] p-2 text-[#687383] transition hover:bg-[#F4F6F8] hover:text-[#263247] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247]"
               aria-label={showPassword ? "비밀번호 숨기기" : "비밀번호 보기"}
             >
               {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
@@ -83,13 +73,13 @@ export function LoginCard({ onLogin }: { onLogin?: () => void }) {
               type="checkbox"
               checked={rememberId}
               onChange={(event) => setRememberId(event.target.checked)}
-              className="h-4 w-4 border-[#B8C2D0] text-[#263247] focus:ring-[#263247]"
+              className="h-4 w-4 rounded border-[#B8C2D0] text-[#263247] focus:ring-[#263247]"
             />
             아이디 저장
           </label>
           <div className="flex items-center gap-2 text-[14px]">
             <button type="button" className="text-[14px] text-[#263247] hover:underline">
-              계정 신청
+              회원가입
             </button>
             <span className="text-[#C3CED8]">|</span>
             <button type="button" className="text-[14px] text-[#263247] hover:underline">
@@ -100,15 +90,11 @@ export function LoginCard({ onLogin }: { onLogin?: () => void }) {
 
         <button
           type="submit"
-          className="h-12 w-full bg-[#263247] text-[16px] text-white transition hover:bg-[#172033] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247]"
+          className="h-12 w-full rounded-[14px] bg-[#263247] text-[16px] text-white transition hover:bg-[#172033] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247]"
           style={{ fontWeight: 720 }}
         >
           로그인
         </button>
-
-        <p className="border border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3 text-center text-[13px] leading-relaxed text-[#687383]">
-          허가된 관리자만 접속할 수 있습니다. 공용 기기에서는 사용 후 로그아웃해 주세요.
-        </p>
       </form>
     </section>
   );
