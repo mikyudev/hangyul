@@ -9,7 +9,10 @@ pipeline {
     stages {
         stage('Notify Start') {
             when {
-                branch 'develop'
+                anyOf {
+                    branch 'develop'
+                    branch 'prod'
+                }
             }
             steps {
                 withCredentials([string(credentialsId: 'mattermost-webhook-url', variable: 'MM_URL')]) {
@@ -24,6 +27,12 @@ pipeline {
         }
 
         stage('Checkout') {
+            when {
+                anyOf {
+                    branch 'develop'
+                    branch 'prod'
+                }
+            }
             steps {
                 checkout scm
                 echo "Branch: ${env.BRANCH_NAME}"
@@ -59,6 +68,12 @@ pipeline {
         }
 
         stage('Cleanup') {
+            when {
+                anyOf {
+                    branch 'develop'
+                    branch 'prod'
+                }
+            }
             steps {
                 sh 'docker image prune -f || true'
             }
@@ -67,30 +82,34 @@ pipeline {
 
     post {
         success {
-            withCredentials([string(credentialsId: 'mattermost-webhook-url', variable: 'MM_URL')]) {
-                script {
-                    def authorName = sh(script: "git show -s --pretty=%an", returnStdout: true).trim()
-                    def authorEmail = sh(script: "git show -s --pretty=%ae", returnStdout: true).trim()
-                    mattermostSend(
-                        endpoint: MM_URL,
-                        channel: 'ci-noti',
-                        color: 'good',
-                        message: "✅ **빌드 성공** - `${env.JOB_NAME}` #${env.BUILD_NUMBER}\n브랜치: `${env.BRANCH_NAME}`\n작성자: ${authorName} (${authorEmail})\n<${env.BUILD_URL}|빌드 상세 보기>"
-                    )
+            script {
+                if (env.BRANCH_NAME == 'develop' || env.BRANCH_NAME == 'prod') {
+                    withCredentials([string(credentialsId: 'mattermost-webhook-url', variable: 'MM_URL')]) {
+                        def authorName = sh(script: "git show -s --pretty=%an", returnStdout: true).trim()
+                        def authorEmail = sh(script: "git show -s --pretty=%ae", returnStdout: true).trim()
+                        mattermostSend(
+                            endpoint: MM_URL,
+                            channel: 'ci-noti',
+                            color: 'good',
+                            message: "✅ **빌드 성공** - `${env.JOB_NAME}` #${env.BUILD_NUMBER}\n브랜치: `${env.BRANCH_NAME}`\n작성자: ${authorName} (${authorEmail})\n<${env.BUILD_URL}|빌드 상세 보기>"
+                        )
+                    }
                 }
             }
         }
         failure {
-            withCredentials([string(credentialsId: 'mattermost-webhook-url', variable: 'MM_URL')]) {
-                script {
-                    def authorName = sh(script: "git show -s --pretty=%an", returnStdout: true).trim()
-                    def authorEmail = sh(script: "git show -s --pretty=%ae", returnStdout: true).trim()
-                    mattermostSend(
-                        endpoint: MM_URL,
-                        channel: 'ci-noti',
-                        color: 'danger',
-                        message: "❌ **빌드 실패** - `${env.JOB_NAME}` #${env.BUILD_NUMBER}\n브랜치: `${env.BRANCH_NAME}`\n작성자: ${authorName} (${authorEmail})\n<${env.BUILD_URL}|빌드 로그 확인>"
-                    )
+            script {
+                if (env.BRANCH_NAME == 'develop' || env.BRANCH_NAME == 'prod') {
+                    withCredentials([string(credentialsId: 'mattermost-webhook-url', variable: 'MM_URL')]) {
+                        def authorName = sh(script: "git show -s --pretty=%an", returnStdout: true).trim()
+                        def authorEmail = sh(script: "git show -s --pretty=%ae", returnStdout: true).trim()
+                        mattermostSend(
+                            endpoint: MM_URL,
+                            channel: 'ci-noti',
+                            color: 'danger',
+                            message: "❌ **빌드 실패** - `${env.JOB_NAME}` #${env.BUILD_NUMBER}\n브랜치: `${env.BRANCH_NAME}`\n작성자: ${authorName} (${authorEmail})\n<${env.BUILD_URL}|빌드 로그 확인>"
+                        )
+                    }
                 }
             }
         }
