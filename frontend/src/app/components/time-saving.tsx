@@ -11,11 +11,8 @@ export function TimeSaving() {
     <section data-section-reveal className="bg-[#1E2A24] py-28 text-white">
       <div className="mx-auto max-w-[1280px] px-8">
         <div data-section-heading className="mx-auto max-w-2xl text-center">
-          <span className="text-[12px] uppercase tracking-[0.18em] text-[#7FA68F]">
-            Built for speed
-          </span>
           <h2
-            className="mt-3 tracking-tight"
+            className="tracking-tight"
             style={{ fontSize: "38px", lineHeight: 1.2, fontWeight: 500, letterSpacing: "-0.01em" }}
           >
             하루, 3일, 혹은 주 1회 발송도

@@ -54,7 +54,7 @@ function Panel({
     <div id={id} data-reveal-item className={`${bg} rounded-[28px] p-10`}>
       <div className={`inline-flex items-center gap-2 ${accent}`}>
         <Icon className="h-4 w-4" />
-        <span className="text-[12px] uppercase tracking-[0.18em]">{label}</span>
+        <span className="text-[12px]">{label}</span>
       </div>
       <h3
         className="mt-5 tracking-tight text-[#1E2A24]"
@@ -76,7 +76,7 @@ function Panel({
       <div className="mt-8 overflow-hidden rounded-[24px] border border-black/5 bg-white/70 p-4">
         <div className="flex items-center justify-between">
           <span className="text-[13px] text-[#6A766F]">화면 예시</span>
-          <span className={`rounded-full px-3 py-1 text-[12px] ${chartTone} ${accent}`}>LIVE</span>
+          <span className={`rounded-full px-3 py-1 text-[12px] ${chartTone} ${accent}`}>실시간</span>
         </div>
         <div className="mt-4 space-y-3">
           {previewRows.map((row) => (
@@ -108,11 +108,8 @@ export function TwoAudiences() {
   return (
     <section data-section-reveal className="mx-auto max-w-[1280px] px-8 py-28">
       <div data-section-heading className="mx-auto max-w-2xl text-center">
-        <span className="text-[12px] uppercase tracking-[0.18em] text-[#4F7A6A]">
-          For everyone involved
-        </span>
         <h2
-          className="mt-3 tracking-tight text-[#1E2A24]"
+          className="tracking-tight text-[#1E2A24]"
           style={{ fontSize: "38px", lineHeight: 1.2, fontWeight: 500, letterSpacing: "-0.01em" }}
         >
           두 사용자 모두에게 필요한 가치
