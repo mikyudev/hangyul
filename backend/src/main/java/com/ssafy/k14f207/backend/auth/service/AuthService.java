@@ -6,7 +6,7 @@ import com.ssafy.k14f207.backend.auth.entity.RefreshToken;
 import com.ssafy.k14f207.backend.auth.repository.RefreshTokenRepository;
 import com.ssafy.k14f207.backend.auth.security.TokenProvider;
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
-import com.ssafy.k14f207.backend.global.exception.BadRequestException;
+import com.ssafy.k14f207.backend.global.exception.UnauthorizedException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
@@ -37,7 +37,7 @@ public class AuthService {
 //  Redis 는 @Transactional 제거 : Race Condition 대비해야하는데 .save()가 즉시 반영이 안되므로
     public TokenResponse reissue(String refreshToken) {
         if (refreshToken == null) {
-            throw new BadRequestException("리프레시 토큰을 받지 못했습니다.");
+            throw new UnauthorizedException("리프레시 토큰을 받지 못했습니다.");
         }
 
         // Key, value 지정 및 최적화 : 토큰이 너무 기니까 해싱해서 짧게 만듦 (메모리 절약 + 성능 향상)
@@ -65,7 +65,7 @@ public class AuthService {
                 TokenResponse finalCheck = (TokenResponse) redisTemplate.opsForValue().get(resultKey);
                 if (finalCheck != null) return finalCheck;
 
-                throw new BadRequestException("요청이 너무 많습니다. 잠시 후 다시 시도해주세요.");
+                throw new UnauthorizedException("요청이 너무 많습니다. 잠시 후 다시 시도해주세요.");
             }
 
             // 1등 락 풀고 진입 / 2등은 대기 후 진입
@@ -83,7 +83,7 @@ public class AuthService {
 
             // 유효성 검사
             if (!tokenProvider.validateToken(refreshToken)) {
-                throw new BadRequestException("유효하지 않은 토큰");
+                throw new UnauthorizedException("유효하지 않은 토큰");
             }
 
             // 브라우저에게 쿠키로 받은 리프레시 토큰과 Redis 저장소(TTL: 14일)에 있는 리프레시토큰을 비교 하기 위한
@@ -94,7 +94,7 @@ public class AuthService {
             RefreshToken dbToken = refreshTokenRepository.findById(userId).orElse(null);
             // 브라우저에게 받은 리프레시토큰이 Redis 저장소에 없거나 value 가 다르다면 예외
             if (dbToken == null || !dbToken.getToken().equals(refreshToken)) {
-                throw new BadRequestException("이미 만료되었거나 갱신된 토큰입니다.");
+                throw new UnauthorizedException("이미 만료되었거나 갱신된 토큰입니다.");
             }
 
             // 재발급 로직
@@ -156,11 +156,11 @@ public class AuthService {
     public void logout(String refreshToken) {
 
         if (refreshToken == null) {
-            throw new BadRequestException("리프레시 토큰이 없습니다.");
+            throw new UnauthorizedException("리프레시 토큰이 없습니다.");
         }
 
         if (!tokenProvider.validateToken(refreshToken)) {
-            throw new BadRequestException("유효하지 않은 리프레시 토큰입니다.");
+            throw new UnauthorizedException("유효하지 않은 리프레시 토큰입니다.");
         }
 
         String userId = String.valueOf(tokenProvider.getUserIdFromToken(refreshToken));
