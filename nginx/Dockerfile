@@ -1,3 +1,3 @@
 FROM nginx:1.27-alpine
-
-COPY conf.d/default.conf /etc/nginx/conf.d/default.conf
+ARG NGINX_CONF=default.dev.conf
+COPY conf.d/${NGINX_CONF} /etc/nginx/conf.d/default.conf
