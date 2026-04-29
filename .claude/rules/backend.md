@@ -21,7 +21,7 @@
 
 ## 2. 패키지/계층 구조
 
-- 도메인은 비즈니스 영역 기준으로 분리한다 (`nursing`, `auth`, `notif`, `portal`, `global`).
+- 도메인은 비즈니스 영역 기준으로 분리한다 (`management`, `records`, `nursing`, `auth`, `notif`, `portal`, `global`).
 - 각 도메인 내부는 일반적으로 `controller`, `service`, `repository`, `domain`(엔티티), `dto`로 계층을 분리한다.
 - 도메인 간 직접 호출은 가능하면 서비스 계층에서 인터페이스 형태로 다룬다.
 - 도메인 코드(데이터/비즈니스 로직)를 `global`에 두지 않는다.

@@ -1,4 +1,11 @@
 services:
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+      args:
+        NGINX_CONF: default.prod.conf
+
   backend:
     environment:
       SPRING_PROFILES_ACTIVE: prod

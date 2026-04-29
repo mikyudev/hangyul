@@ -25,3 +25,4 @@ Thumbs.db
 **/dist/
 **/node_modules/
 **/.gradle/
+/.gradle-user/
