@@ -30,9 +30,9 @@ function PortalBrand() {
     <a href="/admin/dashboard" aria-label="한결 관리자 홈" className="evergreen-logo-hover flex items-center">
       <LogoText
         withMark
-        className="text-[30px] leading-none text-[#111813] sm:text-[34px]"
+        className="text-[21px] leading-none text-[#111813] sm:text-[24px]"
         markClassName="h-9 w-9 sm:h-10 sm:w-10"
-        textClassName="tracking-[-0.04em]"
+        textClassName="-ml-1 tracking-[-0.04em]"
       />
     </a>
   );

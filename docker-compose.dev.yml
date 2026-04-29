@@ -1,4 +1,11 @@
 services:
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+      args:
+        NGINX_CONF: default.dev.conf
+
   postgres:
     ports:
       - "5432:5432"
