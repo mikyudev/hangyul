@@ -1,3 +1,4 @@
+import { type MouseEvent } from "react";
 import { LogoText } from "./logo-text";
 
 const links = [
@@ -7,6 +8,61 @@ const links = [
   { label: "FAQ", href: "#faq" },
 ];
 
+let activeScrollFrame: number | null = null;
+
+function easeOutCubic(progress: number) {
+  return 1 - Math.pow(1 - progress, 3);
+}
+
+function scrollToSection(event: MouseEvent<HTMLAnchorElement>, href: string) {
+  if (!href.startsWith("#")) {
+    return;
+  }
+
+  const target = document.getElementById(href.slice(1));
+  if (!target) {
+    return;
+  }
+
+  event.preventDefault();
+
+  if (activeScrollFrame) {
+    window.cancelAnimationFrame(activeScrollFrame);
+  }
+
+  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const headerOffset = href === "#top" ? 0 : 92;
+  const startY = window.scrollY;
+  const targetY = Math.max(0, startY + target.getBoundingClientRect().top - headerOffset);
+  const distance = targetY - startY;
+
+  if (prefersReducedMotion || Math.abs(distance) < 2) {
+    window.scrollTo({ top: targetY, behavior: "auto" });
+    window.history.pushState(null, "", href);
+    return;
+  }
+
+  const duration = Math.min(760, Math.max(420, Math.abs(distance) * 0.36));
+  const startedAt = window.performance.now();
+
+  const tick = (now: number) => {
+    const progress = Math.min(1, (now - startedAt) / duration);
+    const nextY = startY + distance * easeOutCubic(progress);
+
+    window.scrollTo(0, nextY);
+
+    if (progress < 1) {
+      activeScrollFrame = window.requestAnimationFrame(tick);
+      return;
+    }
+
+    activeScrollFrame = null;
+    window.history.pushState(null, "", href);
+  };
+
+  activeScrollFrame = window.requestAnimationFrame(tick);
+}
+
 export function Nav() {
   return (
     <header data-nav className="fixed inset-x-0 top-3 z-50 flex w-full justify-center px-4 pointer-events-none sm:top-5">
@@ -15,6 +71,7 @@ export function Nav() {
           <a
             href="#top"
             aria-label="한결 홈"
+            onClick={(event) => scrollToSection(event, "#top")}
             className="group flex shrink-0 items-center rounded-full px-3 py-1 text-white transition-colors hover:bg-white/10"
           >
             <LogoText
@@ -31,6 +88,7 @@ export function Nav() {
               <a
                 key={link.label}
                 href={link.href}
+                onClick={(event) => scrollToSection(event, link.href)}
                 className="shrink-0 rounded-full px-3.5 py-1.5 text-[13px] tracking-[-0.01em] text-white/68 transition-all hover:bg-white/10 hover:text-white sm:px-4"
               >
                 {link.label}
