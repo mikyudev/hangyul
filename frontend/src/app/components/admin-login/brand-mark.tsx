@@ -6,9 +6,9 @@ export function BrandMark({ compact = false }: { compact?: boolean }) {
       <LogoText
         label="한결"
         withMark
-        className="text-[28px] leading-none text-[#171D1A]"
+        className="text-[20px] leading-none text-[#171D1A]"
         markClassName="h-9 w-9"
-        textClassName="tracking-normal"
+        textClassName="-ml-1 tracking-normal"
       />
       {!compact && (
         <span>

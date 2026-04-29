@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowUp,
+  Check,
   ChevronDown,
   ChevronRight,
   ChevronsUpDown,
@@ -546,11 +547,13 @@ function ResidentSheet({
                     <button
                       type="button"
                       onClick={() => onSelect(resident.id)}
-                      className={`h-4 w-4 border ${
-                        selected ? "border-[#263247] bg-[#263247]" : "border-[#A8B1BF] bg-white"
+                      className={`inline-flex h-4 w-4 items-center justify-center border ${
+                        selected ? "border-[#263247] bg-[#263247] text-white" : "border-[#A8B1BF] bg-white"
                       }`}
                       aria-label={`${resident.name} 선택`}
-                    />
+                    >
+                      {selected ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
+                    </button>
                   </td>
                   <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#172033]" style={{ fontWeight: 760 }}>
                     <button type="button" onClick={() => onSelect(resident.id)} className="text-left hover:underline">

@@ -5,7 +5,6 @@ import {
   Building2,
   CalendarDays,
   Home,
-  LogOut,
   Menu,
   MessageCircle,
   Search,
@@ -31,9 +30,9 @@ function PortalBrand() {
     <a href="/admin/dashboard" aria-label="한결 관리자 홈" className="evergreen-logo-hover flex items-center">
       <LogoText
         withMark
-        className="text-[30px] leading-none text-[#111813] sm:text-[34px]"
+        className="text-[21px] leading-none text-[#111813] sm:text-[24px]"
         markClassName="h-9 w-9 sm:h-10 sm:w-10"
-        textClassName="tracking-[-0.04em]"
+        textClassName="-ml-1 tracking-[-0.04em]"
       />
     </a>
   );
@@ -234,14 +233,6 @@ function PortalMainHeader({
               </span>
               <span className="mt-1 block text-[11px] text-[#7A8898]">시설 관리자 계정</span>
             </span>
-          </a>
-          <a
-            href="/admin/login"
-            className="hidden h-11 items-center gap-2 rounded-full border border-[#D5E2EF] bg-white px-5 text-[14px] text-[#4E6074] transition hover:border-[#BBD2EA] hover:bg-[#F8FBFF] hover:text-[#263247] sm:flex"
-            style={{ fontWeight: 700 }}
-          >
-            <LogOut className="h-4 w-4" />
-            로그아웃
           </a>
         </div>
       </div>
