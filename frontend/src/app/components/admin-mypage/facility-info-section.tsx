@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Building2, CheckCircle2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 
 type FacilityInfo = {
   name: string;
@@ -57,19 +57,16 @@ export function FacilityInfoSection() {
 
   return (
     <section className={cardClass}>
-      <header className="flex items-start gap-3 border-b border-[#E1E6ED] px-5 py-4">
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#EEF6FF] text-[#256FC1]">
-          <Building2 className="h-[18px] w-[18px]" />
-        </span>
-        <div>
-          <p className="text-[11px] uppercase text-[#6E7786]">Facility</p>
-          <h2 className="text-[16px] text-[#14233A]" style={{ fontWeight: 760 }}>
-            시설 정보
-          </h2>
-          <p className="mt-0.5 text-[12.5px] text-[#677180]">
-            계약 정보는 운영팀이 관리합니다. 연락 가능한 정보를 최신 상태로 유지해 주세요.
-          </p>
-        </div>
+      <header className="border-b border-[#E1E6ED] px-5 py-4">
+        <p className="text-[11px] uppercase tracking-[0.06em] text-[#6E7786]" style={{ fontWeight: 700 }}>
+          Facility
+        </p>
+        <h2 className="mt-1 text-[16px] text-[#14233A]" style={{ fontWeight: 760 }}>
+          시설 정보
+        </h2>
+        <p className="mt-0.5 text-[12.5px] text-[#677180]">
+          계약 정보는 운영팀이 관리합니다. 연락 가능한 정보를 최신 상태로 유지해 주세요.
+        </p>
       </header>
 
       <form onSubmit={handleSubmit} className="px-5 py-5">

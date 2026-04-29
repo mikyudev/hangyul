@@ -1,3 +1,4 @@
+import { LogOut } from "lucide-react";
 import { DashboardHeader } from "../components/admin-dashboard/dashboard-header";
 import { FacilityInfoSection } from "../components/admin-mypage/facility-info-section";
 import { SendTimeSection } from "../components/admin-mypage/send-time-section";
@@ -26,6 +27,27 @@ export function AdminMypagePage() {
           <div className="mt-5 grid gap-5">
             <FacilityInfoSection />
             <SendTimeSection />
+
+            <section className="border border-[#D8DEE8] bg-white px-5 py-4 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-[14px] text-[#172033]" style={{ fontWeight: 720 }}>
+                    로그아웃
+                  </p>
+                  <p className="mt-0.5 text-[12.5px] text-[#677180]">
+                    공용 PC에서 사용하셨다면 사용 후 반드시 로그아웃해 주세요.
+                  </p>
+                </div>
+                <a
+                  href="/admin/login"
+                  className="inline-flex h-10 items-center justify-center gap-1.5 border border-[#E2C5C5] bg-white px-4 text-[13px] text-[#B23A3A] transition hover:border-[#D8A8A8] hover:bg-[#FDF5F5]"
+                  style={{ fontWeight: 720 }}
+                >
+                  <LogOut className="h-4 w-4" />
+                  로그아웃
+                </a>
+              </div>
+            </section>
           </div>
         </div>
       </main>

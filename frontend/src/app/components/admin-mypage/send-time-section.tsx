@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2, Clock } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import {
   DEFAULT_SEND_TIME,
   getScheduledSendSettings,
@@ -38,19 +38,16 @@ export function SendTimeSection() {
 
   return (
     <section className={cardClass}>
-      <header className="flex items-start gap-3 border-b border-[#E1E6ED] px-5 py-4">
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#E9F1EC] text-[#3F7251]">
-          <Clock className="h-[18px] w-[18px]" />
-        </span>
-        <div>
-          <p className="text-[11px] uppercase text-[#6E7786]">Notification</p>
-          <h2 className="text-[16px] text-[#14233A]" style={{ fontWeight: 760 }}>
-            예약 발송 설정
-          </h2>
-          <p className="mt-0.5 text-[12.5px] text-[#677180]">
-            사용 안 함 상태에서는 알림톡 발송 화면에서 직접 보낼 때만 발송됩니다.
-          </p>
-        </div>
+      <header className="border-b border-[#E1E6ED] px-5 py-4">
+        <p className="text-[11px] uppercase tracking-[0.06em] text-[#6E7786]" style={{ fontWeight: 700 }}>
+          Notification
+        </p>
+        <h2 className="mt-1 text-[16px] text-[#14233A]" style={{ fontWeight: 760 }}>
+          예약 발송 설정
+        </h2>
+        <p className="mt-0.5 text-[12.5px] text-[#677180]">
+          사용 안 함 상태에서는 알림톡 발송 화면에서 직접 보낼 때만 발송됩니다.
+        </p>
       </header>
 
       <form onSubmit={handleSubmit} className="px-5 py-5">
@@ -72,12 +69,12 @@ export function SendTimeSection() {
               role="switch"
               aria-checked={draft.enabled}
               onClick={() => update("enabled", !draft.enabled)}
-              className={`relative inline-flex h-6 w-11 items-center transition ${
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247] ${
                 draft.enabled ? "bg-[#263247]" : "bg-[#C4CCD8]"
               }`}
             >
               <span
-                className={`inline-block h-5 w-5 transform bg-white transition ${
+                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-[0_1px_2px_rgba(20,35,58,0.25)] transition-transform duration-200 ${
                   draft.enabled ? "translate-x-[22px]" : "translate-x-[2px]"
                 }`}
               />
