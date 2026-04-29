@@ -27,8 +27,7 @@ export function WorkflowProgressCard() {
     <WorkflowCard className="p-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-[12px] uppercase tracking-[0.18em] text-[#5792CF]">Current Flow</p>
-          <h2 className="mt-1 text-[20px] tracking-[-0.04em] text-[#14233A]" style={{ fontWeight: 820 }}>
+          <h2 className="text-[20px] tracking-[-0.04em] text-[#14233A]" style={{ fontWeight: 820 }}>
             현재 작업 흐름
           </h2>
         </div>

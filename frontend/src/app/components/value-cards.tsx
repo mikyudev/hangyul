@@ -20,7 +20,7 @@ const items = [
 
 export function ValueCards() {
   return (
-    <section id="service" data-section-reveal className="mx-auto max-w-[1280px] px-8 py-24">
+    <section data-section-reveal className="mx-auto max-w-[1280px] px-8 py-24">
       <div className="grid gap-5 md:grid-cols-3">
         {items.map((it) => (
           <div

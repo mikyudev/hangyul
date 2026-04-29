@@ -142,10 +142,10 @@ const groupDefinitions = {
 } as const;
 
 const extractionStats = [
-  { label: "매칭된 입소자", value: "36명", desc: "파일 기준 자동 매칭", icon: UsersRound, tone: "bg-[#EEF1F5] text-[#263247]" },
-  { label: "자동 그룹", value: "4개", desc: "정상/특이/오류 분류", icon: FolderKanban, tone: "bg-[#E9F1EC] text-[#2F6B48]" },
-  { label: "활동 필터", value: "6개", desc: "업로드 데이터에서 추출", icon: Sparkles, tone: "bg-[#EEF1F5] text-[#4E5866]" },
-  { label: "확인 필요", value: "13건", desc: "특이사항 및 오류 포함", icon: AlertTriangle, tone: "bg-[#FFF2DA] text-[#A86516]" },
+  { label: "매칭된 입소자", value: "36명", icon: UsersRound, tone: "bg-[#EEF1F5] text-[#263247]" },
+  { label: "자동 그룹", value: "4개", icon: FolderKanban, tone: "bg-[#E9F1EC] text-[#2F6B48]" },
+  { label: "활동 필터", value: "6개", icon: Sparkles, tone: "bg-[#EEF1F5] text-[#4E5866]" },
+  { label: "확인 필요", value: "13건", icon: AlertTriangle, tone: "bg-[#FFF2DA] text-[#A86516]" },
 ];
 
 function createUploadRows(): UploadRow[] {
@@ -395,8 +395,7 @@ function UploadWorkspace({
               <UploadCloud className="h-6 w-6" />
             </span>
             <div>
-              <p className="text-[12px] uppercase text-[#6E7786]">Message Source</p>
-              <h1 className="mt-1 text-[24px] leading-tight text-[#172033]" style={{ fontWeight: 820 }}>
+              <h1 className="text-[24px] leading-tight text-[#172033]" style={{ fontWeight: 820 }}>
                 알림톡 발송 작업대
               </h1>
               <p className="mt-1.5 text-[14px] leading-relaxed text-[#596371]">
@@ -663,19 +662,16 @@ function ExtractionStats() {
   return (
     <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       {extractionStats.map((stat) => (
-        <div key={stat.label} className="border border-[#D8DEE8] bg-[#FAFBFC] p-3">
+        <div key={stat.label} className="border border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
           <div className="flex items-center gap-3">
             <span className={`flex h-10 w-10 shrink-0 items-center justify-center ${stat.tone}`}>
               <stat.icon className="h-5 w-5" />
             </span>
             <div className="min-w-0">
               <p className="text-[12px] text-[#687383]">{stat.label}</p>
-              <div className="mt-0.5 flex items-baseline gap-2">
-                <p className="text-[22px] leading-none text-[#172033]" style={{ fontWeight: 820 }}>
-                  {stat.value}
-                </p>
-                <p className="truncate text-[12px] text-[#7A8898]">{stat.desc}</p>
-              </div>
+              <p className="mt-1 text-[22px] leading-none text-[#172033]" style={{ fontWeight: 820 }}>
+                {stat.value}
+              </p>
             </div>
           </div>
         </div>
@@ -822,10 +818,9 @@ function GuardianGroupPreview({
 }) {
   return (
     <section className="border-t border-[#D8DEE8] bg-[#FAFBFC] p-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-[12px] uppercase text-[#6E7786]">Guardian Preview</p>
-          <h3 className="mt-1 text-[18px] text-[#172033]" style={{ fontWeight: 820 }}>
+          <h3 className="text-[18px] text-[#172033]" style={{ fontWeight: 820 }}>
             보호자 수신 예시
           </h3>
         </div>
@@ -888,14 +883,9 @@ function GroupingReviewSection({
               <FolderKanban className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-[12px] uppercase text-[#6E7786]">Grouping & Photos</p>
-              <h2 className="mt-1 text-[22px] text-[#172033]" style={{ fontWeight: 820 }}>
+              <h2 className="text-[22px] leading-tight text-[#172033]" style={{ fontWeight: 820 }}>
                 그룹화 및 활동사진
               </h2>
-              <p className="mt-1 text-[14px] leading-relaxed text-[#596371]">
-                동일한 안내 문구로 발송할 정상 입소자와 특이사항 입소자를 자동 그룹으로 묶고,
-                활동별 필터로 사진을 한 번에 첨부합니다.
-              </p>
             </div>
           </div>
           <div className="flex h-10 items-center gap-2 border border-[#D8DEE8] bg-[#FAFBFC] px-3 text-[13px] text-[#263247]">
@@ -1149,7 +1139,6 @@ export function AdminWorkflowPage() {
                   <div className="flex items-center gap-2">
                     <Filter className="h-5 w-5 text-[#263247]" />
                     <div>
-                      <p className="text-[12px] uppercase text-[#6E7786]">Control</p>
                       <h2 className="text-[20px] text-[#172033]" style={{ fontWeight: 820 }}>
                         관리 도구
                       </h2>
@@ -1270,8 +1259,7 @@ export function AdminWorkflowPage() {
                   <div className="border border-[#D8DEE8] bg-white p-4">
                     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                       <div>
-                        <p className="text-[12px] uppercase text-[#6E7786]">Extracted Result</p>
-                        <h2 className="mt-1 text-[22px] text-[#172033]" style={{ fontWeight: 820 }}>
+                        <h2 className="text-[22px] leading-tight text-[#172033]" style={{ fontWeight: 820 }}>
                           입소자별 추출 결과
                         </h2>
                       </div>
