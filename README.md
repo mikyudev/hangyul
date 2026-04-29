@@ -77,7 +77,7 @@ docker compose --env-file .env.prod \
 접속:
 - 전체 (Nginx 경유): http://localhost
 
-> prod에서는 Backend/MySQL/Redis가 외부에 노출되지 않습니다. 내부 네트워크로만 접근 가능.
+> prod에서는 Backend/PostgreSQL/Redis가 외부에 노출되지 않습니다. 내부 네트워크로만 접근 가능.
 
 ### 상태 확인
 
