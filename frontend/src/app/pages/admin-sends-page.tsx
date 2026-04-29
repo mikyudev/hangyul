@@ -547,16 +547,9 @@ function PageToolbar({
     <ToolbarShell>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <p className="text-[12px] uppercase text-[#6E7786]">Send History</p>
-          <h1
-            className="mt-1 text-[28px] text-[#172033]"
-            style={{ fontWeight: 780 }}
-          >
+          <h1 className="text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
             발송 내역
           </h1>
-          <p className="mt-1 text-[13px] text-[#677180]">
-            보호자에게 보낸 알림 내역을 한 곳에서 확인합니다.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -717,7 +710,6 @@ function SendSheet({
     <section className="overflow-hidden border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
       <div className="flex items-center justify-between border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-3">
         <div>
-          <p className="text-[12px] uppercase text-[#6E7786]">Send Sheet</p>
           <h2
             className="text-[20px] text-[#172033]"
             style={{ fontWeight: 780 }}
@@ -726,7 +718,7 @@ function SendSheet({
           </h2>
         </div>
         <span className="border border-[#D8DEE8] bg-white px-3 py-1 text-[12px] text-[#596371]">
-          Excel-like view
+          표 보기
         </span>
       </div>
 
@@ -926,7 +918,6 @@ function ResidentSendSheet({
     <section className="overflow-hidden border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
       <div className="flex items-center justify-between border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-3">
         <div>
-          <p className="text-[12px] uppercase text-[#6E7786]">Resident Sheet</p>
           <h2
             className="text-[20px] text-[#172033]"
             style={{ fontWeight: 780 }}
@@ -1051,11 +1042,8 @@ function ResidentSendSheet({
                   {expanded ? (
                     <tr className="border-b border-[#E3E7EE] bg-[#FAFBFC]">
                       <td colSpan={7} className="px-5 py-4">
-                        <p className="text-[12px] uppercase text-[#6E7786]">
-                          Message Timeline
-                        </p>
                         <h3
-                          className="mt-1 text-[15px] text-[#172033]"
+                          className="text-[15px] text-[#172033]"
                           style={{ fontWeight: 760 }}
                         >
                           {record.residentName} · {record.room} 보호자에게 보낸
@@ -1323,10 +1311,7 @@ export function AdminSendsPage() {
 
       <footer className="border-t border-[#D8DEE8] bg-white">
         <div className="mx-auto flex max-w-[1320px] flex-col gap-2 px-5 py-6 text-[13px] text-[#687383] sm:px-8 md:flex-row md:items-center md:justify-between">
-          <span>
-            © 2026 한결 관리자 포털. 보호자에게 보낸 알림 내역을 안전하게
-            보관합니다.
-          </span>
+          <span>© 2026 한결 관리자 포털.</span>
           <span>운영 지원: pyokyungbo@gmail.com</span>
         </div>
       </footer>

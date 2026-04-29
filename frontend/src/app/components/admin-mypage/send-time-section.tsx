@@ -39,10 +39,7 @@ export function SendTimeSection() {
   return (
     <section className={cardClass}>
       <header className="border-b border-[#E1E6ED] px-5 py-4">
-        <p className="text-[11px] uppercase tracking-[0.06em] text-[#6E7786]" style={{ fontWeight: 700 }}>
-          Notification
-        </p>
-        <h2 className="mt-1 text-[16px] text-[#14233A]" style={{ fontWeight: 760 }}>
+        <h2 className="text-[16px] text-[#14233A]" style={{ fontWeight: 760 }}>
           예약 발송 설정
         </h2>
         <p className="mt-0.5 text-[12.5px] text-[#677180]">
