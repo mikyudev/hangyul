@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ChangeEvent, type DragEvent, type RefOb
 import {
   AlertTriangle,
   ArrowRight,
+  CalendarClock,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -26,6 +27,7 @@ import {
   type DraftGroupSummary,
   type ResidentPreviewRecord,
 } from "../components/admin-workflow/extraction-preview-page";
+import { getScheduledSendSettings } from "../lib/notification-settings";
 
 type ReviewStatus = "정상" | "확인 필요" | "오류";
 type DocumentType = "케어기록" | "프로그램" | "상담일지" | "가정통신문";
@@ -813,6 +815,7 @@ export function AdminWorkflowPage() {
   const [selectedId, setSelectedId] = useState<string>();
   const [page, setPage] = useState(1);
   const [controlsOpen, setControlsOpen] = useState(true);
+  const [scheduleSettings] = useState(() => getScheduledSendSettings());
 
   const startUpload = (nextFileName: string) => {
     if (uploadTimerRef.current) {
@@ -1205,6 +1208,15 @@ export function AdminWorkflowPage() {
               {uploaded ? <GroupingReviewSection records={previewRecords} groups={draftGroups} groupGreetings={groupGreetings} /> : null}
 
               <div className="sticky bottom-0 z-20 border border-[#D8DEE8] bg-white/95 p-3 shadow-[0_-18px_44px_-34px_rgba(20,35,58,0.45)] backdrop-blur">
+                {scheduleSettings.enabled ? (
+                  <div className="mb-2 flex items-start gap-2 border border-[#D7E5D8] bg-[#F1F7F2] px-3 py-2 text-[12.5px] text-[#3F7251]">
+                    <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
+                    <p>
+                      예약 발송이 켜져 있어 <span style={{ fontWeight: 760 }}>매일 {scheduleSettings.sendTime}</span>에 승인된 알림톡이 자동 발송됩니다.{" "}
+                      <a href="/admin/mypage" className="underline hover:text-[#2F6B48]">마이페이지에서 변경</a>
+                    </p>
+                  </div>
+                ) : null}
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                   <div className="text-[13px] text-[#687383]">
                     {uploaded ? (
@@ -1249,9 +1261,18 @@ export function AdminWorkflowPage() {
                       className="inline-flex h-11 items-center gap-2 bg-[#263247] px-5 text-[14px] text-white transition hover:bg-[#172033] disabled:cursor-not-allowed disabled:bg-[#B9C7D6]"
                       style={{ fontWeight: 760 }}
                     >
-                      <Send className="h-4 w-4" />
-                      발송하기
-                      <ArrowRight className="h-4 w-4" />
+                      {scheduleSettings.enabled ? (
+                        <>
+                          <CalendarClock className="h-4 w-4" />
+                          {scheduleSettings.sendTime} 예약 발송
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-4 w-4" />
+                          발송하기
+                          <ArrowRight className="h-4 w-4" />
+                        </>
+                      )}
                     </button>
                   </div>
                 </div>
