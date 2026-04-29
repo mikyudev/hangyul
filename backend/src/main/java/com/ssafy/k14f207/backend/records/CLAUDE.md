@@ -32,15 +32,15 @@
 
 ## 3. 주요 하위 구조
 
-`records` 도메인 내부는 책임 영역에 따라 하위 패키지로 분리해 관리한다. 일반적인 분리 기준은 다음과 같다.
+`records` 도메인 내부는 도메인 폴더 바로 아래에서 계층 기준으로 관리한다.
 
-- 돌봄 기록/원본 (`record`)
-- 엑셀 업로드/파싱 (`upload`, `parser`)
-- AI 정제 요청/결과 저장 (`refine`)
-- 알림 초안과 승인 (`draft`, `approval`)
-- 사진/상담일지 등 첨부 (`attachment`)
+- `controller`: 업로드/기록/초안/사진/상담 API 입출력 처리
+- `service`: 비즈니스 트랜잭션 및 정책 처리
+- `repository`: DB 조회/저장 처리
+- `domain`: 엔티티 및 도메인 상태 모델
+- `dto`: 요청/응답 DTO
 
-각 하위는 일반적으로 `controller`, `service`, `repository`, `domain`, `dto` 계층을 두며, 세부 계층 규칙은 `.claude/rules/backend.md`를 따른다.
+세부 계층 규칙은 `.claude/rules/backend.md`를 따른다.
 
 ---
 

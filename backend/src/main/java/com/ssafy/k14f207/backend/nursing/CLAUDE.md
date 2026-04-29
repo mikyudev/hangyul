@@ -30,14 +30,15 @@
 
 ## 3. 주요 하위 구조
 
-`nursing` 도메인 내부는 일정 유형과 운영 단위에 맞춰 분리해 관리한다. 일반적인 분리 기준은 다음과 같다.
+`nursing` 도메인 내부는 도메인 폴더 바로 아래에서 계층 기준으로 관리한다.
 
-- 근무 일정 (`shift`)
-- 라운딩 일정 (`rounding`)
-- 일정 캘린더/조회 (`calendar`, `query`)
-- 일정 변경 처리 (`adjustment`)
+- `controller`: 간호사 일정 API 입출력 처리
+- `service`: 비즈니스 트랜잭션 및 정책 처리
+- `repository`: DB 조회/저장 처리
+- `domain`: 엔티티 및 도메인 상태 모델
+- `dto`: 요청/응답 DTO
 
-각 하위는 일반적으로 `controller`, `service`, `repository`, `domain`, `dto` 계층을 두며, 세부 계층 규칙은 `.claude/rules/backend.md`를 따른다.
+세부 계층 규칙은 `.claude/rules/backend.md`를 따른다.
 
 ---
 

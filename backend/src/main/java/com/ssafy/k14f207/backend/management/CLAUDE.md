@@ -30,14 +30,15 @@
 
 ## 3. 주요 하위 구조
 
-`management` 도메인 내부는 책임 영역에 따라 하위 패키지로 분리해 관리한다. 일반적인 분리 기준은 다음과 같다.
+`management` 도메인 내부는 도메인 폴더 바로 아래에서 계층 기준으로 관리한다.
 
-- 어르신 관련 (`resident`)
-- 보호자 관련 (`guardian`)
-- 프로그램 관련 (`program`)
-- 계정 매핑 보조 정보 (`mapping`)
+- `controller`: 어르신/보호자/프로그램/일정 관련 API 입출력 처리
+- `service`: 비즈니스 트랜잭션 및 정책 처리
+- `repository`: DB 조회/저장 처리
+- `domain`: 엔티티 및 도메인 상태 모델
+- `dto`: 요청/응답 DTO
 
-각 하위는 일반적으로 `controller`, `service`, `repository`, `domain`, `dto` 계층을 두며, 세부 계층 규칙은 `.claude/rules/backend.md`를 따른다.
+세부 계층 규칙은 `.claude/rules/backend.md`를 따른다.
 
 ---
 
