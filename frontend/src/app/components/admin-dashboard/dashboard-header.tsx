@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  ArrowRight,
   Bell,
   Building2,
   CalendarDays,
@@ -9,13 +10,13 @@ import {
   MessageCircle,
   Search,
   Send,
-  Settings,
   X,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import { LogoText } from "../logo-text";
-import { categoryStyles, initialNotices, type NoticeCategory } from "../../lib/notices";
+import { categoryDotColor, initialNotices } from "../../lib/notices";
+import { getReadNoticeIds, markAllNoticesRead, markNoticeRead } from "../../lib/notice-state";
 
 const navItems: Array<{ label: string; icon: LucideIcon; href: string; match: string[] }> = [
   { label: "업무 홈", icon: Home, href: "/admin/dashboard", match: ["/admin/dashboard"] },
@@ -38,36 +39,15 @@ function PortalBrand() {
   );
 }
 
-function IconButton({ label, icon: Icon }: { label: string; icon: LucideIcon }) {
-  return (
-    <button
-      type="button"
-      className="relative flex h-11 w-11 items-center justify-center rounded-full border border-[#D5E2EF] bg-white text-[#4E6074] transition hover:border-[#BBD2EA] hover:bg-[#F8FBFF] hover:text-[#263247]"
-      aria-label={label}
-    >
-      <Icon className="h-5 w-5" />
-    </button>
-  );
-}
-
-function CategoryBadge({ category }: { category: NoticeCategory }) {
-  return (
-    <span
-      className={`inline-flex items-center px-1.5 py-0.5 text-[10px] ${categoryStyles[category]}`}
-      style={{ fontWeight: 720 }}
-    >
-      {category}
-    </span>
-  );
-}
+const PREVIEW_LIMIT = 5;
 
 function NotificationBell() {
   const [open, setOpen] = useState(false);
-  const [readIds, setReadIds] = useState<Set<string>>(new Set());
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [readIds, setReadIds] = useState<Set<string>>(() => getReadNoticeIds());
   const containerRef = useRef<HTMLDivElement>(null);
 
   const unreadCount = initialNotices.filter((notice) => !readIds.has(notice.id)).length;
+  const previewNotices = initialNotices.slice(0, PREVIEW_LIMIT);
 
   useEffect(() => {
     if (!open) return;
@@ -83,18 +63,15 @@ function NotificationBell() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [open]);
 
-  function handleToggleItem(id: string) {
-    setExpandedId((current) => (current === id ? null : id));
-    setReadIds((current) => {
-      if (current.has(id)) return current;
-      const next = new Set(current);
-      next.add(id);
-      return next;
-    });
+  function handleNoticeClick(id: string) {
+    const next = markNoticeRead(id);
+    setReadIds(next);
+    window.location.assign(`/admin/notices#notice-${id}`);
   }
 
   function handleMarkAllRead() {
-    setReadIds(new Set(initialNotices.map((notice) => notice.id)));
+    const next = markAllNoticesRead(initialNotices.map((notice) => notice.id));
+    setReadIds(next);
   }
 
   return (
@@ -113,24 +90,26 @@ function NotificationBell() {
       </button>
 
       {open ? (
-        <div className="absolute right-0 top-full z-50 mt-2 w-[380px] border border-[#D9E0EA] bg-white shadow-[0_28px_70px_-32px_rgba(20,35,58,0.45)]">
+        <div className="absolute right-0 top-full z-50 mt-2 w-[380px] overflow-hidden border border-[#D9E0EA] bg-white shadow-[0_28px_70px_-32px_rgba(20,35,58,0.45)]">
           <div className="flex items-center justify-between border-b border-[#E1E6ED] px-4 py-3">
-            <div>
-              <p className="text-[11px] uppercase text-[#6E7786]">한결 공지사항</p>
+            <div className="flex items-center gap-2">
               <h2 className="text-[15px] text-[#14233A]" style={{ fontWeight: 760 }}>
-                서비스 공지
-                {unreadCount > 0 ? (
-                  <span className="ml-1 text-[12px] text-[#E65A5A]" style={{ fontWeight: 700 }}>
-                    · {unreadCount}건 미열람
-                  </span>
-                ) : null}
+                공지사항
               </h2>
+              {unreadCount > 0 ? (
+                <span
+                  className="inline-flex h-[18px] min-w-[24px] items-center justify-center bg-[#FFEDED] px-1.5 text-[11px] tabular-nums text-[#C24747]"
+                  style={{ fontWeight: 720 }}
+                >
+                  {unreadCount}
+                </span>
+              ) : null}
             </div>
             {unreadCount > 0 ? (
               <button
                 type="button"
                 onClick={handleMarkAllRead}
-                className="text-[12px] text-[#256FC1] hover:underline"
+                className="text-[12px] text-[#5C7CA0] transition hover:text-[#2F4B6F]"
                 style={{ fontWeight: 700 }}
               >
                 모두 읽음
@@ -138,45 +117,53 @@ function NotificationBell() {
             ) : null}
           </div>
 
-          <ul className="max-h-[420px] overflow-y-auto">
-            {initialNotices.map((notice) => {
+          <ul>
+            {previewNotices.map((notice) => {
               const unread = !readIds.has(notice.id);
-              const expanded = expandedId === notice.id;
-
               return (
-                <li key={notice.id} className="border-b border-[#E1E6ED] last:border-b-0">
+                <li
+                  key={notice.id}
+                  className={`relative border-b border-[#EEF1F5] ${unread ? "bg-[#FAFCFF]" : "bg-white"}`}
+                >
+                  {unread ? (
+                    <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-[#6B8FC1]" />
+                  ) : null}
                   <button
                     type="button"
-                    onClick={() => handleToggleItem(notice.id)}
-                    className="block w-full px-4 py-3 text-left transition hover:bg-[#F8FBFF]"
+                    onClick={() => handleNoticeClick(notice.id)}
+                    className="block w-full py-3 pl-5 pr-4 text-left transition hover:bg-[#F4F7FB]"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 flex-1 items-start gap-2">
-                        <CategoryBadge category={notice.category} />
+                    <p
+                      className={`line-clamp-1 text-[13.5px] leading-snug ${unread ? "text-[#14233A]" : "text-[#4E5866]"}`}
+                      style={{ fontWeight: unread ? 720 : 540 }}
+                    >
+                      {notice.title}
+                    </p>
+                    <div className="mt-1 flex items-center gap-2 text-[11.5px] text-[#7A8898]">
+                      <span className="inline-flex items-center gap-1.5">
                         <span
-                          className="min-w-0 flex-1 text-[13px] leading-snug text-[#14233A]"
-                          style={{ fontWeight: unread ? 760 : 500 }}
-                        >
-                          {notice.title}
-                        </span>
-                        {unread ? (
-                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#E65A5A]" />
-                        ) : null}
-                      </div>
-                      <span className="shrink-0 text-[11px] tabular-nums text-[#7A8898]">
-                        {notice.date}
+                          aria-hidden
+                          className={`h-1.5 w-1.5 rounded-full ${categoryDotColor[notice.category]}`}
+                        />
+                        {notice.category}
                       </span>
+                      <span aria-hidden className="text-[#C8CFD8]">·</span>
+                      <span className="tabular-nums">{notice.date}</span>
                     </div>
-                    {expanded ? (
-                      <p className="mt-2 text-[12.5px] leading-relaxed text-[#4E6074]">
-                        {notice.body}
-                      </p>
-                    ) : null}
                   </button>
                 </li>
               );
             })}
           </ul>
+
+          <a
+            href="/admin/notices"
+            className="flex items-center justify-center gap-1.5 border-t border-[#E1E6ED] bg-[#FAFBFD] py-3 text-[12.5px] text-[#3F5878] transition hover:bg-[#F0F4F9] hover:text-[#1F2F46]"
+            style={{ fontWeight: 720 }}
+          >
+            전체 공지 보기
+            <ArrowRight className="h-3.5 w-3.5" />
+          </a>
         </div>
       ) : null}
     </div>
@@ -233,10 +220,11 @@ function PortalMainHeader({
 
         <div className="ml-auto flex items-center gap-2">
           <NotificationBell />
-          <span className="hidden sm:inline-flex">
-            <IconButton label="설정" icon={Settings} />
-          </span>
-          <div className="hidden h-11 items-center gap-2 rounded-full border border-[#D5E2EF] bg-white py-1 pl-1 pr-4 lg:flex">
+          <a
+            href="/admin/mypage"
+            aria-label="시설 관리자 마이페이지로 이동"
+            className="hidden h-11 items-center gap-2 rounded-full border border-[#D5E2EF] bg-white py-1 pl-1 pr-4 transition hover:border-[#BBD2EA] hover:bg-[#F8FBFF] lg:flex"
+          >
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#EEF6FF] text-[#256FC1]">
               <Building2 className="h-[18px] w-[18px]" />
             </span>
@@ -246,7 +234,7 @@ function PortalMainHeader({
               </span>
               <span className="mt-1 block text-[11px] text-[#7A8898]">시설 관리자 계정</span>
             </span>
-          </div>
+          </a>
           <a
             href="/admin/login"
             className="hidden h-11 items-center gap-2 rounded-full border border-[#D5E2EF] bg-white px-5 text-[14px] text-[#4E6074] transition hover:border-[#BBD2EA] hover:bg-[#F8FBFF] hover:text-[#263247] sm:flex"

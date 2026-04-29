@@ -54,9 +54,9 @@ export const initialNotices: Notice[] = [
   },
 ];
 
-export const categoryStyles: Record<NoticeCategory, string> = {
-  공지: "bg-[#F0F3FA] text-[#4E5866]",
-  기능: "bg-[#EEF6FF] text-[#256FC1]",
-  정책: "bg-[#FFF2DA] text-[#9A661F]",
-  팁: "bg-[#ECEBFF] text-[#554CB8]",
+export const categoryDotColor: Record<NoticeCategory, string> = {
+  공지: "bg-[#6B89B5]",
+  기능: "bg-[#256FC1]",
+  정책: "bg-[#C0934F]",
+  팁: "bg-[#6F5FB7]",
 };
