@@ -1,20 +1,21 @@
+import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import { AttentionActions } from "../components/admin-dashboard/attention-actions";
-import { DashboardHeader } from "../components/admin-dashboard/dashboard-header";
 import { KpiSummary } from "../components/admin-dashboard/kpi-summary";
 import { StatusCharts } from "../components/admin-dashboard/status-charts";
 
 export function AdminDashboardPage() {
   return (
     <div className="min-h-screen bg-[#F6F6F2] text-[#172033]">
-      <DashboardHeader variant="bar" />
-
-      <main className="admin-dashboard-enter">
-        <div className="mx-auto max-w-[1320px] space-y-5 px-5 py-7 sm:px-8 lg:py-9">
-          <KpiSummary />
-          <StatusCharts />
-          <AttentionActions />
-        </div>
-      </main>
+      <div className="flex">
+        <AdminSidebar />
+        <main className="admin-dashboard-enter flex-1 min-w-0">
+          <div className="mx-auto max-w-[1320px] space-y-5 px-5 py-7 sm:px-8 lg:py-9">
+            <KpiSummary />
+            <StatusCharts />
+            <AttentionActions />
+          </div>
+        </main>
+      </div>
 
       <footer className="border-t border-[#D8DEE8] bg-white">
         <div className="mx-auto flex max-w-[1320px] flex-col gap-2 px-5 py-6 text-[13px] text-[#687383] sm:px-8 md:flex-row md:items-center md:justify-between">
