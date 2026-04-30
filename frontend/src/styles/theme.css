@@ -180,11 +180,22 @@
   }
 }
 
+:root {
+  /**
+   * Global UI density. 0.9 mimics Chrome's 90% zoom level by default.
+   * Elements that need to fill the visual viewport must compensate via
+   * `var(--app-vh)` (e.g., `min-h-[var(--app-vh)]`) since CSS `zoom` makes
+   * `100vh` render at 90% of the visual viewport.
+   */
+  --app-zoom: 0.9;
+  --app-vh: calc(100vh / 0.9);
+}
+
 @layer base {
   html {
     background: #ffffff;
     scroll-behavior: auto;
-    zoom: 0.9;
+    zoom: var(--app-zoom);
   }
 
   body {
@@ -195,7 +206,7 @@
   }
 
   #root {
-    min-height: 100vh;
+    min-height: var(--app-vh);
   }
 
   ::selection {
