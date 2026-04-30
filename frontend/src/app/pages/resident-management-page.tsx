@@ -3,11 +3,11 @@ import { ResidentManagementView } from "../components/admin-residents/resident-m
 
 export function ResidentManagementPage() {
   return (
-    <div className="min-h-screen bg-[#F6F6F2] text-[#172033]">
+    <div className="min-h-screen bg-white text-[#172033]">
       <div className="flex">
         <AdminSidebar />
         <main className="admin-dashboard-enter flex-1 min-w-0">
-          <div className="mx-auto max-w-[1320px] px-5 py-7 sm:px-8 lg:py-9">
+          <div className="w-full px-5 py-0 sm:px-8 lg:py-0">
             <ResidentManagementView />
           </div>
         </main>

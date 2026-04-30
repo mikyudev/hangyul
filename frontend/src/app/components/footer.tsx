@@ -24,7 +24,7 @@ const companyInfo = [
 
 export function Footer() {
   return (
-    <footer className="border-t border-[#DDD9CE] bg-[#F4F3EE] text-[#111813]">
+    <footer className="border-t border-[#DDD9CE] bg-white text-[#111813]">
       <div className="mx-auto max-w-[1280px] px-6 py-10 sm:px-8 lg:px-10">
         <div className="flex flex-col gap-6 border-b border-[#DDD9CE] pb-8 lg:flex-row lg:items-start lg:justify-between">
           <div>
