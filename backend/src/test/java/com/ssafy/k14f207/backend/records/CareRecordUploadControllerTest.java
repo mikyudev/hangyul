@@ -1,6 +1,7 @@
 package com.ssafy.k14f207.backend.records;
 
 import com.ssafy.k14f207.backend.records.controller.CareRecordUploadController;
+import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadDetailResponse;
 import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadHistoryItemResponse;
 import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadHistoryListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadResponse;
@@ -15,9 +16,9 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 
-import static org.mockito.BDDMockito.given;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -34,7 +35,30 @@ class CareRecordUploadControllerTest {
     private CareRecordUploadService careRecordUploadService;
 
     @Test
-    @DisplayName("건강기록 업로드 이력 목록 조회")
+    @DisplayName("upload history detail")
+    void getCareRecordUploadHistoryDetail_success() throws Exception {
+        CareRecordUploadDetailResponse response = CareRecordUploadDetailResponse.builder()
+                .fileName("care-record-2026-04-30.xls")
+                .status("DONE")
+                .targetPeriod("2026-04-30")
+                .residentCount(4)
+                .uploadedAt("2026-04-30T11:00:00+09:00")
+                .build();
+
+        given(careRecordUploadService.getCareRecordUploadHistoryDetail(801L)).willReturn(response);
+
+        mockMvc.perform(get("/api/records/uploads/care-records/801"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.fileName").value("care-record-2026-04-30.xls"))
+                .andExpect(jsonPath("$.data.status").value("DONE"))
+                .andExpect(jsonPath("$.data.targetPeriod").value("2026-04-30"))
+                .andExpect(jsonPath("$.data.residentCount").value(4))
+                .andExpect(jsonPath("$.data.uploadedAt").value("2026-04-30T11:00:00+09:00"));
+    }
+
+    @Test
+    @DisplayName("upload history list")
     void listCareRecordUploadHistories_success() throws Exception {
         CareRecordUploadHistoryListResponse response = CareRecordUploadHistoryListResponse.builder()
                 .uploads(List.of(
@@ -63,7 +87,7 @@ class CareRecordUploadControllerTest {
     }
 
     @Test
-    @DisplayName("중복 승인 없이 업로드 시 경고 응답")
+    @DisplayName("duplicate warning")
     void uploadCareRecords_duplicateWarning() throws Exception {
         MockMultipartFile file = new MockMultipartFile(
                 "file",
@@ -97,7 +121,7 @@ class CareRecordUploadControllerTest {
     }
 
     @Test
-    @DisplayName("중복 승인 후 업로드 시 완료 응답")
+    @DisplayName("upload success")
     void uploadCareRecords_success() throws Exception {
         MockMultipartFile file = new MockMultipartFile(
                 "file",

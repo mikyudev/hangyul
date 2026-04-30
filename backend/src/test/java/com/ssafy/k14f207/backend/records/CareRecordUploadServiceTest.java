@@ -4,9 +4,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
 import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
+import com.ssafy.k14f207.backend.records.domain.MatchStatus;
 import com.ssafy.k14f207.backend.records.domain.RawRecord;
 import com.ssafy.k14f207.backend.records.domain.Resident;
 import com.ssafy.k14f207.backend.records.domain.UploadHistory;
+import com.ssafy.k14f207.backend.records.domain.UploadKind;
+import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadDetailResponse;
 import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadResponse;
 import com.ssafy.k14f207.backend.records.repository.GuardianReferenceRepository;
 import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
@@ -19,6 +22,7 @@ import com.ssafy.k14f207.backend.records.service.CareRecordWorkbookParser;
 import com.ssafy.k14f207.backend.records.service.RefineRequestEnvelope;
 import com.ssafy.k14f207.backend.records.service.RefineRequestPublisher;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,7 +42,6 @@ import org.springframework.web.multipart.MultipartFile;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
@@ -75,7 +78,44 @@ class CareRecordUploadServiceTest {
     }
 
     @Test
-    @DisplayName("중복 승인 없는 업로드는 경고 후 즉시 종료")
+    @DisplayName("upload history detail success")
+    void getCareRecordUploadHistoryDetail_success() {
+        authenticate(10L);
+
+        UploadHistory uploadHistory = UploadHistory.startCareRecordUpload(10L, "care-record-2026-04-30.xls", "2026-04-30");
+        uploadHistory.markDone(4);
+        ReflectionTestUtils.setField(uploadHistory, "uploadedAt", OffsetDateTime.parse("2026-04-30T11:00:00+09:00"));
+
+        given(uploadHistoryRepository.findByIdAndFacilityIdAndKind(801L, 10L, UploadKind.CARE_RECORD))
+                .willReturn(Optional.of(uploadHistory));
+
+        CareRecordUploadService service = createService();
+        CareRecordUploadDetailResponse response = service.getCareRecordUploadHistoryDetail(801L);
+
+        assertThat(response.getFileName()).isEqualTo("care-record-2026-04-30.xls");
+        assertThat(response.getStatus()).isEqualTo("DONE");
+        assertThat(response.getTargetPeriod()).isEqualTo("2026-04-30");
+        assertThat(response.getResidentCount()).isEqualTo(4);
+        assertThat(response.getUploadedAt()).isEqualTo("2026-04-30T11:00:00+09:00");
+    }
+
+    @Test
+    @DisplayName("upload history detail not found")
+    void getCareRecordUploadHistoryDetail_notFound() {
+        authenticate(10L);
+
+        given(uploadHistoryRepository.findByIdAndFacilityIdAndKind(801L, 10L, UploadKind.CARE_RECORD))
+                .willReturn(Optional.empty());
+
+        CareRecordUploadService service = createService();
+
+        assertThatThrownBy(() -> service.getCareRecordUploadHistoryDetail(801L))
+                .isInstanceOfSatisfying(BusinessException.class, exception ->
+                        assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.DRAFT_NOT_FOUND));
+    }
+
+    @Test
+    @DisplayName("duplicate without approval returns warning")
     void uploadCareRecords_duplicateWithoutApproval() {
         authenticate(10L);
         stubBasicFile("sample.xls");
@@ -84,14 +124,14 @@ class CareRecordUploadServiceTest {
                 new CareRecordParsedSheet(
                         0,
                         "Page 1",
-                        "가나다",
+                        "Resident A",
                         LocalDate.of(2026, 4, 30),
                         buildRawData()
                 )
         );
 
         given(workbookParser.parse(multipartFile)).willReturn(parsedSheets);
-        given(uploadHistoryRepository.existsByFacilityIdAndKindAndTargetPeriod(10L, com.ssafy.k14f207.backend.records.domain.UploadKind.CARE_RECORD, "2026-04-30"))
+        given(uploadHistoryRepository.existsByFacilityIdAndKindAndTargetPeriod(10L, UploadKind.CARE_RECORD, "2026-04-30"))
                 .willReturn(true);
 
         CareRecordUploadService service = createService();
@@ -100,13 +140,13 @@ class CareRecordUploadServiceTest {
         assertThat(response.isProcessed()).isFalse();
         assertThat(response.isDuplicateDetected()).isTrue();
         assertThat(response.getCreatedRawRecordCount()).isZero();
-        then(uploadHistoryRepository).should().existsByFacilityIdAndKindAndTargetPeriod(10L, com.ssafy.k14f207.backend.records.domain.UploadKind.CARE_RECORD, "2026-04-30");
+        then(uploadHistoryRepository).should().existsByFacilityIdAndKindAndTargetPeriod(10L, UploadKind.CARE_RECORD, "2026-04-30");
         then(uploadHistoryRepository).shouldHaveNoMoreInteractions();
         then(refineRequestPublisher).shouldHaveNoInteractions();
     }
 
     @Test
-    @DisplayName("중복 승인 후 업로드는 저장 및 refine-request 발행")
+    @DisplayName("duplicate approved saves and publishes")
     void uploadCareRecords_successWithDuplicateApproval() {
         authenticate(10L);
         stubBasicFile("sample.xls");
@@ -115,14 +155,14 @@ class CareRecordUploadServiceTest {
                 new CareRecordParsedSheet(
                         0,
                         "Page 1",
-                        "가나다",
+                        "Resident A",
                         LocalDate.of(2026, 4, 30),
                         buildRawData()
                 )
         );
 
         given(workbookParser.parse(multipartFile)).willReturn(parsedSheets);
-        given(uploadHistoryRepository.existsByFacilityIdAndKindAndTargetPeriod(10L, com.ssafy.k14f207.backend.records.domain.UploadKind.CARE_RECORD, "2026-04-30"))
+        given(uploadHistoryRepository.existsByFacilityIdAndKindAndTargetPeriod(10L, UploadKind.CARE_RECORD, "2026-04-30"))
                 .willReturn(true);
 
         UploadHistory uploadHistory = UploadHistory.startCareRecordUpload(10L, "sample.xls", "2026-04-30");
@@ -131,7 +171,7 @@ class CareRecordUploadServiceTest {
 
         Resident resident = org.mockito.Mockito.mock(Resident.class);
         given(resident.getId()).willReturn(300L);
-        given(residentRepository.findByFacilityIdAndName(10L, "가나다")).willReturn(Optional.of(resident));
+        given(residentRepository.findByFacilityIdAndName(10L, "Resident A")).willReturn(Optional.of(resident));
         given(guardianReferenceRepository.existsByFacilityIdAndResidentId(10L, 300L)).willReturn(true);
         given(refinedRecordRepository.findByResidentIdAndRecordDate(300L, LocalDate.of(2026, 4, 30)))
                 .willReturn(Optional.empty());
@@ -140,10 +180,10 @@ class CareRecordUploadServiceTest {
                 10L,
                 uploadHistory,
                 resident,
-                "가나다",
+                "Resident A",
                 LocalDate.of(2026, 4, 30),
                 "{}",
-                com.ssafy.k14f207.backend.records.domain.MatchStatus.AUTO_MATCHED
+                MatchStatus.AUTO_MATCHED
         );
         ReflectionTestUtils.setField(rawRecord, "id", 700L);
         given(rawRecordRepository.save(any(RawRecord.class))).willReturn(rawRecord);
@@ -167,7 +207,7 @@ class CareRecordUploadServiceTest {
     }
 
     @Test
-    @DisplayName("인증 없는 요청은 401 예외")
+    @DisplayName("unauthorized request")
     void uploadCareRecords_unauthorized() {
         CareRecordUploadService service = createService();
 
@@ -208,9 +248,9 @@ class CareRecordUploadServiceTest {
         rawData.put("recordDate", "2026-04-30");
 
         Map<String, Object> sections = new LinkedHashMap<>();
-        sections.put("physicalSupport", Map.of("specialNote", "식사량 저하", "writer", "홍길동"));
+        sections.put("physicalSupport", Map.of("specialNote", "assist meal", "writer", "caregiver"));
         sections.put("cognitiveCommunication", Map.of("specialNote", "", "writer", ""));
-        sections.put("healthNursing", Map.of("specialNote", "혈압 변동", "writer", "홍길동"));
+        sections.put("healthNursing", Map.of("specialNote", "sleep changed", "writer", "caregiver"));
         sections.put("functionalRecovery", Map.of("specialNote", "", "writer", ""));
         rawData.put("sections", sections);
         return rawData;

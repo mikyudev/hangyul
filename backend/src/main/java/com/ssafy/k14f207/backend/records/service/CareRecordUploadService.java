@@ -11,6 +11,7 @@ import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
 import com.ssafy.k14f207.backend.records.domain.Resident;
 import com.ssafy.k14f207.backend.records.domain.UploadHistory;
 import com.ssafy.k14f207.backend.records.domain.UploadKind;
+import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadDetailResponse;
 import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadHistoryItemResponse;
 import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadHistoryListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadResponse;
@@ -71,6 +72,27 @@ public class CareRecordUploadService {
         return CareRecordUploadHistoryListResponse.builder()
                 .uploads(items)
                 .totalCount(items.size())
+                .build();
+    }
+
+    public CareRecordUploadDetailResponse getCareRecordUploadHistoryDetail(Long uploadId) {
+        Long facilityId = extractFacilityIdFromAuthentication();
+        UploadHistory upload = uploadHistoryRepository.findByIdAndFacilityIdAndKind(
+                        uploadId,
+                        facilityId,
+                        UploadKind.CARE_RECORD
+                )
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.DRAFT_NOT_FOUND,
+                        "Upload history not found. uploadId=" + uploadId
+                ));
+
+        return CareRecordUploadDetailResponse.builder()
+                .fileName(upload.getFileName())
+                .status(upload.getStatus().name())
+                .targetPeriod(upload.getTargetPeriod())
+                .residentCount(upload.getResidentCount())
+                .uploadedAt(formatDateTime(upload.getUploadedAt()))
                 .build();
     }
 
