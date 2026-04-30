@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { CheckCircle2, Send } from "lucide-react";
-import { DashboardHeader } from "../components/admin-dashboard/dashboard-header";
+import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import {
   initialInquiries,
   inquiryCategories,
@@ -65,9 +65,9 @@ export function AdminInquiryPage() {
 
   return (
     <div className="min-h-screen bg-[#F6F6F2] text-[#172033]">
-      <DashboardHeader />
-
-      <main className="admin-dashboard-enter">
+      <div className="flex">
+        <AdminSidebar />
+        <main className="admin-dashboard-enter flex-1 min-w-0">
         <div className="mx-auto max-w-[1320px] px-5 py-7 sm:px-8 lg:py-9">
           <section className={`${cardClass} px-5 py-4`}>
             <h1 className="text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
@@ -206,7 +206,8 @@ export function AdminInquiryPage() {
             )}
           </section>
         </div>
-      </main>
+        </main>
+      </div>
 
       <footer className="border-t border-[#D8DEE8] bg-white">
         <div className="mx-auto flex max-w-[1320px] flex-col gap-2 px-5 py-6 text-[13px] text-[#687383] sm:px-8 md:flex-row md:items-center md:justify-between">
