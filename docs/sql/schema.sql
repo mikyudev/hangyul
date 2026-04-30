@@ -1,9 +1,9 @@
 -- =============================================================
--- 요양원 보호자-어르신 정보 연결 SaaS — Database DDL v2.6
--- 작성일: 2026.04.27
+-- 요양원 보호자-어르신 정보 연결 SaaS — Database DDL v2.7
+-- 작성일: 2026.04.30
 -- 대상: PostgreSQL 18
 --
--- 16 테이블. jsonb 중심 설계.
+-- 15 테이블. jsonb 중심 설계.
 -- =============================================================
 
 BEGIN;
@@ -94,18 +94,18 @@ CREATE INDEX idx_guardian_consent ON guardian(consent_status);
 
 
 -- =============================================================
--- 3. 업로드 이력 (4종 통합)
+-- 3. 업로드 이력 (5종 통합)
 -- =============================================================
 
 CREATE TABLE upload_history (
     id              BIGSERIAL PRIMARY KEY,
     facility_id     BIGINT        NOT NULL REFERENCES facility(id) ON DELETE CASCADE,
     kind            VARCHAR(30)   NOT NULL
-                    CHECK (kind IN ('CARE_RECORD','PROGRAM_LOG','CONSULTATION_LOG','MONTHLY_PROGRAM')),
+                    CHECK (kind IN ('RESIDENT_BASE','GUARDIAN_BASE','CARE_RECORD','PROGRAM_LOG','MONTHLY_PROGRAM')),
     file_name       VARCHAR(255),
-    s3_key          VARCHAR(500),
     status          VARCHAR(20)   NOT NULL DEFAULT 'PENDING'
                     CHECK (status IN ('PENDING','PARSING','DONE','FAILED')),
+    target_period   VARCHAR(10),
     resident_count  INT,
     error_message   TEXT,
     uploaded_at     TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
@@ -113,8 +113,10 @@ CREATE TABLE upload_history (
 );
 
 COMMENT ON COLUMN upload_history.kind IS '백엔드 파서 라우팅';
+COMMENT ON COLUMN upload_history.target_period IS '중복 경고 기준 기간 (CARE_RECORD/PROGRAM_LOG=YYYY-MM-DD, MONTHLY_PROGRAM=YYYY-MM)';
 
 CREATE INDEX idx_upload_facility_kind ON upload_history(facility_id, kind, uploaded_at DESC);
+CREATE INDEX idx_upload_facility_kind_period ON upload_history(facility_id, kind, target_period);
 
 
 -- =============================================================
@@ -254,34 +256,7 @@ CREATE INDEX idx_personal_photo_resident_date ON personal_photo(resident_id, tar
 
 
 -- =============================================================
--- 8. 상담일지
--- =============================================================
-
-CREATE TABLE consultation_log (
-    id                      BIGSERIAL PRIMARY KEY,
-    facility_id             BIGINT        NOT NULL REFERENCES facility(id) ON DELETE CASCADE,
-    upload_id               BIGINT        NOT NULL REFERENCES upload_history(id) ON DELETE CASCADE,
-    resident_id             BIGINT        REFERENCES resident(id),
-    raw_resident_name       VARCHAR(50)   NOT NULL,
-    consulted_at            TIMESTAMPTZ   NOT NULL,
-    visible_to_guardian     BOOLEAN       NOT NULL DEFAULT FALSE,
-    visible_target_date     DATE,
-    raw_data                JSONB,
-    match_status            VARCHAR(20)   NOT NULL DEFAULT 'AUTO_MATCHED'
-                            CHECK (match_status IN ('AUTO_MATCHED','MANUAL_RESOLVED','FAILED')),
-    created_at              TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
-    updated_at              TIMESTAMPTZ   NOT NULL DEFAULT NOW()
-);
-
-COMMENT ON COLUMN consultation_log.visible_to_guardian IS '기본 false. 토글 ON 시 노출';
-COMMENT ON COLUMN consultation_log.raw_data IS '상담 내용·조치·대상자·방법·급여반영 통합';
-
-CREATE INDEX idx_consultation_visible ON consultation_log(resident_id, visible_target_date) WHERE visible_to_guardian = TRUE;
-CREATE INDEX idx_consultation_facility_date ON consultation_log(facility_id, consulted_at DESC);
-
-
--- =============================================================
--- 9. 알림톡 이력
+-- 8. 알림톡 이력
 -- =============================================================
 
 CREATE TABLE notification (
@@ -306,7 +281,7 @@ CREATE INDEX idx_notification_status ON notification(status);
 
 
 -- =============================================================
--- 10. 감사 로그
+-- 9. 감사 로그
 -- =============================================================
 
 CREATE TABLE audit_log (
@@ -330,7 +305,7 @@ CREATE INDEX idx_audit_actor ON audit_log(actor_type, actor_id);
 
 
 -- =============================================================
--- 11. 간호사 일정 (2차 MVP)
+-- 10. 간호사 일정 (2차 MVP)
 -- =============================================================
 
 CREATE TABLE nurse_schedule (
@@ -345,7 +320,7 @@ CREATE TABLE nurse_schedule (
 
 
 -- =============================================================
--- 12. updated_at 자동 갱신 트리거
+-- 11. updated_at 자동 갱신 트리거
 -- =============================================================
 
 CREATE OR REPLACE FUNCTION trg_set_updated_at()
@@ -362,9 +337,8 @@ CREATE TRIGGER tg_resident_updated         BEFORE UPDATE ON resident           F
 CREATE TRIGGER tg_guardian_updated         BEFORE UPDATE ON guardian           FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
 CREATE TRIGGER tg_refined_updated          BEFORE UPDATE ON refined_record     FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
 CREATE TRIGGER tg_monthly_program_updated  BEFORE UPDATE ON monthly_program    FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
-CREATE TRIGGER tg_consultation_updated     BEFORE UPDATE ON consultation_log   FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
 CREATE TRIGGER tg_nurse_schedule_updated   BEFORE UPDATE ON nurse_schedule     FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
 
 COMMIT;
 
--- END OF SCHEMA v2.6
+-- END OF SCHEMA v2.7
