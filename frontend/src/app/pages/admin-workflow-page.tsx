@@ -234,13 +234,13 @@ function SelectField({
 }) {
   return (
     <label className="block min-w-0">
-      <span className="mb-0.5 block text-[10.5px] text-[#687383]" style={{ fontWeight: 720 }}>
+      <span className="mb-1 block text-[11.5px] text-[#707A89]" style={{ fontWeight: 720 }}>
         {label}
       </span>
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-8 w-full appearance-none border border-[#CAD3DF] bg-white px-2 text-[11.5px] text-[#182235] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
+        className="h-10 w-full appearance-none border border-[#CAD3DF] bg-white px-3 text-[13px] text-[#182235] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
       >
         {options.map((option) => {
           const optionValue = typeof option === "string" ? option : option.value;
@@ -258,7 +258,7 @@ function SelectField({
 
 function StatusBadge({ status }: { status: ReviewStatus }) {
   return (
-    <span className={`inline-flex min-w-[56px] justify-center px-1.5 py-0.5 text-[10.5px] ${statusClass[status]}`}>
+    <span className={`inline-flex min-w-[56px] justify-center px-2 py-0.5 text-[11.5px] ${statusClass[status]}`} style={{ fontWeight: 720 }}>
       {status}
     </span>
   );
@@ -266,34 +266,26 @@ function StatusBadge({ status }: { status: ReviewStatus }) {
 
 function SectionStateBadge({ section, disabled }: { section: SectionState; disabled: boolean }) {
   if (disabled) {
-    return <span className="text-[10.5px] text-[#A8B1BF]">—</span>;
+    return <span className="text-[12px] text-[#A8B1BF]">—</span>;
   }
   const hasNotable = section.notable.trim().length > 0;
   return (
     <span
-      className={`inline-flex min-w-[52px] justify-center px-1.5 py-0.5 text-[10px] ${
+      className={`inline-flex min-w-[44px] justify-center px-1.5 py-0.5 text-[11px] ${
         hasNotable ? "bg-[#FFF2DA] text-[#A86516]" : "bg-[#E9F1EC] text-[#2F6B48]"
       }`}
       style={{ fontWeight: 720 }}
     >
-      {hasNotable ? "특이사항" : "정상"}
+      {hasNotable ? "특이" : "정상"}
     </span>
   );
 }
 
 function SectionCell({ section, disabled }: { section: SectionState; disabled: boolean }) {
   if (disabled) {
-    return <span className="text-[10.5px] text-[#A8B1BF]">—</span>;
+    return <span className="text-[13px] text-[#A8B1BF]">—</span>;
   }
-  const hasNotable = section.notable.trim().length > 0;
-  return (
-    <div className="space-y-0.5">
-      <SectionStateBadge section={section} disabled={false} />
-      <p className={`line-clamp-2 text-[10.5px] leading-snug ${hasNotable ? "text-[#4E5866]" : "text-[#8A98A8]"}`}>
-        {hasNotable ? section.notable : section.summary}
-      </p>
-    </div>
-  );
+  return <SectionStateBadge section={section} disabled={false} />;
 }
 
 function SearchInput({
@@ -306,14 +298,14 @@ function SearchInput({
   placeholder: string;
 }) {
   return (
-    <label className="flex h-8 items-center border border-[#CAD3DF] bg-white px-2 transition focus-within:border-[#586A91] focus-within:ring-2 focus-within:ring-[#586A91]/12">
-      <Search className="h-3 w-3 text-[#7890A8]" />
+    <label className="flex h-10 items-center border border-[#CAD3DF] bg-white px-3 transition focus-within:border-[#586A91] focus-within:ring-2 focus-within:ring-[#586A91]/12">
+      <Search className="h-4 w-4 text-[#7890A8]" />
       <input
         type="search"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="h-full min-w-0 flex-1 bg-transparent px-1.5 text-[11.5px] text-[#14233A] outline-none placeholder:text-[#8B98A8]"
+        className="h-full min-w-0 flex-1 bg-transparent px-2 text-[13px] text-[#14233A] outline-none placeholder:text-[#8B98A8]"
       />
     </label>
   );
@@ -338,15 +330,15 @@ function SortableHeader({
   const Icon = active ? (direction === "asc" ? ArrowUp : ArrowDown) : ChevronsUpDown;
 
   return (
-    <th className={`border-r border-[#D8DEE8] px-2.5 py-1.5 ${className ?? ""}`}>
+    <th className={`border-r border-[#D8DEE8] px-3 py-2.5 ${className ?? ""}`}>
       <button
         type="button"
         onClick={() => onSort(field)}
-        className="flex w-full items-center justify-between gap-1 text-left text-[#4F5968] transition hover:text-[#172033]"
+        className="flex w-full items-center justify-between gap-1.5 text-left text-[12.5px] text-[#4F5968] transition hover:text-[#172033]"
         style={{ fontWeight: active ? 820 : 760 }}
       >
         <span>{label}</span>
-        <Icon className={`h-3 w-3 shrink-0 ${active ? "text-[#263247]" : "text-[#9AA5B3]"}`} />
+        <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? "text-[#263247]" : "text-[#9AA5B3]"}`} />
       </button>
     </th>
   );
@@ -641,10 +633,10 @@ function FilterBar({
   onReset: () => void;
 }) {
   return (
-    <section className="border border-[#D8DEE8] bg-white p-2">
-      <div className="grid gap-1.5 lg:grid-cols-[minmax(220px,1.4fr)_minmax(180px,1fr)_minmax(160px,1fr)_auto_auto] lg:items-end">
+    <section className="border border-[#D8DEE8] bg-white px-4 py-3">
+      <div className="grid gap-2 lg:grid-cols-[minmax(240px,1.4fr)_minmax(200px,1fr)_minmax(180px,1fr)_auto_auto] lg:items-end">
         <label className="block min-w-0">
-          <span className="mb-0.5 block text-[10.5px] text-[#687383]" style={{ fontWeight: 720 }}>
+          <span className="mb-1 block text-[11.5px] text-[#707A89]" style={{ fontWeight: 720 }}>
             검색
           </span>
           <SearchInput value={searchTerm} onChange={onSearchChange} placeholder="이름 / 호실 / 섹션 내용" />
@@ -661,11 +653,11 @@ function FilterBar({
           options={["전체", "정상", "특이사항", "오류"]}
           onChange={onStatusChange}
         />
-        <div className="inline-flex h-8 self-end border border-[#D8DEE8] bg-white">
+        <div className="inline-flex h-10 self-end border border-[#D8DEE8] bg-white">
           <button
             type="button"
             onClick={() => onViewModeChange("all")}
-            className={`px-2.5 text-[11px] transition ${
+            className={`px-3 text-[13px] transition ${
               viewMode === "all" ? "bg-[#263247] text-white" : "text-[#4E5866] hover:bg-[#F4F6F8]"
             }`}
             style={{ fontWeight: 720 }}
@@ -675,7 +667,7 @@ function FilterBar({
           <button
             type="button"
             onClick={() => onViewModeChange("needs")}
-            className={`border-l border-[#D8DEE8] px-2.5 text-[11px] transition ${
+            className={`border-l border-[#D8DEE8] px-3 text-[13px] transition ${
               viewMode === "needs" ? "bg-[#263247] text-white" : "text-[#4E5866] hover:bg-[#F4F6F8]"
             }`}
             style={{ fontWeight: 720 }}
@@ -686,10 +678,10 @@ function FilterBar({
         <button
           type="button"
           onClick={onReset}
-          className="inline-flex h-8 items-center justify-center gap-1 border border-[#C9D1DC] bg-white px-2.5 text-[11px] text-[#263247] transition hover:bg-[#F4F6F8]"
+          className="inline-flex h-10 items-center justify-center gap-1.5 border border-[#C9D1DC] bg-white px-3 text-[13px] text-[#4E5866] transition hover:bg-[#F4F6F8]"
           style={{ fontWeight: 720 }}
         >
-          <RotateCcw className="h-3 w-3" />
+          <RotateCcw className="h-4 w-4" />
           초기화
         </button>
       </div>
@@ -716,32 +708,32 @@ function KakaoPreview({
   };
 
   return (
-    <div className="border border-[#D8DEE8] bg-[#A6C0CC] p-2">
-      <div className="mb-1.5 flex items-center gap-1.5">
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white">
-          <span className="block h-2.5 w-2.5 rounded-full bg-[#A6C0CC]" />
+    <div className="border border-[#D8DEE8] bg-[#A6C0CC] p-3">
+      <div className="mb-2 flex items-center gap-2">
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white">
+          <span className="block h-3 w-3 rounded-full bg-[#A6C0CC]" />
         </span>
-        <p className="text-[10.5px] text-white" style={{ fontWeight: 720 }}>
+        <p className="text-[12px] text-white" style={{ fontWeight: 720 }}>
           {facilityName}
         </p>
       </div>
 
       <div className="relative bg-white">
-        <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#3A2D17] text-[7.5px] text-[#FCE96A]" style={{ fontWeight: 720 }}>
+        <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#3A2D17] text-[8.5px] text-[#FCE96A]" style={{ fontWeight: 720 }}>
           kakao
         </span>
-        <div className="bg-[#FCE96A] px-2.5 py-1">
-          <p className="text-[10.5px] text-[#3A2D17]" style={{ fontWeight: 720 }}>
+        <div className="bg-[#FCE96A] px-3 py-1.5">
+          <p className="text-[12px] text-[#3A2D17]" style={{ fontWeight: 720 }}>
             알림톡 도착
           </p>
         </div>
-        <div className="space-y-1.5 px-2.5 py-2 text-[10.5px] leading-relaxed text-[#172033]">
+        <div className="space-y-2 px-3 py-3 text-[12px] leading-relaxed text-[#172033]">
           {isError ? (
             <p className="text-[#B94A48]">원본 자료 오류로 발송되지 않습니다.</p>
           ) : (
             <>
-              <p className="text-[9.5px] text-[#7A8898]">어르신의 오늘을 전합니다</p>
-              <p className="text-[13px] text-[#172033]" style={{ fontWeight: 820 }}>
+              <p className="text-[10.5px] text-[#7A8898]">어르신의 오늘을 전합니다</p>
+              <p className="text-[15px] text-[#172033]" style={{ fontWeight: 820 }}>
                 오늘 어르신 소식
               </p>
               <hr className="border-t border-[#E3E7EE]" />
@@ -753,16 +745,16 @@ function KakaoPreview({
                 const summary = renderSummary(key);
                 const notable = renderNotable(key);
                 return (
-                  <div key={key} className="pt-0.5">
+                  <div key={key} className="pt-1">
                     <p className="text-[#172033]" style={{ fontWeight: 720 }}>
                       ▶ {sectionLabels[key]}
                     </p>
-                    {summary ? <p className="mt-0.5 text-[#4E5866]">{summary}</p> : null}
-                    {notable ? <p className="mt-0.5 text-[#A86516]">{notable}</p> : null}
+                    {summary ? <p className="mt-1 text-[#4E5866]">{summary}</p> : null}
+                    {notable ? <p className="mt-1 text-[#A86516]">{notable}</p> : null}
                   </div>
                 );
               })}
-              <p className="pt-1.5 text-[9.5px] text-[#7A8898]">
+              <p className="pt-2 text-[10.5px] text-[#7A8898]">
                 {facilityName} {socialWorkerLabel}
               </p>
             </>
@@ -775,47 +767,85 @@ function KakaoPreview({
 
 function SectionEditorPanel({
   selectedResident,
+  notablePosition,
+  totalNotable,
+  onPrevNotable,
+  onNextNotable,
   onResidentSectionChange,
   onResidentSectionReset,
   onResidentSectionAddNotable,
 }: {
   selectedResident?: UploadRow;
+  notablePosition: number;
+  totalNotable: number;
+  onPrevNotable: () => void;
+  onNextNotable: () => void;
   onResidentSectionChange: (residentId: string, key: SectionKey, field: "summary" | "notable", value: string) => void;
   onResidentSectionReset: (residentId: string, key: SectionKey) => void;
   onResidentSectionAddNotable: (residentId: string, key: SectionKey) => void;
 }) {
   const isError = selectedResident?.status === "오류";
+  const hasNav = totalNotable > 0;
 
   return (
-    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white">
-      <header className="flex items-center gap-1.5 border-b border-[#E3E7EE] bg-[#FAFBFC] px-2.5 py-1.5">
-        <MessageCircle className="h-3.5 w-3.5 text-[#263247]" />
-        <h2 className="text-[12px] text-[#172033]" style={{ fontWeight: 780 }}>
-          알림톡 내용 편집
-        </h2>
+    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <MessageCircle className="h-4 w-4 shrink-0 text-[#263247]" />
+          <h2 className="truncate text-[16px] text-[#172033]" style={{ fontWeight: 780 }}>
+            알림톡 내용 편집
+          </h2>
+          {hasNav ? (
+            <span className="text-[12.5px] tabular-nums text-[#687383]">
+              · 특이사항 <span className="text-[#172033]" style={{ fontWeight: 720 }}>{notablePosition || 0}</span> / {totalNotable}
+            </span>
+          ) : null}
+        </div>
+        {hasNav ? (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onPrevNotable}
+              className="inline-flex h-9 items-center gap-1 border border-[#C9D1DC] bg-white px-3 text-[12.5px] text-[#263247] transition hover:bg-[#F4F6F8]"
+              style={{ fontWeight: 720 }}
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              이전
+            </button>
+            <button
+              type="button"
+              onClick={onNextNotable}
+              className="inline-flex h-9 items-center gap-1 border border-[#263247] bg-[#263247] px-3 text-[12.5px] text-white transition hover:bg-[#172033]"
+              style={{ fontWeight: 720 }}
+            >
+              다음
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : null}
       </header>
 
-      <div className="flex-1 min-h-0 space-y-2 overflow-y-auto p-2">
+      <div className="flex-1 min-h-0 space-y-3 overflow-y-auto p-3">
         {!selectedResident ? (
-          <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-1.5 border border-dashed border-[#D8DEE8] bg-[#FAFBFC] p-5 text-center">
-            <UsersRound className="h-5 w-5 text-[#9AA5B3]" />
-            <p className="text-[11.5px] text-[#4E5866]" style={{ fontWeight: 720 }}>
-              입소자를 선택해 주세요
+          <div className="flex h-full min-h-[320px] flex-col items-center justify-center gap-2 border border-dashed border-[#D8DEE8] bg-[#FAFBFC] p-8 text-center">
+            <CheckCircle2 className="h-8 w-8 text-[#3F7251]" />
+            <p className="text-[14px] text-[#4E5866]" style={{ fontWeight: 720 }}>
+              검토할 특이사항이 없습니다
             </p>
-            <p className="text-[10.5px] leading-relaxed text-[#7A8898]">
-              오른쪽 표에서 입소자를 누르면 섹션별 내용을 확인하고 수정할 수 있습니다.
+            <p className="text-[12.5px] leading-relaxed text-[#7A8898]">
+              모든 입소자가 정상 상태입니다. 그대로 발송하시거나 표에서 다른 입소자를 직접 선택할 수 있습니다.
             </p>
           </div>
         ) : isError ? (
-          <div className="border border-[#E8C8C6] bg-[#FCEEEE] p-2.5">
-            <p className="text-[11.5px] text-[#172033]" style={{ fontWeight: 760 }}>
+          <div className="border border-[#E8C8C6] bg-[#FCEEEE] p-3.5">
+            <p className="text-[14px] text-[#172033]" style={{ fontWeight: 760 }}>
               {selectedResident.name}{" "}
-              <span className="text-[10.5px] text-[#7A8898]" style={{ fontWeight: 540 }}>
+              <span className="text-[12px] text-[#7A8898]" style={{ fontWeight: 540 }}>
                 · {selectedResident.floor} {selectedResident.room}
               </span>
             </p>
-            <div className="mt-1.5 flex items-start gap-1.5 text-[10.5px] leading-relaxed text-[#B94A48]">
-              <CircleSlash className="mt-0.5 h-3 w-3 shrink-0" />
+            <div className="mt-2 flex items-start gap-2 text-[12.5px] leading-relaxed text-[#B94A48]">
+              <CircleSlash className="mt-0.5 h-4 w-4 shrink-0" />
               <p>
                 원본 자료에 오류가 있어 보호자에게 발송되지 않습니다. 문서를 다시 업로드해 주세요.
               </p>
@@ -823,14 +853,14 @@ function SectionEditorPanel({
           </div>
         ) : (
           <>
-            <div className="border border-[#D8DEE8] bg-[#FAFBFC] p-2.5">
-              <p className="text-[11.5px] text-[#172033]" style={{ fontWeight: 760 }}>
+            <div className="border border-[#D8DEE8] bg-[#FAFBFC] p-3.5">
+              <p className="text-[14px] text-[#172033]" style={{ fontWeight: 760 }}>
                 {selectedResident.name}{" "}
-                <span className="text-[10.5px] text-[#7A8898]" style={{ fontWeight: 540 }}>
+                <span className="text-[12px] text-[#7A8898]" style={{ fontWeight: 540 }}>
                   · {selectedResident.floor} {selectedResident.room} · {selectedResident.activityName}
                 </span>
               </p>
-              <div className="mt-1.5 space-y-1.5">
+              <div className="mt-2.5 space-y-2">
                 {SECTION_KEYS.map((key) => {
                   const section = selectedResident.sections[key];
                   const hasNotable = section.notable.trim().length > 0;
@@ -842,16 +872,16 @@ function SectionEditorPanel({
                         hasNotable ? "border-[#E1B05A] bg-[#FFFAEC]" : "border-[#E3E7EE] bg-white"
                       }`}
                     >
-                      <summary className="flex cursor-pointer items-center justify-between px-2 py-1">
-                        <span className="flex items-center gap-1.5 text-[11px] text-[#172033]" style={{ fontWeight: 720 }}>
+                      <summary className="flex cursor-pointer items-center justify-between px-3 py-2">
+                        <span className="flex items-center gap-2 text-[13px] text-[#172033]" style={{ fontWeight: 720 }}>
                           <span className="text-[#263247]">▶</span>
                           {sectionLabels[key]}
                         </span>
                         <SectionStateBadge section={section} disabled={false} />
                       </summary>
-                      <div className="space-y-1.5 border-t border-[#E3E7EE] bg-white p-2">
+                      <div className="space-y-2 border-t border-[#E3E7EE] bg-white p-3">
                         <label className="block">
-                          <span className="mb-0.5 block text-[10px] text-[#7A8898]" style={{ fontWeight: 720 }}>
+                          <span className="mb-1 block text-[11.5px] text-[#7A8898]" style={{ fontWeight: 720 }}>
                             요약
                           </span>
                           <textarea
@@ -864,17 +894,17 @@ function SectionEditorPanel({
                                 event.target.value,
                               )
                             }
-                            className="min-h-[36px] w-full resize-none border border-[#CAD3DF] bg-white p-1.5 text-[11px] leading-relaxed text-[#182235] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
+                            className="min-h-[52px] w-full resize-none border border-[#CAD3DF] bg-white p-2 text-[12.5px] leading-relaxed text-[#182235] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
                           />
                         </label>
                         {hasNotable ? (
                           <label className="block">
-                            <span className="mb-0.5 flex items-center justify-between gap-2 text-[10px] text-[#7A8898]" style={{ fontWeight: 720 }}>
+                            <span className="mb-1 flex items-center justify-between gap-2 text-[11.5px] text-[#7A8898]" style={{ fontWeight: 720 }}>
                               <span>특이사항 (AI 정제)</span>
                               <button
                                 type="button"
                                 onClick={() => onResidentSectionReset(selectedResident.id, key)}
-                                className="text-[10px] text-[#263247] transition hover:underline"
+                                className="text-[11.5px] text-[#263247] transition hover:underline"
                               >
                                 AI 다시 정제
                               </button>
@@ -889,17 +919,17 @@ function SectionEditorPanel({
                                   event.target.value,
                                 )
                               }
-                              className="min-h-[56px] w-full resize-none border border-[#CAD3DF] bg-white p-1.5 text-[11px] leading-relaxed text-[#182235] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
+                              className="min-h-[80px] w-full resize-none border border-[#CAD3DF] bg-white p-2 text-[12.5px] leading-relaxed text-[#182235] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
                             />
                           </label>
                         ) : (
                           <button
                             type="button"
                             onClick={() => onResidentSectionAddNotable(selectedResident.id, key)}
-                            className="inline-flex h-6 items-center gap-1 border border-[#C9D1DC] bg-white px-1.5 text-[10px] text-[#263247] transition hover:bg-[#F4F6F8]"
+                            className="inline-flex h-8 items-center gap-1.5 border border-[#C9D1DC] bg-white px-2.5 text-[12px] text-[#263247] transition hover:bg-[#F4F6F8]"
                             style={{ fontWeight: 720 }}
                           >
-                            <Sparkles className="h-2.5 w-2.5" />
+                            <Sparkles className="h-3.5 w-3.5" />
                             특이사항 추가
                           </button>
                         )}
@@ -911,7 +941,7 @@ function SectionEditorPanel({
             </div>
 
             <div>
-              <p className="mb-1 text-[10.5px] text-[#687383]" style={{ fontWeight: 720 }}>
+              <p className="mb-1.5 text-[12px] text-[#687383]" style={{ fontWeight: 720 }}>
                 카카오톡 미리보기
               </p>
               <KakaoPreview resident={selectedResident} />
@@ -967,25 +997,25 @@ function ResultPanel({
   onDismissUploadToast: () => void;
 }) {
   return (
-    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E3E7EE] bg-[#FAFBFC] px-2.5 py-1.5">
-        <div className="flex items-baseline gap-1.5">
-          <h2 className="text-[12px] text-[#172033]" style={{ fontWeight: 780 }}>
+    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
+        <div className="flex items-baseline gap-2">
+          <h2 className="text-[16px] text-[#172033]" style={{ fontWeight: 780 }}>
             입소자별 결과
           </h2>
-          <p className="text-[10.5px] text-[#687383]">
+          <p className="text-[12.5px] text-[#687383]">
             {filteredCount}명 · 선택 {selectedCount}명
           </p>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={onBulkPhotoClick}
             disabled={bulkPhotoTargetCount === 0}
-            className="inline-flex h-7 items-center gap-1 bg-[#263247] px-2 text-[10.5px] text-white transition hover:bg-[#172033] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-9 items-center gap-1.5 bg-[#263247] px-3 text-[12.5px] text-white transition hover:bg-[#172033] disabled:cursor-not-allowed disabled:opacity-50"
             style={{ fontWeight: 720 }}
           >
-            <Camera className="h-3 w-3" />
+            <Camera className="h-4 w-4" />
             현재 결과 {bulkPhotoTargetCount}명에게 사진 첨부
           </button>
           <input
@@ -1000,10 +1030,10 @@ function ResultPanel({
       </header>
 
       {lastUpload ? (
-        <div className="flex items-center justify-between gap-2 border-b border-[#D8DEE8] bg-[#EEF1F5] px-2.5 py-1">
-          <div className="flex items-center gap-1.5">
-            <CheckCircle2 className="h-3 w-3 text-[#263247]" />
-            <p className="text-[10.5px] text-[#263247]">
+        <div className="flex items-center justify-between gap-2 border-b border-[#D8DEE8] bg-[#EEF1F5] px-3 py-2">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 text-[#263247]" />
+            <p className="text-[12.5px] text-[#263247]">
               <span style={{ fontWeight: 760 }}>{lastUpload.total}명</span>에게 사진{" "}
               <span style={{ fontWeight: 760 }}>{lastUpload.count}장</span>을 일괄 첨부했습니다.
             </p>
@@ -1012,9 +1042,9 @@ function ResultPanel({
             type="button"
             onClick={onDismissUploadToast}
             aria-label="닫기"
-            className="flex h-4 w-4 items-center justify-center text-[#263247] hover:bg-white"
+            className="flex h-5 w-5 items-center justify-center text-[#263247] hover:bg-white"
           >
-            <X className="h-2.5 w-2.5" />
+            <X className="h-3 w-3" />
           </button>
         </div>
       ) : null}
@@ -1022,21 +1052,21 @@ function ResultPanel({
       <div className="flex-1 min-h-0 overflow-auto">
         {pagedRows.length > 0 ? (
           <table className="w-full min-w-[760px] table-fixed border-collapse text-left">
-            <thead className="sticky top-0 z-10 bg-[#EEF1F5] text-[10.5px] text-[#4F5968]">
+            <thead className="sticky top-0 z-10 bg-[#EEF1F5] text-[13px] text-[#4F5968]">
               <tr>
-                <th className="w-[36px] border-r border-[#D8DEE8] px-1.5 py-1.5">선택</th>
-                <SortableHeader label="이름 / 호실" field="name" activeField={sortField} direction={sortDirection} onSort={onSort} className="w-[150px]" />
-                <th className="border-r border-[#D8DEE8] px-2 py-1.5 text-[#4F5968]" style={{ fontWeight: 760 }}>
-                  건강·간호
+                <th className="w-[44px] border-r border-[#D8DEE8] px-1 py-3">선택</th>
+                <SortableHeader label="이름 / 호실" field="name" activeField={sortField} direction={sortDirection} onSort={onSort} />
+                <th className="w-[60px] border-r border-[#D8DEE8] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
+                  건강
                 </th>
-                <th className="border-r border-[#D8DEE8] px-2 py-1.5 text-[#4F5968]" style={{ fontWeight: 760 }}>
-                  식사·신체활동
+                <th className="w-[72px] border-r border-[#D8DEE8] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
+                  식사·활동
                 </th>
-                <th className="border-r border-[#D8DEE8] px-2 py-1.5 text-[#4F5968]" style={{ fontWeight: 760 }}>
+                <th className="w-[68px] border-r border-[#D8DEE8] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
                   프로그램
                 </th>
-                <SortableHeader label="발송 상태" field="status" activeField={sortField} direction={sortDirection} onSort={onSort} className="w-[76px]" />
-                <th className="w-[68px] px-2 py-1.5 text-[#4F5968]" style={{ fontWeight: 760 }}>
+                <SortableHeader label="발송" field="status" activeField={sortField} direction={sortDirection} onSort={onSort} className="w-[78px]" />
+                <th className="w-[68px] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
                   사진
                 </th>
               </tr>
@@ -1049,55 +1079,55 @@ function ResultPanel({
                   <tr
                     key={row.id}
                     onClick={() => onSelectRow(row.id)}
-                    className={`cursor-pointer border-t border-[#E3E7EE] text-[11.5px] transition hover:bg-[#F7FAFE] ${
+                    className={`cursor-pointer border-t border-[#E3E7EE] text-[14px] transition hover:bg-[#F7FAFE] ${
                       selectedId === row.id ? "bg-[#EEF4FF]" : "bg-white"
                     }`}
                   >
-                    <td className="border-r border-[#E3E7EE] px-1.5 py-1.5" onClick={(event) => event.stopPropagation()}>
+                    <td className="border-r border-[#E3E7EE] px-1 py-3.5 text-center" onClick={(event) => event.stopPropagation()}>
                       <button
                         type="button"
                         onClick={() => onToggleRow(row.id)}
                         aria-label={`${row.name} 선택`}
-                        className={`flex h-4 w-4 items-center justify-center border ${
+                        className={`mx-auto flex h-[20px] w-[20px] items-center justify-center border ${
                           row.selected ? "border-[#263247] bg-[#263247] text-white" : "border-[#B8C2D0] bg-white"
                         }`}
                       >
-                        {row.selected ? <Check className="h-2.5 w-2.5" /> : null}
+                        {row.selected ? <Check className="h-3.5 w-3.5" /> : null}
                       </button>
                     </td>
-                    <td className="border-r border-[#E3E7EE] px-2 py-1.5">
-                      <p className="truncate text-[#172033]" style={{ fontWeight: 760 }}>
+                    <td className="border-r border-[#E3E7EE] px-3 py-3.5">
+                      <p className="truncate text-[14px] text-[#172033]" style={{ fontWeight: 760 }}>
                         {row.name}
                       </p>
-                      <p className="mt-0.5 truncate text-[10px] text-[#687383]">
+                      <p className="mt-1 truncate text-[12.5px] text-[#687383]">
                         {row.floor} · {row.room} · {row.activityName}
                       </p>
                     </td>
-                    <td className="border-r border-[#E3E7EE] px-2 py-1.5 align-top">
+                    <td className="border-r border-[#E3E7EE] px-1 py-3.5 text-center">
                       <SectionCell section={row.sections.health} disabled={isError} />
                     </td>
-                    <td className="border-r border-[#E3E7EE] px-2 py-1.5 align-top">
+                    <td className="border-r border-[#E3E7EE] px-1 py-3.5 text-center">
                       <SectionCell section={row.sections.activity} disabled={isError} />
                     </td>
-                    <td className="border-r border-[#E3E7EE] px-2 py-1.5 align-top">
+                    <td className="border-r border-[#E3E7EE] px-1 py-3.5 text-center">
                       <SectionCell section={row.sections.program} disabled={isError} />
                     </td>
-                    <td className="border-r border-[#E3E7EE] px-2 py-1.5">
+                    <td className="border-r border-[#E3E7EE] px-1 py-3.5 text-center">
                       <StatusBadge status={row.status} />
                     </td>
-                    <td className="px-2 py-1.5" onClick={(event) => event.stopPropagation()}>
+                    <td className="px-1 py-3.5 text-center" onClick={(event) => event.stopPropagation()}>
                       {!isError ? (
                         <button
                           type="button"
                           onClick={() => onAddPhoto(row.id)}
-                          className="inline-flex h-7 items-center gap-1 border border-[#C9D1DC] bg-white px-1.5 text-[10.5px] text-[#263247] transition hover:bg-[#F4F6F8]"
+                          className="mx-auto inline-flex h-7 items-center gap-1 border border-[#C9D1DC] bg-white px-1.5 text-[11.5px] text-[#263247] transition hover:bg-[#F4F6F8]"
                           style={{ fontWeight: 720 }}
                         >
                           <Camera className="h-3 w-3" />
                           {photoCount > 0 ? `${photoCount}장` : "추가"}
                         </button>
                       ) : (
-                        <span className="text-[10.5px] text-[#A8B1BF]">—</span>
+                        <span className="text-[12px] text-[#A8B1BF]">—</span>
                       )}
                     </td>
                   </tr>
@@ -1106,7 +1136,7 @@ function ResultPanel({
             </tbody>
           </table>
         ) : (
-          <div className="flex h-full items-center justify-center p-6 text-center text-[12px] text-[#687383]">
+          <div className="flex h-full items-center justify-center p-10 text-center text-[14px] text-[#687383]">
             조건에 맞는 결과가 없습니다. 필터를 조정해 주세요.
           </div>
         )}
@@ -1131,24 +1161,24 @@ function Pagination({
   const pages = Array.from({ length: Math.min(pageCount, 5) }, (_, index) => index + 1);
 
   return (
-    <div className="flex items-center justify-between gap-2 border-t border-[#D8DEE8] bg-white px-2.5 py-1.5">
-      <p className="text-[10.5px] text-[#687383]">한 페이지당 {pageSize}명</p>
+    <div className="flex items-center justify-between gap-2 border-t border-[#D8DEE8] bg-white px-4 py-2.5">
+      <p className="text-[12.5px] text-[#687383]">한 페이지당 {pageSize}명</p>
       <div className="flex items-center gap-1">
         <button
           type="button"
           onClick={() => onPageChange(Math.max(1, page - 1))}
           disabled={page === 1}
-          className="flex h-6 w-6 items-center justify-center border border-[#D8DEE8] bg-white text-[#4E5866] disabled:opacity-40"
+          className="flex h-8 w-8 items-center justify-center border border-[#D8DEE8] bg-white text-[#4E5866] disabled:opacity-40"
           aria-label="이전 페이지"
         >
-          <ChevronLeft className="h-3 w-3" />
+          <ChevronLeft className="h-4 w-4" />
         </button>
         {pages.map((item) => (
           <button
             key={item}
             type="button"
             onClick={() => onPageChange(item)}
-            className={`h-6 w-6 border text-[10.5px] ${
+            className={`h-8 w-8 border text-[12.5px] ${
               page === item
                 ? "border-[#263247] bg-[#263247] text-white"
                 : "border-[#D8DEE8] bg-white text-[#4E5866] hover:bg-[#F4F6F8]"
@@ -1162,10 +1192,10 @@ function Pagination({
           type="button"
           onClick={() => onPageChange(Math.min(pageCount, page + 1))}
           disabled={page === pageCount}
-          className="flex h-6 w-6 items-center justify-center border border-[#D8DEE8] bg-white text-[#4E5866] disabled:opacity-40"
+          className="flex h-8 w-8 items-center justify-center border border-[#D8DEE8] bg-white text-[#4E5866] disabled:opacity-40"
           aria-label="다음 페이지"
         >
-          <ChevronRight className="h-3 w-3" />
+          <ChevronRight className="h-4 w-4" />
         </button>
       </div>
     </div>
@@ -1190,10 +1220,10 @@ function ActionBar({
   onApproveAll: () => void;
 }) {
   return (
-    <section className="border border-[#D8DEE8] bg-white px-2.5 py-1.5 shadow-[0_-12px_28px_-22px_rgba(20,35,58,0.35)]">
+    <section className="border border-[#D8DEE8] bg-white px-4 py-3 shadow-[0_-12px_28px_-22px_rgba(20,35,58,0.35)]">
       {scheduleEnabled ? (
-        <div className="mb-1 flex items-start gap-1.5 border border-[#D7E5D8] bg-[#F1F7F2] px-2 py-1 text-[10.5px] text-[#3F7251]">
-          <CalendarClock className="mt-0.5 h-3 w-3 shrink-0" />
+        <div className="mb-2 flex items-start gap-2 border border-[#D7E5D8] bg-[#F1F7F2] px-3 py-2 text-[12.5px] text-[#3F7251]">
+          <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
             예약 발송이 켜져 있어{" "}
             <span style={{ fontWeight: 760 }}>매일 {scheduleSendTime}</span>에 승인된 알림톡이 자동 발송됩니다.{" "}
@@ -1203,15 +1233,15 @@ function ActionBar({
           </p>
         </div>
       ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <div className="text-[11px] text-[#687383]">
-          총 {filteredCount}명 중 <span className="text-[#172033]">{selectedCount}명 선택</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-[13px] text-[#687383]">
+          총 {filteredCount}명 중 <span className="text-[#172033]" style={{ fontWeight: 760 }}>{selectedCount}명 선택</span>
         </div>
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={onToggleAll}
-            className="h-8 border border-[#C9D1DC] bg-white px-2.5 text-[11.5px] text-[#263247] transition hover:bg-[#F4F6F8]"
+            className="h-10 border border-[#C9D1DC] bg-white px-3.5 text-[13px] text-[#263247] transition hover:bg-[#F4F6F8]"
             style={{ fontWeight: 760 }}
           >
             전체 선택
@@ -1220,7 +1250,7 @@ function ActionBar({
             type="button"
             onClick={onApproveSelected}
             disabled={selectedCount === 0}
-            className="h-8 border border-[#C9D1DC] bg-[#EEF1F5] px-2.5 text-[11.5px] text-[#263247] transition hover:bg-[#E3E9F1] disabled:cursor-not-allowed disabled:opacity-45"
+            className="h-10 border border-[#C9D1DC] bg-[#EEF1F5] px-3.5 text-[13px] text-[#263247] transition hover:bg-[#E3E9F1] disabled:cursor-not-allowed disabled:opacity-45"
             style={{ fontWeight: 760 }}
           >
             선택 승인
@@ -1228,26 +1258,26 @@ function ActionBar({
           <button
             type="button"
             onClick={onApproveAll}
-            className="h-8 border border-[#263247] bg-white px-2.5 text-[11.5px] text-[#263247] transition hover:bg-[#F4F6F8]"
+            className="h-10 border border-[#263247] bg-white px-3.5 text-[13px] text-[#263247] transition hover:bg-[#F4F6F8]"
             style={{ fontWeight: 760 }}
           >
             전체 승인
           </button>
           <button
             type="button"
-            className="inline-flex h-8 items-center gap-1 bg-[#263247] px-3 text-[11.5px] text-white transition hover:bg-[#172033]"
+            className="inline-flex h-10 items-center gap-1.5 bg-[#263247] px-4 text-[13px] text-white transition hover:bg-[#172033]"
             style={{ fontWeight: 760 }}
           >
             {scheduleEnabled ? (
               <>
-                <CalendarClock className="h-3 w-3" />
+                <CalendarClock className="h-4 w-4" />
                 {scheduleSendTime} 예약 발송
               </>
             ) : (
               <>
-                <Send className="h-3 w-3" />
+                <Send className="h-4 w-4" />
                 발송하기
-                <ArrowRight className="h-3 w-3" />
+                <ArrowRight className="h-4 w-4" />
               </>
             )}
           </button>
@@ -1310,7 +1340,8 @@ export function AdminWorkflowPage() {
         window.setTimeout(() => {
           const nextRows = createUploadRows();
           setRows(nextRows);
-          setSelectedId(nextRows.find((row) => row.status === "특이사항")?.id ?? nextRows[0]?.id);
+          const firstNotable = nextRows.find((row) => row.status === "특이사항");
+          setSelectedId(firstNotable?.id);
           setStage("results");
         }, 320);
       }
@@ -1492,6 +1523,28 @@ export function AdminWorkflowPage() {
     setSelectedId(id);
   };
 
+  const notableIds = useMemo(
+    () => rows.filter((row) => row.status === "특이사항").map((row) => row.id),
+    [rows],
+  );
+  const totalNotable = notableIds.length;
+  const currentNotableIdx = selectedId ? notableIds.indexOf(selectedId) : -1;
+  const notablePosition = currentNotableIdx >= 0 ? currentNotableIdx + 1 : 0;
+
+  const goToPrevNotable = () => {
+    if (totalNotable === 0) return;
+    const base = currentNotableIdx >= 0 ? currentNotableIdx : 0;
+    const prev = base > 0 ? base - 1 : totalNotable - 1;
+    setSelectedId(notableIds[prev]);
+  };
+
+  const goToNextNotable = () => {
+    if (totalNotable === 0) return;
+    const base = currentNotableIdx >= 0 ? currentNotableIdx : -1;
+    const next = base < totalNotable - 1 ? base + 1 : 0;
+    setSelectedId(notableIds[next]);
+  };
+
   const updateSort = (field: SortField) => {
     const nextDirection =
       sortField === field
@@ -1561,23 +1614,65 @@ export function AdminWorkflowPage() {
 
   const bulkPhotoTargetCount = filteredRows.filter((row) => row.status !== "오류").length;
 
+  const subtitle =
+    stage === "idle"
+      ? "돌봄 기록 문서를 업로드하면 AI가 건강·간호 / 식사·신체활동 / 프로그램 세 영역으로 나누어 보호자용 문구를 정제합니다."
+      : stage === "loading"
+        ? "AI가 업로드된 문서를 분석하고 있습니다. 완료되면 입소자별 결과가 표시됩니다."
+        : "섹션별 요약과 특이사항을 검토한 뒤 보호자에게 발송하세요.";
+
   return (
-    <div className="h-screen overflow-hidden bg-[#F6F6F2] text-[#172033]">
-      <div className="flex h-full">
+    <div className="min-h-screen bg-white text-[#172033]">
+      <div className="flex min-h-screen">
         <AdminSidebar />
-        <main className="admin-dashboard-enter flex-1 min-w-0 overflow-hidden">
-          <div className="flex h-full flex-col px-3 py-2.5 sm:px-4">
+        <main className="admin-dashboard-enter flex flex-1 min-w-0 flex-col">
+          <div className="mx-auto w-full max-w-[1720px] flex-1 px-5 py-6 sm:px-8 lg:py-8">
+            <header className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+              <div className="min-w-0">
+                <h1 className="text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
+                  알림톡 발송
+                </h1>
+                <p className="mt-1 text-[13px] text-[#677180]">{subtitle}</p>
+              </div>
+              {stage === "results" ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 border border-[#D8DEE8] bg-[#FAFBFC] px-3 py-1.5 text-[12px] text-[#4E5866]">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#2F6B48]" />
+                    <span className="truncate max-w-[260px] text-[#172033]" style={{ fontWeight: 720 }}>
+                      {fileName ?? "업로드된 문서"}
+                    </span>
+                    <span className="text-[#C8CFD8]">·</span>
+                    <span>총 <span className="text-[#172033]" style={{ fontWeight: 720 }}>{rows.length}명</span></span>
+                    {notableCount > 0 ? (
+                      <>
+                        <span className="text-[#C8CFD8]">·</span>
+                        <span className="text-[#A86516]">특이사항 {notableCount}건</span>
+                      </>
+                    ) : null}
+                    {errorCount > 0 ? (
+                      <>
+                        <span className="text-[#C8CFD8]">·</span>
+                        <span className="text-[#B94A48]">오류 {errorCount}건</span>
+                      </>
+                    ) : null}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleReupload}
+                    className="inline-flex h-10 items-center gap-2 border border-[#C9D1DC] bg-white px-3 text-[13px] text-[#263247] transition hover:bg-[#F4F6F8]"
+                    style={{ fontWeight: 740 }}
+                  >
+                    <UploadCloud className="h-4 w-4" />
+                    다시 업로드
+                  </button>
+                </div>
+              ) : null}
+            </header>
+
+            <div className="mt-5">
             {stage === "idle" ? (
-              <div className="flex flex-1 items-center justify-center min-h-0 overflow-y-auto py-4">
+              <div className="flex justify-center">
                 <div className="w-full max-w-[860px]">
-                  <header className="mb-4 text-center">
-                    <h1 className="text-[26px] leading-tight text-[#172033] sm:text-[28px]" style={{ fontWeight: 820 }}>
-                      알림톡 발송
-                    </h1>
-                    <p className="mt-1 text-[13px] leading-relaxed text-[#687383]">
-                      돌봄 기록 문서를 업로드하면 AI가 건강·간호 / 식사·신체활동 / 프로그램 세 영역으로 나누어 보호자용 문구를 정제합니다.
-                    </p>
-                  </header>
                   <UploadHero
                     isDragging={isDragging}
                     inputRef={inputRef}
@@ -1595,7 +1690,7 @@ export function AdminWorkflowPage() {
             ) : null}
 
             {stage === "loading" ? (
-              <div className="flex flex-1 items-center justify-center min-h-0 overflow-y-auto py-4">
+              <div className="flex justify-center">
                 <div className="w-full max-w-[760px]">
                   <LoadingStage fileName={fileName} progress={progress} />
                 </div>
@@ -1603,16 +1698,7 @@ export function AdminWorkflowPage() {
             ) : null}
 
             {stage === "results" ? (
-              <div className="flex flex-1 flex-col gap-2 min-h-0">
-                <SummaryBar
-                  fileName={fileName}
-                  totalCount={rows.length}
-                  normalCount={normalCount}
-                  notableCount={notableCount}
-                  errorCount={errorCount}
-                  onReupload={handleReupload}
-                />
-
+              <div className="flex flex-col gap-3">
                 <FilterBar
                   searchTerm={searchTerm}
                   activityFilter={activityFilter}
@@ -1638,14 +1724,7 @@ export function AdminWorkflowPage() {
                   onReset={handleResetFilters}
                 />
 
-                <div className="grid flex-1 min-h-0 gap-2 lg:grid-cols-[340px_minmax(0,1fr)]">
-                  <SectionEditorPanel
-                    selectedResident={selectedRow}
-                    onResidentSectionChange={updateRowSection}
-                    onResidentSectionReset={resetRowSectionNotable}
-                    onResidentSectionAddNotable={addRowSectionNotable}
-                  />
-
+                <div className="grid gap-3 h-[calc(100vh-280px)] min-h-[640px] lg:grid-cols-[minmax(360px,1fr)_minmax(640px,800px)]">
                   <ResultPanel
                     filteredCount={filteredRows.length}
                     selectedCount={selectedCount}
@@ -1668,6 +1747,17 @@ export function AdminWorkflowPage() {
                     onBulkPhotoChange={handleBulkPhotoChange}
                     onDismissUploadToast={() => setLastPhotoUpload(null)}
                   />
+
+                  <SectionEditorPanel
+                    selectedResident={selectedRow}
+                    notablePosition={notablePosition}
+                    totalNotable={totalNotable}
+                    onPrevNotable={goToPrevNotable}
+                    onNextNotable={goToNextNotable}
+                    onResidentSectionChange={updateRowSection}
+                    onResidentSectionReset={resetRowSectionNotable}
+                    onResidentSectionAddNotable={addRowSectionNotable}
+                  />
                 </div>
 
                 <ActionBar
@@ -1681,7 +1771,15 @@ export function AdminWorkflowPage() {
                 />
               </div>
             ) : null}
+            </div>
           </div>
+
+          <footer className="border-t border-[#D8DEE8] bg-white">
+            <div className="mx-auto flex max-w-[1320px] flex-col gap-2 px-5 py-6 text-[13px] text-[#687383] sm:px-8 md:flex-row md:items-center md:justify-between">
+              <span>© 2026 한결 관리자 포털.</span>
+              <span>운영 지원: pyokyungbo@gmail.com</span>
+            </div>
+          </footer>
         </main>
       </div>
     </div>
