@@ -52,15 +52,15 @@ frontend/
 
 라우팅은 `src/app/App.tsx`에서 진입 경로(pathname)에 따라 명시적으로 분기한다.
 
-| 경로 | 화면 | 진입 조건 |
-| --- | --- | --- |
-| `/` | 랜딩 페이지 | 제한 없음 |
-| `/admin/login` | 시설 관리자 로그인 | 제한 없음 |
+| 경로                     | 화면                    | 진입 조건                             |
+| ------------------------ | ----------------------- | ------------------------------------- |
+| `/`                      | 랜딩 페이지             | 제한 없음                             |
+| `/admin/login`           | 시설 관리자 로그인      | 제한 없음                             |
 | `/admin/setup/residents` | 최초 설정 - 어르신 등록 | 초기 설정이 완료되지 않은 경우만 진입 |
-| `/admin/setup/guardians` | 최초 설정 - 보호자 등록 | 어르신 설정 완료 이후만 진입 |
-| `/admin/dashboard` | 관리자 대시보드 | 초기 설정 완료 이후만 진입 |
-| `/admin/workflow` | 관리자 워크플로우 | 초기 설정 완료 이후만 진입 |
-| `/admin/residents` | 어르신 관리 | 초기 설정 완료 이후만 진입 |
+| `/admin/setup/guardians` | 최초 설정 - 보호자 등록 | 어르신 설정 완료 이후만 진입          |
+| `/admin/dashboard`       | 관리자 대시보드         | 초기 설정 완료 이후만 진입            |
+| `/admin/workflow`        | 관리자 워크플로우       | 초기 설정 완료 이후만 진입            |
+| `/admin/residents`       | 어르신 관리             | 초기 설정 완료 이후만 진입            |
 
 진입 조건이 충족되지 않은 경우 적절한 페이지로 리다이렉트한다.
 초기 설정 상태는 `src/app/lib/setup-state.ts`의 헬퍼를 통해 확인한다.
@@ -109,7 +109,9 @@ frontend/
 - 변경되는 API의 요청/응답 형식과 권한 정책은 `backend/CLAUDE.md` 및 관련 도메인 문서에서 확인한다.
 - 보호자 화면 변경 시에는 `backend/.../portal/CLAUDE.md`도 함께 확인한다.
 - 알림톡/발송 이력 표시 관련 화면 변경 시에는 `backend/.../notif/CLAUDE.md`도 함께 확인한다.
-- 어르신/보호자/돌봄기록 관련 화면 변경 시에는 `backend/.../nursing/CLAUDE.md`도 함께 확인한다.
+- 어르신/보호자/프로그램 관리 화면 변경 시에는 `backend/.../management/CLAUDE.md`도 함께 확인한다.
+- 돌봄기록/업로드/정제/승인 화면 변경 시에는 `backend/.../records/CLAUDE.md`도 함께 확인한다.
+- 간호사 근무/라운딩 일정 화면 변경 시에는 `backend/.../nursing/CLAUDE.md`도 함께 확인한다.
 
 ---
 

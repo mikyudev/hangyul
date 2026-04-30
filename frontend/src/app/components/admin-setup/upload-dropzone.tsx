@@ -45,8 +45,8 @@ export function UploadDropzone({
       }}
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
-      className={`rounded-[32px] border-2 border-dashed p-8 text-center transition ${
-        isDragging ? "border-[#256FC1] bg-[#EEF6FF]" : "border-[#BBD2EA] bg-[#FBFDFF]"
+      className={`border-2 border-dashed p-5 text-center transition sm:p-6 ${
+        isDragging ? "border-[#263247] bg-[#EEF1F5]" : "border-[#B8C2D0] bg-[#FAFBFC]"
       }`}
     >
       <input
@@ -57,21 +57,21 @@ export function UploadDropzone({
         onChange={handleInputChange}
       />
 
-      <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-[28px] bg-[#EEF6FF] text-[#256FC1]">
-        <UploadCloud className="h-9 w-9" />
+      <div className="mx-auto flex h-12 w-12 items-center justify-center bg-[#EEF1F5] text-[#263247]">
+        <UploadCloud className="h-6 w-6" />
       </div>
-      <h2 className="mt-6 text-[30px] tracking-[-0.04em] text-[#14233A]" style={{ fontWeight: 780 }}>
+      <h2 className="mt-4 text-[22px] text-[#172033]" style={{ fontWeight: 780 }}>
         {title}
       </h2>
-      <p className="mx-auto mt-3 max-w-2xl text-[17px] leading-relaxed text-[#5D6B7B]">
+      <p className="mx-auto mt-2 max-w-2xl text-[14px] leading-relaxed text-[#596371]">
         {description}
       </p>
 
-      <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="inline-flex h-14 items-center gap-2 rounded-2xl bg-[#256FC1] px-6 text-[17px] text-white transition hover:bg-[#1F62AD] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2F7FD3]"
+          className="inline-flex h-11 items-center gap-2 bg-[#263247] px-4 text-[14px] text-white transition hover:bg-[#172033] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247]"
           style={{ fontWeight: 720 }}
         >
           <FileSpreadsheet className="h-5 w-5" />
@@ -80,17 +80,17 @@ export function UploadDropzone({
         <a
           href={templateHref}
           download={templateName}
-          className="inline-flex h-14 items-center gap-2 rounded-2xl border border-[#D8E3EF] bg-white px-6 text-[16px] text-[#4E6074] transition hover:border-[#BBD2EA] hover:text-[#256FC1]"
+          className="inline-flex h-11 items-center gap-2 border border-[#C9D1DC] bg-white px-4 text-[14px] text-[#4E5866] transition hover:bg-[#F4F6F8]"
         >
           <Download className="h-5 w-5" />
           샘플 양식 다운로드
         </a>
       </div>
 
-      <div className="mt-6 rounded-2xl bg-white px-5 py-4 text-[15px] text-[#667486] ring-1 ring-[#E1EAF4]">
-        업로드 가능 파일: <strong className="text-[#14233A]">.xlsx / .xls</strong>
+      <div className="mt-5 border border-[#D8DEE8] bg-white px-4 py-3 text-[13px] text-[#687383]">
+        업로드 가능 파일: <strong className="text-[#172033]">.xlsx / .xls</strong>
         {fileName && (
-          <span className="ml-2 text-[#256FC1]">현재 선택됨: {fileName}</span>
+          <span className="ml-2 text-[#263247]">현재 선택됨: {fileName}</span>
         )}
       </div>
     </div>

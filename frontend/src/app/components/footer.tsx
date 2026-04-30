@@ -1,3 +1,5 @@
+import { LogoText } from "./logo-text";
+
 const policyLinks = [
   { label: "이용약관", href: "#terms" },
   { label: "개인정보처리방침", href: "#privacy" },
@@ -29,12 +31,12 @@ export function Footer() {
             <p className="text-[13px] text-[#71766F]">
               요양시설 소식 관리 플랫폼
             </p>
-            <h2
-              className="mt-2 text-[28px] leading-tight"
-              style={{ fontWeight: 750 }}
-            >
-              한결
-            </h2>
+            <LogoText
+              withMark
+              className="mt-2 text-[28px] leading-tight text-[#111813]"
+              markClassName="h-9 w-9"
+              textClassName="tracking-[-0.03em]"
+            />
           </div>
 
           <nav

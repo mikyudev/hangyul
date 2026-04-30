@@ -3,11 +3,15 @@
 .env.dev
 .env.prod
 .env.local
+.env.monitoring
 
 # IDE
 .idea/
 .vscode/
 *.iml
+
+# Claude Code (local-only settings)
+.claude/settings.local.json
 
 # OS
 .DS_Store
@@ -21,3 +25,4 @@ Thumbs.db
 **/dist/
 **/node_modules/
 **/.gradle/
+/.gradle-user/

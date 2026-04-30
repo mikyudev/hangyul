@@ -47,17 +47,16 @@ const totalStatus = statusDistribution.reduce((sum, item) => sum + item.value, 0
 
 export function StatusCharts() {
   return (
-    <AdminCard className="p-6 lg:p-7">
+    <AdminCard className="p-5 lg:p-6">
       <CardHeader
-        eyebrow="Care Facility Overview"
         title="입소자 현황 요약"
-        action={<span className="rounded-full bg-[#EEF6FF] px-3 py-1.5 text-[13px] text-[#256FC1]">오늘 기준</span>}
+        action={<span className="border border-[#D8DEE8] bg-white px-3 py-1.5 text-[13px] text-[#596371]">오늘 기준</span>}
       />
 
-      <div className="mt-7 grid gap-6 xl:grid-cols-[0.85fr_1fr_1fr]">
-        <div className="rounded-[26px] border border-[#E1EAF4] bg-[#FBFDFF] p-5">
+      <div className="mt-5 grid gap-4 xl:grid-cols-[0.85fr_1fr_1fr]">
+        <div className="border border-[#D8DEE8] bg-[#FAFBFC] p-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-[17px] tracking-[-0.03em] text-[#14233A]" style={{ fontWeight: 740 }}>
+            <h3 className="text-[16px] text-[#172033]" style={{ fontWeight: 760 }}>
               일반 / 특이사항 비율
             </h3>
             <span className="text-[13px] text-[#7A8898]">총 68명</span>
@@ -86,12 +85,12 @@ export function StatusCharts() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             {residentRatio.map((item) => (
-              <div key={item.name} className="rounded-2xl bg-white p-3 ring-1 ring-[#E1EAF4]">
+              <div key={item.name} className="border border-[#D8DEE8] bg-white p-3">
                 <div className="flex items-center gap-2 text-[13px] text-[#667486]">
                   <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
                   {item.name}
                 </div>
-                <div className="mt-2 text-[24px] tracking-[-0.05em] text-[#14233A]" style={{ fontWeight: 780 }}>
+                <div className="mt-2 text-[22px] text-[#172033]" style={{ fontWeight: 780 }}>
                   {item.value}명
                 </div>
               </div>
@@ -99,8 +98,8 @@ export function StatusCharts() {
           </div>
         </div>
 
-        <div className="rounded-[26px] border border-[#E1EAF4] bg-[#FBFDFF] p-5">
-          <h3 className="text-[17px] tracking-[-0.03em] text-[#14233A]" style={{ fontWeight: 740 }}>
+        <div className="border border-[#D8DEE8] bg-[#FAFBFC] p-4">
+          <h3 className="text-[16px] text-[#172033]" style={{ fontWeight: 760 }}>
             층별 인원 현황
           </h3>
           <div className="mt-6 h-[285px]">
@@ -109,15 +108,15 @@ export function StatusCharts() {
                 <CartesianGrid stroke="#E7EEF6" vertical={false} />
                 <XAxis dataKey="floor" axisLine={false} tickLine={false} tick={{ fill: "#667486", fontSize: 12 }} />
                 <YAxis axisLine={false} tickLine={false} tick={{ fill: "#8A98A8", fontSize: 12 }} />
-                <Tooltip formatter={(value: number) => [`${value}명`, "입소자"]} cursor={{ fill: "#EEF6FF" }} />
-                <Bar dataKey="count" radius={[10, 10, 4, 4]} fill="#256FC1" barSize={34} />
+                <Tooltip formatter={(value: number) => [`${value}명`, "입소자"]} cursor={{ fill: "#EEF1F5" }} />
+                <Bar dataKey="count" fill="#263247" barSize={34} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="rounded-[26px] border border-[#E1EAF4] bg-[#FBFDFF] p-5">
-          <h3 className="text-[17px] tracking-[-0.03em] text-[#14233A]" style={{ fontWeight: 740 }}>
+        <div className="border border-[#D8DEE8] bg-[#FAFBFC] p-4">
+          <h3 className="text-[16px] text-[#172033]" style={{ fontWeight: 760 }}>
             최근 7일 송신 추이
           </h3>
           <div className="mt-6 h-[190px]">
@@ -127,7 +126,7 @@ export function StatusCharts() {
                 <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: "#667486", fontSize: 12 }} />
                 <YAxis axisLine={false} tickLine={false} tick={{ fill: "#8A98A8", fontSize: 12 }} />
                 <Tooltip formatter={(value: number) => [`${value}건`, "송신"]} />
-                <Line type="monotone" dataKey="sent" stroke="#4E8061" strokeWidth={3} dot={{ r: 4, fill: "#4E8061" }} activeDot={{ r: 6 }} />
+                <Line type="monotone" dataKey="sent" stroke="#3F7251" strokeWidth={3} dot={{ r: 4, fill: "#3F7251" }} activeDot={{ r: 6 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -150,7 +149,7 @@ export function StatusCharts() {
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2">
               {statusDistribution.map((item) => (
-                <div key={item.label} className="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-[12px] ring-1 ring-[#E1EAF4]">
+                <div key={item.label} className="flex items-center justify-between border border-[#D8DEE8] bg-white px-3 py-2 text-[12px]">
                   <span className="flex items-center gap-2 text-[#667486]">
                     <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
                     {item.label}
