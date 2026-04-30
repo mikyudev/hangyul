@@ -1522,8 +1522,8 @@ export function AdminWorkflowPage() {
           : "섹션별 요약과 특이사항을 검토한 뒤 보호자에게 발송하세요.";
 
   return (
-    <div className="min-h-screen bg-white text-[#172033]">
-      <div className="flex min-h-screen">
+    <div className="h-[var(--app-vh)] overflow-hidden bg-white text-[#172033]">
+      <div className="flex h-full">
         <AdminSidebar />
         <main className="admin-dashboard-enter flex flex-1 min-w-0 flex-col">
           <div className="mx-auto w-full max-w-[1720px] flex-1 px-5 py-6 sm:px-8 lg:py-8">

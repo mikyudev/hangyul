@@ -379,7 +379,7 @@ export function AdminSidebar() {
     <aside
       aria-label="관리자 주요 메뉴"
       data-collapsed={collapsed}
-      className={`sticky top-0 z-30 hidden h-screen shrink-0 self-start border-r border-[#D9E0EA] bg-[#FBFCFE] transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] lg:block ${
+      className={`sticky top-0 z-30 hidden h-[var(--app-vh)] shrink-0 self-start border-r border-[#D9E0EA] bg-[#FBFCFE] transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] lg:block ${
         collapsed ? "w-[84px]" : "w-[248px]"
       }`}
     >
