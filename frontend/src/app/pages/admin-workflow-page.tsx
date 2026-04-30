@@ -1511,7 +1511,7 @@ export function AdminWorkflowPage() {
   };
 
   return (
-    <div className="h-screen overflow-hidden bg-white text-[#172033]">
+    <div className="h-[var(--app-vh)] overflow-hidden bg-white text-[#172033]">
       <div className="flex h-full">
         <AdminSidebar />
         <main className="admin-dashboard-enter flex-1 min-w-0 overflow-hidden">
