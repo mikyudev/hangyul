@@ -258,19 +258,17 @@ export function Hero() {
   return (
     <section
       id="top"
-      className="relative overflow-hidden bg-[radial-gradient(circle_at_22%_48%,rgba(234,226,205,0.24)_0%,rgba(234,226,205,0)_38%),radial-gradient(circle_at_78%_46%,rgba(218,234,222,0.4)_0%,rgba(218,234,222,0)_40%),linear-gradient(180deg,#FAFAF7_0%,#FAFAF7_38%,#F9FAF6_72%,#FAFAF7_100%)]"
+      className="relative overflow-hidden bg-white"
     >
       <div
         data-hero-parallax
-        className="pointer-events-none absolute inset-x-0 top-0 h-[760px] bg-[radial-gradient(ellipse_at_50%_10%,rgba(232,239,229,0.64)_0%,rgba(250,250,247,0)_70%)]"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[760px] bg-transparent"
       />
-      <div className="pointer-events-none absolute left-[7%] top-[22%] h-80 w-80 rounded-full bg-[#E7DAC2]/28 blur-3xl" />
-      <div className="pointer-events-none absolute right-[7%] top-[22%] h-96 w-96 rounded-full bg-[#C5DCCF]/36 blur-3xl" />
 
       <div className="relative mx-auto flex min-h-[100svh] max-w-[1280px] flex-col px-5 pb-7 pt-12 sm:px-8 sm:pb-9 sm:pt-14 lg:pt-16">
         <div className="flex flex-1 flex-col items-center justify-center text-center">
           <div className="relative mx-auto flex w-full max-w-[860px] items-center justify-center">
-            <div className="pointer-events-none absolute inset-[-140px] bg-[radial-gradient(circle_at_50%_40%,rgba(242,247,241,0.72)_0%,rgba(242,247,241,0.34)_34%,rgba(242,247,241,0)_70%)]" />
+            <div className="pointer-events-none absolute inset-[-140px] bg-transparent" />
             <div className="relative flex flex-col items-center">
               <div className="relative">
                 <EvergreenLogoMark grow className="h-[clamp(168px,24svh,238px)] w-[clamp(124px,17svh,174px)]" />
