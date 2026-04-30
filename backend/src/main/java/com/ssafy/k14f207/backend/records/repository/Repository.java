@@ -26,6 +26,8 @@ public interface Repository extends JpaRepository<RefinedRecord, Long> {
     List<SummaryProjection> findDraftSummaries(ApprovalStatus approvalStatus);
 
     Optional<RefinedRecord> findByResidentIdAndRecordDate(Long residentId, LocalDate recordDate);
+
+    Optional<RefinedRecord> findByRawRecordId(Long rawRecordId);
 }
 
 

@@ -19,13 +19,14 @@ public class KafkaRefineResultConsumer {
 
     private final ObjectMapper objectMapper;
     private final RawRecordRepository rawRecordRepository;
+    private final RefineResultPersistenceService refineResultPersistenceService;
 
     @KafkaListener(
             id = "refine-result-consumer",
             topics = "${app.kafka.result-topic:refine-result}",
             groupId = "${app.kafka.consumer-group:backend-refine-result}"
     )
-    @Transactional(readOnly = true)
+    @Transactional
     public void consume(String payload) {
         Optional<RefineResultEnvelope> parsed = parseEnvelope(payload);
         if (parsed.isEmpty()) {
@@ -65,7 +66,18 @@ public class KafkaRefineResultConsumer {
                     item.status()
             );
 
-            // 묶음 2~3에서 특이사항 병합 및 refined_record 저장/멱등 처리를 연결한다.
+            RefineResultPersistenceOutcome outcome = refineResultPersistenceService.persist(
+                    target.rawRecordId(),
+                    target.rawDataJson(),
+                    item
+            );
+            log.info(
+                    "Refine-result persistence handled. request_id={}, upload_id={}, raw_record_id={}, outcome={}",
+                    envelope.request_id(),
+                    target.uploadId(),
+                    target.rawRecordId(),
+                    outcome
+            );
         }
     }
 
@@ -87,7 +99,12 @@ public class KafkaRefineResultConsumer {
             return Optional.empty();
         }
 
-        return Optional.of(new ResolvedTarget(rawRecord.getId(), rawRecord.getFacilityId(), expectedUploadId));
+        return Optional.of(new ResolvedTarget(
+                rawRecord.getId(),
+                rawRecord.getFacilityId(),
+                expectedUploadId,
+                rawRecord.getRawData()
+        ));
     }
 
     private Optional<RefineResultEnvelope> parseEnvelope(String payload) {
@@ -102,7 +119,8 @@ public class KafkaRefineResultConsumer {
     private record ResolvedTarget(
             Long rawRecordId,
             Long facilityId,
-            Long uploadId
+            Long uploadId,
+            String rawDataJson
     ) {
     }
 }

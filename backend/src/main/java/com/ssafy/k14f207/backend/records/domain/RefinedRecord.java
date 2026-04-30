@@ -105,10 +105,12 @@ public class RefinedRecord {
 
     public void editCurrentText(String refinedText) {
         this.currentText = refinedText;
+        this.updatedAt = OffsetDateTime.now();
     }
 
     public void approve() {
         this.approvalStatus = ApprovalStatus.APPROVED;
+        this.updatedAt = OffsetDateTime.now();
     }
 
     public void replaceFromReupload(Long rawRecordId, String llmText, String currentText) {
@@ -117,6 +119,21 @@ public class RefinedRecord {
         this.currentText = currentText;
         this.approvalStatus = ApprovalStatus.DRAFT;
         this.updatedAt = OffsetDateTime.now();
+    }
+
+    public boolean applyRefineResult(String mergedLlmText) {
+        if (mergedLlmText == null || mergedLlmText.equals(this.llmText)) {
+            return false;
+        }
+
+        boolean isCurrentTextSyncedWithLlm = this.currentText.equals(this.llmText);
+        this.llmText = mergedLlmText;
+        if (this.approvalStatus == ApprovalStatus.DRAFT && isCurrentTextSyncedWithLlm) {
+            this.currentText = mergedLlmText;
+        }
+
+        this.updatedAt = OffsetDateTime.now();
+        return true;
     }
 }
 
