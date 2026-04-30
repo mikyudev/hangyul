@@ -1,10 +1,12 @@
 package com.ssafy.k14f207.backend.records.controller;
 
 import com.ssafy.k14f207.backend.global.response.ApiResponse;
+import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadHistoryListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadResponse;
 import com.ssafy.k14f207.backend.records.service.CareRecordUploadService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -19,6 +21,12 @@ public class CareRecordUploadController {
 
     private final CareRecordUploadService careRecordUploadService;
 
+    @GetMapping
+    public ApiResponse<CareRecordUploadHistoryListResponse> listCareRecordUploadHistories() {
+        CareRecordUploadHistoryListResponse response = careRecordUploadService.listCareRecordUploadHistories();
+        return ApiResponse.success("Care record upload histories retrieved.", response);
+    }
+
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<CareRecordUploadResponse> uploadCareRecords(
             @RequestPart("file") MultipartFile file,
@@ -31,4 +39,3 @@ public class CareRecordUploadController {
         return ApiResponse.success(message, response);
     }
 }
-

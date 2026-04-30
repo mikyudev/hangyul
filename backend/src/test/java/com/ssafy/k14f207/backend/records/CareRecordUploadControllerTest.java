@@ -1,8 +1,11 @@
 package com.ssafy.k14f207.backend.records;
 
 import com.ssafy.k14f207.backend.records.controller.CareRecordUploadController;
+import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadHistoryItemResponse;
+import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadHistoryListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadResponse;
 import com.ssafy.k14f207.backend.records.service.CareRecordUploadService;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.any;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -28,6 +32,35 @@ class CareRecordUploadControllerTest {
 
     @MockBean
     private CareRecordUploadService careRecordUploadService;
+
+    @Test
+    @DisplayName("건강기록 업로드 이력 목록 조회")
+    void listCareRecordUploadHistories_success() throws Exception {
+        CareRecordUploadHistoryListResponse response = CareRecordUploadHistoryListResponse.builder()
+                .uploads(List.of(
+                        CareRecordUploadHistoryItemResponse.builder()
+                                .uploadId(801L)
+                                .fileName("care-record-2026-04-30.xls")
+                                .status("DONE")
+                                .targetPeriod("2026-04-30")
+                                .residentCount(4)
+                                .errorMessage(null)
+                                .uploadedAt("2026-04-30T11:00:00+09:00")
+                                .completedAt("2026-04-30T11:01:00+09:00")
+                                .build()
+                ))
+                .totalCount(1)
+                .build();
+
+        given(careRecordUploadService.listCareRecordUploadHistories()).willReturn(response);
+
+        mockMvc.perform(get("/api/records/uploads/care-records"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.totalCount").value(1))
+                .andExpect(jsonPath("$.data.uploads[0].uploadId").value(801))
+                .andExpect(jsonPath("$.data.uploads[0].status").value("DONE"));
+    }
 
     @Test
     @DisplayName("중복 승인 없이 업로드 시 경고 응답")

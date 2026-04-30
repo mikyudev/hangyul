@@ -25,13 +25,13 @@ services:
     restart: unless-stopped
     environment:
       TZ: Asia/Seoul
-    command: redis-server --requirepass ${REDIS_PASSWORD:-change-me-redis}
+    command: redis-server
     ports:
       - "16379:6379"
     volumes:
       - redis_test_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-change-me-redis}", "ping"]
+      test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5

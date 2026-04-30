@@ -11,6 +11,8 @@ import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
 import com.ssafy.k14f207.backend.records.domain.Resident;
 import com.ssafy.k14f207.backend.records.domain.UploadHistory;
 import com.ssafy.k14f207.backend.records.domain.UploadKind;
+import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadHistoryItemResponse;
+import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadHistoryListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadResponse;
 import com.ssafy.k14f207.backend.records.repository.GuardianReferenceRepository;
 import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
@@ -18,6 +20,8 @@ import com.ssafy.k14f207.backend.records.repository.Repository;
 import com.ssafy.k14f207.backend.records.repository.ResidentRepository;
 import com.ssafy.k14f207.backend.records.repository.UploadHistoryRepository;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,6 +37,8 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class CareRecordUploadService {
 
+    private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX");
+
     private final UploadHistoryRepository uploadHistoryRepository;
     private final RawRecordRepository rawRecordRepository;
     private final ResidentRepository residentRepository;
@@ -41,6 +47,32 @@ public class CareRecordUploadService {
     private final CareRecordWorkbookParser workbookParser;
     private final RefineRequestPublisher refineRequestPublisher;
     private final ObjectMapper objectMapper;
+
+    public CareRecordUploadHistoryListResponse listCareRecordUploadHistories() {
+        Long facilityId = extractFacilityIdFromAuthentication();
+        List<UploadHistory> uploads = uploadHistoryRepository.findByFacilityIdAndKindOrderByUploadedAtDesc(
+                facilityId,
+                UploadKind.CARE_RECORD
+        );
+
+        List<CareRecordUploadHistoryItemResponse> items = uploads.stream()
+                .map(upload -> CareRecordUploadHistoryItemResponse.builder()
+                        .uploadId(upload.getId())
+                        .fileName(upload.getFileName())
+                        .status(upload.getStatus().name())
+                        .targetPeriod(upload.getTargetPeriod())
+                        .residentCount(upload.getResidentCount())
+                        .errorMessage(upload.getErrorMessage())
+                        .uploadedAt(formatDateTime(upload.getUploadedAt()))
+                        .completedAt(formatDateTime(upload.getCompletedAt()))
+                        .build())
+                .toList();
+
+        return CareRecordUploadHistoryListResponse.builder()
+                .uploads(items)
+                .totalCount(items.size())
+                .build();
+    }
 
     public CareRecordUploadResponse uploadCareRecords(MultipartFile file, boolean approveDuplicate) {
         Long facilityId = extractFacilityIdFromAuthentication();
@@ -250,6 +282,13 @@ public class CareRecordUploadService {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "하루 단위 파일만 업로드할 수 있습니다.");
         }
         return firstDate;
+    }
+
+    private String formatDateTime(OffsetDateTime dateTime) {
+        if (dateTime == null) {
+            return null;
+        }
+        return dateTime.format(DATE_TIME_FORMATTER);
     }
 
     private void validateFile(MultipartFile file) {
