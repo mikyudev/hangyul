@@ -11,12 +11,9 @@ import lombok.NoArgsConstructor;
 @Builder
 public class CareRecordUploadHistoryItemResponse {
 
-    private Long uploadId;
     private String fileName;
     private String status;
     private String targetPeriod;
     private Integer residentCount;
-    private String errorMessage;
     private String uploadedAt;
-    private String completedAt;
 }

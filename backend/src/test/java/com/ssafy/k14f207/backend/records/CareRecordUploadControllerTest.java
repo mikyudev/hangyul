@@ -63,14 +63,11 @@ class CareRecordUploadControllerTest {
         CareRecordUploadHistoryListResponse response = CareRecordUploadHistoryListResponse.builder()
                 .uploads(List.of(
                         CareRecordUploadHistoryItemResponse.builder()
-                                .uploadId(801L)
                                 .fileName("care-record-2026-04-30.xls")
                                 .status("DONE")
                                 .targetPeriod("2026-04-30")
                                 .residentCount(4)
-                                .errorMessage(null)
                                 .uploadedAt("2026-04-30T11:00:00+09:00")
-                                .completedAt("2026-04-30T11:01:00+09:00")
                                 .build()
                 ))
                 .totalCount(1)
@@ -82,8 +79,14 @@ class CareRecordUploadControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(200))
                 .andExpect(jsonPath("$.data.totalCount").value(1))
-                .andExpect(jsonPath("$.data.uploads[0].uploadId").value(801))
-                .andExpect(jsonPath("$.data.uploads[0].status").value("DONE"));
+                .andExpect(jsonPath("$.data.uploads[0].fileName").value("care-record-2026-04-30.xls"))
+                .andExpect(jsonPath("$.data.uploads[0].status").value("DONE"))
+                .andExpect(jsonPath("$.data.uploads[0].targetPeriod").value("2026-04-30"))
+                .andExpect(jsonPath("$.data.uploads[0].residentCount").value(4))
+                .andExpect(jsonPath("$.data.uploads[0].uploadedAt").value("2026-04-30T11:00:00+09:00"))
+                .andExpect(jsonPath("$.data.uploads[0].uploadId").doesNotExist())
+                .andExpect(jsonPath("$.data.uploads[0].errorMessage").doesNotExist())
+                .andExpect(jsonPath("$.data.uploads[0].completedAt").doesNotExist());
     }
 
     @Test

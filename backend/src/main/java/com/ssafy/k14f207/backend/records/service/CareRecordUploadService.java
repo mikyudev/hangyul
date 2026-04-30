@@ -58,14 +58,11 @@ public class CareRecordUploadService {
 
         List<CareRecordUploadHistoryItemResponse> items = uploads.stream()
                 .map(upload -> CareRecordUploadHistoryItemResponse.builder()
-                        .uploadId(upload.getId())
                         .fileName(upload.getFileName())
                         .status(upload.getStatus().name())
                         .targetPeriod(upload.getTargetPeriod())
                         .residentCount(upload.getResidentCount())
-                        .errorMessage(upload.getErrorMessage())
                         .uploadedAt(formatDateTime(upload.getUploadedAt()))
-                        .completedAt(formatDateTime(upload.getCompletedAt()))
                         .build())
                 .toList();
 
