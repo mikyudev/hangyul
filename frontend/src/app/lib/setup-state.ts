@@ -43,5 +43,5 @@ export function getRequiredSetupPath() {
 }
 
 export function getPostLoginDestination() {
-  return isInitialSetupComplete() ? "/admin/dashboard" : getRequiredSetupPath();
+  return "/admin/dashboard";
 }
