@@ -28,11 +28,15 @@ class ContractShapeTests(unittest.TestCase):
 
         payload = {
             "request_id": "req-001",
+            "upload_id": 10,
             "items": [
                 {
                     "raw_record_id": 1,
                     "status": "SUCCEEDED",
-                    "llm_text": "정제된 문장",
+                    "special_notes": {
+                        "physicalSupport": "식사 보조가 필요했습니다.",
+                        "healthNursing": "수면 패턴 변화가 있었습니다.",
+                    },
                     "failure_reason": None,
                     "processed_at": "2026-04-28T12:00:00+09:00",
                 }
@@ -41,7 +45,9 @@ class ContractShapeTests(unittest.TestCase):
 
         parsed = RefineResultEnvelope.model_validate(payload)
         self.assertEqual(parsed.request_id, "req-001")
+        self.assertEqual(parsed.upload_id, 10)
         self.assertEqual(parsed.items[0].status, "SUCCEEDED")
+        self.assertEqual(parsed.items[0].special_notes.physicalSupport, "식사 보조가 필요했습니다.")
 
 
 if __name__ == "__main__":

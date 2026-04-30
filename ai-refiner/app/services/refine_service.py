@@ -7,6 +7,7 @@ from app.schemas.refine_message import (
     RefineRequestItem,
     RefineResultEnvelope,
     RefineResultItem,
+    RefineResultSpecialNotes,
 )
 
 REFINE_FAILURE_REASON = "REFINE_PROCESSING_FAILED"
@@ -23,16 +24,20 @@ class RefineService:
             result_item = await self._refine_item(item)
             results.append(result_item)
 
-        return RefineResultEnvelope(request_id=request.request_id, items=results)
+        return RefineResultEnvelope(
+            request_id=request.request_id,
+            upload_id=self._resolve_upload_id(request),
+            items=results,
+        )
 
     async def _refine_item(self, item: RefineRequestItem) -> RefineResultItem:
         processed_at = datetime.now().astimezone()
         try:
-            llm_text = await self._llm_client.refine(item.raw_data)
+            special_notes = await self._llm_client.refine(item.raw_data)
             return RefineResultItem(
                 raw_record_id=item.raw_record_id,
                 status="SUCCEEDED",
-                llm_text=llm_text,
+                special_notes=RefineResultSpecialNotes.model_validate(special_notes),
                 failure_reason=None,
                 processed_at=processed_at,
             )
@@ -40,7 +45,14 @@ class RefineService:
             return RefineResultItem(
                 raw_record_id=item.raw_record_id,
                 status="FAILED",
-                llm_text=None,
+                special_notes=None,
                 failure_reason=REFINE_FAILURE_REASON,
                 processed_at=processed_at,
             )
+
+    @staticmethod
+    def _resolve_upload_id(request: RefineRequestEnvelope) -> int:
+        first_upload_id = request.items[0].upload_id
+        if any(item.upload_id != first_upload_id for item in request.items):
+            raise ValueError("All request items must share the same upload_id")
+        return first_upload_id

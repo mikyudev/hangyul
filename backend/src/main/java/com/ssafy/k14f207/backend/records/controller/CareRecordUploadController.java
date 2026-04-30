@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @RestController
 @RequestMapping("/api/records/uploads/care-records")
@@ -33,6 +34,11 @@ public class CareRecordUploadController {
     public ApiResponse<CareRecordUploadDetailResponse> getCareRecordUploadHistoryDetail(@PathVariable Long uploadId) {
         CareRecordUploadDetailResponse response = careRecordUploadService.getCareRecordUploadHistoryDetail(uploadId);
         return ApiResponse.success("Care record upload history detail retrieved.", response);
+    }
+
+    @GetMapping(value = "/{uploadId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter subscribeCareRecordUploadEvents(@PathVariable Long uploadId) {
+        return careRecordUploadService.subscribeCareRecordUploadEvents(uploadId);
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

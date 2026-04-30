@@ -20,6 +20,7 @@ public class KafkaRefineResultConsumer {
     private final ObjectMapper objectMapper;
     private final RawRecordRepository rawRecordRepository;
     private final RefineResultPersistenceService refineResultPersistenceService;
+    private final CareRecordUploadSseService careRecordUploadSseService;
 
     @KafkaListener(
             id = "refine-result-consumer",
@@ -70,6 +71,12 @@ public class KafkaRefineResultConsumer {
                     target.rawRecordId(),
                     target.rawDataJson(),
                     item
+            );
+            careRecordUploadSseService.emitRefineItemProcessed(
+                    target.uploadId(),
+                    target.rawRecordId(),
+                    item.status(),
+                    outcome
             );
             log.info(
                     "Refine-result persistence handled. request_id={}, upload_id={}, raw_record_id={}, outcome={}",

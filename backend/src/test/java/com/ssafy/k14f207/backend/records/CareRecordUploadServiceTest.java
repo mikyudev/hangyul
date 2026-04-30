@@ -17,6 +17,7 @@ import com.ssafy.k14f207.backend.records.repository.Repository;
 import com.ssafy.k14f207.backend.records.repository.ResidentRepository;
 import com.ssafy.k14f207.backend.records.repository.UploadHistoryRepository;
 import com.ssafy.k14f207.backend.records.service.CareRecordParsedSheet;
+import com.ssafy.k14f207.backend.records.service.CareRecordUploadSseService;
 import com.ssafy.k14f207.backend.records.service.CareRecordUploadService;
 import com.ssafy.k14f207.backend.records.service.CareRecordWorkbookParser;
 import com.ssafy.k14f207.backend.records.service.RefineRequestEnvelope;
@@ -68,6 +69,9 @@ class CareRecordUploadServiceTest {
 
     @Mock
     private RefineRequestPublisher refineRequestPublisher;
+
+    @Mock
+    private CareRecordUploadSseService careRecordUploadSseService;
 
     @Mock
     private MultipartFile multipartFile;
@@ -225,6 +229,7 @@ class CareRecordUploadServiceTest {
                 refinedRecordRepository,
                 workbookParser,
                 refineRequestPublisher,
+                careRecordUploadSseService,
                 new ObjectMapper()
         );
     }

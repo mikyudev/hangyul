@@ -33,6 +33,7 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @org.springframework.stereotype.Service
 @RequiredArgsConstructor
@@ -47,6 +48,7 @@ public class CareRecordUploadService {
     private final Repository refinedRecordRepository;
     private final CareRecordWorkbookParser workbookParser;
     private final RefineRequestPublisher refineRequestPublisher;
+    private final CareRecordUploadSseService careRecordUploadSseService;
     private final ObjectMapper objectMapper;
 
     public CareRecordUploadHistoryListResponse listCareRecordUploadHistories() {
@@ -93,6 +95,16 @@ public class CareRecordUploadService {
                 .build();
     }
 
+    public SseEmitter subscribeCareRecordUploadEvents(Long uploadId) {
+        Long facilityId = extractFacilityIdFromAuthentication();
+        uploadHistoryRepository.findByIdAndFacilityIdAndKind(uploadId, facilityId, UploadKind.CARE_RECORD)
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.DRAFT_NOT_FOUND,
+                        "Upload history not found. uploadId=" + uploadId
+                ));
+        return careRecordUploadSseService.subscribe(uploadId);
+    }
+
     public CareRecordUploadResponse uploadCareRecords(MultipartFile file, boolean approveDuplicate) {
         Long facilityId = extractFacilityIdFromAuthentication();
         validateFile(file);
@@ -126,6 +138,7 @@ public class CareRecordUploadService {
         UploadHistory uploadHistory = uploadHistoryRepository.save(
                 UploadHistory.startCareRecordUpload(facilityId, file.getOriginalFilename(), targetPeriod)
         );
+        careRecordUploadSseService.emitUploadAccepted(uploadHistory.getId(), uploadHistory.getFileName());
 
         try {
             UploadResult uploadResult = saveRecordsAndBuildRefineRequest(facilityId, uploadHistory, parsedSheets);
@@ -135,6 +148,7 @@ public class CareRecordUploadService {
                         uploadResult.refineItems()
                 ));
             }
+            careRecordUploadSseService.initializeRefineProgress(uploadHistory.getId(), uploadResult.refineItems().size());
 
             uploadHistory.markDone(parsedSheets.size());
             uploadHistoryRepository.save(uploadHistory);
@@ -155,10 +169,12 @@ public class CareRecordUploadService {
         } catch (BusinessException e) {
             uploadHistory.markFailed(e.getMessage());
             uploadHistoryRepository.save(uploadHistory);
+            careRecordUploadSseService.emitUploadFailed(uploadHistory.getId(), e.getMessage());
             throw e;
         } catch (Exception e) {
             uploadHistory.markFailed("건강기록 업로드 처리에 실패했습니다.");
             uploadHistoryRepository.save(uploadHistory);
+            careRecordUploadSseService.emitUploadFailed(uploadHistory.getId(), "건강기록 업로드 처리에 실패했습니다.");
             throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "건강기록 업로드 처리에 실패했습니다.");
         }
     }
