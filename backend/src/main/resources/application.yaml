@@ -21,12 +21,40 @@ spring:
     redis:
       host: ${SPRING_DATA_REDIS_HOST:localhost}
       port: ${SPRING_DATA_REDIS_PORT:6379}
-      password: ${SPRING_DATA_REDIS_PASSWORD:}
+
+  security:
+    oauth2:
+      client:
+        registration:
+          kakao:
+            client-id: ${OAUTH2_CLIENT_ID}
+            client-secret: ${OAUTH2_CLIENT_SECRET}
+            client-name: kakao-login
+            authorization-grant-type: authorization_code
+            redirect-uri: http://localhost:8080/oauth2/callback/kakao
+            client-authentication-method: client_secret_post
+            scope:
+              - account_email
+              - profile_nickname
+              - profile_image
+        provider:
+          kakao:
+            authorization-uri: https://kauth.kakao.com/oauth/authorize
+            token-uri: https://kauth.kakao.com/oauth/token
+            user-info-uri: https://kapi.kakao.com/v2/user/me
+            user-name-attribute: id
+
+
 
 server:
   port: 8080
 
-jwt:
-  secret: ${JWT_SECRET:change-me-to-long-random-secret-at-least-256-bits}
-  access-token-validity: 3600000      # 1시간 (ms)
-  refresh-token-validity: 1209600000  # 14일 (ms)
+app:
+  auth:
+    tokenSecret: ${TOKEN_SECRET}
+    tokenExpirationMsec: 1800000 # 30분
+  cors:
+    allowedOrigins: http://localhost:3000,http://localhost:8080,http://localhost:5173
+  oauth2:
+    authorizedRedirectUris: http://localhost:3000/oauth2/redirect,http://localhost:5173/oauth2/redirect,myandroidapp://oauth2/redirect,myiosapp://oauth2/redirect
+
