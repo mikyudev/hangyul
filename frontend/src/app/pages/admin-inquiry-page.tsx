@@ -64,7 +64,7 @@ export function AdminInquiryPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F6F2] text-[#172033]">
+    <div className="min-h-screen bg-white text-[#172033]">
       <div className="flex">
         <AdminSidebar />
         <main className="admin-dashboard-enter flex-1 min-w-0">

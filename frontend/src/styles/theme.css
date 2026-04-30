@@ -182,8 +182,9 @@
 
 @layer base {
   html {
-    background: #fafaf7;
+    background: #ffffff;
     scroll-behavior: auto;
+    zoom: 0.9;
   }
 
   body {

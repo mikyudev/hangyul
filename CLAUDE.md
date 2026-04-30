@@ -31,26 +31,20 @@ S14P31F207/
 │       ├── README.md               # SQL 참고 자료 안내 (실행용 아님)
 │       └── schema.sql              # 스키마 참고용 SQL (사용자 직접 추가/관리)
 ├── frontend/                       # React 19 기반 프런트엔드
-│   └── CLAUDE.md
+│   └── CLAUDE.md                   # 프런트엔드 영역 폴더 안내 (WHERE)
 ├── backend/                        # Spring Boot 3.5.13 / Java 21 기반 백엔드
-│   ├── CLAUDE.md
+│   ├── CLAUDE.md                   # 백엔드 영역 폴더 안내 (WHERE)
 │   └── src/main/java/com/ssafy/k14f207/backend/
 │       ├── management/             # 어르신/보호자/프로그램 관리
-│       │   └── CLAUDE.md
 │       ├── records/                # 돌봄기록/엑셀/AI 정제 요청/편집·승인
-│       │   └── CLAUDE.md
 │       ├── nursing/                # 간호사 근무/라운딩 일정 관리
-│       │   └── CLAUDE.md
 │       ├── auth/                   # 인증/인가
-│       │   └── CLAUDE.md
 │       ├── notif/                  # 알림톡 발송/이력
-│       │   └── CLAUDE.md
 │       ├── portal/                 # 보호자 상세페이지
-│       │   └── CLAUDE.md
+│       ├── user/                   # 시설 직원 사용자 계정
 │       └── global/                 # 공통 설정/응답/예외/Kafka/감사로그
-│           └── CLAUDE.md
 └── ai-refiner/                     # FastAPI 기반 AI 정제 워커
-    └── CLAUDE.md
+    └── CLAUDE.md                   # AI 정제 워커 폴더 안내 (WHERE)
 ```
 
 ---
@@ -74,8 +68,7 @@ AI Agent와 팀원은 작업 시 작업 영역에 필요한 문서만 선택적�
 
 1. **요구사항 확인** → `docs/requirements.md`
 2. **기술별 공통 규칙 확인** → 작업 영역에 맞는 `.claude/rules/*.md`
-3. **작업 영역 문서 확인** → `frontend/CLAUDE.md`, `backend/CLAUDE.md`, `ai-refiner/CLAUDE.md`
-4. **백엔드 작업의 경우** → `backend/CLAUDE.md`에서 도메인 위치를 파악하고 해당 도메인 `CLAUDE.md` 추가 확인
+3. **작업 영역 문서 확인** → 작업 영역에 해당하는 `frontend/CLAUDE.md`, `backend/CLAUDE.md`, `ai-refiner/CLAUDE.md` 중 하나에서 폴더 위치를 파악한다 (백엔드 작업은 도메인 위치까지 확인)
 
 ---
 
@@ -92,9 +85,8 @@ AI Agent와 팀원은 작업 시 작업 영역에 필요한 문서만 선택적�
 - `docs/requirements.md`
 - `.claude/rules/backend.md`
 - `backend/CLAUDE.md`
-- 작업 대상 도메인의 `CLAUDE.md`
 
-작업 대상 도메인 위치는 `backend/CLAUDE.md`에서 안내한다.
+도메인 위치, 도메인 간 의존 방향, 작업 유형별 진입 패키지는 `backend/CLAUDE.md`에서 안내한다.
 
 ### 5-3. AI 정제 워커 작업
 
@@ -111,11 +103,16 @@ AI Agent와 팀원은 작업 시 작업 영역에 필요한 문서만 선택적�
 
 ## 6. 문서 갱신 원칙
 
-- 이 프로젝트의 모든 `CLAUDE.md`와 `docs/requirements.md`는 AI Agent가 수정 가능하다.
-- 이 프로젝트의 모든 `CLAUDE.md`와 `docs/requirements.md`는 AI Agent와 팀원이 현재 프로젝트를 이해하고 작업할 수 있도록 돕는 작업 기준 문서이다.
-- 즉 이 프로젝트의 모든 `CLAUDE.md`와 `docs/requirements.md`는 고정 문서가 아니라, AI Agent가 계속 수정하며 관리하는 문서다.
+이 프로젝트의 모든 `CLAUDE.md`와 `docs/requirements.md`는 고정 문서가 아니라 AI Agent와 팀원이 함께 관리하는 작업 기준 문서이며, 요구사항·구조·책임·규칙이 바뀌면 AI Agent가 갱신한다.
 
-요구사항, 구조, 책임, 규칙이 바뀌면 AI Agent가 갱신한다.
+### 작업 완료 조건
+
+코드 수정만으로 작업을 완료로 보지 않는다. Claude Code는 코드 수정 후 각 MD의 §수정 기준에 해당하는 변경이 발생했는지 점검해야 한다.
+
+- 해당하는 경우: 관련 MD를 함께 수정한다.
+- 해당하지 않는 경우: 최종 응답에 어느 §수정 기준에도 해당하지 않음을 짧게 명시한다.
+
+위 점검을 마친 뒤에만 작업 완료로 간주한다.
 
 ---
 
