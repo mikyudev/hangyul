@@ -18,6 +18,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - test-network
 
   redis:
     image: redis:8.6.2
@@ -35,7 +37,95 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - test-network
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: app-test-kafka
+    restart: unless-stopped
+    environment:
+      - KAFKA_NODE_ID=1
+      - KAFKA_PROCESS_ROLES=broker,controller
+      - KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      - KAFKA_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093
+      - KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092
+      - KAFKA_INTER_BROKER_LISTENER_NAME=PLAINTEXT
+      - KAFKA_CONTROLLER_QUORUM_VOTERS=1@kafka:9093
+      - KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER
+      - KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1
+      - KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1
+      - KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1
+      - KAFKA_AUTO_CREATE_TOPICS_ENABLE=true
+      - CLUSTER_ID=MkU3OEVBNTcwNTJENDM2Qk
+    ports:
+      - "19092:9092"
+    volumes:
+      - kafka_test_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics --bootstrap-server localhost:9092 --list > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - test-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: app-test-backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env.test.container
+    environment:
+      - TZ=Asia/Seoul
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${POSTGRES_DB:-appdb}
+      - SPRING_DATASOURCE_USERNAME=${POSTGRES_USER:-appuser}
+      - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD:-change-me}
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    ports:
+      - "18081:8080"
+    networks:
+      - test-network
+
+  ai-refiner:
+    image: python:3.11-slim
+    container_name: app-test-ai-refiner
+    restart: unless-stopped
+    working_dir: /app
+    command: >
+      sh -c "pip install --no-cache-dir -r requirements.txt &&
+      uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    env_file:
+      - ./ai-refiner/.env.test.container
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+    volumes:
+      - ./ai-refiner:/app
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "18080:8000"
+    networks:
+      - test-network
 
 volumes:
   postgres_test_data:
   redis_test_data:
+  kafka_test_data:
+
+networks:
+  test-network:
+    driver: bridge
