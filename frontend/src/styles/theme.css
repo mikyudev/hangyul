@@ -189,7 +189,13 @@
 
   body {
     font-family: "Noto Sans KR", "Wanted Sans", "Pretendard", "SUIT", "Apple SD Gothic Neo", sans-serif;
+    min-width: 320px;
+    overflow-x: clip;
     text-rendering: geometricPrecision;
+  }
+
+  #root {
+    min-height: 100vh;
   }
 
   ::selection {
@@ -200,6 +206,12 @@
   a,
   button {
     -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@supports not (overflow: clip) {
+  body {
+    overflow-x: hidden;
   }
 }
 
