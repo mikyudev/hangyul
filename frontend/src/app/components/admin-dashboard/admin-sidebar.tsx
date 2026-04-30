@@ -4,6 +4,8 @@ import {
   Bell,
   Building2,
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   Home,
   MessageCircle,
   Search,
@@ -33,6 +35,16 @@ const navItems: Array<{
 ];
 
 const PREVIEW_LIMIT = 5;
+const COLLAPSED_STORAGE_KEY = "admin-sidebar-collapsed";
+
+function readCollapsedFromStorage(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(COLLAPSED_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
 
 function NotificationBell() {
   const [open, setOpen] = useState(false);
@@ -160,7 +172,19 @@ function NotificationBell() {
   );
 }
 
-function FacilityChip() {
+function FacilityChip({ collapsed }: { collapsed: boolean }) {
+  if (collapsed) {
+    return (
+      <a
+        href="/admin/mypage"
+        aria-label="시설 관리자 마이페이지로 이동"
+        title="한결요양원"
+        className="flex h-10 w-10 items-center justify-center rounded-full border border-[#D5E2EF] bg-white text-[#256FC1] transition hover:border-[#BBD2EA] hover:bg-[#F8FBFF]"
+      >
+        <Building2 className="h-[18px] w-[18px]" />
+      </a>
+    );
+  }
   return (
     <a
       href="/admin/mypage"
@@ -187,42 +211,90 @@ function FacilityChip() {
 
 export function AdminSidebar() {
   const pathname = window.location.pathname;
+  const [collapsed, setCollapsed] = useState<boolean>(() => readCollapsedFromStorage());
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(COLLAPSED_STORAGE_KEY, String(collapsed));
+    } catch {
+      // ignore storage failures (private mode etc.)
+    }
+  }, [collapsed]);
 
   return (
     <aside
       aria-label="관리자 주요 메뉴"
-      className="sticky top-0 hidden h-screen w-[260px] shrink-0 border-r border-[#D9E0EA] bg-white lg:block"
+      className={`sticky top-0 hidden h-screen shrink-0 border-r border-[#D9E0EA] bg-white transition-[width] duration-200 lg:block ${
+        collapsed ? "w-[68px]" : "w-[260px]"
+      }`}
     >
       <div className="flex h-full flex-col">
-        <div className="border-b border-[#E1E6ED] px-4 py-4">
-          <a
-            href="/admin/dashboard"
-            aria-label="한결 관리자 홈"
-            className="evergreen-logo-hover flex items-center"
+        <div className={`flex items-center justify-between gap-2 border-b border-[#E1E6ED] py-4 ${collapsed ? "px-2" : "px-4"}`}>
+          {collapsed ? null : (
+            <a
+              href="/admin/dashboard"
+              aria-label="한결 관리자 홈"
+              className="evergreen-logo-hover flex min-w-0 items-center"
+            >
+              <LogoText
+                withMark
+                className="text-[20px] leading-none text-[#111813]"
+                markClassName="h-8 w-8"
+                textClassName="-ml-1 tracking-[-0.04em]"
+              />
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={() => setCollapsed((current) => !current)}
+            aria-label={collapsed ? "사이드바 펼치기" : "사이드바 접기"}
+            aria-pressed={collapsed}
+            title={collapsed ? "펼치기" : "접기"}
+            className={`flex h-8 w-8 items-center justify-center border border-[#D5E2EF] bg-white text-[#4E6074] transition hover:border-[#BBD2EA] hover:bg-[#F8FBFF] hover:text-[#263247] ${
+              collapsed ? "mx-auto" : ""
+            }`}
           >
-            <LogoText
-              withMark
-              className="text-[20px] leading-none text-[#111813]"
-              markClassName="h-8 w-8"
-              textClassName="-ml-1 tracking-[-0.04em]"
-            />
-          </a>
+            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+          </button>
         </div>
 
-        <div className="border-b border-[#E1E6ED] px-3 py-3">
-          <label className="flex h-10 items-center rounded-full border border-[#C7DAEE] bg-[#FBFDFF] px-3 transition focus-within:border-[#263247] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#263247]/15">
-            <Search className="h-4 w-4 text-[#7890A8]" />
-            <input
-              type="search"
-              placeholder="입소자, 보호자, 문서명"
-              className="h-full min-w-0 flex-1 bg-transparent px-2 text-[13px] text-[#14233A] outline-none placeholder:text-[#899BAD]"
-            />
-          </label>
-        </div>
+        {collapsed ? null : (
+          <div className="border-b border-[#E1E6ED] px-3 py-3">
+            <label className="flex h-10 items-center rounded-full border border-[#C7DAEE] bg-[#FBFDFF] px-3 transition focus-within:border-[#263247] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#263247]/15">
+              <Search className="h-4 w-4 text-[#7890A8]" />
+              <input
+                type="search"
+                placeholder="입소자, 보호자, 문서명"
+                className="h-full min-w-0 flex-1 bg-transparent px-2 text-[13px] text-[#14233A] outline-none placeholder:text-[#899BAD]"
+              />
+            </label>
+          </div>
+        )}
 
-        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
+        <nav className={`flex flex-1 flex-col gap-1 overflow-y-auto ${collapsed ? "p-2" : "p-3"}`}>
           {navItems.map((item) => {
             const active = item.match.includes(pathname);
+            if (collapsed) {
+              return (
+                <a
+                  key={item.label}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  aria-label={item.label}
+                  title={item.label}
+                  className={`relative flex h-10 w-full items-center justify-center transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247] ${
+                    active
+                      ? "bg-[#F0F4F9] text-[#1C2B46]"
+                      : "text-[#4E5866] hover:bg-[#F4F6F8] hover:text-[#1C2B46]"
+                  }`}
+                >
+                  {active ? (
+                    <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-[#263247]" />
+                  ) : null}
+                  <item.icon className="h-5 w-5" />
+                </a>
+              );
+            }
             return (
               <a
                 key={item.label}
@@ -242,9 +314,9 @@ export function AdminSidebar() {
           })}
         </nav>
 
-        <div className="border-t border-[#E1E6ED] p-3">
-          <div className="flex items-center gap-2">
-            <FacilityChip />
+        <div className={`border-t border-[#E1E6ED] ${collapsed ? "p-2" : "p-3"}`}>
+          <div className={`flex items-center gap-2 ${collapsed ? "flex-col" : ""}`}>
+            <FacilityChip collapsed={collapsed} />
             <NotificationBell />
           </div>
         </div>
