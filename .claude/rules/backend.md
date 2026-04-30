@@ -49,6 +49,7 @@
 - URL은 일관된 명명 규칙을 사용한다 (소문자, 케밥 케이스, 복수형 리소스 명).
 - 응답은 공통 응답 형식을 사용한다.
 - 인증/인가는 Spring Security 설정과 메서드 보안 어노테이션을 함께 사용해 명확히 한다.
+- 로그인이 필요한 컨트롤러 메서드는 매개변수에 `@CurrentUser UserPrincipal userPrincipal`을 선언해 인증된 사용자 정보를 받는다. 이 객체를 컨트롤러 안에서 직접 검증/가공하지 않고, 그대로 Service에 전달한다.
 
 ---
 
@@ -59,6 +60,8 @@
 - 트랜잭션이 필요한 작업에는 `@Transactional`을 명시한다. 읽기 전용 메서드는 `@Transactional(readOnly = true)`를 사용한다.
 - Service 메서드 내부에서 외부 시스템(Kafka, 외부 API)과 DB를 동시에 다룰 때 트랜잭션 경계와 메시지 발행 시점을 분리해서 다룬다.
 - 다른 도메인의 Service에 의존할 때는 도메인 책임 경계를 침범하지 않는 범위에서 호출한다.
+- 컨트롤러에서 전달받은 `UserPrincipal`로부터 `getId()`를 사용해 Repository를 통해 User 엔티티를 조회한 뒤, 본인 데이터 여부/권한 등 비즈니스 검증을 Service 계층에서 수행한다.
+- `UserPrincipal`만으로 충분한 단순 조회의 경우에도 권한 격리(보호자/시설 직원 구분 등) 검증은 Service에서 명시적으로 수행한다.
 
 CRUD 처리 원칙({받은 정보} = DTO, 헤더, 쿼리 파라미터, 경로 변수 등):
 
@@ -151,6 +154,8 @@ ResponseDto의 `from`:
 ## 13. 인증/인가 공통 규칙
 
 - 인증된 사용자 정보는 SecurityContext를 통해 일관된 방식으로 접근한다.
+- 인증된 사용자 식별은 컨트롤러 매개변수의 `@CurrentUser UserPrincipal userPrincipal`을 통해 받는다. `SecurityContextHolder`를 컨트롤러/서비스에서 직접 호출하지 않는다.
+- User 엔티티는 컨트롤러가 보관하지 않으며, Service가 `UserPrincipal.getId()`로 Repository에서 매번 조회한다.
 - 보호자 권한과 시설 직원 권한은 명확히 분리한다.
 - 보호자는 본인과 연결된 어르신 데이터만 조회할 수 있도록 검증한다.
 - 권한 검증은 화면 단에 의존하지 않고 API 단에서 반드시 수행한다.
