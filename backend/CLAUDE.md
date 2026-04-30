@@ -60,6 +60,9 @@ backend/
 공통 어노테이션 규칙:
 
 - DTO/엔티티 클래스에는 `@NoArgsConstructor`, `@Getter`를 필수로 둔다.
+- DTO/엔티티 클래스에는 `@Setter`를 사용하지 않는다. 필드는 `final`로 두거나, 빌더/생성자(`@Builder`, `@AllArgsConstructor`)로 초기화한다.
+- 엔티티 상태 변경은 setter가 아니라 의도가 드러나는 update 메서드(예: `updateOAuth2Profile`)로 노출한다.
+- 예외: `@ConfigurationProperties`로 yml 값을 바인딩받는 Java Bean 클래스는 Spring 바인딩을 위해 `@Setter`를 유지한다. 이 경우 클래스 위에 사용 사유 주석을 남긴다.
 
 ### 3-1. DTO
 
