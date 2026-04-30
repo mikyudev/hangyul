@@ -81,7 +81,7 @@ const toneStyle: Record<FlowGroupTone, string> = {
 
 export function FlowSection() {
   return (
-    <section id="flow" data-section-reveal className="bg-[#F4F6F2] py-28">
+    <section id="flow" data-section-reveal className="bg-white py-28">
       <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
         <div data-section-heading className="mx-auto max-w-2xl text-center">
           <h2

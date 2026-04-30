@@ -67,7 +67,7 @@ const FirstTimeSetupPage = lazy(() =>
 
 function AdminRouteFallback() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F4F8FC] text-[#5D6B7B]">
+    <div className="flex min-h-screen items-center justify-center bg-white text-[#5D6B7B]">
       관리자 화면을 불러오는 중입니다.
     </div>
   );
@@ -85,7 +85,7 @@ function LandingPage() {
   useLandingMotion();
 
   return (
-    <div className="min-h-screen w-full bg-[#FAFAF7] text-[#1E2A24] antialiased">
+    <div className="min-h-screen w-full bg-white text-[#1E2A24] antialiased">
       <Nav />
       <main>
         <Hero />

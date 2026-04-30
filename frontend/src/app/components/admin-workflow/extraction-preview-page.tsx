@@ -382,7 +382,7 @@ function ResidentPreviewTable({
 
 function DetailItem({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-[#F6F6F2] p-2.5">
+    <div className="bg-white p-2.5">
       <p className="text-[11px] text-[#667486]">{label}</p>
       <p className="mt-0.5 text-[13px] leading-relaxed text-[#14233A]">{value}</p>
     </div>
