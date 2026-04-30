@@ -63,4 +63,6 @@ app:
   kafka:
     enabled: ${KAFKA_ENABLED:false}
     request-topic: ${REQUEST_TOPIC:refine-request}
+    result-topic: ${RESULT_TOPIC:refine-result}
+    consumer-group: ${KAFKA_CONSUMER_GROUP:backend-refine-result}
 
