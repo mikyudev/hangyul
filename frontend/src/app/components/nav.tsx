@@ -64,6 +64,11 @@ function scrollToSection(event: MouseEvent<HTMLAnchorElement>, href: string) {
   activeScrollFrame = window.requestAnimationFrame(tick);
 }
 
+function scrollToTopFromLogo() {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.history.pushState(null, "", "#top");
+}
+
 export function Nav() {
   return (
     <>
@@ -93,6 +98,7 @@ export function Nav() {
 
           <button
             type="button"
+            onClick={scrollToTopFromLogo}
             aria-label="랜딩 페이지 메뉴 열기"
             className="flex h-[62px] w-[62px] items-center justify-center rounded-full border border-white/12 bg-[#1F2A21] text-white shadow-[0_22px_52px_-26px_rgba(31,42,33,0.72)] outline-none transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#141A15] focus-visible:-translate-y-0.5 focus-visible:ring-4 focus-visible:ring-[#BFD8C8]/55 active:translate-y-0"
           >

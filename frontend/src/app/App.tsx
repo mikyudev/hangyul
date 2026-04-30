@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Nav } from "./components/nav";
 import { Hero } from "./components/hero";
 import { ValueCards } from "./components/value-cards";
@@ -9,11 +9,6 @@ import { Faq } from "./components/faq";
 import { FinalCta } from "./components/final-cta";
 import { Footer } from "./components/footer";
 import { useLandingMotion } from "./hooks/use-landing-motion";
-import {
-  getRequiredSetupPath,
-  isInitialSetupComplete,
-  isResidentSetupComplete,
-} from "./lib/setup-state";
 
 const AdminLoginPage = lazy(() =>
   import("./pages/admin-login-page").then((module) => ({
@@ -59,11 +54,7 @@ const AdminInquiryPage = lazy(() =>
   import("./pages/admin-inquiry-page").then((module) => ({ default: module.AdminInquiryPage }))
 );
 
-const FirstTimeSetupPage = lazy(() =>
-  import("./pages/first-time-setup-page").then((module) => ({
-    default: module.FirstTimeSetupPage,
-  })),
-);
+const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
 
 function AdminRouteFallback() {
   return (
@@ -102,7 +93,19 @@ function LandingPage() {
 }
 
 export default function App() {
-  const pathname = window.location.pathname;
+  const [pathname, setPathname] = useState(() => window.location.pathname);
+
+  useEffect(() => {
+    const syncPathname = () => setPathname(window.location.pathname);
+
+    window.addEventListener("popstate", syncPathname);
+    window.addEventListener(ADMIN_NAVIGATION_EVENT, syncPathname);
+
+    return () => {
+      window.removeEventListener("popstate", syncPathname);
+      window.removeEventListener(ADMIN_NAVIGATION_EVENT, syncPathname);
+    };
+  }, []);
 
   if (pathname === "/admin/login") {
     return (
@@ -116,26 +119,10 @@ export default function App() {
     pathname === "/admin/setup/residents" ||
     pathname === "/admin/setup/guardians"
   ) {
-    if (isInitialSetupComplete()) {
-      return <RedirectTo to="/admin/dashboard" />;
-    }
-
-    if (pathname === "/admin/setup/guardians" && !isResidentSetupComplete()) {
-      return <RedirectTo to="/admin/setup/residents" />;
-    }
-
-    return (
-      <Suspense fallback={<AdminRouteFallback />}>
-        <FirstTimeSetupPage />
-      </Suspense>
-    );
+    return <RedirectTo to="/admin/dashboard" />;
   }
 
   if (pathname === "/admin/dashboard") {
-    if (!isInitialSetupComplete()) {
-      return <RedirectTo to={getRequiredSetupPath()} />;
-    }
-
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <AdminDashboardPage />
@@ -144,10 +131,6 @@ export default function App() {
   }
 
   if (pathname === "/admin/workflow") {
-    if (!isInitialSetupComplete()) {
-      return <RedirectTo to={getRequiredSetupPath()} />;
-    }
-
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <AdminWorkflowPage />
@@ -156,10 +139,6 @@ export default function App() {
   }
 
   if (pathname === "/admin/residents") {
-    if (!isInitialSetupComplete()) {
-      return <RedirectTo to={getRequiredSetupPath()} />;
-    }
-
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <ResidentManagementPage />
@@ -168,10 +147,6 @@ export default function App() {
   }
 
   if (pathname === "/admin/sends") {
-    if (!isInitialSetupComplete()) {
-      return <RedirectTo to={getRequiredSetupPath()} />;
-    }
-
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <AdminSendsPage />
@@ -180,10 +155,6 @@ export default function App() {
   }
 
   if (pathname === "/admin/weekly") {
-    if (!isInitialSetupComplete()) {
-      return <RedirectTo to={getRequiredSetupPath()} />;
-    }
-
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <AdminWeeklyPage />
@@ -192,10 +163,6 @@ export default function App() {
   }
 
   if (pathname === "/admin/mypage") {
-    if (!isInitialSetupComplete()) {
-      return <RedirectTo to={getRequiredSetupPath()} />;
-    }
-
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <AdminMypagePage />
@@ -204,10 +171,6 @@ export default function App() {
   }
 
   if (pathname === "/admin/notices") {
-    if (!isInitialSetupComplete()) {
-      return <RedirectTo to={getRequiredSetupPath()} />;
-    }
-
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <AdminNoticesPage />
@@ -216,10 +179,6 @@ export default function App() {
   }
 
   if (pathname === "/admin/inquiry") {
-    if (!isInitialSetupComplete()) {
-      return <RedirectTo to={getRequiredSetupPath()} />;
-    }
-
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <AdminInquiryPage />
