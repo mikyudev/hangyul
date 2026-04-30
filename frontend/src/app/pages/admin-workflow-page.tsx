@@ -14,7 +14,6 @@ import {
   ArrowUp,
   CalendarClock,
   Camera,
-  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -23,8 +22,6 @@ import {
   FileSpreadsheet,
   Loader2,
   MessageCircle,
-  RotateCcw,
-  Search,
   Send,
   Sparkles,
   UploadCloud,
@@ -35,12 +32,11 @@ import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import { getScheduledSendSettings } from "../lib/notification-settings";
 
 type ReviewStatus = "정상" | "특이사항" | "오류";
-type SortField = "name" | "activity" | "status" | "updatedAt";
+type SortField = "name" | "status" | "updatedAt";
 type SortDirection = "asc" | "desc";
-type ViewMode = "all" | "needs";
-type WorkflowStage = "idle" | "loading" | "results";
+type WorkflowStage = "idle" | "loading" | "results" | "completed";
 
-const SECTION_KEYS = ["health", "activity", "program"] as const;
+const SECTION_KEYS = ["health", "activity"] as const;
 type SectionKey = (typeof SECTION_KEYS)[number];
 
 type SectionState = {
@@ -53,11 +49,9 @@ type UploadRow = {
   name: string;
   room: string;
   floor: string;
-  activityName: string;
   sections: Record<SectionKey, SectionState>;
   status: ReviewStatus;
   updatedAt: string;
-  selected: boolean;
 };
 
 const pageSize = 8;
@@ -65,13 +59,11 @@ const pageSize = 8;
 const sectionLabels: Record<SectionKey, string> = {
   health: "건강·간호",
   activity: "식사·신체활동",
-  program: "프로그램",
 };
 
 const initialSectionSummaries: Record<SectionKey, string> = {
   health: "혈압·체온 안정, 활력 양호",
   activity: "식사 양호, 산책·체조 등 일상 활동 무리 없이 참여",
-  program: "프로그램에 편안하게 참여",
 };
 
 const sectionNotableMessages: Record<SectionKey, readonly string[]> = {
@@ -85,14 +77,8 @@ const sectionNotableMessages: Record<SectionKey, readonly string[]> = {
   activity: [
     "최근 점심 식사량이 평소보다 적으셨으나, 저녁 식사는 안정적으로 드셨고 직원이 컨디션을 가까이에서 살피고 있습니다.",
     "오후 산책 중 잠시 무릎 통증을 호소하셔서 짧게 휴식을 가졌으며, 현재는 편안하게 지내고 계십니다.",
-    "수면 시간이 평소보다 짧으셔서 낮 시간 졸음을 살피고 있고, 식사와 프로그램 참여에는 큰 영향이 없으셨습니다.",
+    "수면 시간이 평소보다 짧으셔서 낮 시간 졸음을 살피고 있고, 식사 참여에는 큰 영향이 없으셨습니다.",
     "수분 섭취량이 평소보다 적어 보여 자주 권해드리고 있으며, 다른 컨디션은 안정적이십니다.",
-  ],
-  program: [
-    "프로그램 참여 중 잠시 피로를 호소하셔서 직원이 곁에서 살폈고, 이후에는 편안하게 마무리하셨습니다.",
-    "오전 체조 참여 중 어지러움을 호소하셔서 잠시 휴식을 권해드렸고, 이후에는 편안하게 다른 활동에 참여하셨습니다.",
-    "기분 변화가 평소보다 다소 있어 직원이 가까이에서 말벗을 해드리며 살피고 있습니다. 식사는 평소대로 잘 드셨습니다.",
-    "보호자님 면회 일정 관련 문의가 접수되어 시설 안내 후 별도로 회신드릴 예정입니다.",
   ],
 };
 
@@ -141,15 +127,13 @@ const statusClass: Record<ReviewStatus, string> = {
   오류: "bg-[#FFECEC] text-[#B94A48]",
 };
 
-const activityNames = ["원예 활동", "미술 프로그램", "음악 감상", "인지 놀이", "오전 체조", "산책"];
-
 const facilityName = "한결요양원";
 const socialWorkerLabel = "사회복지사";
 
 const loadingSteps = [
   { threshold: 22, label: "파일 검증", desc: "엑셀 형식과 필수 컬럼을 확인합니다." },
   { threshold: 48, label: "입소자 매칭", desc: "이름·호실 기준으로 입소자를 연결합니다." },
-  { threshold: 74, label: "섹션 분류", desc: "건강·간호 / 식사·신체활동 / 프로그램 영역으로 기록을 나눕니다." },
+  { threshold: 74, label: "섹션 분류", desc: "건강·간호 / 식사·신체활동 영역으로 기록을 나눕니다." },
   { threshold: 100, label: "AI 정제", desc: "각 섹션의 특이사항을 보호자용 문구로 다듬습니다." },
 ] as const;
 
@@ -162,7 +146,6 @@ function createUploadRows(): UploadRow[] {
   let sectionCursor = 0;
 
   return residentSeed.map(([name, floor, room, status, updatedAt], index) => {
-    const activityName = activityNames[index % activityNames.length];
     const overallStatus = status as ReviewStatus;
 
     const notableSet = new Set<SectionKey>();
@@ -201,15 +184,12 @@ function createUploadRows(): UploadRow[] {
       name,
       room,
       floor,
-      activityName,
       sections: {
         health: buildSection("health"),
         activity: buildSection("activity"),
-        program: buildSection("program"),
       },
       status: overallStatus,
       updatedAt,
-      selected: false,
     };
   });
 }
@@ -219,41 +199,6 @@ function pickAiNotable(key: SectionKey, residentId: string): string {
   const seed = residentId.split("-").pop() ?? "0";
   const numericSeed = Number.parseInt(seed, 10) || 0;
   return messages[(numericSeed + key.length) % messages.length];
-}
-
-function SelectField({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: Array<string | { value: string; label: string }>;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="block min-w-0">
-      <span className="mb-1 block text-[11.5px] text-[#707A89]" style={{ fontWeight: 720 }}>
-        {label}
-      </span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-10 w-full appearance-none border border-[#CAD3DF] bg-white px-3 text-[13px] text-[#182235] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
-      >
-        {options.map((option) => {
-          const optionValue = typeof option === "string" ? option : option.value;
-          const optionLabel = typeof option === "string" ? option : option.label;
-          return (
-            <option key={optionValue} value={optionValue}>
-              {optionLabel}
-            </option>
-          );
-        })}
-      </select>
-    </label>
-  );
 }
 
 function StatusBadge({ status }: { status: ReviewStatus }) {
@@ -286,29 +231,6 @@ function SectionCell({ section, disabled }: { section: SectionState; disabled: b
     return <span className="text-[13px] text-[#A8B1BF]">—</span>;
   }
   return <SectionStateBadge section={section} disabled={false} />;
-}
-
-function SearchInput({
-  value,
-  onChange,
-  placeholder,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  placeholder: string;
-}) {
-  return (
-    <label className="flex h-10 items-center border border-[#CAD3DF] bg-white px-3 transition focus-within:border-[#586A91] focus-within:ring-2 focus-within:ring-[#586A91]/12">
-      <Search className="h-4 w-4 text-[#7890A8]" />
-      <input
-        type="search"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        className="h-full min-w-0 flex-1 bg-transparent px-2 text-[13px] text-[#14233A] outline-none placeholder:text-[#8B98A8]"
-      />
-    </label>
-  );
 }
 
 function SortableHeader({
@@ -397,7 +319,7 @@ function UploadHero({
             돌봄 기록 문서를 업로드해 주세요
           </h2>
           <p className="mx-auto max-w-[560px] text-[14px] leading-relaxed text-[#596371]">
-            엑셀 또는 PDF 파일을 끌어다 놓거나 아래 버튼을 눌러 선택하면, AI가 <span style={{ fontWeight: 720 }}>건강·간호 / 식사·신체활동 / 프로그램</span> 세 영역으로 나누어 보호자용 문구를 정제해 드립니다.
+            엑셀 또는 PDF 파일을 끌어다 놓거나 아래 버튼을 눌러 선택하면, AI가 <span style={{ fontWeight: 720 }}>건강·간호 / 식사·신체활동</span> 두 영역으로 나누어 보호자용 문구를 정제해 드립니다.
           </p>
           <p className="text-[12px] text-[#7A8898]">지원 형식: .xlsx, .xls, .pdf</p>
         </div>
@@ -609,86 +531,6 @@ function SummaryBar({
   );
 }
 
-function FilterBar({
-  searchTerm,
-  activityFilter,
-  statusFilter,
-  viewMode,
-  activities,
-  onSearchChange,
-  onActivityChange,
-  onStatusChange,
-  onViewModeChange,
-  onReset,
-}: {
-  searchTerm: string;
-  activityFilter: string;
-  statusFilter: string;
-  viewMode: ViewMode;
-  activities: string[];
-  onSearchChange: (value: string) => void;
-  onActivityChange: (value: string) => void;
-  onStatusChange: (value: string) => void;
-  onViewModeChange: (mode: ViewMode) => void;
-  onReset: () => void;
-}) {
-  return (
-    <section className="border border-[#D8DEE8] bg-white px-4 py-3">
-      <div className="grid gap-2 lg:grid-cols-[minmax(240px,1.4fr)_minmax(200px,1fr)_minmax(180px,1fr)_auto_auto] lg:items-end">
-        <label className="block min-w-0">
-          <span className="mb-1 block text-[11.5px] text-[#707A89]" style={{ fontWeight: 720 }}>
-            검색
-          </span>
-          <SearchInput value={searchTerm} onChange={onSearchChange} placeholder="이름 / 호실 / 섹션 내용" />
-        </label>
-        <SelectField
-          label="참여 활동"
-          value={activityFilter}
-          options={activities}
-          onChange={onActivityChange}
-        />
-        <SelectField
-          label="상태"
-          value={statusFilter}
-          options={["전체", "정상", "특이사항", "오류"]}
-          onChange={onStatusChange}
-        />
-        <div className="inline-flex h-10 self-end border border-[#D8DEE8] bg-white">
-          <button
-            type="button"
-            onClick={() => onViewModeChange("all")}
-            className={`px-3 text-[13px] transition ${
-              viewMode === "all" ? "bg-[#263247] text-white" : "text-[#4E5866] hover:bg-[#F4F6F8]"
-            }`}
-            style={{ fontWeight: 720 }}
-          >
-            전체
-          </button>
-          <button
-            type="button"
-            onClick={() => onViewModeChange("needs")}
-            className={`border-l border-[#D8DEE8] px-3 text-[13px] transition ${
-              viewMode === "needs" ? "bg-[#263247] text-white" : "text-[#4E5866] hover:bg-[#F4F6F8]"
-            }`}
-            style={{ fontWeight: 720 }}
-          >
-            특이사항만
-          </button>
-        </div>
-        <button
-          type="button"
-          onClick={onReset}
-          className="inline-flex h-10 items-center justify-center gap-1.5 border border-[#C9D1DC] bg-white px-3 text-[13px] text-[#4E5866] transition hover:bg-[#F4F6F8]"
-          style={{ fontWeight: 720 }}
-        >
-          <RotateCcw className="h-4 w-4" />
-          초기화
-        </button>
-      </div>
-    </section>
-  );
-}
-
 function KakaoPreview({
   resident,
 }: {
@@ -857,7 +699,7 @@ function SectionEditorPanel({
               <p className="text-[14px] text-[#172033]" style={{ fontWeight: 760 }}>
                 {selectedResident.name}{" "}
                 <span className="text-[12px] text-[#7A8898]" style={{ fontWeight: 540 }}>
-                  · {selectedResident.floor} {selectedResident.room} · {selectedResident.activityName}
+                  · {selectedResident.floor} {selectedResident.room}
                 </span>
               </p>
               <div className="mt-2.5 space-y-2">
@@ -939,14 +781,40 @@ function SectionEditorPanel({
                 })}
               </div>
             </div>
-
-            <div>
-              <p className="mb-1.5 text-[12px] text-[#687383]" style={{ fontWeight: 720 }}>
-                카카오톡 미리보기
-              </p>
-              <KakaoPreview resident={selectedResident} />
-            </div>
           </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function KakaoPreviewPanel({ resident }: { resident?: UploadRow }) {
+  return (
+    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
+      <header className="flex items-center gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
+        <Send className="h-4 w-4 shrink-0 text-[#263247]" />
+        <h2 className="truncate text-[16px] text-[#172033]" style={{ fontWeight: 780 }}>
+          카카오톡 미리보기
+        </h2>
+        {resident ? (
+          <span className="truncate text-[12.5px] text-[#687383]">
+            · {resident.name} 보호자님께 발송
+          </span>
+        ) : null}
+      </header>
+      <div className="flex-1 min-h-0 overflow-y-auto p-3">
+        {!resident ? (
+          <div className="flex h-full min-h-[320px] flex-col items-center justify-center gap-2 border border-dashed border-[#D8DEE8] bg-[#FAFBFC] p-8 text-center">
+            <Send className="h-7 w-7 text-[#9AA5B3]" />
+            <p className="text-[14px] text-[#4E5866]" style={{ fontWeight: 720 }}>
+              미리볼 입소자가 없습니다
+            </p>
+            <p className="text-[12.5px] leading-relaxed text-[#7A8898]">
+              왼쪽 표에서 입소자를 선택하면 여기에 발송 메시지가 표시됩니다.
+            </p>
+          </div>
+        ) : (
+          <KakaoPreview resident={resident} />
         )}
       </div>
     </section>
@@ -955,7 +823,6 @@ function SectionEditorPanel({
 
 function ResultPanel({
   filteredCount,
-  selectedCount,
   pagedRows,
   selectedId,
   photoCounts,
@@ -967,7 +834,6 @@ function ResultPanel({
   bulkPhotoInputRef,
   lastUpload,
   onSelectRow,
-  onToggleRow,
   onSort,
   onAddPhoto,
   onPageChange,
@@ -976,7 +842,6 @@ function ResultPanel({
   onDismissUploadToast,
 }: {
   filteredCount: number;
-  selectedCount: number;
   pagedRows: UploadRow[];
   selectedId?: string;
   photoCounts: Record<string, number>;
@@ -988,7 +853,6 @@ function ResultPanel({
   bulkPhotoInputRef: RefObject<HTMLInputElement | null>;
   lastUpload: { count: number; total: number } | null;
   onSelectRow: (id: string) => void;
-  onToggleRow: (id: string) => void;
   onSort: (field: SortField) => void;
   onAddPhoto: (id: string) => void;
   onPageChange: (page: number) => void;
@@ -1004,7 +868,7 @@ function ResultPanel({
             입소자별 결과
           </h2>
           <p className="text-[12.5px] text-[#687383]">
-            {filteredCount}명 · 선택 {selectedCount}명
+            총 {filteredCount}명
           </p>
         </div>
         <div className="flex items-center gap-1.5">
@@ -1049,24 +913,20 @@ function ResultPanel({
         </div>
       ) : null}
 
-      <div className="flex-1 min-h-0 overflow-auto">
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
         {pagedRows.length > 0 ? (
-          <table className="w-full min-w-[760px] table-fixed border-collapse text-left">
+          <table className="w-full table-fixed border-collapse text-left">
             <thead className="sticky top-0 z-10 bg-[#EEF1F5] text-[13px] text-[#4F5968]">
               <tr>
-                <th className="w-[44px] border-r border-[#D8DEE8] px-1 py-3">선택</th>
-                <SortableHeader label="이름 / 호실" field="name" activeField={sortField} direction={sortDirection} onSort={onSort} />
-                <th className="w-[60px] border-r border-[#D8DEE8] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
+                <SortableHeader label="이름 / 호실" field="name" activeField={sortField} direction={sortDirection} onSort={onSort} className="w-[180px]" />
+                <th className="w-[68px] border-r border-[#D8DEE8] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
                   건강
                 </th>
-                <th className="w-[72px] border-r border-[#D8DEE8] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
+                <th className="w-[80px] border-r border-[#D8DEE8] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
                   식사·활동
                 </th>
-                <th className="w-[68px] border-r border-[#D8DEE8] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
-                  프로그램
-                </th>
-                <SortableHeader label="발송" field="status" activeField={sortField} direction={sortDirection} onSort={onSort} className="w-[78px]" />
-                <th className="w-[68px] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
+                <SortableHeader label="발송" field="status" activeField={sortField} direction={sortDirection} onSort={onSort} className="w-[80px]" />
+                <th className="w-[72px] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
                   사진
                 </th>
               </tr>
@@ -1083,24 +943,12 @@ function ResultPanel({
                       selectedId === row.id ? "bg-[#EEF4FF]" : "bg-white"
                     }`}
                   >
-                    <td className="border-r border-[#E3E7EE] px-1 py-3.5 text-center" onClick={(event) => event.stopPropagation()}>
-                      <button
-                        type="button"
-                        onClick={() => onToggleRow(row.id)}
-                        aria-label={`${row.name} 선택`}
-                        className={`mx-auto flex h-[20px] w-[20px] items-center justify-center border ${
-                          row.selected ? "border-[#263247] bg-[#263247] text-white" : "border-[#B8C2D0] bg-white"
-                        }`}
-                      >
-                        {row.selected ? <Check className="h-3.5 w-3.5" /> : null}
-                      </button>
-                    </td>
                     <td className="border-r border-[#E3E7EE] px-3 py-3.5">
                       <p className="truncate text-[14px] text-[#172033]" style={{ fontWeight: 760 }}>
                         {row.name}
                       </p>
                       <p className="mt-1 truncate text-[12.5px] text-[#687383]">
-                        {row.floor} · {row.room} · {row.activityName}
+                        {row.floor} · {row.room}
                       </p>
                     </td>
                     <td className="border-r border-[#E3E7EE] px-1 py-3.5 text-center">
@@ -1108,9 +956,6 @@ function ResultPanel({
                     </td>
                     <td className="border-r border-[#E3E7EE] px-1 py-3.5 text-center">
                       <SectionCell section={row.sections.activity} disabled={isError} />
-                    </td>
-                    <td className="border-r border-[#E3E7EE] px-1 py-3.5 text-center">
-                      <SectionCell section={row.sections.program} disabled={isError} />
                     </td>
                     <td className="border-r border-[#E3E7EE] px-1 py-3.5 text-center">
                       <StatusBadge status={row.status} />
@@ -1202,22 +1047,167 @@ function Pagination({
   );
 }
 
-function ActionBar({
-  filteredCount,
-  selectedCount,
+function SendConfirmModal({
+  open,
+  totalCount,
+  normalCount,
+  notableCount,
+  errorCount,
   scheduleEnabled,
   scheduleSendTime,
-  onToggleAll,
-  onApproveSelected,
-  onApproveAll,
+  onCancel,
+  onApprove,
 }: {
-  filteredCount: number;
-  selectedCount: number;
+  open: boolean;
+  totalCount: number;
+  normalCount: number;
+  notableCount: number;
+  errorCount: number;
   scheduleEnabled: boolean;
   scheduleSendTime: string;
-  onToggleAll: () => void;
-  onApproveSelected: () => void;
-  onApproveAll: () => void;
+  onCancel: () => void;
+  onApprove: () => void;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onCancel();
+    };
+    document.addEventListener("keydown", handleKey);
+    return () => document.removeEventListener("keydown", handleKey);
+  }, [open, onCancel]);
+
+  if (!open) return null;
+
+  const sendCount = totalCount - errorCount;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(20,35,58,0.42)] px-4"
+      onClick={onCancel}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        onClick={(event) => event.stopPropagation()}
+        className="w-full max-w-[560px] border border-[#D8DEE8] bg-white shadow-[0_36px_80px_-32px_rgba(20,35,58,0.55)]"
+      >
+        <header className="flex items-center justify-between border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-4">
+          <div className="flex items-center gap-2">
+            <Send className="h-4 w-4 text-[#263247]" />
+            <h2 className="text-[16px] text-[#172033]" style={{ fontWeight: 780 }}>
+              {scheduleEnabled ? "예약 발송 확인" : "알림톡 발송 확인"}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="닫기"
+            className="flex h-8 w-8 items-center justify-center text-[#4E5866] transition hover:bg-[#F4F6F8] hover:text-[#172033]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+
+        <div className="space-y-4 px-5 py-5">
+          <p className="text-[13.5px] leading-relaxed text-[#4E5866]">
+            총{" "}
+            <span className="text-[#172033]" style={{ fontWeight: 760 }}>
+              {totalCount}명
+            </span>
+            의 입소자 중 오류{" "}
+            <span className="text-[#B94A48]" style={{ fontWeight: 720 }}>
+              {errorCount}명
+            </span>
+            을 제외한{" "}
+            <span className="text-[#172033]" style={{ fontWeight: 800 }}>
+              {sendCount}명
+            </span>
+            의 보호자에게 알림톡이 발송됩니다.
+          </p>
+
+          <div className="grid grid-cols-3 gap-2">
+            <div className="border border-[#D7E5D8] bg-[#F4FAF5] px-3 py-2.5">
+              <p className="text-[11px] text-[#3F7251]" style={{ fontWeight: 720 }}>
+                정상
+              </p>
+              <p className="mt-0.5 text-[18px] text-[#2F6B48]" style={{ fontWeight: 800 }}>
+                {normalCount}명
+              </p>
+            </div>
+            <div className="border border-[#E8DAB8] bg-[#FFF8E8] px-3 py-2.5">
+              <p className="text-[11px] text-[#A86516]" style={{ fontWeight: 720 }}>
+                특이사항
+              </p>
+              <p className="mt-0.5 text-[18px] text-[#A86516]" style={{ fontWeight: 800 }}>
+                {notableCount}명
+              </p>
+            </div>
+            <div className="border border-[#E8C8C6] bg-[#FCEEEE] px-3 py-2.5">
+              <p className="text-[11px] text-[#B94A48]" style={{ fontWeight: 720 }}>
+                오류 (제외)
+              </p>
+              <p className="mt-0.5 text-[18px] text-[#B94A48]" style={{ fontWeight: 800 }}>
+                {errorCount}명
+              </p>
+            </div>
+          </div>
+
+          {scheduleEnabled ? (
+            <div className="flex items-start gap-2 border border-[#D7E5D8] bg-[#F1F7F2] px-3 py-2.5 text-[12.5px] text-[#3F7251]">
+              <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
+              <p>
+                매일 <span style={{ fontWeight: 760 }}>{scheduleSendTime}</span>에 자동 발송되도록 예약됩니다.
+              </p>
+            </div>
+          ) : (
+            <p className="text-[12px] text-[#7A8898]">
+              승인하면 즉시 알림톡이 보호자에게 발송됩니다. 발송 후에는 취소할 수 없습니다.
+            </p>
+          )}
+        </div>
+
+        <footer className="flex justify-end gap-2 border-t border-[#D8DEE8] bg-[#FAFBFC] px-5 py-4">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="h-10 border border-[#C9D1DC] bg-white px-4 text-[13px] text-[#4E5866] transition hover:bg-[#F4F6F8]"
+            style={{ fontWeight: 760 }}
+          >
+            취소
+          </button>
+          <button
+            type="button"
+            onClick={onApprove}
+            className="inline-flex h-10 items-center gap-1.5 bg-[#263247] px-5 text-[13px] text-white transition hover:bg-[#172033]"
+            style={{ fontWeight: 760 }}
+          >
+            {scheduleEnabled ? (
+              <>
+                <CalendarClock className="h-4 w-4" />
+                예약 등록
+              </>
+            ) : (
+              <>
+                <Send className="h-4 w-4" />
+                승인 후 발송
+              </>
+            )}
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+function ActionBar({
+  scheduleEnabled,
+  scheduleSendTime,
+  onSend,
+}: {
+  scheduleEnabled: boolean;
+  scheduleSendTime: string;
+  onSend: () => void;
 }) {
   return (
     <section className="border border-[#D8DEE8] bg-white px-4 py-3 shadow-[0_-12px_28px_-22px_rgba(20,35,58,0.35)]">
@@ -1226,62 +1216,33 @@ function ActionBar({
           <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
             예약 발송이 켜져 있어{" "}
-            <span style={{ fontWeight: 760 }}>매일 {scheduleSendTime}</span>에 승인된 알림톡이 자동 발송됩니다.{" "}
+            <span style={{ fontWeight: 760 }}>매일 {scheduleSendTime}</span>에 알림톡이 자동 발송됩니다.{" "}
             <a href="/admin/mypage" className="underline hover:text-[#2F6B48]">
               마이페이지
             </a>
           </p>
         </div>
       ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-[13px] text-[#687383]">
-          총 {filteredCount}명 중 <span className="text-[#172033]" style={{ fontWeight: 760 }}>{selectedCount}명 선택</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onToggleAll}
-            className="h-10 border border-[#C9D1DC] bg-white px-3.5 text-[13px] text-[#263247] transition hover:bg-[#F4F6F8]"
-            style={{ fontWeight: 760 }}
-          >
-            전체 선택
-          </button>
-          <button
-            type="button"
-            onClick={onApproveSelected}
-            disabled={selectedCount === 0}
-            className="h-10 border border-[#C9D1DC] bg-[#EEF1F5] px-3.5 text-[13px] text-[#263247] transition hover:bg-[#E3E9F1] disabled:cursor-not-allowed disabled:opacity-45"
-            style={{ fontWeight: 760 }}
-          >
-            선택 승인
-          </button>
-          <button
-            type="button"
-            onClick={onApproveAll}
-            className="h-10 border border-[#263247] bg-white px-3.5 text-[13px] text-[#263247] transition hover:bg-[#F4F6F8]"
-            style={{ fontWeight: 760 }}
-          >
-            전체 승인
-          </button>
-          <button
-            type="button"
-            className="inline-flex h-10 items-center gap-1.5 bg-[#263247] px-4 text-[13px] text-white transition hover:bg-[#172033]"
-            style={{ fontWeight: 760 }}
-          >
-            {scheduleEnabled ? (
-              <>
-                <CalendarClock className="h-4 w-4" />
-                {scheduleSendTime} 예약 발송
-              </>
-            ) : (
-              <>
-                <Send className="h-4 w-4" />
-                발송하기
-                <ArrowRight className="h-4 w-4" />
-              </>
-            )}
-          </button>
-        </div>
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={onSend}
+          className="inline-flex h-10 items-center gap-1.5 bg-[#263247] px-5 text-[13px] text-white transition hover:bg-[#172033]"
+          style={{ fontWeight: 760 }}
+        >
+          {scheduleEnabled ? (
+            <>
+              <CalendarClock className="h-4 w-4" />
+              {scheduleSendTime} 예약 발송
+            </>
+          ) : (
+            <>
+              <Send className="h-4 w-4" />
+              발송하기
+              <ArrowRight className="h-4 w-4" />
+            </>
+          )}
+        </button>
       </div>
     </section>
   );
@@ -1296,17 +1257,15 @@ export function AdminWorkflowPage() {
   const [isDragging, setIsDragging] = useState(false);
   const [progress, setProgress] = useState(0);
   const [fileName, setFileName] = useState<string>();
-  const [searchTerm, setSearchTerm] = useState("");
-  const [activityFilter, setActivityFilter] = useState("전체");
-  const [statusFilter, setStatusFilter] = useState("전체");
   const [sortField, setSortField] = useState<SortField>("updatedAt");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
-  const [viewMode, setViewMode] = useState<ViewMode>("all");
   const [selectedId, setSelectedId] = useState<string>();
   const [page, setPage] = useState(1);
   const [photoCounts, setPhotoCounts] = useState<Record<string, number>>({});
   const [lastPhotoUpload, setLastPhotoUpload] = useState<{ count: number; total: number } | null>(null);
   const [scheduleSettings] = useState(() => getScheduledSendSettings());
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [sentSummary, setSentSummary] = useState<{ totalSent: number; scheduled: boolean } | null>(null);
 
   useEffect(() => {
     return () => {
@@ -1374,28 +1333,10 @@ export function AdminWorkflowPage() {
     setPhotoCounts({});
     setLastPhotoUpload(null);
     setPage(1);
-    setSearchTerm("");
-    setActivityFilter("전체");
-    setStatusFilter("전체");
-    setViewMode("all");
+    setSentSummary(null);
+    setConfirmOpen(false);
   };
 
-  const handleResetFilters = () => {
-    setSearchTerm("");
-    setActivityFilter("전체");
-    setStatusFilter("전체");
-    setSortField("updatedAt");
-    setSortDirection("desc");
-    setViewMode("all");
-    setPage(1);
-  };
-
-  const selectedCount = rows.filter((row) => row.selected).length;
-
-  const activities = useMemo(
-    () => ["전체", ...Array.from(new Set(rows.map((row) => row.activityName)))],
-    [rows],
-  );
   const selectedRow = rows.find((row) => row.id === selectedId);
   const normalCount = rows.filter((row) => row.status === "정상").length;
   const notableCount = rows.filter((row) => row.status === "특이사항").length;
@@ -1404,34 +1345,14 @@ export function AdminWorkflowPage() {
   const filteredRows = useMemo(() => {
     if (stage !== "results") return [];
 
-    const search = searchTerm.trim().toLowerCase();
-    const result = rows.filter((row) => {
-      const sectionTexts = SECTION_KEYS.flatMap((key) => [
-        row.sections[key].summary,
-        row.sections[key].notable,
-      ]);
-      const matchesSearch =
-        !search ||
-        [row.name, row.room, row.floor, row.activityName, row.status, ...sectionTexts]
-          .join(" ")
-          .toLowerCase()
-          .includes(search);
-      const matchesActivity = activityFilter === "전체" || row.activityName === activityFilter;
-      const matchesStatus = statusFilter === "전체" || row.status === statusFilter;
-      const matchesView = viewMode === "all" || row.status === "특이사항";
-
-      return matchesSearch && matchesActivity && matchesStatus && matchesView;
-    });
-
     const statusOrder: Record<ReviewStatus, number> = { 정상: 0, 특이사항: 1, 오류: 2 };
     const getSortValue = (row: UploadRow) => {
       if (sortField === "name") return `${row.name} ${row.room}`;
-      if (sortField === "activity") return row.activityName;
       if (sortField === "status") return statusOrder[row.status];
       return row.updatedAt;
     };
 
-    return result.sort((a, b) => {
+    return [...rows].sort((a, b) => {
       const aValue = getSortValue(a);
       const bValue = getSortValue(b);
       const compared =
@@ -1440,16 +1361,7 @@ export function AdminWorkflowPage() {
           : String(aValue).localeCompare(String(bValue), "ko");
       return sortDirection === "asc" ? compared : compared * -1;
     });
-  }, [
-    activityFilter,
-    rows,
-    searchTerm,
-    sortDirection,
-    sortField,
-    stage,
-    statusFilter,
-    viewMode,
-  ]);
+  }, [rows, sortDirection, sortField, stage]);
 
   const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -1559,31 +1471,15 @@ export function AdminWorkflowPage() {
     setPage(1);
   };
 
-  const toggleRow = (id: string) => {
-    setRows((current) => current.map((row) => (row.id === id ? { ...row, selected: !row.selected } : row)));
+  const handleOpenSendConfirm = () => {
+    setConfirmOpen(true);
   };
 
-  const toggleAll = () => {
-    const shouldSelect = selectedCount === 0;
-    setRows((current) =>
-      current.map((row) => (row.status === "오류" ? row : { ...row, selected: shouldSelect })),
-    );
-  };
-
-  const approveSelected = () => {
-    setRows((current) =>
-      current.map((row) =>
-        row.selected ? { ...row, status: "정상", selected: false } : row,
-      ),
-    );
-  };
-
-  const approveAll = () => {
-    setRows((current) =>
-      current.map((row) =>
-        row.status === "오류" ? row : { ...row, status: "정상", selected: false },
-      ),
-    );
+  const handleApproveSend = () => {
+    const totalSent = rows.length - errorCount;
+    setConfirmOpen(false);
+    setSentSummary({ totalSent, scheduled: scheduleSettings.enabled });
+    setStage("completed");
   };
 
   const handleAddPhoto = (id: string) => {
@@ -1616,10 +1512,14 @@ export function AdminWorkflowPage() {
 
   const subtitle =
     stage === "idle"
-      ? "돌봄 기록 문서를 업로드하면 AI가 건강·간호 / 식사·신체활동 / 프로그램 세 영역으로 나누어 보호자용 문구를 정제합니다."
+      ? "돌봄 기록 문서를 업로드하면 AI가 건강·간호 / 식사·신체활동 두 영역으로 나누어 보호자용 문구를 정제합니다."
       : stage === "loading"
         ? "AI가 업로드된 문서를 분석하고 있습니다. 완료되면 입소자별 결과가 표시됩니다."
-        : "섹션별 요약과 특이사항을 검토한 뒤 보호자에게 발송하세요.";
+        : stage === "completed"
+          ? sentSummary?.scheduled
+            ? "예약 발송이 등록되었습니다."
+            : "보호자에게 알림톡이 발송되었습니다."
+          : "섹션별 요약과 특이사항을 검토한 뒤 보호자에게 발송하세요.";
 
   return (
     <div className="min-h-screen bg-white text-[#172033]">
@@ -1699,35 +1599,9 @@ export function AdminWorkflowPage() {
 
             {stage === "results" ? (
               <div className="flex flex-col gap-3">
-                <FilterBar
-                  searchTerm={searchTerm}
-                  activityFilter={activityFilter}
-                  statusFilter={statusFilter}
-                  viewMode={viewMode}
-                  activities={activities}
-                  onSearchChange={(value) => {
-                    setSearchTerm(value);
-                    setPage(1);
-                  }}
-                  onActivityChange={(value) => {
-                    setActivityFilter(value);
-                    setPage(1);
-                  }}
-                  onStatusChange={(value) => {
-                    setStatusFilter(value);
-                    setPage(1);
-                  }}
-                  onViewModeChange={(mode) => {
-                    setViewMode(mode);
-                    setPage(1);
-                  }}
-                  onReset={handleResetFilters}
-                />
-
-                <div className="grid gap-3 h-[calc(100vh-280px)] min-h-[640px] lg:grid-cols-[minmax(360px,1fr)_minmax(640px,800px)]">
+                <div className="grid gap-3 h-[calc(100vh-220px)] min-h-[640px] lg:grid-cols-[540px_minmax(0,1fr)_minmax(0,1fr)]">
                   <ResultPanel
                     filteredCount={filteredRows.length}
-                    selectedCount={selectedCount}
                     pagedRows={pagedRows}
                     selectedId={selectedId}
                     photoCounts={photoCounts}
@@ -1739,7 +1613,6 @@ export function AdminWorkflowPage() {
                     bulkPhotoInputRef={bulkPhotoInputRef}
                     lastUpload={lastPhotoUpload}
                     onSelectRow={selectRow}
-                    onToggleRow={toggleRow}
                     onSort={updateSort}
                     onAddPhoto={handleAddPhoto}
                     onPageChange={setPage}
@@ -1758,21 +1631,59 @@ export function AdminWorkflowPage() {
                     onResidentSectionReset={resetRowSectionNotable}
                     onResidentSectionAddNotable={addRowSectionNotable}
                   />
+
+                  <KakaoPreviewPanel resident={selectedRow} />
                 </div>
 
                 <ActionBar
-                  filteredCount={filteredRows.length}
-                  selectedCount={selectedCount}
                   scheduleEnabled={scheduleSettings.enabled}
                   scheduleSendTime={scheduleSettings.sendTime}
-                  onToggleAll={toggleAll}
-                  onApproveSelected={approveSelected}
-                  onApproveAll={approveAll}
+                  onSend={handleOpenSendConfirm}
                 />
+              </div>
+            ) : null}
+
+            {stage === "completed" && sentSummary ? (
+              <div className="flex flex-1 items-center justify-center min-h-[480px] py-8">
+                <div className="w-full max-w-[520px] border border-[#D8DEE8] bg-white p-10 text-center shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
+                  <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#E9F1EC] text-[#2F6B48]">
+                    <CheckCircle2 className="h-9 w-9" />
+                  </span>
+                  <h2 className="mt-4 text-[22px] text-[#172033]" style={{ fontWeight: 800 }}>
+                    {sentSummary.scheduled ? "예약이 등록되었습니다" : "발송이 완료되었습니다"}
+                  </h2>
+                  <p className="mt-2 text-[13.5px] leading-relaxed text-[#4E5866]">
+                    <span className="text-[#172033]" style={{ fontWeight: 760 }}>{sentSummary.totalSent}명</span>
+                    {sentSummary.scheduled
+                      ? `의 보호자에게 매일 ${scheduleSettings.sendTime}에 자동 발송되도록 예약되었습니다.`
+                      : "의 보호자에게 알림톡이 정상적으로 발송되었습니다."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleReupload}
+                    className="mt-6 inline-flex h-11 items-center justify-center gap-2 bg-[#263247] px-5 text-[13.5px] text-white transition hover:bg-[#172033]"
+                    style={{ fontWeight: 760 }}
+                  >
+                    <UploadCloud className="h-4 w-4" />
+                    새 문서 업로드
+                  </button>
+                </div>
               </div>
             ) : null}
             </div>
           </div>
+
+          <SendConfirmModal
+            open={confirmOpen}
+            totalCount={rows.length}
+            normalCount={normalCount}
+            notableCount={notableCount}
+            errorCount={errorCount}
+            scheduleEnabled={scheduleSettings.enabled}
+            scheduleSendTime={scheduleSettings.sendTime}
+            onCancel={() => setConfirmOpen(false)}
+            onApprove={handleApproveSend}
+          />
 
           <footer className="border-t border-[#D8DEE8] bg-white">
             <div className="mx-auto flex max-w-[1320px] flex-col gap-2 px-5 py-6 text-[13px] text-[#687383] sm:px-8 md:flex-row md:items-center md:justify-between">
