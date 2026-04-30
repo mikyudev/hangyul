@@ -150,8 +150,8 @@ CREATE TABLE refined_record (
     raw_record_id       BIGINT        NOT NULL REFERENCES raw_record(id) ON DELETE CASCADE,
     resident_id         BIGINT        NOT NULL REFERENCES resident(id) ON DELETE CASCADE,
     record_date         DATE          NOT NULL,
-    llm_text            TEXT          NOT NULL,
-    current_text        TEXT          NOT NULL,
+    llm_text            JSONB         NOT NULL,
+    current_text        JSONB         NOT NULL,
     approval_status     VARCHAR(20)   NOT NULL DEFAULT 'DRAFT'
                         CHECK (approval_status IN ('DRAFT','APPROVED','REJECTED')),
     created_at          TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
