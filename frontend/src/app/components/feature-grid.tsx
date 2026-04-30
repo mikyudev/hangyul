@@ -111,7 +111,7 @@ const features: Feature[] = [
 
 export function FeatureGrid() {
   return (
-    <section id="features" data-section-reveal className="bg-[#F4F6F2] py-28">
+    <section id="features" data-section-reveal className="bg-white py-28">
       <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
         <div data-section-heading className="mx-auto max-w-2xl text-center">
           <h2
@@ -139,7 +139,7 @@ export function FeatureGrid() {
                 </h3>
                 <p className="mt-2 min-h-10 text-[14px] leading-relaxed text-[#4B5A52]">{feature.desc}</p>
 
-                <div className="mt-6 flex flex-1 flex-col rounded-[22px] border border-black/5 bg-[#FAFAF7] p-4">
+                <div className="mt-6 flex flex-1 flex-col rounded-[22px] border border-black/5 bg-white p-4">
                   <div className="flex items-center justify-between">
                     <span className="text-[12px] text-[#7B8A83]">
                       단계 {String(index + 1).padStart(2, "0")}

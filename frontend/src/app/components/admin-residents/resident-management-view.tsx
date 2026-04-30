@@ -118,7 +118,7 @@ function GuardianStatusPill({ status }: { status: GuardianStatus }) {
 
 function ToolbarShell({ children }: { children: ReactNode }) {
   return (
-    <section className="border border-[#D8DEE8] bg-white px-5 py-4 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
+    <section className="border border-[#D8DEE8] bg-white px-5 py-4">
       {children}
     </section>
   );
@@ -474,7 +474,7 @@ function ResidentSheet({
   }, [guardians]);
 
   return (
-    <section className="overflow-hidden border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
+    <section className="overflow-hidden border border-[#D8DEE8] bg-white">
       <div className="flex items-center justify-between border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-3">
         <div>
           <h2 className="text-[20px] text-[#172033]" style={{ fontWeight: 780 }}>
@@ -1118,7 +1118,7 @@ export function ResidentManagementView() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-0">
       <PageToolbar
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -1127,7 +1127,7 @@ export function ResidentManagementView() {
       />
 
       {activeTab === "residents" ? (
-        <div className="space-y-5">
+        <div className="space-y-0">
           <ResidentFilters
             floors={floors}
             careLevels={careLevels}
@@ -1165,7 +1165,7 @@ export function ResidentManagementView() {
           />
         </div>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-0">
           <GuardianFilters
             search={guardianSearch}
             statusFilter={guardianStatusFilter}

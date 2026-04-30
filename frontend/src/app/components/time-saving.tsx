@@ -8,7 +8,7 @@ const steps = [
 
 export function TimeSaving() {
   return (
-    <section data-section-reveal className="bg-[#1E2A24] py-28 text-white">
+    <section data-section-reveal className="bg-white py-28 text-[#1E2A24]">
       <div className="mx-auto max-w-[1280px] px-8">
         <div data-section-heading className="mx-auto max-w-2xl text-center">
           <h2
@@ -24,15 +24,15 @@ export function TimeSaving() {
         <div className="mt-16 flex flex-col items-stretch gap-4 md:flex-row md:items-center md:justify-center">
           {steps.map((s, i) => (
             <div key={s.n} data-reveal-item className="flex items-center gap-4">
-              <div className="min-w-[220px] rounded-3xl border border-white/10 bg-white/5 p-8 backdrop-blur">
+              <div className="min-w-[220px] rounded-3xl border border-black/10 bg-white p-8">
                 <div className="text-[12px] tracking-[0.18em] text-[#7FA68F]">{s.n}</div>
                 <div className="mt-3 text-[22px] tracking-tight" style={{ fontWeight: 500 }}>
                   {s.title}
                 </div>
-                <div className="mt-1 text-[13px] text-white/60">{s.desc}</div>
+                <div className="mt-1 text-[13px] text-[#4B5A52]">{s.desc}</div>
               </div>
               {i < steps.length - 1 && (
-                <ArrowRight className="hidden h-5 w-5 text-white/30 md:block" />
+                <ArrowRight className="hidden h-5 w-5 text-[#9AA3AE] md:block" />
               )}
             </div>
           ))}
