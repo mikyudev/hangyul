@@ -28,15 +28,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -76,15 +73,10 @@ class CareRecordUploadServiceTest {
     @Mock
     private MultipartFile multipartFile;
 
-    @AfterEach
-    void clearSecurity() {
-        SecurityContextHolder.clearContext();
-    }
-
     @Test
     @DisplayName("upload history detail success")
     void getCareRecordUploadHistoryDetail_success() {
-        authenticate(10L);
+        UserPrincipal userPrincipal = UserPrincipal.create(10L);
 
         UploadHistory uploadHistory = UploadHistory.startCareRecordUpload(10L, "care-record-2026-04-30.xls", "2026-04-30");
         uploadHistory.markDone(4);
@@ -94,7 +86,7 @@ class CareRecordUploadServiceTest {
                 .willReturn(Optional.of(uploadHistory));
 
         CareRecordUploadService service = createService();
-        CareRecordUploadDetailResponse response = service.getCareRecordUploadHistoryDetail(801L);
+        CareRecordUploadDetailResponse response = service.getCareRecordUploadHistoryDetail(userPrincipal, 801L);
 
         assertThat(response.getFileName()).isEqualTo("care-record-2026-04-30.xls");
         assertThat(response.getStatus()).isEqualTo("DONE");
@@ -106,14 +98,14 @@ class CareRecordUploadServiceTest {
     @Test
     @DisplayName("upload history detail not found")
     void getCareRecordUploadHistoryDetail_notFound() {
-        authenticate(10L);
+        UserPrincipal userPrincipal = UserPrincipal.create(10L);
 
         given(uploadHistoryRepository.findByIdAndFacilityIdAndKind(801L, 10L, UploadKind.CARE_RECORD))
                 .willReturn(Optional.empty());
 
         CareRecordUploadService service = createService();
 
-        assertThatThrownBy(() -> service.getCareRecordUploadHistoryDetail(801L))
+        assertThatThrownBy(() -> service.getCareRecordUploadHistoryDetail(userPrincipal, 801L))
                 .isInstanceOfSatisfying(BusinessException.class, exception ->
                         assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.DRAFT_NOT_FOUND));
     }
@@ -121,7 +113,7 @@ class CareRecordUploadServiceTest {
     @Test
     @DisplayName("duplicate without approval returns warning")
     void uploadCareRecords_duplicateWithoutApproval() {
-        authenticate(10L);
+        UserPrincipal userPrincipal = UserPrincipal.create(10L);
         stubBasicFile("sample.xls");
 
         List<CareRecordParsedSheet> parsedSheets = List.of(
@@ -139,7 +131,7 @@ class CareRecordUploadServiceTest {
                 .willReturn(true);
 
         CareRecordUploadService service = createService();
-        CareRecordUploadResponse response = service.uploadCareRecords(multipartFile, false);
+        CareRecordUploadResponse response = service.uploadCareRecords(userPrincipal, multipartFile, false);
 
         assertThat(response.isProcessed()).isFalse();
         assertThat(response.isDuplicateDetected()).isTrue();
@@ -152,7 +144,7 @@ class CareRecordUploadServiceTest {
     @Test
     @DisplayName("duplicate approved saves and publishes")
     void uploadCareRecords_successWithDuplicateApproval() {
-        authenticate(10L);
+        UserPrincipal userPrincipal = UserPrincipal.create(10L);
         stubBasicFile("sample.xls");
 
         List<CareRecordParsedSheet> parsedSheets = List.of(
@@ -194,7 +186,7 @@ class CareRecordUploadServiceTest {
         given(refinedRecordRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
 
         CareRecordUploadService service = createService();
-        CareRecordUploadResponse response = service.uploadCareRecords(multipartFile, true);
+        CareRecordUploadResponse response = service.uploadCareRecords(userPrincipal, multipartFile, true);
 
         assertThat(response.isProcessed()).isTrue();
         assertThat(response.getUploadId()).isEqualTo(500L);
@@ -215,7 +207,7 @@ class CareRecordUploadServiceTest {
     void uploadCareRecords_unauthorized() {
         CareRecordUploadService service = createService();
 
-        assertThatThrownBy(() -> service.uploadCareRecords(multipartFile, false))
+        assertThatThrownBy(() -> service.uploadCareRecords(null, multipartFile, false))
                 .isInstanceOfSatisfying(BusinessException.class, exception ->
                         assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
     }
@@ -231,13 +223,6 @@ class CareRecordUploadServiceTest {
                 refineRequestPublisher,
                 careRecordUploadSseService,
                 new ObjectMapper()
-        );
-    }
-
-    private void authenticate(Long userId) {
-        UserPrincipal principal = UserPrincipal.create(userId);
-        SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities())
         );
     }
 

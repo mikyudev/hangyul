@@ -9,6 +9,7 @@ class PromptTests(unittest.TestCase):
         self.assertIn("보호자", DEVELOPER_PROMPT)
         self.assertIn("직접 안내", DEVELOPER_PROMPT)
         self.assertIn("제3자", DEVELOPER_PROMPT)
+        self.assertIn("확인되었습니다/관찰되었습니다/보고되었습니다", DEVELOPER_PROMPT)
 
     def test_user_prompt_mentions_concatenation_safety(self):
         messages = build_messages(

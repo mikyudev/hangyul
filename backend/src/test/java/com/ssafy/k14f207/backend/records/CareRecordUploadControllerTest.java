@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -45,7 +46,8 @@ class CareRecordUploadControllerTest {
                 .uploadedAt("2026-04-30T11:00:00+09:00")
                 .build();
 
-        given(careRecordUploadService.getCareRecordUploadHistoryDetail(801L)).willReturn(response);
+        given(careRecordUploadService.getCareRecordUploadHistoryDetail(nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class), eq(801L)))
+                .willReturn(response);
 
         mockMvc.perform(get("/api/records/uploads/care-records/801"))
                 .andExpect(status().isOk())
@@ -73,7 +75,8 @@ class CareRecordUploadControllerTest {
                 .totalCount(1)
                 .build();
 
-        given(careRecordUploadService.listCareRecordUploadHistories()).willReturn(response);
+        given(careRecordUploadService.listCareRecordUploadHistories(nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class)))
+                .willReturn(response);
 
         mockMvc.perform(get("/api/records/uploads/care-records"))
                 .andExpect(status().isOk())
@@ -113,7 +116,8 @@ class CareRecordUploadControllerTest {
                 .publishedItemCount(0)
                 .build();
 
-        given(careRecordUploadService.uploadCareRecords(any(), eq(false))).willReturn(response);
+        given(careRecordUploadService.uploadCareRecords(nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class), any(), eq(false)))
+                .willReturn(response);
 
         mockMvc.perform(multipart("/api/records/uploads/care-records")
                         .file(file))
@@ -147,7 +151,8 @@ class CareRecordUploadControllerTest {
                 .publishedItemCount(3)
                 .build();
 
-        given(careRecordUploadService.uploadCareRecords(any(), eq(true))).willReturn(response);
+        given(careRecordUploadService.uploadCareRecords(nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class), any(), eq(true)))
+                .willReturn(response);
 
         mockMvc.perform(multipart("/api/records/uploads/care-records")
                         .file(file)

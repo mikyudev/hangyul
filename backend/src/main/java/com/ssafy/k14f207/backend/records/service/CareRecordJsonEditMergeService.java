@@ -42,7 +42,7 @@ public class CareRecordJsonEditMergeService {
 
     private ObjectNode parsePatchObject(String refinedTextPatchJson) {
         if (refinedTextPatchJson == null || refinedTextPatchJson.isBlank()) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "?섏젙 臾멸뎄??鍮꾩뼱 ?덉쓣 ???놁뒿?덈떎.");
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "수정 문구가 비어 있을 수 없습니다.");
         }
         try {
             JsonNode node = objectMapper.readTree(refinedTextPatchJson);
@@ -62,7 +62,7 @@ public class CareRecordJsonEditMergeService {
             String key = entry.getKey();
             String fullPath = path.isEmpty() ? key : path + "." + key;
             if (!current.has(key)) {
-                throw new BusinessException(ErrorCode.INVALID_REQUEST, "?섏젙 ????꾨뱶媛 ?덉뒿?덈떎. path=" + fullPath);
+                throw new BusinessException(ErrorCode.INVALID_REQUEST, "수정 대상 필드가 없습니다. path=" + fullPath);
             }
 
             JsonNode patchValue = entry.getValue();
@@ -70,12 +70,12 @@ public class CareRecordJsonEditMergeService {
 
             if (patchValue.isObject()) {
                 if (currentValue == null || !currentValue.isObject()) {
-                    throw new BusinessException(ErrorCode.INVALID_REQUEST, "?꾨뱶 援ъ“瑜?蹂寃쏀븷 ???놁뒿?덈떎. path=" + fullPath);
+                    throw new BusinessException(ErrorCode.INVALID_REQUEST, "필드 구조를 변경할 수 없습니다. path=" + fullPath);
                 }
                 current.set(key, deepMergeKnownKeys((ObjectNode) currentValue, (ObjectNode) patchValue, fullPath));
             } else {
                 if (currentValue != null && currentValue.isObject()) {
-                    throw new BusinessException(ErrorCode.INVALID_REQUEST, "?꾨뱶 援ъ“瑜?蹂寃쏀븷 ???놁뒿?덈떎. path=" + fullPath);
+                    throw new BusinessException(ErrorCode.INVALID_REQUEST, "필드 구조를 변경할 수 없습니다. path=" + fullPath);
                 }
                 current.set(key, patchValue.deepCopy());
             }

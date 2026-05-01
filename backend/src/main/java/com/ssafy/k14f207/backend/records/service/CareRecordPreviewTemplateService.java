@@ -2,12 +2,13 @@ package com.ssafy.k14f207.backend.records.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -15,35 +16,15 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class CareRecordPreviewTemplateService {
 
-    private static final Map<String, String> CONDITION_LABELS = Map.ofEntries(
-            Map.entry("dementia", "치매"),
-            Map.entry("stroke", "중풍"),
-            Map.entry("hypertension", "고혈압"),
-            Map.entry("diabetes", "당뇨"),
-            Map.entry("arthritis", "관절염"),
-            Map.entry("other", "기타")
-    );
-
-    private static final Map<String, String> ASSISTIVE_DEVICE_LABELS = Map.ofEntries(
-            Map.entry("tracheostomyTube", "기관지 절개관"),
-            Map.entry("dentures", "틀니"),
-            Map.entry("nasogastricTube", "비위관"),
-            Map.entry("foleyCatheter", "유치 도뇨관"),
-            Map.entry("cystostomy", "방광루"),
-            Map.entry("urostomy", "요루"),
-            Map.entry("colostomy", "장루"),
-            Map.entry("diaper", "기저귀"),
-            Map.entry("pressureUlcer", "욕창"),
-            Map.entry("pressureUlcerSupportDevice", "욕창 방지 보조기구")
-    );
-    private static final Set<String> HEALTH_ACTION_BOOLEAN_KEYS = Set.of(
+    private static final List<String> HEALTH_ACTION_BOOLEAN_KEYS = List.of(
             "healthManagement",
             "nursingManagement",
             "emergencyService",
             "cognitiveSupport",
             "communicationSupport"
     );
-    private static final Set<String> MEAL_ACTION_BOOLEAN_KEYS = Set.of(
+
+    private static final List<String> MEAL_ACTION_BOOLEAN_KEYS = List.of(
             "hygieneSupport",
             "bathingSupport",
             "repositioning",
@@ -53,6 +34,23 @@ public class CareRecordPreviewTemplateService {
             "adlTraining",
             "cognitiveTraining",
             "physicalTherapy"
+    );
+
+    private static final Map<String, String> ACTION_LABELS = Map.ofEntries(
+            Map.entry("healthManagement", "건강 관리"),
+            Map.entry("nursingManagement", "간호 관리"),
+            Map.entry("emergencyService", "응급 서비스"),
+            Map.entry("cognitiveSupport", "인지 지원"),
+            Map.entry("communicationSupport", "의사소통 지원"),
+            Map.entry("hygieneSupport", "신체활동 지원"),
+            Map.entry("bathingSupport", "목욕 지원"),
+            Map.entry("repositioning", "체위 변경"),
+            Map.entry("mobilitySupport", "이동 지원"),
+            Map.entry("walkCompanion", "산책 동행"),
+            Map.entry("outingCompanion", "외출 동행"),
+            Map.entry("adlTraining", "일상생활동작훈련"),
+            Map.entry("cognitiveTraining", "인지기능향상훈련"),
+            Map.entry("physicalTherapy", "물리(작업)치료")
     );
 
     private final ObjectMapper objectMapper;
@@ -80,7 +78,7 @@ public class CareRecordPreviewTemplateService {
         String resolvedGuardian = resolveGuardianSalutation(guardianName);
         String resolvedFacilityName = firstNonBlank(facilityName, getString(resident, "facilityName"), "시설");
 
-        String healthSummary = buildHealthSummary(resident, sections);
+        String healthSummary = buildHealthSummary(sections);
         String healthSpecial = buildHealthSpecial(sections);
         String mealSummary = buildMealSummary(root, sections);
         String mealSpecial = buildMealSpecial(sections);
@@ -96,7 +94,7 @@ public class CareRecordPreviewTemplateService {
                 요약: %s
                 특이사항: %s
 
-                %s드림
+                %s
 
                 ※ 본 메시지는 보호자님께서 수신 동의하신 어르신의 일일 케어 알림으로, 매일 1회 발송됩니다.
                 """.formatted(
@@ -120,45 +118,43 @@ public class CareRecordPreviewTemplateService {
         }
     }
 
-    private String buildHealthSummary(Map<String, Object> resident, Map<String, Object> sections) {
-        List<String> conditions = extractTrueLabels(asMap(resident.get("condition")), CONDITION_LABELS);
-        List<String> devices = extractTrueLabels(asMap(resident.get("assistiveDevices")), ASSISTIVE_DEVICE_LABELS);
-
+    private String buildHealthSummary(Map<String, Object> sections) {
+        List<String> observations = new ArrayList<>();
         Map<String, Object> cognitive = asMap(sections.get("cognitiveCommunication"));
         Map<String, Object> healthNursing = asMap(sections.get("healthNursing"));
-
-        List<String> sentences = new ArrayList<>();
-        if (!conditions.isEmpty()) {
-            sentences.add("건강 상태는 " + joinWithMiddleDot(conditions) + " 중심으로 살펴보며 케어했습니다.");
-        }
-        if (!devices.isEmpty()) {
-            sentences.add("보조기기 사용은 " + joinWithMiddleDot(devices) + " 항목을 기준으로 관리했습니다.");
-        }
 
         BloodPressureTemperature bpTemp = parseBloodPressureTemperature(getString(healthNursing, "bloodPressureTemperature"));
         if (!bpTemp.bloodPressure().isBlank()) {
             if (!bpTemp.bodyTemperature().isBlank()) {
-                sentences.add("혈압은 " + bpTemp.bloodPressure() + ", 체온은 " + bpTemp.bodyTemperature() + "로 확인되었습니다.");
+                observations.add("혈압은 " + bpTemp.bloodPressure() + "이고 체온은 " + bpTemp.bodyTemperature() + "이었습니다");
             } else {
-                sentences.add("혈압은 " + bpTemp.bloodPressure() + "로 확인되었습니다.");
+                observations.add("혈압은 " + bpTemp.bloodPressure() + "이었습니다");
             }
         } else if (!bpTemp.bodyTemperature().isBlank()) {
-            sentences.add("체온은 " + bpTemp.bodyTemperature() + "로 확인되었습니다.");
+            observations.add("체온은 " + bpTemp.bodyTemperature() + "이었습니다");
         }
 
         String communicationMemo = getString(cognitive, "communicationMemo");
         if (!communicationMemo.isBlank()) {
-            sentences.add(ensureSentenceEnding("의사소통 관찰 내용은 " + communicationMemo));
+            observations.add(communicationMemo);
         }
 
-        appendBooleanActionSentences(sentences, healthNursing, HEALTH_ACTION_BOOLEAN_KEYS);
-        appendBooleanActionSentences(sentences, cognitive, HEALTH_ACTION_BOOLEAN_KEYS);
+        List<String> actionLabels = collectActionLabels(healthNursing, HEALTH_ACTION_BOOLEAN_KEYS);
+        actionLabels.addAll(collectActionLabels(cognitive, HEALTH_ACTION_BOOLEAN_KEYS));
 
-        if (sentences.isEmpty()) {
-            return "건강·간호 영역은 전반적으로 안정적으로 관찰되었습니다.";
+        String valuesSentence = combineSentences(observations);
+        String actionsSentence = toActionSentence(actionLabels);
+
+        if (valuesSentence.isBlank() && actionsSentence.isBlank()) {
+            return "건강·간호 영역은 오늘 전반적으로 안정적으로 지내셨습니다.";
         }
-
-        return String.join(" ", sentences);
+        if (valuesSentence.isBlank()) {
+            return actionsSentence;
+        }
+        if (actionsSentence.isBlank()) {
+            return valuesSentence;
+        }
+        return valuesSentence + " " + actionsSentence;
     }
 
     private String buildHealthSpecial(Map<String, Object> sections) {
@@ -167,52 +163,61 @@ public class CareRecordPreviewTemplateService {
                 asMap(sections.get("cognitiveCommunication"))
         );
         if (notes.isEmpty()) {
-            return "확인되지 않았습니다.";
+            return "오늘 특이하게 전달드릴 내용은 없었습니다.";
         }
         return String.join(" ", notes);
     }
 
     private String buildMealSummary(Map<String, Object> root, Map<String, Object> sections) {
+        List<String> observations = new ArrayList<>();
         Map<String, Object> physicalSupport = asMap(sections.get("physicalSupport"));
         Map<String, Object> functionalRecovery = asMap(sections.get("functionalRecovery"));
 
-        List<String> sentences = new ArrayList<>();
-        String inOuting = normalizeDetailValue("inOuting", root.get("inOuting"));
+        String inOuting = normalizeDetailValue(root.get("inOuting"));
         if (!inOuting.isBlank()) {
-            sentences.add("외출·외박은 " + inOuting + "으로 확인되었습니다.");
+            observations.add("외출·외박은 " + inOuting + "이었습니다");
         }
 
         String mealAmount = getString(physicalSupport, "mealAmount");
         if (!mealAmount.isBlank()) {
-            sentences.add("식사량은 " + mealAmount + "로 확인되었습니다.");
+            observations.add("식사는 " + mealAmount + "으로 드셨습니다");
         } else {
-            addMealPerTimeSentence(sentences, "breakfastMealAmount", "아침 식사는 ", physicalSupport);
-            addMealPerTimeSentence(sentences, "lunchMealAmount", "점심 식사는 ", physicalSupport);
-            addMealPerTimeSentence(sentences, "dinnerMealAmount", "저녁 식사는 ", physicalSupport);
+            addMealPerTimeClause(observations, "breakfastMealAmount", "아침 식사는 ", physicalSupport);
+            addMealPerTimeClause(observations, "lunchMealAmount", "점심 식사는 ", physicalSupport);
+            addMealPerTimeClause(observations, "dinnerMealAmount", "저녁 식사는 ", physicalSupport);
         }
 
         String toiletSupport = getString(physicalSupport, "toiletSupport");
         if (!toiletSupport.isBlank()) {
-            sentences.add("화장실 이용은 " + toiletSupport + "로 확인되었습니다.");
+            observations.add("화장실 이용은 " + toiletSupport + "이었습니다");
         }
 
         String programParticipation = getString(functionalRecovery, "programParticipation");
         if (!programParticipation.isBlank()) {
-            sentences.add("신체·인지 향상 프로그램은 " + programParticipation + "로 진행했습니다.");
+            observations.add("신체·인지 향상 프로그램은 " + programParticipation + "으로 진행했습니다");
         }
 
         String activityNote = getString(functionalRecovery, "activityNote");
         if (!activityNote.isBlank()) {
-            sentences.add(ensureSentenceEnding("활동 내용은 " + activityNote));
+            observations.add(activityNote);
         }
 
-        appendBooleanActionSentences(sentences, physicalSupport, MEAL_ACTION_BOOLEAN_KEYS);
-        appendBooleanActionSentences(sentences, functionalRecovery, MEAL_ACTION_BOOLEAN_KEYS);
+        List<String> actionLabels = collectActionLabels(physicalSupport, MEAL_ACTION_BOOLEAN_KEYS);
+        actionLabels.addAll(collectActionLabels(functionalRecovery, MEAL_ACTION_BOOLEAN_KEYS));
 
-        if (sentences.isEmpty()) {
-            return "식사·신체활동은 당일 상태에 맞춰 안정적으로 진행했습니다.";
+        String valuesSentence = combineSentences(observations);
+        String actionsSentence = toActionSentence(actionLabels);
+
+        if (valuesSentence.isBlank() && actionsSentence.isBlank()) {
+            return "식사·신체활동은 당일 상태에 맞춰 무리 없이 진행해드렸습니다.";
         }
-        return String.join(" ", sentences);
+        if (valuesSentence.isBlank()) {
+            return actionsSentence;
+        }
+        if (actionsSentence.isBlank()) {
+            return valuesSentence;
+        }
+        return valuesSentence + " " + actionsSentence;
     }
 
     private String buildMealSpecial(Map<String, Object> sections) {
@@ -221,7 +226,7 @@ public class CareRecordPreviewTemplateService {
                 asMap(sections.get("functionalRecovery"))
         );
         if (notes.isEmpty()) {
-            return "확인되지 않았습니다.";
+            return "오늘 특이하게 전달드릴 내용은 없었습니다.";
         }
         return String.join(" ", notes);
     }
@@ -238,7 +243,7 @@ public class CareRecordPreviewTemplateService {
         return notes;
     }
 
-    private String normalizeDetailValue(String key, Object rawValue) {
+    private String normalizeDetailValue(Object rawValue) {
         String normalized = sanitize(rawValue);
         return normalized.isBlank() ? "" : normalized;
     }
@@ -254,46 +259,122 @@ public class CareRecordPreviewTemplateService {
         return text + ".";
     }
 
-    private void appendBooleanActionSentences(List<String> sentences, Map<String, Object> section, Set<String> allowedKeys) {
-        for (String key : allowedKeys) {
+    private List<String> collectActionLabels(Map<String, Object> section, List<String> orderedKeys) {
+        LinkedHashSet<String> labels = new LinkedHashSet<>();
+        for (String key : orderedKeys) {
             Object value = section.get(key);
             if (!(value instanceof Boolean bool) || !bool) {
                 continue;
             }
-            sentences.add(booleanActionSentence(key));
+            String label = ACTION_LABELS.get(key);
+            if (label != null && !label.isBlank()) {
+                labels.add(label);
+            }
         }
+        return new ArrayList<>(labels);
     }
 
-    private String booleanActionSentence(String key) {
-        return switch (key) {
-            case "healthManagement" -> "건강관리를 진행했습니다.";
-            case "nursingManagement" -> "간호관리를 진행했습니다.";
-            case "emergencyService" -> "응급서비스를 진행했습니다.";
-            case "cognitiveSupport" -> "인지관리 지원을 진행했습니다.";
-            case "communicationSupport" -> "의사소통 도움을 진행했습니다.";
-            case "hygieneSupport" -> "신체활동 지원을 도와드렸습니다.";
-            case "bathingSupport" -> "목욕 지원을 도와드렸습니다.";
-            case "repositioning" -> "체위변경을 진행했습니다.";
-            case "mobilitySupport" -> "이동 도움을 진행했습니다.";
-            case "walkCompanion" -> "산책 동행을 진행했습니다.";
-            case "outingCompanion" -> "외출 동행을 진행했습니다.";
-            case "adlTraining" -> "일상생활동작훈련을 진행했습니다.";
-            case "cognitiveTraining" -> "인지기능향상훈련을 진행했습니다.";
-            case "physicalTherapy" -> "물리(작업)치료를 진행했습니다.";
-            default -> key + "를 진행했습니다.";
-        };
+    private String toActionSentence(List<String> labels) {
+        if (labels.isEmpty()) {
+            return "";
+        }
+
+        LinkedHashSet<String> deduplicated = new LinkedHashSet<>(labels);
+        if (deduplicated.isEmpty()) {
+            return "";
+        }
+
+        return "관련 케어는 " + joinWithKoreanAnd(new ArrayList<>(deduplicated)) + " 중심으로 진행해드렸습니다.";
     }
 
-    private void addMealPerTimeSentence(List<String> sentences, String key, String prefix, Map<String, Object> physicalSupport) {
+    private String combineSentences(List<String> sentences) {
+        if (sentences.isEmpty()) {
+            return "";
+        }
+
+        List<String> normalized = new ArrayList<>();
+        for (String sentence : sentences) {
+            String trimmed = sanitize(sentence);
+            if (!trimmed.isBlank()) {
+                normalized.add(ensureSentenceEnding(trimmed));
+            }
+        }
+        if (normalized.isEmpty()) {
+            return "";
+        }
+        if (normalized.size() == 1) {
+            return normalized.get(0);
+        }
+
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < normalized.size(); i++) {
+            String sentence = stripSentenceEnding(normalized.get(i));
+            if (sentence.isBlank()) {
+                continue;
+            }
+            if (i == normalized.size() - 1) {
+                builder.append(sentence).append('.');
+            } else {
+                builder.append(toConjunctiveEnding(sentence)).append(' ');
+            }
+        }
+        return builder.toString().trim();
+    }
+
+    private String toConjunctiveEnding(String sentence) {
+        if (sentence.endsWith("이었습니다")) {
+            return sentence.substring(0, sentence.length() - "이었습니다".length()) + "이었고";
+        }
+        if (sentence.endsWith("였습니다")) {
+            return sentence.substring(0, sentence.length() - "였습니다".length()) + "였고";
+        }
+        if (sentence.endsWith("했습니다")) {
+            return sentence.substring(0, sentence.length() - "했습니다".length()) + "했고";
+        }
+        if (sentence.endsWith("하셨습니다")) {
+            return sentence.substring(0, sentence.length() - "하셨습니다".length()) + "하셨고";
+        }
+        if (sentence.endsWith("드렸습니다")) {
+            return sentence.substring(0, sentence.length() - "드렸습니다".length()) + "드렸고";
+        }
+        if (sentence.endsWith("습니다")) {
+            return sentence.substring(0, sentence.length() - "습니다".length()) + "고";
+        }
+        if (sentence.endsWith("다")) {
+            return sentence.substring(0, sentence.length() - 1) + "고";
+        }
+        return sentence + " 그리고";
+    }
+
+    private String joinWithKoreanAnd(List<String> values) {
+        if (values.isEmpty()) {
+            return "";
+        }
+        if (values.size() == 1) {
+            return values.get(0);
+        }
+        if (values.size() == 2) {
+            return values.get(0) + "와 " + values.get(1);
+        }
+        List<String> head = values.subList(0, values.size() - 1);
+        String tail = values.get(values.size() - 1);
+        return String.join(", ", head) + " 및 " + tail;
+    }
+
+    private String stripSentenceEnding(String text) {
+        String normalized = sanitize(text);
+        while (normalized.endsWith(".") || normalized.endsWith("!") || normalized.endsWith("?")) {
+            normalized = normalized.substring(0, normalized.length() - 1).trim();
+        }
+        return normalized;
+    }
+
+    private void addMealPerTimeClause(List<String> clauses, String key, String prefix, Map<String, Object> physicalSupport) {
         String value = getString(physicalSupport, key);
         if (value.isBlank()) {
             return;
         }
-        sentences.add(prefix + value + "로 확인되었습니다.");
-    }
-
-    private String joinWithMiddleDot(List<String> values) {
-        return String.join("·", values);
+        clauses.add(prefix + value + "으로 드셨습니다");
     }
 
     private BloodPressureTemperature parseBloodPressureTemperature(String raw) {
@@ -319,26 +400,6 @@ public class CareRecordPreviewTemplateService {
         private static BloodPressureTemperature empty() {
             return new BloodPressureTemperature("", "");
         }
-    }
-
-    private List<String> extractTrueLabels(Map<String, Object> data, Map<String, String> labels) {
-        List<String> result = new ArrayList<>();
-        for (Map.Entry<String, String> entry : labels.entrySet()) {
-            if (isTrue(data.get(entry.getKey()))) {
-                result.add(entry.getValue());
-            }
-        }
-        return result;
-    }
-
-    private boolean isTrue(Object value) {
-        if (value instanceof Boolean bool) {
-            return bool;
-        }
-        if (value instanceof String text) {
-            return "true".equalsIgnoreCase(text.trim());
-        }
-        return false;
     }
 
     private Map<String, Object> asMap(Object value) {
@@ -376,6 +437,38 @@ public class CareRecordPreviewTemplateService {
     }
 
     private String sanitize(Object value) {
-        return value == null ? "" : value.toString().trim();
+        if (value == null) {
+            return "";
+        }
+        String text = value.toString().trim();
+        if (text.isBlank()) {
+            return "";
+        }
+        text = text.replaceAll("[\\p{Cntrl}&&[^\\r\\n\\t]]", "");
+        return recoverMojibake(text);
+    }
+
+    private String recoverMojibake(String text) {
+        String decoded = new String(text.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8).trim();
+        if (decoded.isBlank()) {
+            return text;
+        }
+        int originalHangul = countHangul(text);
+        int decodedHangul = countHangul(decoded);
+        if (decodedHangul > originalHangul) {
+            return decoded;
+        }
+        return text;
+    }
+
+    private int countHangul(String text) {
+        int count = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (ch >= '\uAC00' && ch <= '\uD7A3') {
+                count++;
+            }
+        }
+        return count;
     }
 }

@@ -29,9 +29,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -51,8 +48,8 @@ public class CareRecordUploadService {
     private final CareRecordUploadSseService careRecordUploadSseService;
     private final ObjectMapper objectMapper;
 
-    public CareRecordUploadHistoryListResponse listCareRecordUploadHistories() {
-        Long facilityId = extractFacilityIdFromAuthentication();
+    public CareRecordUploadHistoryListResponse listCareRecordUploadHistories(UserPrincipal userPrincipal) {
+        Long facilityId = extractFacilityId(userPrincipal);
         List<UploadHistory> uploads = uploadHistoryRepository.findByFacilityIdAndKindOrderByUploadedAtDesc(
                 facilityId,
                 UploadKind.CARE_RECORD
@@ -74,8 +71,8 @@ public class CareRecordUploadService {
                 .build();
     }
 
-    public CareRecordUploadDetailResponse getCareRecordUploadHistoryDetail(Long uploadId) {
-        Long facilityId = extractFacilityIdFromAuthentication();
+    public CareRecordUploadDetailResponse getCareRecordUploadHistoryDetail(UserPrincipal userPrincipal, Long uploadId) {
+        Long facilityId = extractFacilityId(userPrincipal);
         UploadHistory upload = uploadHistoryRepository.findByIdAndFacilityIdAndKind(
                         uploadId,
                         facilityId,
@@ -95,8 +92,8 @@ public class CareRecordUploadService {
                 .build();
     }
 
-    public SseEmitter subscribeCareRecordUploadEvents(Long uploadId) {
-        Long facilityId = extractFacilityIdFromAuthentication();
+    public SseEmitter subscribeCareRecordUploadEvents(UserPrincipal userPrincipal, Long uploadId) {
+        Long facilityId = extractFacilityId(userPrincipal);
         uploadHistoryRepository.findByIdAndFacilityIdAndKind(uploadId, facilityId, UploadKind.CARE_RECORD)
                 .orElseThrow(() -> new BusinessException(
                         ErrorCode.DRAFT_NOT_FOUND,
@@ -105,8 +102,12 @@ public class CareRecordUploadService {
         return careRecordUploadSseService.subscribe(uploadId);
     }
 
-    public CareRecordUploadResponse uploadCareRecords(MultipartFile file, boolean approveDuplicate) {
-        Long facilityId = extractFacilityIdFromAuthentication();
+    public CareRecordUploadResponse uploadCareRecords(
+            UserPrincipal userPrincipal,
+            MultipartFile file,
+            boolean approveDuplicate
+    ) {
+        Long facilityId = extractFacilityId(userPrincipal);
         validateFile(file);
 
         List<CareRecordParsedSheet> parsedSheets = workbookParser.parse(file);
@@ -340,26 +341,11 @@ public class CareRecordUploadService {
         }
     }
 
-    private Long extractFacilityIdFromAuthentication() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated() || authentication instanceof AnonymousAuthenticationToken) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+    private Long extractFacilityId(UserPrincipal userPrincipal) {
+        if (userPrincipal == null || userPrincipal.getId() == null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "시설 식별 정보를 확인할 수 없습니다.");
         }
-
-        Object principal = authentication.getPrincipal();
-        if (principal instanceof UserPrincipal userPrincipal) {
-            return userPrincipal.getId();
-        }
-
-        if (principal instanceof String principalString && !"anonymousUser".equalsIgnoreCase(principalString)) {
-            try {
-                return Long.parseLong(principalString);
-            } catch (NumberFormatException ignored) {
-                // fall-through
-            }
-        }
-
-        throw new BusinessException(ErrorCode.UNAUTHORIZED, "시설 식별 정보를 확인할 수 없습니다.");
+        return userPrincipal.getId();
     }
 
     private record UploadResult(
