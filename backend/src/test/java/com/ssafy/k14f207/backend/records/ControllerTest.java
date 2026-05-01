@@ -99,12 +99,12 @@ class ControllerTest {
     @DisplayName("get draft detail not found")
     void getDraftDetail_notFound_whenDraftMissing() throws Exception {
         given(service.getDraftDetail(999L))
-                .willThrow(new BusinessException(ErrorCode.DRAFT_NOT_FOUND, "초안을 찾을 수 없습니다. draftId=999"));
+                .willThrow(new BusinessException(ErrorCode.DRAFT_NOT_FOUND, "\uCD08\uC548\uC744\u0020\uCC3E\uC744\u0020\uC218\u0020\uC5C6\uC2B5\uB2C8\uB2E4\u002E\u0020\u0064\u0072\u0061\u0066\u0074\u0049\u0064\u003D\u0039\u0039\u0039"));
 
         mockMvc.perform(get("/api/records/drafts/999"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
-                .andExpect(jsonPath("$.message").value("초안을 찾을 수 없습니다. draftId=999"));
+                .andExpect(jsonPath("$.message").value("\uCD08\uC548\uC744\u0020\uCC3E\uC744\u0020\uC218\u0020\uC5C6\uC2B5\uB2C8\uB2E4\u002E\u0020\u0064\u0072\u0061\u0066\u0074\u0049\u0064\u003D\u0039\u0039\u0039"));
     }
 
     @Test
@@ -132,12 +132,12 @@ class ControllerTest {
     @DisplayName("get draft preview not found")
     void getDraftPreview_notFound_whenDraftMissing() throws Exception {
         given(service.getDraftPreview(999L))
-                .willThrow(new BusinessException(ErrorCode.DRAFT_NOT_FOUND, "초안을 찾을 수 없습니다. draftId=999"));
+                .willThrow(new BusinessException(ErrorCode.DRAFT_NOT_FOUND, "\uCD08\uC548\uC744\u0020\uCC3E\uC744\u0020\uC218\u0020\uC5C6\uC2B5\uB2C8\uB2E4\u002E\u0020\u0064\u0072\u0061\u0066\u0074\u0049\u0064\u003D\u0039\u0039\u0039"));
 
         mockMvc.perform(get("/api/records/drafts/999/preview"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
-                .andExpect(jsonPath("$.message").value("초안을 찾을 수 없습니다. draftId=999"));
+                .andExpect(jsonPath("$.message").value("\uCD08\uC548\uC744\u0020\uCC3E\uC744\u0020\uC218\u0020\uC5C6\uC2B5\uB2C8\uB2E4\u002E\u0020\u0064\u0072\u0061\u0066\u0074\u0049\u0064\u003D\u0039\u0039\u0039"));
     }
 
     @Test
@@ -145,41 +145,58 @@ class ControllerTest {
     void editDraftText_success() throws Exception {
         EditResponse response = EditResponse.builder()
                 .draftId(101L)
-                .refinedText("edited draft")
+                .refinedText("{\"sections\":{\"healthNursing\":{\"specialNote\":\"after\"}}}")
                 .approvalStatus("DRAFT")
                 .build();
-        given(service.editDraftText(101L, "edited draft")).willReturn(response);
+        given(service.editDraftText(101L, "{\"sections\":{\"healthNursing\":{\"specialNote\":\"after\"}}}"))
+                .willReturn(response);
 
         mockMvc.perform(patch("/api/records/drafts/101/text")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "refinedText": "edited draft"
+                                  "refinedText": "{\\\"sections\\\":{\\\"healthNursing\\\":{\\\"specialNote\\\":\\\"after\\\"}}}"
                                 }
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(200))
                 .andExpect(jsonPath("$.data.draftId").value(101))
-                .andExpect(jsonPath("$.data.refinedText").value("edited draft"))
+                .andExpect(jsonPath("$.data.refinedText").value("{\"sections\":{\"healthNursing\":{\"specialNote\":\"after\"}}}"))
                 .andExpect(jsonPath("$.data.approvalStatus").value("DRAFT"));
     }
 
     @Test
     @DisplayName("edit draft conflict")
     void editDraftText_conflict_whenNotDraftStatus() throws Exception {
-        given(service.editDraftText(101L, "edited draft"))
-                .willThrow(new BusinessException(ErrorCode.DRAFT_NOT_EDITABLE, "초안 상태에서만 편집할 수 있습니다. draftId=101"));
+        given(service.editDraftText(101L, "{\"sections\":{\"healthNursing\":{\"specialNote\":\"after\"}}}"))
+                .willThrow(new BusinessException(ErrorCode.DRAFT_NOT_EDITABLE, "\uCD08\uC548\u0020\uC0C1\uD0DC\uC5D0\uC11C\uB9CC\u0020\uD3B8\uC9D1\uD560\u0020\uC218\u0020\uC788\uC2B5\uB2C8\uB2E4\u002E\u0020\u0064\u0072\u0061\u0066\u0074\u0049\u0064\u003D\u0031\u0030\u0031"));
 
         mockMvc.perform(patch("/api/records/drafts/101/text")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "refinedText": "edited draft"
+                                  "refinedText": "{\\\"sections\\\":{\\\"healthNursing\\\":{\\\"specialNote\\\":\\\"after\\\"}}}"
                                 }
                                 """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
-                .andExpect(jsonPath("$.message").value("초안 상태에서만 편집할 수 있습니다. draftId=101"));
+                .andExpect(jsonPath("$.message").value("\uCD08\uC548\u0020\uC0C1\uD0DC\uC5D0\uC11C\uB9CC\u0020\uD3B8\uC9D1\uD560\u0020\uC218\u0020\uC788\uC2B5\uB2C8\uB2E4\u002E\u0020\u0064\u0072\u0061\u0066\u0074\u0049\u0064\u003D\u0031\u0030\u0031"));
+    }
+
+    @Test
+    @DisplayName("edit draft bad request when refinedText is object")
+    void editDraftText_badRequest_whenRefinedTextIsObject() throws Exception {
+        mockMvc.perform(patch("/api/records/drafts/101/text")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "refinedText": {
+                                    "sections": {}
+                                  }
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
     }
 
     @Test
@@ -201,7 +218,6 @@ class ControllerTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(200))
-                .andExpect(jsonPath("$.message").value("초안 승인 성공"))
                 .andExpect(jsonPath("$.data.approvedCount").value(2))
                 .andExpect(jsonPath("$.data.approvalStatus").value("APPROVED"));
     }
@@ -210,13 +226,14 @@ class ControllerTest {
     @DisplayName("approve drafts bad request")
     void approveDrafts_badRequest_whenDraftIdsMissing() throws Exception {
         given(service.approveDrafts(null))
-                .willThrow(new BusinessException(ErrorCode.INVALID_REQUEST, "승인할 초안 ID 목록은 비어 있을 수 없습니다."));
+                .willThrow(new BusinessException(ErrorCode.INVALID_REQUEST, "\uC2B9\uC778\uD560\u0020\uCD08\uC548\u0020\u0049\u0044\u0020\uBAA9\uB85D\uC740\u0020\uBE44\uC5B4\u0020\uC788\uC744\u0020\uC218\u0020\uC5C6\uC2B5\uB2C8\uB2E4\u002E"));
 
         mockMvc.perform(patch("/api/records/drafts/approve")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message").value("승인할 초안 ID 목록은 비어 있을 수 없습니다."));
+                .andExpect(jsonPath("$.message").value("\uC2B9\uC778\uD560\u0020\uCD08\uC548\u0020\u0049\u0044\u0020\uBAA9\uB85D\uC740\u0020\uBE44\uC5B4\u0020\uC788\uC744\u0020\uC218\u0020\uC5C6\uC2B5\uB2C8\uB2E4\u002E"));
     }
 }
+

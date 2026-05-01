@@ -10,6 +10,8 @@ import com.ssafy.k14f207.backend.records.dto.response.EditResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.PreviewResponse;
 import com.ssafy.k14f207.backend.records.dto.response.SummaryResponse;
+import com.ssafy.k14f207.backend.records.repository.FacilityReferenceRepository;
+import com.ssafy.k14f207.backend.records.repository.GuardianReferenceRepository;
 import com.ssafy.k14f207.backend.records.repository.Repository;
 import com.ssafy.k14f207.backend.records.repository.SummaryProjection;
 import java.util.List;
@@ -25,6 +27,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class Service {
 
     private final Repository repository;
+    private final GuardianReferenceRepository guardianReferenceRepository;
+    private final FacilityReferenceRepository facilityReferenceRepository;
+    private final CareRecordPreviewTemplateService previewTemplateService;
+    private final CareRecordJsonEditMergeService jsonEditMergeService;
 
     @Transactional(readOnly = true)
     public ListResponse listDrafts() {
@@ -61,7 +67,20 @@ public class Service {
                         "초안을 찾을 수 없습니다. draftId=" + draftId
                 ));
 
-        return PreviewResponse.from(refinedRecord);
+        String guardianName = guardianReferenceRepository
+                .findPreferredGuardianName(refinedRecord.getFacilityId(), refinedRecord.getResident().getId())
+                .orElse(null);
+        String facilityName = facilityReferenceRepository
+                .findFacilityNameById(refinedRecord.getFacilityId())
+                .orElse(null);
+        String sendText = previewTemplateService.buildPreviewMessage(
+                refinedRecord.getCurrentText(),
+                refinedRecord.getResident().getName(),
+                guardianName,
+                facilityName
+        );
+
+        return PreviewResponse.from(refinedRecord, sendText);
     }
 
     @Transactional
@@ -82,7 +101,8 @@ public class Service {
             );
         }
 
-        refinedRecord.editCurrentText(refinedText.trim());
+        String mergedJson = jsonEditMergeService.mergeObjectPatch(refinedRecord.getCurrentText(), refinedText.trim());
+        refinedRecord.editCurrentText(mergedJson);
         return EditResponse.from(refinedRecord);
     }
 

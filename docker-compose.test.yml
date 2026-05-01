@@ -1,26 +1,4 @@
 services:
-  postgres:
-    image: postgres:18-alpine
-    container_name: app-test-postgres
-    restart: unless-stopped
-    environment:
-      TZ: Asia/Seoul
-      POSTGRES_DB: ${POSTGRES_DB:-appdb}
-      POSTGRES_USER: ${POSTGRES_USER:-appuser}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
-    ports:
-      - "15432:5432"
-    volumes:
-      - postgres_test_data:/var/lib/postgresql
-      - ./docs/sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-appuser} -d ${POSTGRES_DB:-appdb}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - test-network
-
   redis:
     image: redis:8.6.2
     container_name: app-test-redis
@@ -77,23 +55,29 @@ services:
       dockerfile: Dockerfile
     container_name: app-test-backend
     restart: unless-stopped
-    env_file:
-      - ./backend/.env.test.container
     environment:
-      - TZ=Asia/Seoul
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${POSTGRES_DB:-appdb}
-      - SPRING_DATASOURCE_USERNAME=${POSTGRES_USER:-appuser}
-      - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD:-change-me}
-      - SPRING_DATA_REDIS_HOST=redis
-      - SPRING_DATA_REDIS_PORT=6379
-      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - TZ=${TZ:-Asia/Seoul}
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
+      - SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL}
+      - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME}
+      - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD}
+      - SPRING_DATA_REDIS_HOST=${SPRING_DATA_REDIS_HOST:-redis}
+      - SPRING_DATA_REDIS_PORT=${SPRING_DATA_REDIS_PORT:-6379}
+      - KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      - KAFKA_ENABLED=${KAFKA_ENABLED:-true}
+      - REQUEST_TOPIC=${REQUEST_TOPIC:-refine-request}
+      - RESULT_TOPIC=${RESULT_TOPIC:-refine-result}
+      - KAFKA_CONSUMER_GROUP=${KAFKA_CONSUMER_GROUP:-backend-refine-result}
+      - TOKEN_SECRET=${TOKEN_SECRET}
+      - OAUTH2_CLIENT_ID=${OAUTH2_CLIENT_ID:-test-kakao-client-id}
+      - OAUTH2_CLIENT_SECRET=${OAUTH2_CLIENT_SECRET:-test-kakao-client-secret}
     depends_on:
-      postgres:
-        condition: service_healthy
       redis:
         condition: service_healthy
       kafka:
         condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "18081:8080"
     networks:
@@ -107,10 +91,24 @@ services:
     command: >
       sh -c "pip install --no-cache-dir -r requirements.txt &&
       uvicorn app.main:app --host 0.0.0.0 --port 8000"
-    env_file:
-      - ./ai-refiner/.env.test.container
     environment:
-      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - TZ=${TZ:-Asia/Seoul}
+      - APP_ENV=${APP_ENV:-local}
+      - APP_NAME=${APP_NAME:-ai-refiner}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - KAFKA_ENABLED=${KAFKA_ENABLED:-true}
+      - KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      - REQUEST_TOPIC=${REQUEST_TOPIC:-refine-request}
+      - RESULT_TOPIC=${RESULT_TOPIC:-refine-result}
+      - CONSUMER_GROUP=${CONSUMER_GROUP:-ai-refiner}
+      - KAFKA_AUTO_OFFSET_RESET=${KAFKA_AUTO_OFFSET_RESET:-earliest}
+      - LLM_PROVIDER=${LLM_PROVIDER:-mock}
+      - LLM_MODEL=${LLM_MODEL:-gpt-5-mini}
+      - GMS_BASE_URL=${GMS_BASE_URL:-https://gms.ssafy.io/gmsapi/api.openai.com/v1}
+      - GMS_KEY=${GMS_KEY:-change-me}
+      - LLM_TIMEOUT_SECONDS=${LLM_TIMEOUT_SECONDS:-30}
+      - LLM_MAX_RETRIES=${LLM_MAX_RETRIES:-2}
+      - LLM_RETRY_BACKOFF_SECONDS=${LLM_RETRY_BACKOFF_SECONDS:-2}
     volumes:
       - ./ai-refiner:/app
     depends_on:
@@ -122,7 +120,6 @@ services:
       - test-network
 
 volumes:
-  postgres_test_data:
   redis_test_data:
   kafka_test_data:
 

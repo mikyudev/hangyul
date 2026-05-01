@@ -34,8 +34,8 @@ class ContractShapeTests(unittest.TestCase):
                     "raw_record_id": 1,
                     "status": "SUCCEEDED",
                     "special_notes": {
-                        "physicalSupport": "식사 보조가 필요했습니다.",
-                        "healthNursing": "수면 패턴 변화가 있었습니다.",
+                        "physicalSupport": "Meal support is needed.",
+                        "healthNursing": "Sleeping pattern changed.",
                     },
                     "failure_reason": None,
                     "processed_at": "2026-04-28T12:00:00+09:00",
@@ -47,7 +47,44 @@ class ContractShapeTests(unittest.TestCase):
         self.assertEqual(parsed.request_id, "req-001")
         self.assertEqual(parsed.upload_id, 10)
         self.assertEqual(parsed.items[0].status, "SUCCEEDED")
-        self.assertEqual(parsed.items[0].special_notes.physicalSupport, "식사 보조가 필요했습니다.")
+        self.assertEqual(parsed.items[0].special_notes.physicalSupport, "Meal support is needed.")
+
+    def test_request_shape_accepts_checkbox_tristate_payload(self):
+        from app.schemas.refine_message import RefineRequestEnvelope
+
+        payload = {
+            "request_id": "req-002",
+            "items": [
+                {
+                    "raw_record_id": 2,
+                    "facility_id": 1,
+                    "upload_id": 11,
+                    "resident_id": 4,
+                    "record_date": "2026-04-30",
+                    "raw_data": {
+                        "resident": {
+                            "status": {
+                                "independent": True,
+                                "semiBedridden": False,
+                                "bedridden": None,
+                            },
+                            "condition": {
+                                "dementia": False,
+                                "stroke": None,
+                                "hypertension": True,
+                            },
+                        },
+                        "specialNotes": {"physicalSupport": "Meal support needed"},
+                    },
+                }
+            ],
+        }
+
+        parsed = RefineRequestEnvelope.model_validate(payload)
+        resident = parsed.items[0].raw_data["resident"]
+        self.assertEqual(resident["status"]["independent"], True)
+        self.assertEqual(resident["status"]["semiBedridden"], False)
+        self.assertIsNone(resident["status"]["bedridden"])
 
 
 if __name__ == "__main__":

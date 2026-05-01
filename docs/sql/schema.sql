@@ -28,7 +28,7 @@ COMMENT ON COLUMN facility.contract_ended_at IS '종료 시 30일 후 시설 데
 COMMENT ON COLUMN facility.send_time IS '일일 알림톡 예약 발송 시각';
 
 
-CREATE TABLE user_account (
+CREATE TABLE facility_user (
     id                  BIGSERIAL PRIMARY KEY,
     facility_id         BIGINT        NOT NULL UNIQUE REFERENCES facility(id) ON DELETE CASCADE,
     login_id            VARCHAR(50)   NOT NULL UNIQUE,
@@ -38,9 +38,9 @@ CREATE TABLE user_account (
     updated_at          TIMESTAMPTZ   NOT NULL DEFAULT NOW()
 );
 
-COMMENT ON TABLE user_account IS '시설당 1계정 (facility_id UNIQUE 강제)';
-COMMENT ON COLUMN user_account.password IS 'bcrypt 해시';
-COMMENT ON COLUMN user_account.password_history IS '최근 3개 해시 (재사용 방지)';
+COMMENT ON TABLE facility_user IS '시설당 1계정 (facility_id UNIQUE 강제)';
+COMMENT ON COLUMN facility_user.password IS 'bcrypt 해시';
+COMMENT ON COLUMN facility_user.password_history IS '최근 3개 해시 (재사용 방지)';
 
 
 -- =============================================================
@@ -332,7 +332,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER tg_facility_updated         BEFORE UPDATE ON facility           FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
-CREATE TRIGGER tg_user_account_updated     BEFORE UPDATE ON user_account       FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
+CREATE TRIGGER tg_facility_user_updated    BEFORE UPDATE ON facility_user      FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
 CREATE TRIGGER tg_resident_updated         BEFORE UPDATE ON resident           FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
 CREATE TRIGGER tg_guardian_updated         BEFORE UPDATE ON guardian           FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
 CREATE TRIGGER tg_refined_updated          BEFORE UPDATE ON refined_record     FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
