@@ -80,7 +80,8 @@ class CareRecordPreviewTemplateServiceTest {
         assertThat(message).contains("보행 훈련 10분 완료");
         assertThat(message).contains("행복요양원드림");
         assertThat(message).contains("행복요양원드림\n\n※ 본 메시지는 보호자님께서 수신 동의하신 어르신의 일일 케어 알림으로, 매일 1회 발송됩니다.");
-        assertThat(message).doesNotContain("특이사항:");
+        assertThat(message).contains("요약:");
+        assertThat(message).contains("특이사항:");
     }
 
     @Test
@@ -115,6 +116,7 @@ class CareRecordPreviewTemplateServiceTest {
 
         assertThat(message).doesNotContain(" / ");
         assertThat(message).contains("건강·간호 영역은 전반적으로 안정적으로 관찰되었습니다.");
+        assertThat(message).contains("특이사항: 확인되지 않았습니다.");
     }
 
     @Test
@@ -181,9 +183,9 @@ class CareRecordPreviewTemplateServiceTest {
         String message = service.buildPreviewMessage(json, "홍길동", null, null);
 
         assertThat(message).contains("보호자님, 오늘 홍길동 어르신의 케어 내용입니다.");
-        assertThat(message).contains("건강·간호 영역은 전반적으로 안정적으로 관찰되었습니다.");
-        assertThat(message).contains("식사·신체활동은 당일 상태에 맞춰 안정적으로 진행했습니다.");
-        assertThat(message).contains("특이사항은 확인되지 않았습니다.");
+        assertThat(message).contains("요약: 건강·간호 영역은 전반적으로 안정적으로 관찰되었습니다.");
+        assertThat(message).contains("요약: 식사·신체활동은 당일 상태에 맞춰 안정적으로 진행했습니다.");
+        assertThat(message).contains("특이사항: 확인되지 않았습니다.");
         assertThat(message).contains("시설드림");
     }
 

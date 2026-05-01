@@ -89,12 +89,12 @@ public class CareRecordPreviewTemplateService {
                 %s, 오늘 %s 어르신의 케어 내용입니다.
 
                 ▸ 건강·간호
-                %s
-                %s
+                요약: %s
+                특이사항: %s
 
                 ▸ 식사·신체활동
-                %s
-                %s
+                요약: %s
+                특이사항: %s
 
                 %s드림
 
@@ -167,7 +167,7 @@ public class CareRecordPreviewTemplateService {
                 asMap(sections.get("cognitiveCommunication"))
         );
         if (notes.isEmpty()) {
-            return "특이사항은 확인되지 않았습니다.";
+            return "확인되지 않았습니다.";
         }
         return String.join(" ", notes);
     }
@@ -221,7 +221,7 @@ public class CareRecordPreviewTemplateService {
                 asMap(sections.get("functionalRecovery"))
         );
         if (notes.isEmpty()) {
-            return "특이사항은 확인되지 않았습니다.";
+            return "확인되지 않았습니다.";
         }
         return String.join(" ", notes);
     }
