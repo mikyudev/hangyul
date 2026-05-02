@@ -31,7 +31,7 @@ spring:
             client-secret: ${OAUTH2_CLIENT_SECRET}
             client-name: kakao-login
             authorization-grant-type: authorization_code
-            redirect-uri: ${OAUTH2_REDIRECT_URI}
+            redirect-uri: http://localhost:8080/oauth2/callback/kakao
             client-authentication-method: client_secret_post
             scope:
               - account_email
@@ -44,6 +44,9 @@ spring:
             user-info-uri: https://kapi.kakao.com/v2/user/me
             user-name-attribute: id
 
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
 
 
 server:
@@ -53,9 +56,13 @@ app:
   auth:
     tokenSecret: ${TOKEN_SECRET}
     tokenExpirationMsec: 1800000 # 30분
-    cookieSameSite: ${COOKIE_SAME_SITE:Lax} # Lax 또는 None
   cors:
-    allowedOrigins: http://localhost:8080,http://localhost:5173
+    allowedOrigins: http://localhost:3000,http://localhost:8080,http://localhost:5173
   oauth2:
-    authorizedRedirectUris: http://localhost:5173/oauth2/redirect, https://hangyul.site/oauth2/redirect, https://k14f207.p.ssafy.io/oauth2/redirect
+    authorizedRedirectUris: http://localhost:3000/oauth2/redirect,http://localhost:5173/oauth2/redirect,myandroidapp://oauth2/redirect,myiosapp://oauth2/redirect
+  kafka:
+    enabled: ${KAFKA_ENABLED:false}
+    request-topic: ${REQUEST_TOPIC:refine-request}
+    result-topic: ${RESULT_TOPIC:refine-result}
+    consumer-group: ${KAFKA_CONSUMER_GROUP:backend-refine-result}
 

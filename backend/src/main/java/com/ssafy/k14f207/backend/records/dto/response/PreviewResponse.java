@@ -21,11 +21,15 @@ public class PreviewResponse {
     private String updatedAt;
 
     public static PreviewResponse from(RefinedRecord refinedRecord) {
+        return from(refinedRecord, refinedRecord.getCurrentText());
+    }
+
+    public static PreviewResponse from(RefinedRecord refinedRecord, String sendText) {
         return PreviewResponse.builder()
                 .draftId(refinedRecord.getId())
                 .residentId(refinedRecord.getResident().getId())
                 .residentName(refinedRecord.getResident().getName())
-                .sendText(refinedRecord.getCurrentText())
+                .sendText(sendText)
                 .approvalStatus(refinedRecord.getApprovalStatus().name())
                 .updatedAt(refinedRecord.getUpdatedAt().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
                 .build();

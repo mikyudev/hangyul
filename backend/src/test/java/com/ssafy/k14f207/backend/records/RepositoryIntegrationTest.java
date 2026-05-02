@@ -64,8 +64,8 @@ class RepositoryIntegrationTest {
                 insert into refined_record (
                     id, facility_id, raw_record_id, resident_id, record_date, llm_text, current_text, approval_status, created_at, updated_at
                 ) values
-                    (900001, 600001, 810001, 700001, date '2026-04-28', 'LLM-1', '초안-1', 'DRAFT', now(), timestamptz '2026-04-29 09:00:00+09'),
-                    (900002, 600001, 810002, 700001, date '2026-04-29', 'LLM-2', '초안-2', 'DRAFT', now(), timestamptz '2026-04-29 10:00:00+09')
+                    (900001, 600001, 810001, 700001, date '2026-04-28', '{"text":"LLM-1"}'::jsonb, '{"text":"초안-1"}'::jsonb, 'DRAFT', now(), timestamptz '2026-04-29 09:00:00+09'),
+                    (900002, 600001, 810002, 700001, date '2026-04-29', '{"text":"LLM-2"}'::jsonb, '{"text":"초안-2"}'::jsonb, 'DRAFT', now(), timestamptz '2026-04-29 10:00:00+09')
                 on conflict (id) do update
                 set
                     approval_status = excluded.approval_status,

@@ -1,6 +1,7 @@
 ﻿from __future__ import annotations
 
 import asyncio
+import json
 from typing import Any
 
 import httpx
@@ -31,7 +32,7 @@ class GMSClient:
         self._retry_backoff_seconds = retry_backoff_seconds
         self._client = httpx.AsyncClient(timeout=timeout_seconds)
 
-    async def refine(self, raw_data: dict[str, Any]) -> str:
+    async def refine(self, raw_data: dict[str, Any]) -> dict[str, str]:
         body = {
             "model": self._model,
             "messages": build_messages(raw_data),
@@ -52,7 +53,7 @@ class GMSClient:
                 text = self._extract_text(payload)
                 if not text:
                     raise GMSClientError("LLM returned empty content")
-                return text
+                return self._parse_special_notes(text)
             except Exception as exc:  # noqa: BLE001
                 last_error = exc
                 if attempt == total_attempts - 1:
@@ -71,3 +72,23 @@ class GMSClient:
             return str(payload["choices"][0]["message"]["content"]).strip()
         except Exception as exc:  # noqa: BLE001
             raise GMSClientError("Unexpected GMS response schema") from exc
+
+    @staticmethod
+    def _parse_special_notes(text: str) -> dict[str, str]:
+        normalized = text.strip()
+        if normalized.startswith("```"):
+            normalized = normalized.strip("`")
+            if normalized.startswith("json"):
+                normalized = normalized[4:].strip()
+
+        parsed = json.loads(normalized)
+        if not isinstance(parsed, dict):
+            raise GMSClientError("LLM special notes response must be a JSON object")
+
+        special_notes: dict[str, str] = {}
+        for key in ("physicalSupport", "cognitiveCommunication", "healthNursing", "functionalRecovery"):
+            value = parsed.get(key)
+            if isinstance(value, str) and value.strip():
+                special_notes[key] = value.strip()
+
+        return special_notes

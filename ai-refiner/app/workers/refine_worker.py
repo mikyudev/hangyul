@@ -115,6 +115,9 @@ class RefineWorker:
 
         if not isinstance(request_id, str) or not isinstance(items, list):
             return None
+        upload_id = RefineWorker._extract_upload_id(items)
+        if upload_id is None:
+            return None
 
         result_items: list[RefineResultItem] = []
         for item in items:
@@ -127,7 +130,7 @@ class RefineWorker:
                 RefineResultItem(
                     raw_record_id=raw_record_id,
                     status="FAILED",
-                    llm_text=None,
+                    special_notes=None,
                     failure_reason=INVALID_REQUEST_PAYLOAD_REASON,
                     processed_at=datetime.now().astimezone(),
                 )
@@ -136,7 +139,23 @@ class RefineWorker:
         if not result_items:
             return None
 
-        return RefineResultEnvelope(request_id=request_id, items=result_items)
+        return RefineResultEnvelope(request_id=request_id, upload_id=upload_id, items=result_items)
+
+    @staticmethod
+    def _extract_upload_id(items: list[Any]) -> int | None:
+        first_upload_id: int | None = None
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            upload_id = item.get("upload_id")
+            if not isinstance(upload_id, int):
+                continue
+            if first_upload_id is None:
+                first_upload_id = upload_id
+                continue
+            if upload_id != first_upload_id:
+                return None
+        return first_upload_id
 
     @staticmethod
     def _build_llm_client(settings: Settings) -> object:
