@@ -27,6 +27,7 @@ S14P31F207/
 │       └── ai.md                   # AI 서버 공통 개발 규칙
 ├── docs/
 │   ├── requirements.md             # 요구사항 및 기능 명세
+│   ├── api-spec.md                 # 백엔드/AI 워커 HTTP API 명세서
 │   └── sql/
 │       ├── README.md               # SQL 참고 자료 안내 (실행용 아님)
 │       └── schema.sql              # 스키마 참고용 SQL (사용자 직접 추가/관리)
