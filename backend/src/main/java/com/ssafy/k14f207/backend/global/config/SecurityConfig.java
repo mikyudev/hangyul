@@ -90,7 +90,7 @@ public class SecurityConfig {
                                 "/**.css",
                                 "/**.js"
                         ).permitAll()
-                        .requestMatchers("/api/auth/**", "/api/oauth2/**", "/actuator/**").permitAll()
+                        .requestMatchers("/api/auth/**", "/api/oauth2/**", "/actuator/**", "/api/admin/users/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .oauth2Login(oauth2 -> oauth2
