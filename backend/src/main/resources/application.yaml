@@ -55,6 +55,7 @@ server:
 app:
   auth:
     tokenSecret: ${TOKEN_SECRET}
+    cookieSameSite: ${COOKIE_SAME_SITE}
     tokenExpirationMsec: 1800000 # 30분
   cors:
     allowedOrigins: http://localhost:3000,http://localhost:8080,http://localhost:5173
