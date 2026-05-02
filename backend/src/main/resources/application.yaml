@@ -44,6 +44,9 @@ spring:
             user-info-uri: https://kapi.kakao.com/v2/user/me
             user-name-attribute: id
 
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
 
 
 server:
@@ -57,4 +60,9 @@ app:
     allowedOrigins: http://localhost:3000,http://localhost:8080,http://localhost:5173
   oauth2:
     authorizedRedirectUris: http://localhost:3000/oauth2/redirect,http://localhost:5173/oauth2/redirect,myandroidapp://oauth2/redirect,myiosapp://oauth2/redirect
+  kafka:
+    enabled: ${KAFKA_ENABLED:false}
+    request-topic: ${REQUEST_TOPIC:refine-request}
+    result-topic: ${RESULT_TOPIC:refine-result}
+    consumer-group: ${KAFKA_CONSUMER_GROUP:backend-refine-result}
 

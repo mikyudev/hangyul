@@ -1,5 +1,6 @@
 package com.ssafy.k14f207.backend.records.service;
 
+import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
 import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
 import com.ssafy.k14f207.backend.records.domain.ApprovalStatus;
@@ -10,14 +11,13 @@ import com.ssafy.k14f207.backend.records.dto.response.EditResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.PreviewResponse;
 import com.ssafy.k14f207.backend.records.dto.response.SummaryResponse;
+import com.ssafy.k14f207.backend.records.repository.FacilityReferenceRepository;
+import com.ssafy.k14f207.backend.records.repository.GuardianReferenceRepository;
 import com.ssafy.k14f207.backend.records.repository.Repository;
 import com.ssafy.k14f207.backend.records.repository.SummaryProjection;
 import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 
 @org.springframework.stereotype.Service
@@ -25,10 +25,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class Service {
 
     private final Repository repository;
+    private final GuardianReferenceRepository guardianReferenceRepository;
+    private final FacilityReferenceRepository facilityReferenceRepository;
+    private final CareRecordPreviewTemplateService previewTemplateService;
+    private final CareRecordJsonEditMergeService jsonEditMergeService;
 
     @Transactional(readOnly = true)
-    public ListResponse listDrafts() {
-        validateAuthenticated();
+    public ListResponse listDrafts(UserPrincipal userPrincipal) {
+        validateAuthenticated(userPrincipal);
 
         List<SummaryProjection> rows = repository.findDraftSummaries(ApprovalStatus.DRAFT);
         List<SummaryResponse> summaries = rows.stream()
@@ -39,8 +43,8 @@ public class Service {
     }
 
     @Transactional(readOnly = true)
-    public DetailResponse getDraftDetail(Long draftId) {
-        validateAuthenticated();
+    public DetailResponse getDraftDetail(UserPrincipal userPrincipal, Long draftId) {
+        validateAuthenticated(userPrincipal);
 
         RefinedRecord refinedRecord = repository.findById(draftId)
                 .orElseThrow(() -> new BusinessException(
@@ -52,8 +56,8 @@ public class Service {
     }
 
     @Transactional(readOnly = true)
-    public PreviewResponse getDraftPreview(Long draftId) {
-        validateAuthenticated();
+    public PreviewResponse getDraftPreview(UserPrincipal userPrincipal, Long draftId) {
+        validateAuthenticated(userPrincipal);
 
         RefinedRecord refinedRecord = repository.findById(draftId)
                 .orElseThrow(() -> new BusinessException(
@@ -61,12 +65,25 @@ public class Service {
                         "초안을 찾을 수 없습니다. draftId=" + draftId
                 ));
 
-        return PreviewResponse.from(refinedRecord);
+        String guardianName = guardianReferenceRepository
+                .findPreferredGuardianName(refinedRecord.getFacilityId(), refinedRecord.getResident().getId())
+                .orElse(null);
+        String facilityName = facilityReferenceRepository
+                .findFacilityNameById(refinedRecord.getFacilityId())
+                .orElse(null);
+        String sendText = previewTemplateService.buildPreviewMessage(
+                refinedRecord.getCurrentText(),
+                refinedRecord.getResident().getName(),
+                guardianName,
+                facilityName
+        );
+
+        return PreviewResponse.from(refinedRecord, sendText);
     }
 
     @Transactional
-    public EditResponse editDraftText(Long draftId, String refinedText) {
-        validateAuthenticated();
+    public EditResponse editDraftText(UserPrincipal userPrincipal, Long draftId, String refinedText) {
+        validateAuthenticated(userPrincipal);
         validateEditText(refinedText);
 
         RefinedRecord refinedRecord = repository.findById(draftId)
@@ -78,17 +95,18 @@ public class Service {
         if (refinedRecord.getApprovalStatus() != ApprovalStatus.DRAFT) {
             throw new BusinessException(
                     ErrorCode.DRAFT_NOT_EDITABLE,
-                    "초안 상태에서만 편집할 수 있습니다. draftId=" + draftId
+                    "초안 상태에서만 수정할 수 있습니다. draftId=" + draftId
             );
         }
 
-        refinedRecord.editCurrentText(refinedText.trim());
+        String mergedJson = jsonEditMergeService.mergeObjectPatch(refinedRecord.getCurrentText(), refinedText.trim());
+        refinedRecord.editCurrentText(mergedJson);
         return EditResponse.from(refinedRecord);
     }
 
     @Transactional
-    public ApproveResponse approveDrafts(List<Long> draftIds) {
-        validateAuthenticated();
+    public ApproveResponse approveDrafts(UserPrincipal userPrincipal, List<Long> draftIds) {
+        validateAuthenticated(userPrincipal);
         validateApproveDraftIds(draftIds);
 
         List<Long> uniqueDraftIds = draftIds.stream().distinct().toList();
@@ -120,24 +138,15 @@ public class Service {
         return ApproveResponse.from(approvedDraftIds);
     }
 
-    private void validateAuthenticated() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED);
-        }
-
-        if (!authentication.isAuthenticated()) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED);
-        }
-
-        if (authentication instanceof AnonymousAuthenticationToken) {
+    private void validateAuthenticated(UserPrincipal userPrincipal) {
+        if (userPrincipal == null || userPrincipal.getId() == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
     }
 
     private void validateEditText(String refinedText) {
         if (refinedText == null || refinedText.isBlank()) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "수정할 문구는 비어 있을 수 없습니다.");
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "수정할 문구가 비어 있을 수 없습니다.");
         }
     }
 

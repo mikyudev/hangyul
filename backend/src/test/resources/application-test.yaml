@@ -1,0 +1,24 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/F207
+    username: postgres
+    password: 3532
+    driver-class-name: org.postgresql.Driver
+
+  data:
+    redis:
+      host: localhost
+      port: 16379
+
+  security:
+    oauth2:
+      client:
+        registration:
+          kakao:
+            client-id: test-client-id
+            client-secret: test-client-secret
+
+app:
+  auth:
+    tokenSecret: test-token-secret-test-token-secret-1234567890
+    tokenExpirationMsec: 1800000
