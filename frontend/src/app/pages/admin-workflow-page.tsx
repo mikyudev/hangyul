@@ -49,6 +49,7 @@ type UploadRow = {
   name: string;
   room: string;
   floor: string;
+  activityName: string;
   sections: Record<SectionKey, SectionState>;
   status: ReviewStatus;
   updatedAt: string;
@@ -121,11 +122,13 @@ const residentSeed = [
   ["양귀례", "4층", "417호", "정상", "2026.04.24 15:29"],
 ] as const;
 
-const statusClass: Record<ReviewStatus, string> = {
-  정상: "bg-[#E9F1EC] text-[#2F6B48]",
-  특이사항: "bg-[#FFF2DA] text-[#A86516]",
-  오류: "bg-[#FFECEC] text-[#B94A48]",
+const statusDotColor: Record<ReviewStatus, string> = {
+  정상: "bg-[#16A34A]",
+  특이사항: "bg-[#F59E0B]",
+  오류: "bg-[#DC2626]",
 };
+
+const activityNames = ["원예 활동", "미술 프로그램", "음악 감상", "인지 놀이", "오전 체조", "산책"];
 
 const facilityName = "한결요양원";
 const socialWorkerLabel = "사회복지사";
@@ -142,11 +145,12 @@ function buildEmptySection(): SectionState {
 }
 
 function createUploadRows(): UploadRow[] {
-  const sectionMessageIdx: Record<SectionKey, number> = { health: 0, activity: 0, program: 0 };
+  const sectionMessageIdx: Record<SectionKey, number> = { health: 0, activity: 0 };
   let sectionCursor = 0;
 
   return residentSeed.map(([name, floor, room, status, updatedAt], index) => {
     const overallStatus = status as ReviewStatus;
+    const activityName = activityNames[index % activityNames.length];
 
     const notableSet = new Set<SectionKey>();
     if (overallStatus === "특이사항") {
@@ -184,6 +188,7 @@ function createUploadRows(): UploadRow[] {
       name,
       room,
       floor,
+      activityName,
       sections: {
         health: buildSection("health"),
         activity: buildSection("activity"),
@@ -203,26 +208,49 @@ function pickAiNotable(key: SectionKey, residentId: string): string {
 
 function StatusBadge({ status }: { status: ReviewStatus }) {
   return (
-    <span className={`inline-flex min-w-[56px] justify-center px-2 py-0.5 text-[11.5px] ${statusClass[status]}`} style={{ fontWeight: 720 }}>
-      {status}
-    </span>
+    <span
+      role="img"
+      aria-label={status}
+      title={status}
+      className={`inline-block h-2.5 w-2.5 rounded-full ${statusDotColor[status]}`}
+    />
   );
 }
 
-function SectionStateBadge({ section, disabled }: { section: SectionState; disabled: boolean }) {
+function SectionStateBadge({
+  section,
+  disabled,
+  withLabel = false,
+}: {
+  section: SectionState;
+  disabled: boolean;
+  withLabel?: boolean;
+}) {
   if (disabled) {
     return <span className="text-[12px] text-[#A8B1BF]">—</span>;
   }
   const hasNotable = section.notable.trim().length > 0;
+  const label = hasNotable ? "특이사항" : "정상";
+  const color = hasNotable ? statusDotColor["특이사항"] : statusDotColor["정상"];
+
+  if (withLabel) {
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <span aria-hidden className={`inline-block h-2 w-2 rounded-full ${color}`} />
+        <span className="text-[12px] text-[#172033]" style={{ fontWeight: 720 }}>
+          {label}
+        </span>
+      </span>
+    );
+  }
+
   return (
     <span
-      className={`inline-flex min-w-[44px] justify-center px-1.5 py-0.5 text-[11px] ${
-        hasNotable ? "bg-[#FFF2DA] text-[#A86516]" : "bg-[#E9F1EC] text-[#2F6B48]"
-      }`}
-      style={{ fontWeight: 720 }}
-    >
-      {hasNotable ? "특이" : "정상"}
-    </span>
+      role="img"
+      aria-label={label}
+      title={label}
+      className={`inline-block h-2.5 w-2.5 rounded-full ${color}`}
+    />
   );
 }
 
@@ -252,14 +280,14 @@ function SortableHeader({
   const Icon = active ? (direction === "asc" ? ArrowUp : ArrowDown) : ChevronsUpDown;
 
   return (
-    <th className={`border-r border-[#D8DEE8] px-3 py-2.5 ${className ?? ""}`}>
+    <th className={`border-r border-[#D8DEE8] px-2 py-2 ${className ?? ""}`}>
       <button
         type="button"
         onClick={() => onSort(field)}
-        className="flex w-full items-center justify-between gap-1.5 text-left text-[12.5px] text-[#4F5968] transition hover:text-[#172033]"
+        className="flex w-full items-center justify-between gap-1 text-left text-[12.5px] text-[#4F5968] transition hover:text-[#172033]"
         style={{ fontWeight: active ? 820 : 760 }}
       >
-        <span>{label}</span>
+        <span className="whitespace-nowrap">{label}</span>
         <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? "text-[#263247]" : "text-[#9AA5B3]"}`} />
       </button>
     </th>
@@ -592,7 +620,7 @@ function KakaoPreview({
                       ▶ {sectionLabels[key]}
                     </p>
                     {summary ? <p className="mt-1 text-[#4E5866]">{summary}</p> : null}
-                    {notable ? <p className="mt-1 text-[#A86516]">{notable}</p> : null}
+                    {notable ? <p className="mt-1 text-[#7A4310]">{notable}</p> : null}
                   </div>
                 );
               })}
@@ -667,9 +695,9 @@ function SectionEditorPanel({
         ) : null}
       </header>
 
-      <div className="flex-1 min-h-0 space-y-3 overflow-y-auto p-3">
+      <div className="space-y-3 p-3">
         {!selectedResident ? (
-          <div className="flex h-full min-h-[320px] flex-col items-center justify-center gap-2 border border-dashed border-[#D8DEE8] bg-[#FAFBFC] p-8 text-center">
+          <div className="flex min-h-[320px] flex-col items-center justify-center gap-2 border border-dashed border-[#D8DEE8] bg-[#FAFBFC] p-8 text-center">
             <CheckCircle2 className="h-8 w-8 text-[#3F7251]" />
             <p className="text-[14px] text-[#4E5866]" style={{ fontWeight: 720 }}>
               검토할 특이사항이 없습니다
@@ -683,7 +711,7 @@ function SectionEditorPanel({
             <p className="text-[14px] text-[#172033]" style={{ fontWeight: 760 }}>
               {selectedResident.name}{" "}
               <span className="text-[12px] text-[#7A8898]" style={{ fontWeight: 540 }}>
-                · {selectedResident.floor} {selectedResident.room}
+                · {selectedResident.floor} {selectedResident.room} · {selectedResident.activityName}
               </span>
             </p>
             <div className="mt-2 flex items-start gap-2 text-[12.5px] leading-relaxed text-[#B94A48]">
@@ -699,7 +727,7 @@ function SectionEditorPanel({
               <p className="text-[14px] text-[#172033]" style={{ fontWeight: 760 }}>
                 {selectedResident.name}{" "}
                 <span className="text-[12px] text-[#7A8898]" style={{ fontWeight: 540 }}>
-                  · {selectedResident.floor} {selectedResident.room}
+                  · {selectedResident.floor} {selectedResident.room} · {selectedResident.activityName}
                 </span>
               </p>
               <div className="mt-2.5 space-y-2">
@@ -719,7 +747,7 @@ function SectionEditorPanel({
                           <span className="text-[#263247]">▶</span>
                           {sectionLabels[key]}
                         </span>
-                        <SectionStateBadge section={section} disabled={false} />
+                        <SectionStateBadge section={section} disabled={false} withLabel />
                       </summary>
                       <div className="space-y-2 border-t border-[#E3E7EE] bg-white p-3">
                         <label className="block">
@@ -802,9 +830,9 @@ function KakaoPreviewPanel({ resident }: { resident?: UploadRow }) {
           </span>
         ) : null}
       </header>
-      <div className="flex-1 min-h-0 overflow-y-auto p-3">
+      <div className="p-3">
         {!resident ? (
-          <div className="flex h-full min-h-[320px] flex-col items-center justify-center gap-2 border border-dashed border-[#D8DEE8] bg-[#FAFBFC] p-8 text-center">
+          <div className="flex min-h-[320px] flex-col items-center justify-center gap-2 border border-dashed border-[#D8DEE8] bg-[#FAFBFC] p-8 text-center">
             <Send className="h-7 w-7 text-[#9AA5B3]" />
             <p className="text-[14px] text-[#4E5866]" style={{ fontWeight: 720 }}>
               미리볼 입소자가 없습니다
@@ -833,6 +861,9 @@ function ResultPanel({
   bulkPhotoTargetCount,
   bulkPhotoInputRef,
   lastUpload,
+  activityFilter,
+  activityOptions,
+  onActivityChange,
   onSelectRow,
   onSort,
   onAddPhoto,
@@ -852,6 +883,9 @@ function ResultPanel({
   bulkPhotoTargetCount: number;
   bulkPhotoInputRef: RefObject<HTMLInputElement | null>;
   lastUpload: { count: number; total: number } | null;
+  activityFilter: string;
+  activityOptions: string[];
+  onActivityChange: (value: string) => void;
   onSelectRow: (id: string) => void;
   onSort: (field: SortField) => void;
   onAddPhoto: (id: string) => void;
@@ -862,7 +896,7 @@ function ResultPanel({
 }) {
   return (
     <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
+      <header className="border-b border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
         <div className="flex items-baseline gap-2">
           <h2 className="text-[16px] text-[#172033]" style={{ fontWeight: 780 }}>
             입소자별 결과
@@ -871,16 +905,32 @@ function ResultPanel({
             총 {filteredCount}명
           </p>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <label className="flex min-w-0 items-center gap-1.5">
+            <span className="text-[11.5px] text-[#707A89]" style={{ fontWeight: 720 }}>
+              프로그램
+            </span>
+            <select
+              value={activityFilter}
+              onChange={(event) => onActivityChange(event.target.value)}
+              className="h-9 min-w-0 appearance-none border border-[#CAD3DF] bg-white px-2.5 pr-7 text-[12.5px] text-[#182235] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
+            >
+              {activityOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             type="button"
             onClick={onBulkPhotoClick}
             disabled={bulkPhotoTargetCount === 0}
-            className="inline-flex h-9 items-center gap-1.5 bg-[#263247] px-3 text-[12.5px] text-white transition hover:bg-[#172033] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 bg-[#263247] px-3 text-[12.5px] text-white transition hover:bg-[#172033] disabled:cursor-not-allowed disabled:opacity-50"
             style={{ fontWeight: 720 }}
           >
             <Camera className="h-4 w-4" />
-            현재 결과 {bulkPhotoTargetCount}명에게 사진 첨부
+            {bulkPhotoTargetCount}명에게 사진 첨부
           </button>
           <input
             ref={bulkPhotoInputRef}
@@ -913,25 +963,25 @@ function ResultPanel({
         </div>
       ) : null}
 
-      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+      <div className="overflow-x-hidden">
         {pagedRows.length > 0 ? (
           <table className="w-full table-fixed border-collapse text-left">
             <thead className="sticky top-0 z-10 bg-[#EEF1F5] text-[13px] text-[#4F5968]">
               <tr>
-                <SortableHeader label="이름 / 호실" field="name" activeField={sortField} direction={sortDirection} onSort={onSort} className="w-[180px]" />
-                <th className="w-[68px] border-r border-[#D8DEE8] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
+                <SortableHeader label="이름 / 호실" field="name" activeField={sortField} direction={sortDirection} onSort={onSort} className="w-[170px]" />
+                <th className="w-[44px] border-r border-[#D8DEE8] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
                   건강
                 </th>
-                <th className="w-[80px] border-r border-[#D8DEE8] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
+                <th className="w-[60px] border-r border-[#D8DEE8] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
                   식사·활동
                 </th>
-                <SortableHeader label="발송" field="status" activeField={sortField} direction={sortDirection} onSort={onSort} className="w-[80px]" />
-                <th className="w-[72px] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
+                <SortableHeader label="발송" field="status" activeField={sortField} direction={sortDirection} onSort={onSort} className="w-[60px]" />
+                <th className="w-[64px] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
                   사진
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-[#E3E7EE] border-t border-[#E3E7EE]">
               {pagedRows.map((row) => {
                 const photoCount = photoCounts[row.id] ?? 0;
                 const isError = row.status === "오류";
@@ -939,28 +989,28 @@ function ResultPanel({
                   <tr
                     key={row.id}
                     onClick={() => onSelectRow(row.id)}
-                    className={`cursor-pointer border-t border-[#E3E7EE] text-[14px] transition hover:bg-[#F7FAFE] ${
+                    className={`cursor-pointer text-[14px] transition hover:bg-[#F7FAFE] ${
                       selectedId === row.id ? "bg-[#EEF4FF]" : "bg-white"
                     }`}
                   >
-                    <td className="border-r border-[#E3E7EE] px-3 py-3.5">
+                    <td className="border-r border-[#E3E7EE] px-3 py-1.5">
                       <p className="truncate text-[14px] text-[#172033]" style={{ fontWeight: 760 }}>
                         {row.name}
                       </p>
-                      <p className="mt-1 truncate text-[12.5px] text-[#687383]">
-                        {row.floor} · {row.room}
+                      <p className="mt-0.5 truncate text-[12.5px] text-[#687383]">
+                        {row.floor} · {row.room} · {row.activityName}
                       </p>
                     </td>
-                    <td className="border-r border-[#E3E7EE] px-1 py-3.5 text-center">
+                    <td className="border-r border-[#E3E7EE] px-1 py-1.5 text-center">
                       <SectionCell section={row.sections.health} disabled={isError} />
                     </td>
-                    <td className="border-r border-[#E3E7EE] px-1 py-3.5 text-center">
+                    <td className="border-r border-[#E3E7EE] px-1 py-1.5 text-center">
                       <SectionCell section={row.sections.activity} disabled={isError} />
                     </td>
-                    <td className="border-r border-[#E3E7EE] px-1 py-3.5 text-center">
+                    <td className="border-r border-[#E3E7EE] px-1 py-1.5 text-center">
                       <StatusBadge status={row.status} />
                     </td>
-                    <td className="px-1 py-3.5 text-center" onClick={(event) => event.stopPropagation()}>
+                    <td className="px-1 py-1.5 text-center" onClick={(event) => event.stopPropagation()}>
                       {!isError ? (
                         <button
                           type="button"
@@ -1006,8 +1056,7 @@ function Pagination({
   const pages = Array.from({ length: Math.min(pageCount, 5) }, (_, index) => index + 1);
 
   return (
-    <div className="flex items-center justify-between gap-2 border-t border-[#D8DEE8] bg-white px-4 py-2.5">
-      <p className="text-[12.5px] text-[#687383]">한 페이지당 {pageSize}명</p>
+    <div className="flex items-center justify-center gap-2 border-t border-[#D8DEE8] bg-white px-4 py-1.5">
       <div className="flex items-center gap-1">
         <button
           type="button"
@@ -1116,7 +1165,7 @@ function SendConfirmModal({
               {totalCount}명
             </span>
             의 입소자 중 오류{" "}
-            <span className="text-[#B94A48]" style={{ fontWeight: 720 }}>
+            <span className="text-[#852525]" style={{ fontWeight: 720 }}>
               {errorCount}명
             </span>
             을 제외한{" "}
@@ -1127,34 +1176,34 @@ function SendConfirmModal({
           </p>
 
           <div className="grid grid-cols-3 gap-2">
-            <div className="border border-[#D7E5D8] bg-[#F4FAF5] px-3 py-2.5">
-              <p className="text-[11px] text-[#3F7251]" style={{ fontWeight: 720 }}>
+            <div className="border border-[#86C49B] bg-[#EBF5EE] px-3 py-2.5">
+              <p className="text-[11px] text-[#1F5E37]" style={{ fontWeight: 720 }}>
                 정상
               </p>
-              <p className="mt-0.5 text-[18px] text-[#2F6B48]" style={{ fontWeight: 800 }}>
+              <p className="mt-0.5 text-[18px] text-[#1F5E37]" style={{ fontWeight: 800 }}>
                 {normalCount}명
               </p>
             </div>
-            <div className="border border-[#E8DAB8] bg-[#FFF8E8] px-3 py-2.5">
-              <p className="text-[11px] text-[#A86516]" style={{ fontWeight: 720 }}>
+            <div className="border border-[#E5B870] bg-[#FBF1DA] px-3 py-2.5">
+              <p className="text-[11px] text-[#7A4310]" style={{ fontWeight: 720 }}>
                 특이사항
               </p>
-              <p className="mt-0.5 text-[18px] text-[#A86516]" style={{ fontWeight: 800 }}>
+              <p className="mt-0.5 text-[18px] text-[#7A4310]" style={{ fontWeight: 800 }}>
                 {notableCount}명
               </p>
             </div>
-            <div className="border border-[#E8C8C6] bg-[#FCEEEE] px-3 py-2.5">
-              <p className="text-[11px] text-[#B94A48]" style={{ fontWeight: 720 }}>
+            <div className="border border-[#E59595] bg-[#FAEAEA] px-3 py-2.5">
+              <p className="text-[11px] text-[#852525]" style={{ fontWeight: 720 }}>
                 오류 (제외)
               </p>
-              <p className="mt-0.5 text-[18px] text-[#B94A48]" style={{ fontWeight: 800 }}>
+              <p className="mt-0.5 text-[18px] text-[#852525]" style={{ fontWeight: 800 }}>
                 {errorCount}명
               </p>
             </div>
           </div>
 
           {scheduleEnabled ? (
-            <div className="flex items-start gap-2 border border-[#D7E5D8] bg-[#F1F7F2] px-3 py-2.5 text-[12.5px] text-[#3F7251]">
+            <div className="flex items-start gap-2 border border-[#D7E5D8] bg-[#F1F7F2] px-3 py-1.5 text-[12.5px] text-[#3F7251]">
               <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
               <p>
                 매일 <span style={{ fontWeight: 760 }}>{scheduleSendTime}</span>에 자동 발송되도록 예약됩니다.
@@ -1259,6 +1308,7 @@ export function AdminWorkflowPage() {
   const [fileName, setFileName] = useState<string>();
   const [sortField, setSortField] = useState<SortField>("updatedAt");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
+  const [activityFilter, setActivityFilter] = useState("전체");
   const [selectedId, setSelectedId] = useState<string>();
   const [page, setPage] = useState(1);
   const [photoCounts, setPhotoCounts] = useState<Record<string, number>>({});
@@ -1335,6 +1385,7 @@ export function AdminWorkflowPage() {
     setPage(1);
     setSentSummary(null);
     setConfirmOpen(false);
+    setActivityFilter("전체");
   };
 
   const selectedRow = rows.find((row) => row.id === selectedId);
@@ -1342,8 +1393,17 @@ export function AdminWorkflowPage() {
   const notableCount = rows.filter((row) => row.status === "특이사항").length;
   const errorCount = rows.filter((row) => row.status === "오류").length;
 
+  const activityOptions = useMemo(
+    () => ["전체", ...Array.from(new Set(rows.map((row) => row.activityName)))],
+    [rows],
+  );
+
   const filteredRows = useMemo(() => {
     if (stage !== "results") return [];
+
+    const matched = rows.filter(
+      (row) => activityFilter === "전체" || row.activityName === activityFilter,
+    );
 
     const statusOrder: Record<ReviewStatus, number> = { 정상: 0, 특이사항: 1, 오류: 2 };
     const getSortValue = (row: UploadRow) => {
@@ -1352,7 +1412,7 @@ export function AdminWorkflowPage() {
       return row.updatedAt;
     };
 
-    return [...rows].sort((a, b) => {
+    return matched.sort((a, b) => {
       const aValue = getSortValue(a);
       const bValue = getSortValue(b);
       const compared =
@@ -1361,7 +1421,7 @@ export function AdminWorkflowPage() {
           : String(aValue).localeCompare(String(bValue), "ko");
       return sortDirection === "asc" ? compared : compared * -1;
     });
-  }, [rows, sortDirection, sortField, stage]);
+  }, [rows, activityFilter, sortDirection, sortField, stage]);
 
   const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -1522,8 +1582,8 @@ export function AdminWorkflowPage() {
           : "섹션별 요약과 특이사항을 검토한 뒤 보호자에게 발송하세요.";
 
   return (
-    <div className="h-[var(--app-vh)] overflow-hidden bg-white text-[#172033]">
-      <div className="flex h-full">
+    <div className="min-h-screen bg-white text-[#172033]">
+      <div className="flex min-h-screen">
         <AdminSidebar />
         <main className="admin-dashboard-enter flex flex-1 min-w-0 flex-col">
           <div className="mx-auto w-full max-w-[1720px] flex-1 px-5 py-6 sm:px-8 lg:py-8">
@@ -1546,13 +1606,13 @@ export function AdminWorkflowPage() {
                     {notableCount > 0 ? (
                       <>
                         <span className="text-[#C8CFD8]">·</span>
-                        <span className="text-[#A86516]">특이사항 {notableCount}건</span>
+                        <span className="text-[#7A4310]" style={{ fontWeight: 720 }}>특이사항 {notableCount}건</span>
                       </>
                     ) : null}
                     {errorCount > 0 ? (
                       <>
                         <span className="text-[#C8CFD8]">·</span>
-                        <span className="text-[#B94A48]">오류 {errorCount}건</span>
+                        <span className="text-[#852525]" style={{ fontWeight: 720 }}>오류 {errorCount}건</span>
                       </>
                     ) : null}
                   </span>
@@ -1599,7 +1659,7 @@ export function AdminWorkflowPage() {
 
             {stage === "results" ? (
               <div className="flex flex-col gap-3">
-                <div className="grid gap-3 h-[calc(100vh-220px)] min-h-[640px] lg:grid-cols-[540px_minmax(0,1fr)_minmax(0,1fr)]">
+                <div className="grid gap-3 lg:grid-cols-[420px_minmax(0,1.5fr)_minmax(0,1fr)]">
                   <ResultPanel
                     filteredCount={filteredRows.length}
                     pagedRows={pagedRows}
@@ -1612,6 +1672,12 @@ export function AdminWorkflowPage() {
                     bulkPhotoTargetCount={bulkPhotoTargetCount}
                     bulkPhotoInputRef={bulkPhotoInputRef}
                     lastUpload={lastPhotoUpload}
+                    activityFilter={activityFilter}
+                    activityOptions={activityOptions}
+                    onActivityChange={(value) => {
+                      setActivityFilter(value);
+                      setPage(1);
+                    }}
                     onSelectRow={selectRow}
                     onSort={updateSort}
                     onAddPhoto={handleAddPhoto}
