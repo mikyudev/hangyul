@@ -56,11 +56,11 @@ app:
   auth:
     tokenSecret: ${TOKEN_SECRET}
     cookieSameSite: ${COOKIE_SAME_SITE}
-    tokenExpirationMsec: 1800000 # 30분
+    tokenExpirationMsec: ${TOKEN_TTL}
   cors:
-    allowedOrigins: http://localhost:3000,http://localhost:8080,http://localhost:5173
+    allowedOrigins: http://localhost:8080, http://localhost:5173, https://hangyul.site, https://k14f207.p.ssafy.io
   oauth2:
-    authorizedRedirectUris: http://localhost:3000/oauth2/redirect,http://localhost:5173/oauth2/redirect,myandroidapp://oauth2/redirect,myiosapp://oauth2/redirect
+    authorizedRedirectUris: http://localhost:5173/oauth2/redirect, https://hangyul.site/oauth2/redirect, https://k14f207.p.ssafy.io/oauth2/redirect
   kafka:
     enabled: ${KAFKA_ENABLED:false}
     request-topic: ${REQUEST_TOPIC:refine-request}
