@@ -8,6 +8,7 @@ import lombok.Getter;
 public enum ErrorCode {
     INVALID_REQUEST(400, "잘못된 요청입니다."),
     UNAUTHORIZED(401, "인증 정보가 올바르지 않습니다."),
+    INVALID_CREDENTIALS(401, "이메일 또는 비밀번호가 올바르지 않습니다."),
     DRAFT_NOT_FOUND(404, "초안을 찾을 수 없습니다."),
     DRAFT_NOT_EDITABLE(409, "초안 상태에서만 수정할 수 있습니다."),
     DRAFT_NOT_APPROVABLE(409, "초안 상태에서만 승인할 수 있습니다."),
