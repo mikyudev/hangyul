@@ -12,7 +12,8 @@ import {
   UserRound,
   type LucideIcon,
 } from "lucide-react";
-import { DashboardHeader } from "../components/admin-dashboard/dashboard-header";
+import { AdminFooter } from "../components/admin-dashboard/admin-footer";
+import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 
 type InnerTab = "batch" | "by-resident";
 type ChannelType = "카카오 알림톡" | "카카오 알림톡 + SMS" | "SMS";
@@ -374,6 +375,30 @@ function compareText(a: string, b: string) {
   return a.localeCompare(b, "ko-KR", { numeric: true });
 }
 
+function parseDateInput(value: string) {
+  if (!value) return Number.NaN;
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day, 0, 0, 0, 0).getTime();
+}
+
+function endOfDayInput(value: string) {
+  if (!value) return Number.NaN;
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day, 23, 59, 59, 999).getTime();
+}
+
+function withinDateRange(timestamp: number, fromInput: string, toInput: string) {
+  if (fromInput) {
+    const fromTs = parseDateInput(fromInput);
+    if (!Number.isNaN(fromTs) && timestamp < fromTs) return false;
+  }
+  if (toInput) {
+    const toTs = endOfDayInput(toInput);
+    if (!Number.isNaN(toTs) && timestamp > toTs) return false;
+  }
+  return true;
+}
+
 function compareSendRecord(a: SendRecord, b: SendRecord, key: SortKey) {
   if (key === "date") return parseSendDate(a.date) - parseSendDate(b.date);
   if (key === "template") return compareText(a.template, b.template);
@@ -383,11 +408,7 @@ function compareSendRecord(a: SendRecord, b: SendRecord, key: SortKey) {
 }
 
 function ToolbarShell({ children }: { children: ReactNode }) {
-  return (
-    <section className="border border-[#D8DEE8] bg-white px-5 py-4 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
-      {children}
-    </section>
-  );
+  return <div className="px-5 py-4">{children}</div>;
 }
 
 function SelectField({
@@ -424,6 +445,28 @@ function SelectField({
         </select>
         <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6F7C8D]" />
       </span>
+    </label>
+  );
+}
+
+function DateField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="grid min-w-[148px] gap-1">
+      <span className="text-[11px] text-[#707A89]">{label}</span>
+      <input
+        type="date"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-10 w-full border border-[#CAD3DF] bg-white px-3 text-[13px] text-[#182235] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
+      />
     </label>
   );
 }
@@ -547,16 +590,9 @@ function PageToolbar({
     <ToolbarShell>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <p className="text-[12px] uppercase text-[#6E7786]">Send History</p>
-          <h1
-            className="mt-1 text-[28px] text-[#172033]"
-            style={{ fontWeight: 780 }}
-          >
+          <h1 className="text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
             발송 내역
           </h1>
-          <p className="mt-1 text-[13px] text-[#677180]">
-            보호자에게 보낸 알림 내역을 한 곳에서 확인합니다.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -576,76 +612,32 @@ function PageToolbar({
   );
 }
 
-function SummaryStrip({ records }: { records: SendRecord[] }) {
-  // 데모 단계 — 백엔드 연결 시 new Date()로 교체
-  const today = new Date(2026, 3, 28);
-  const dayIndex = today.getDay();
-  const weekStart = new Date(today);
-  weekStart.setDate(today.getDate() - (dayIndex === 0 ? 6 : dayIndex - 1));
-  weekStart.setHours(0, 0, 0, 0);
-  const weekEnd = new Date(weekStart);
-  weekEnd.setDate(weekStart.getDate() + 7);
-
-  const monthSent = records.filter((record) => {
-    const ts = parseSendDate(record.date);
-    if (ts === 0) return false;
-    const recordDate = new Date(ts);
-    return (
-      recordDate.getFullYear() === today.getFullYear() &&
-      recordDate.getMonth() === today.getMonth()
-    );
-  }).length;
-
-  const weekSent = records.filter((record) => {
-    const ts = parseSendDate(record.date);
-    return ts >= weekStart.getTime() && ts < weekEnd.getTime();
-  }).length;
-
-  const stats = [
-    { label: "이번 달", value: `${monthSent}건` },
-    { label: "이번 주", value: `${weekSent}건` },
-  ];
-
-  return (
-    <section className="border border-[#D8DEE8] bg-white">
-      <div className="grid grid-cols-2 divide-x divide-[#E3E7EE]">
-        {stats.map((stat) => (
-          <div
-            key={stat.label}
-            className="flex items-baseline justify-between gap-3 px-5 py-3"
-          >
-            <span className="text-[12px] text-[#6E7786]">{stat.label}</span>
-            <span
-              className="text-[18px] tabular-nums text-[#172033]"
-              style={{ fontWeight: 800 }}
-            >
-              {stat.value}
-            </span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 function SendFilters({
+  dateFrom,
+  dateTo,
   channelFilter,
   sortKey,
   sortDirection,
   visibleCount,
   totalCount,
   channels,
+  onDateFromChange,
+  onDateToChange,
   onChannelChange,
   onSortKeyChange,
   onSortDirectionChange,
   onReset,
 }: {
+  dateFrom: string;
+  dateTo: string;
   channelFilter: ChannelFilter;
   sortKey: SortKey;
   sortDirection: SortDirection;
   visibleCount: number;
   totalCount: number;
   channels: ChannelType[];
+  onDateFromChange: (value: string) => void;
+  onDateToChange: (value: string) => void;
   onChannelChange: (channel: ChannelFilter) => void;
   onSortKeyChange: (key: SortKey) => void;
   onSortDirectionChange: (direction: SortDirection) => void;
@@ -655,6 +647,8 @@ function SendFilters({
     <ToolbarShell>
       <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
         <div className="grid gap-3 sm:grid-cols-3 xl:flex xl:items-end">
+          <DateField label="기간 시작" value={dateFrom} onChange={onDateFromChange} />
+          <DateField label="기간 종료" value={dateTo} onChange={onDateToChange} />
           <SelectField
             label="채널"
             value={channelFilter}
@@ -714,10 +708,9 @@ function SendSheet({
   onView: (id: string) => void;
 }) {
   return (
-    <section className="overflow-hidden border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
+    <div className="overflow-hidden">
       <div className="flex items-center justify-between border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-3">
         <div>
-          <p className="text-[12px] uppercase text-[#6E7786]">Send Sheet</p>
           <h2
             className="text-[20px] text-[#172033]"
             style={{ fontWeight: 780 }}
@@ -726,7 +719,7 @@ function SendSheet({
           </h2>
         </div>
         <span className="border border-[#D8DEE8] bg-white px-3 py-1 text-[12px] text-[#596371]">
-          Excel-like view
+          표 보기
         </span>
       </div>
 
@@ -829,28 +822,36 @@ function SendSheet({
           조건에 맞는 발송 내역이 없습니다. 필터를 조정해 주세요.
         </div>
       ) : null}
-    </section>
+    </div>
   );
 }
 
 function ResidentSendFilters({
+  dateFrom,
+  dateTo,
   channelFilter,
   sortKey,
   sortDirection,
   visibleCount,
   totalCount,
   channels,
+  onDateFromChange,
+  onDateToChange,
   onChannelChange,
   onSortKeyChange,
   onSortDirectionChange,
   onReset,
 }: {
+  dateFrom: string;
+  dateTo: string;
   channelFilter: ChannelFilter;
   sortKey: ResidentSortKey;
   sortDirection: SortDirection;
   visibleCount: number;
   totalCount: number;
   channels: ChannelType[];
+  onDateFromChange: (value: string) => void;
+  onDateToChange: (value: string) => void;
   onChannelChange: (channel: ChannelFilter) => void;
   onSortKeyChange: (key: ResidentSortKey) => void;
   onSortDirectionChange: (direction: SortDirection) => void;
@@ -860,6 +861,8 @@ function ResidentSendFilters({
     <ToolbarShell>
       <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
         <div className="grid gap-3 sm:grid-cols-3 xl:flex xl:items-end">
+          <DateField label="기간 시작" value={dateFrom} onChange={onDateFromChange} />
+          <DateField label="기간 종료" value={dateTo} onChange={onDateToChange} />
           <SelectField
             label="주 채널"
             value={channelFilter}
@@ -923,10 +926,9 @@ function ResidentSendSheet({
   onToggle: (residentId: string) => void;
 }) {
   return (
-    <section className="overflow-hidden border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
+    <div className="overflow-hidden">
       <div className="flex items-center justify-between border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-3">
         <div>
-          <p className="text-[12px] uppercase text-[#6E7786]">Resident Sheet</p>
           <h2
             className="text-[20px] text-[#172033]"
             style={{ fontWeight: 780 }}
@@ -1051,11 +1053,8 @@ function ResidentSendSheet({
                   {expanded ? (
                     <tr className="border-b border-[#E3E7EE] bg-[#FAFBFC]">
                       <td colSpan={7} className="px-5 py-4">
-                        <p className="text-[12px] uppercase text-[#6E7786]">
-                          Message Timeline
-                        </p>
                         <h3
-                          className="mt-1 text-[15px] text-[#172033]"
+                          className="text-[15px] text-[#172033]"
                           style={{ fontWeight: 760 }}
                         >
                           {record.residentName} · {record.room} 보호자에게 보낸
@@ -1122,7 +1121,7 @@ function ResidentSendSheet({
           조건에 맞는 어르신이 없습니다. 필터를 조정해 주세요.
         </div>
       ) : null}
-    </section>
+    </div>
   );
 }
 
@@ -1130,9 +1129,13 @@ function SendsView() {
   const [activeTab, setActiveTab] = useState<InnerTab>("batch");
   const [records] = useState(initialSendRecords);
   const [residentRecords] = useState(initialResidentSendRecords);
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [channelFilter, setChannelFilter] = useState<ChannelFilter>("전체");
   const [sortKey, setSortKey] = useState<SortKey>("date");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
+  const [residentDateFrom, setResidentDateFrom] = useState("");
+  const [residentDateTo, setResidentDateTo] = useState("");
   const [residentChannelFilter, setResidentChannelFilter] =
     useState<ChannelFilter>("전체");
   const [residentSortKey, setResidentSortKey] =
@@ -1161,7 +1164,9 @@ function SendsView() {
 
   const filteredRecords = useMemo(() => {
     const filtered = records.filter((record) => {
-      return channelFilter === "전체" || record.channel === channelFilter;
+      if (channelFilter !== "전체" && record.channel !== channelFilter) return false;
+      if (!withinDateRange(parseSendDate(record.date), dateFrom, dateTo)) return false;
+      return true;
     });
 
     const direction = sortDirection === "asc" ? 1 : -1;
@@ -1174,14 +1179,22 @@ function SendsView() {
       if (sortKey === "total") result = a.total - b.total;
       return result * direction;
     });
-  }, [records, channelFilter, sortKey, sortDirection]);
+  }, [records, channelFilter, dateFrom, dateTo, sortKey, sortDirection]);
 
   const filteredResidentRecords = useMemo(() => {
     const filtered = residentRecords.filter((record) => {
-      return (
-        residentChannelFilter === "전체" ||
-        record.primaryChannel === residentChannelFilter
-      );
+      if (
+        residentChannelFilter !== "전체" &&
+        record.primaryChannel !== residentChannelFilter
+      ) {
+        return false;
+      }
+      if (residentDateFrom || residentDateTo) {
+        return record.history.some((entry) =>
+          withinDateRange(parseSendDate(entry.date), residentDateFrom, residentDateTo),
+        );
+      }
+      return true;
     });
 
     const direction = residentSortDirection === "asc" ? 1 : -1;
@@ -1198,6 +1211,8 @@ function SendsView() {
   }, [
     residentRecords,
     residentChannelFilter,
+    residentDateFrom,
+    residentDateTo,
     residentSortKey,
     residentSortDirection,
   ]);
@@ -1225,12 +1240,16 @@ function SendsView() {
   }
 
   function resetFilters() {
+    setDateFrom("");
+    setDateTo("");
     setChannelFilter("전체");
     setSortKey("date");
     setSortDirection("desc");
   }
 
   function resetResidentFilters() {
+    setResidentDateFrom("");
+    setResidentDateTo("");
     setResidentChannelFilter("전체");
     setResidentSortKey("totalSent");
     setResidentSortDirection("desc");
@@ -1252,23 +1271,26 @@ function SendsView() {
   }
 
   return (
-    <div className="space-y-5">
+    <section className="overflow-hidden border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)] divide-y divide-[#E3E7EE]">
       <PageToolbar
         activeTab={activeTab}
         onTabChange={setActiveTab}
         onExport={handleExport}
       />
-      <SummaryStrip records={records} />
 
       {activeTab === "batch" ? (
-        <div className="space-y-5">
+        <>
           <SendFilters
+            dateFrom={dateFrom}
+            dateTo={dateTo}
             channelFilter={channelFilter}
             sortKey={sortKey}
             sortDirection={sortDirection}
             visibleCount={filteredRecords.length}
             totalCount={records.length}
             channels={channels}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
             onChannelChange={setChannelFilter}
             onSortKeyChange={setSortKey}
             onSortDirectionChange={setSortDirection}
@@ -1281,16 +1303,20 @@ function SendsView() {
             onSort={handleSort}
             onView={handleView}
           />
-        </div>
+        </>
       ) : (
-        <div className="space-y-5">
+        <>
           <ResidentSendFilters
+            dateFrom={residentDateFrom}
+            dateTo={residentDateTo}
             channelFilter={residentChannelFilter}
             sortKey={residentSortKey}
             sortDirection={residentSortDirection}
             visibleCount={filteredResidentRecords.length}
             totalCount={residentRecords.length}
             channels={residentChannels}
+            onDateFromChange={setResidentDateFrom}
+            onDateToChange={setResidentDateTo}
             onChannelChange={setResidentChannelFilter}
             onSortKeyChange={setResidentSortKey}
             onSortDirectionChange={setResidentSortDirection}
@@ -1304,32 +1330,24 @@ function SendsView() {
             onSort={handleResidentSort}
             onToggle={handleToggleResident}
           />
-        </div>
+        </>
       )}
-    </div>
+    </section>
   );
 }
 
 export function AdminSendsPage() {
   return (
-    <div className="min-h-screen bg-[#F6F6F2] text-[#172033]">
-      <DashboardHeader />
-
-      <main className="admin-dashboard-enter">
-        <div className="mx-auto max-w-[1320px] px-5 py-7 sm:px-8 lg:py-9">
-          <SendsView />
-        </div>
-      </main>
-
-      <footer className="border-t border-[#D8DEE8] bg-white">
-        <div className="mx-auto flex max-w-[1320px] flex-col gap-2 px-5 py-6 text-[13px] text-[#687383] sm:px-8 md:flex-row md:items-center md:justify-between">
-          <span>
-            © 2026 한결 관리자 포털. 보호자에게 보낸 알림 내역을 안전하게
-            보관합니다.
-          </span>
-          <span>운영 지원: pyokyungbo@gmail.com</span>
-        </div>
-      </footer>
+    <div className="bg-white text-[#172033]">
+      <div className="flex min-h-[var(--app-vh)] items-start">
+        <AdminSidebar />
+        <main className="admin-dashboard-enter flex-1 min-w-0">
+          <div className="mx-auto max-w-[1320px] px-5 py-7 sm:px-8 lg:py-9">
+            <SendsView />
+          </div>
+        </main>
+      </div>
+      <AdminFooter />
     </div>
   );
 }

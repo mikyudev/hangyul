@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { CheckCircle2, Send } from "lucide-react";
-import { DashboardHeader } from "../components/admin-dashboard/dashboard-header";
+import { AdminFooter } from "../components/admin-dashboard/admin-footer";
+import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import {
   initialInquiries,
   inquiryCategories,
@@ -64,14 +65,13 @@ export function AdminInquiryPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F6F2] text-[#172033]">
-      <DashboardHeader />
-
-      <main className="admin-dashboard-enter">
+    <div className="bg-white text-[#172033]">
+      <div className="flex min-h-[var(--app-vh)] items-start">
+        <AdminSidebar />
+        <main className="admin-dashboard-enter flex-1 min-w-0">
         <div className="mx-auto max-w-[1320px] px-5 py-7 sm:px-8 lg:py-9">
           <section className={`${cardClass} px-5 py-4`}>
-            <p className="text-[12px] uppercase text-[#6E7786]">Support</p>
-            <h1 className="mt-1 text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
+            <h1 className="text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
               문의하기
             </h1>
             <p className="mt-1 text-[13px] text-[#677180]">
@@ -81,10 +81,7 @@ export function AdminInquiryPage() {
 
           <section className={`${cardClass} mt-5`}>
             <header className="border-b border-[#E1E6ED] px-5 py-4">
-              <p className="text-[11px] uppercase tracking-[0.06em] text-[#6E7786]" style={{ fontWeight: 700 }}>
-                New Inquiry
-              </p>
-              <h2 className="mt-1 text-[16px] text-[#14233A]" style={{ fontWeight: 760 }}>
+              <h2 className="text-[16px] text-[#14233A]" style={{ fontWeight: 760 }}>
                 새 문의 작성
               </h2>
             </header>
@@ -159,7 +156,6 @@ export function AdminInquiryPage() {
           <section className={`${cardClass} mt-5`}>
             <header className="flex items-center justify-between border-b border-[#E1E6ED] px-5 py-4">
               <div>
-                <p className="text-[11px] uppercase text-[#6E7786]">My Inquiries</p>
                 <h2 className="text-[16px] text-[#14233A]" style={{ fontWeight: 760 }}>
                   내 문의 내역
                 </h2>
@@ -211,14 +207,9 @@ export function AdminInquiryPage() {
             )}
           </section>
         </div>
-      </main>
-
-      <footer className="border-t border-[#D8DEE8] bg-white">
-        <div className="mx-auto flex max-w-[1320px] flex-col gap-2 px-5 py-6 text-[13px] text-[#687383] sm:px-8 md:flex-row md:items-center md:justify-between">
-          <span>© 2026 한결 관리자 포털.</span>
-          <span>운영 지원: pyokyungbo@gmail.com</span>
-        </div>
-      </footer>
+        </main>
+      </div>
+      <AdminFooter />
     </div>
   );
 }

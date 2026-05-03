@@ -1,13 +1,60 @@
 import { useState, type FormEvent } from "react";
 import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import { ApiError } from "../../lib/api-client";
+import type { LoginCredentials } from "../../lib/auth-api";
 
-export function LoginCard({ onLogin }: { onLogin?: () => void }) {
+const SAVED_EMAIL_KEY = "hangyeol-admin-saved-email";
+
+export function LoginCard({
+  onLogin,
+}: {
+  onLogin?: (credentials: LoginCredentials) => Promise<void> | void;
+}) {
+  const [email, setEmail] = useState(() => {
+    try {
+      return window.localStorage.getItem(SAVED_EMAIL_KEY) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberId, setRememberId] = useState(false);
+  const [rememberId, setRememberId] = useState(() => email.length > 0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    onLogin?.();
+
+    if (!email.trim() || !password) {
+      setErrorMessage("이메일과 비밀번호를 입력해 주세요.");
+      return;
+    }
+
+    setErrorMessage("");
+    setIsSubmitting(true);
+
+    try {
+      try {
+        if (rememberId) {
+          window.localStorage.setItem(SAVED_EMAIL_KEY, email.trim());
+        } else {
+          window.localStorage.removeItem(SAVED_EMAIL_KEY);
+        }
+      } catch {
+        // localStorage can be unavailable in restricted browser modes.
+      }
+
+      await onLogin?.({ email: email.trim(), password });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setErrorMessage("이메일 또는 비밀번호를 확인해 주세요.");
+      } else {
+        setErrorMessage("로그인 중 문제가 발생했어요. 잠시 후 다시 시도해 주세요.");
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -29,8 +76,11 @@ export function LoginCard({ onLogin }: { onLogin?: () => void }) {
             <Mail className="h-5 w-5 text-[#8CA0B3]" />
             <input
               id="admin-id"
-              name="admin-id"
-              type="text"
+              name="email"
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
               autoComplete="username"
               placeholder="admin@hangyeol.kr"
               className="h-12 min-w-0 flex-1 bg-transparent px-3 text-[15px] text-[#172033] outline-none placeholder:text-[#9AA3AE]"
@@ -52,6 +102,9 @@ export function LoginCard({ onLogin }: { onLogin?: () => void }) {
               id="admin-password"
               name="admin-password"
               type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
               autoComplete="current-password"
               placeholder="비밀번호"
               className="h-12 min-w-0 flex-1 bg-transparent px-3 text-[15px] text-[#172033] outline-none placeholder:text-[#9AA3AE]"
@@ -88,12 +141,23 @@ export function LoginCard({ onLogin }: { onLogin?: () => void }) {
           </div>
         </div>
 
+        {errorMessage ? (
+          <p
+            role="alert"
+            className="rounded-[12px] border border-[#F0C7C7] bg-[#FFF7F7] px-3 py-2 text-[13px] text-[#B23A3A]"
+            style={{ fontWeight: 650 }}
+          >
+            {errorMessage}
+          </p>
+        ) : null}
+
         <button
           type="submit"
-          className="h-12 w-full rounded-[14px] bg-[#263247] text-[16px] text-white transition hover:bg-[#172033] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247]"
+          disabled={isSubmitting}
+          className="h-12 w-full rounded-[14px] bg-[#263247] text-[16px] text-white transition hover:bg-[#172033] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247] disabled:cursor-not-allowed disabled:bg-[#8D98A8]"
           style={{ fontWeight: 720 }}
         >
-          로그인
+          {isSubmitting ? "로그인 중" : "로그인"}
         </button>
       </form>
     </section>

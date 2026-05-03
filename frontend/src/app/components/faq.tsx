@@ -30,9 +30,8 @@ export function Faq() {
     <section id="faq" data-section-reveal className="mx-auto max-w-[1280px] px-8 py-28">
       <div className="grid gap-14 lg:grid-cols-[1fr_1.3fr]">
         <div data-section-heading>
-          <span className="text-[12px] uppercase tracking-[0.18em] text-[#4F7A6A]">FAQ</span>
           <h2
-            className="mt-3 tracking-tight text-[#1E2A24]"
+            className="tracking-tight text-[#1E2A24]"
             style={{ fontSize: "38px", lineHeight: 1.2, fontWeight: 500, letterSpacing: "-0.01em" }}
           >
             자주 묻는 질문

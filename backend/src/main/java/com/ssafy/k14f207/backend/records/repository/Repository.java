@@ -2,7 +2,10 @@ package com.ssafy.k14f207.backend.records.repository;
 
 import com.ssafy.k14f207.backend.records.domain.ApprovalStatus;
 import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -18,10 +21,17 @@ public interface Repository extends JpaRepository<RefinedRecord, Long> {
                 rr.updatedAt
             )
             from RefinedRecord rr
-            where rr.approvalStatus = :approvalStatus
+            where rr.facilityId = :facilityId
+              and rr.approvalStatus = :approvalStatus
             order by rr.updatedAt desc
             """)
-    List<SummaryProjection> findDraftSummaries(ApprovalStatus approvalStatus);
+    List<SummaryProjection> findDraftSummariesByFacilityId(Long facilityId, ApprovalStatus approvalStatus);
+
+    Optional<RefinedRecord> findByIdAndFacilityId(Long id, Long facilityId);
+
+    List<RefinedRecord> findByIdInAndFacilityId(Collection<Long> ids, Long facilityId);
+
+    Optional<RefinedRecord> findByResidentIdAndRecordDate(Long residentId, LocalDate recordDate);
+
+    Optional<RefinedRecord> findByRawRecordId(Long rawRecordId);
 }
-
-

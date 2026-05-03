@@ -7,7 +7,6 @@ function NoticeBoardCard() {
   return (
     <AdminCard className="flex min-h-[360px] flex-col p-5 lg:p-6">
       <CardHeader
-        eyebrow="Announcements"
         title="한결 공지사항"
         action={<Megaphone className="h-5 w-5 text-[#8A98A8]" />}
       />
@@ -48,7 +47,6 @@ function InquirySummaryCard() {
   return (
     <AdminCard className="flex min-h-[360px] flex-col p-5 lg:p-6">
       <CardHeader
-        eyebrow="Support"
         title="1:1 문의"
         action={<MessagesSquare className="h-5 w-5 text-[#8A98A8]" />}
       />

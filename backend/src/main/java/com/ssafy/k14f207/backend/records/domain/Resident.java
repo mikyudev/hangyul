@@ -16,6 +16,9 @@ public class Resident {
     @Id
     private Long id;
 
+    @Column(name = "facility_id", nullable = false)
+    private Long facilityId;
+
     @Column(nullable = false)
     private String name;
 }

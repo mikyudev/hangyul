@@ -7,7 +7,6 @@ export function KakaoPreviewPanel() {
     <div className="space-y-5">
       <WorkflowCard className="overflow-hidden p-5">
         <WorkflowSectionHeader
-          eyebrow="Guardian Preview"
           title="보호자 메시지 미리보기"
           desc="발송 전 보호자가 받는 메시지 형태를 확인합니다."
         />
@@ -83,7 +82,7 @@ export function KakaoPreviewPanel() {
       </WorkflowCard>
 
       <WorkflowCard className="p-5">
-        <WorkflowSectionHeader eyebrow="Send Action" title="송신 작업" />
+        <WorkflowSectionHeader title="송신 작업" />
         <div className="mt-5 grid gap-3">
           <button className="h-[52px] rounded-2xl border border-[#DCE6F2] bg-white px-5 text-[15px] text-[#4E6074]">임시 저장</button>
           <button className="h-[52px] rounded-2xl border border-[#BBD2EA] bg-[#EEF6FF] px-5 text-[15px] text-[#256FC1]">미리보기 확인</button>

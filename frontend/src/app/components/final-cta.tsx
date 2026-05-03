@@ -1,9 +1,7 @@
 export function FinalCta() {
   return (
     <section data-section-reveal className="mx-auto max-w-[1280px] px-8 pb-28">
-      <div data-reveal-item className="relative overflow-hidden rounded-[36px] bg-gradient-to-br from-[#EAF1ED] via-[#F4F6F2] to-[#F6EFE3] px-10 py-20 text-center">
-        <div className="pointer-events-none absolute -left-20 -top-20 h-64 w-64 rounded-full bg-[#7FA68F]/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 -right-16 h-72 w-72 rounded-full bg-[#D9C5A2]/30 blur-3xl" />
+      <div data-reveal-item className="relative overflow-hidden rounded-[36px] border border-black/10 bg-white px-10 py-20 text-center">
         <div className="relative mx-auto max-w-2xl">
           <h2
             className="tracking-tight text-[#1E2A24]"

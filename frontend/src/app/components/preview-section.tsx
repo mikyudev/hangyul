@@ -82,7 +82,7 @@ function ProductMiniScreen({ preview }: { preview: (typeof previews)[number] }) 
           <span className="h-2.5 w-2.5 rounded-full bg-[#E8C7C7]" />
           <span className="h-2.5 w-2.5 rounded-full bg-[#E8DCC7]" />
           <span className="h-2.5 w-2.5 rounded-full bg-[#C7D8CC]" />
-          <span className="ml-auto rounded-full bg-[#F4F6F2] px-4 py-1.5 text-[11px] text-[#7A8A81]">
+          <span className="ml-auto rounded-full bg-white px-4 py-1.5 text-[11px] text-[#7A8A81]">
             한결 관리자
           </span>
         </div>
@@ -130,7 +130,7 @@ function ProductMiniScreen({ preview }: { preview: (typeof previews)[number] }) 
               {preview.footer.map((item) => (
                 <span
                   key={item}
-                  className="rounded-xl bg-[#F4F6F2] px-3 py-2 text-center text-[11px] text-[#4B5A52]"
+                  className="rounded-xl bg-white px-3 py-2 text-center text-[11px] text-[#4B5A52]"
                 >
                   {item}
                 </span>
@@ -147,11 +147,8 @@ export function PreviewSection() {
   return (
     <section data-section-reveal className="mx-auto max-w-[1280px] px-5 py-28 sm:px-8">
       <div data-section-heading className="mx-auto max-w-2xl text-center">
-        <span className="text-[12px] uppercase tracking-[0.18em] text-[#4F7A6A]">
-          Product Preview
-        </span>
         <h2
-          className="mt-3 tracking-tight text-[#1E2A24]"
+          className="tracking-tight text-[#1E2A24]"
           style={{ fontSize: "38px", lineHeight: 1.2, fontWeight: 500, letterSpacing: "-0.01em" }}
         >
           실제 화면에서 만나는 한결

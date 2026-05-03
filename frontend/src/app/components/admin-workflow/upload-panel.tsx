@@ -6,7 +6,6 @@ export function UploadPanel() {
   return (
     <WorkflowCard className="p-6 lg:p-7">
       <WorkflowSectionHeader
-        eyebrow="Upload Source"
         title="문서 업로드"
         desc="상담일지, 간호일지, 생활일지를 업로드하면 AI가 입소자별 내용을 추출합니다."
       />

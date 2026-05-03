@@ -1,81 +1,30 @@
-import { useEffect, useState } from "react";
 import { ArrowLeft, Headphones } from "lucide-react";
-import adminLoginPhotoOne from "../../assets/admin-login/1.png";
-import adminLoginPhotoTwo from "../../assets/admin-login/2.png";
-import adminLoginPhotoThree from "../../assets/admin-login/3.png";
 import { BrandMark } from "../components/admin-login/brand-mark";
 import { LoginCard } from "../components/admin-login/login-card";
+import { login, type LoginCredentials } from "../lib/auth-api";
 import { getPostLoginDestination } from "../lib/setup-state";
 
-type LoginPhoto = {
-  src: string;
-  alt: string;
-};
-
-const loginPhotos: LoginPhoto[] = [
-  {
-    src: adminLoginPhotoOne,
-    alt: "요양보호사가 휠체어에 앉은 어르신의 손을 잡고 대화하는 모습",
-  },
-  {
-    src: adminLoginPhotoTwo,
-    alt: "야외에서 요양보호사가 어르신과 함께 미소 짓는 모습",
-  },
-  {
-    src: adminLoginPhotoThree,
-    alt: "요양보호사가 어르신의 보행을 곁에서 돕는 모습",
-  },
-];
-
-function useRotatingPhotoIndex() {
-  const [activeIndex, setActiveIndex] = useState(() =>
-    Math.floor(Math.random() * loginPhotos.length),
-  );
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setActiveIndex((current) => (current + 1) % loginPhotos.length);
-    }, 9000);
-
-    return () => window.clearInterval(timer);
-  }, []);
-
-  return activeIndex;
-}
-
 function LoginVisualPanel({ compact = false }: { compact?: boolean }) {
-  const activeIndex = useRotatingPhotoIndex();
-
   return (
     <aside
-      aria-label="돌봄 현장 사진"
+      aria-label="로그인 보조 영역"
       className={
         compact
-          ? "relative h-[180px] overflow-hidden rounded-[18px] bg-[#D9CCB8] sm:h-[220px] lg:hidden"
-          : "relative hidden h-svh overflow-hidden bg-[#D9CCB8] lg:block"
+          ? "relative h-[180px] rounded-[18px] bg-white sm:h-[220px] lg:hidden"
+          : "relative hidden h-svh bg-white lg:block"
       }
-    >
-      {loginPhotos.map((photo, index) => (
-        <img
-          key={photo.src}
-          src={photo.src}
-          alt={photo.alt}
-          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
-            activeIndex === index ? "opacity-100" : "opacity-0"
-          }`}
-        />
-      ))}
-    </aside>
+    />
   );
 }
 
 export function AdminLoginPage() {
-  const handleLogin = () => {
+  const handleLogin = async (credentials: LoginCredentials) => {
+    await login(credentials);
     window.location.href = getPostLoginDestination();
   };
 
   return (
-    <div className="min-h-svh bg-[#F7F2EA] text-[#172033] lg:grid lg:h-svh lg:grid-cols-[minmax(420px,0.94fr)_minmax(0,1.06fr)] lg:overflow-hidden">
+    <div className="min-h-svh bg-white text-[#172033] lg:grid lg:h-svh lg:grid-cols-[minmax(420px,0.94fr)_minmax(0,1.06fr)] lg:overflow-hidden">
       <main className="admin-login-enter flex min-h-svh flex-col px-5 py-5 sm:px-8 lg:px-12 xl:px-16">
         <header className="flex items-center justify-between gap-4">
           <BrandMark />

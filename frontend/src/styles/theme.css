@@ -180,15 +180,33 @@
   }
 }
 
+:root {
+  /**
+   * Global UI density. 0.9 mimics Chrome's 90% zoom level by default.
+   * Elements that need to fill the visual viewport must compensate via
+   * `var(--app-vh)` (e.g., `min-h-[var(--app-vh)]`) since CSS `zoom` makes
+   * `100vh` render at 90% of the visual viewport.
+   */
+  --app-zoom: 0.9;
+  --app-vh: calc(100vh / 0.9);
+}
+
 @layer base {
   html {
-    background: #fafaf7;
+    background: #ffffff;
     scroll-behavior: auto;
+    zoom: var(--app-zoom);
   }
 
   body {
     font-family: "Noto Sans KR", "Wanted Sans", "Pretendard", "SUIT", "Apple SD Gothic Neo", sans-serif;
+    min-width: 320px;
+    overflow-x: clip;
     text-rendering: geometricPrecision;
+  }
+
+  #root {
+    min-height: var(--app-vh);
   }
 
   ::selection {
@@ -199,6 +217,12 @@
   a,
   button {
     -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@supports not (overflow: clip) {
+  body {
+    overflow-x: hidden;
   }
 }
 

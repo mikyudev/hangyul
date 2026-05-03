@@ -111,14 +111,11 @@ const features: Feature[] = [
 
 export function FeatureGrid() {
   return (
-    <section id="features" data-section-reveal className="bg-[#F4F6F2] py-28">
+    <section id="features" data-section-reveal className="bg-white py-28">
       <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
         <div data-section-heading className="mx-auto max-w-2xl text-center">
-          <span className="text-[12px] uppercase tracking-[0.18em] text-[#4F7A6A]">
-            Key Features
-          </span>
           <h2
-            className="mt-3 tracking-tight text-[#1E2A24]"
+            className="tracking-tight text-[#1E2A24]"
             style={{ fontSize: "38px", lineHeight: 1.2, fontWeight: 500, letterSpacing: "-0.01em" }}
           >
             기록을 메시지로 바꾸는 모든 도구
@@ -142,10 +139,10 @@ export function FeatureGrid() {
                 </h3>
                 <p className="mt-2 min-h-10 text-[14px] leading-relaxed text-[#4B5A52]">{feature.desc}</p>
 
-                <div className="mt-6 flex flex-1 flex-col rounded-[22px] border border-black/5 bg-[#FAFAF7] p-4">
+                <div className="mt-6 flex flex-1 flex-col rounded-[22px] border border-black/5 bg-white p-4">
                   <div className="flex items-center justify-between">
                     <span className="text-[12px] text-[#7B8A83]">
-                      STEP {String(index + 1).padStart(2, "0")}
+                      단계 {String(index + 1).padStart(2, "0")}
                     </span>
                     <span className="h-2.5 w-2.5 rounded-full bg-[#7FA68F]" />
                   </div>

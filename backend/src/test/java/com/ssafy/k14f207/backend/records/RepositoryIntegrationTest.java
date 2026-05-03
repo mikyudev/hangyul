@@ -34,8 +34,17 @@ class RepositoryIntegrationTest {
     @DisplayName("실제 DB에서 DRAFT 상태 초안을 최신순으로 조회한다")
     void findDraftSummaries_readsFromRealDatabase() {
         entityManager.createNativeQuery("""
-                insert into facility (id, name, contract_started_at, created_at, updated_at)
-                values (600001, '테스트시설', now(), now(), now())
+                insert into users (
+                    user_id, email, name, provider, user_type, email_verified, created_at, updated_at
+                ) values (
+                    500001, 'facility-test@example.com', '테스트시설', 'local', 'FACILITY', false, now(), now()
+                )
+                on conflict (user_id) do nothing
+                """).executeUpdate();
+
+        entityManager.createNativeQuery("""
+                insert into facility (id, user_id, name, contract_started_at, created_at, updated_at)
+                values (600001, 500001, '테스트시설', now(), now(), now())
                 on conflict (id) do nothing
                 """).executeUpdate();
 
@@ -64,8 +73,8 @@ class RepositoryIntegrationTest {
                 insert into refined_record (
                     id, facility_id, raw_record_id, resident_id, record_date, llm_text, current_text, approval_status, created_at, updated_at
                 ) values
-                    (900001, 600001, 810001, 700001, date '2026-04-28', 'LLM-1', '초안-1', 'DRAFT', now(), timestamptz '2026-04-29 09:00:00+09'),
-                    (900002, 600001, 810002, 700001, date '2026-04-29', 'LLM-2', '초안-2', 'DRAFT', now(), timestamptz '2026-04-29 10:00:00+09')
+                    (900001, 600001, 810001, 700001, date '2026-04-28', '{"text":"LLM-1"}'::jsonb, '{"text":"초안-1"}'::jsonb, 'DRAFT', now(), timestamptz '2026-04-29 09:00:00+09'),
+                    (900002, 600001, 810002, 700001, date '2026-04-29', '{"text":"LLM-2"}'::jsonb, '{"text":"초안-2"}'::jsonb, 'DRAFT', now(), timestamptz '2026-04-29 10:00:00+09')
                 on conflict (id) do update
                 set
                     approval_status = excluded.approval_status,
@@ -76,7 +85,7 @@ class RepositoryIntegrationTest {
         entityManager.flush();
         entityManager.clear();
 
-        List<SummaryProjection> result = repository.findDraftSummaries(ApprovalStatus.DRAFT);
+        List<SummaryProjection> result = repository.findDraftSummariesByFacilityId(600001L, ApprovalStatus.DRAFT);
 
         assertThat(result).isNotEmpty();
         assertThat(result.get(0).getDraftId()).isEqualTo(900002L);

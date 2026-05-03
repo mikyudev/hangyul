@@ -28,7 +28,6 @@ type FlowStep = {
 
 type FlowGroup = {
   id: FlowGroupTone;
-  eyebrow: string;
   title: string;
   desc: string;
   summary: string;
@@ -38,7 +37,6 @@ type FlowGroup = {
 const flowGroups: FlowGroup[] = [
   {
     id: "setup",
-    eyebrow: "Setup",
     title: "기반 구축",
     desc: "시설과 어르신, 보호자 정보를 먼저 정리해 이후 자동화가 흔들리지 않게 준비합니다.",
     summary: "01-05",
@@ -52,7 +50,6 @@ const flowGroups: FlowGroup[] = [
   },
   {
     id: "processing",
-    eyebrow: "Processing",
     title: "AI 정제",
     desc: "업로드된 기록을 어르신별로 구조화하고, 검토해야 할 내용만 실무자에게 드러냅니다.",
     summary: "06-10",
@@ -66,7 +63,6 @@ const flowGroups: FlowGroup[] = [
   },
   {
     id: "output",
-    eyebrow: "Output",
     title: "최종 송신",
     desc: "마지막 확인 후 보호자에게 따뜻하고 정돈된 알림톡을 보냅니다.",
     summary: "11-12",
@@ -85,14 +81,11 @@ const toneStyle: Record<FlowGroupTone, string> = {
 
 export function FlowSection() {
   return (
-    <section id="flow" data-section-reveal className="bg-[#F4F6F2] py-28">
+    <section id="flow" data-section-reveal className="bg-white py-28">
       <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
         <div data-section-heading className="mx-auto max-w-2xl text-center">
-          <span className="text-[12px] uppercase tracking-[0.18em] text-[#4F7A6A]">
-            Service Flow
-          </span>
           <h2
-            className="mt-3 tracking-tight text-[#1E2A24]"
+            className="tracking-tight text-[#1E2A24]"
             style={{ fontSize: "38px", lineHeight: 1.2, fontWeight: 500, letterSpacing: "-0.01em" }}
           >
             업로드에서 알림톡까지,
@@ -114,10 +107,7 @@ export function FlowSection() {
               <div className="grid gap-5 lg:grid-cols-[270px_1fr]">
                 <div className="flex flex-col justify-between rounded-[24px] bg-[#1E2A24] p-6 text-white">
                   <div>
-                    <span className="text-[12px] uppercase tracking-[0.18em] text-white/55">
-                      {group.eyebrow}
-                    </span>
-                    <h3 className="mt-3 text-[30px] tracking-[-0.05em]" style={{ fontWeight: 760 }}>
+                    <h3 className="text-[30px] tracking-[-0.05em]" style={{ fontWeight: 760 }}>
                       {group.title}
                     </h3>
                     <p className="mt-4 text-[14px] leading-relaxed text-white/68">

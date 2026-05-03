@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, Check, ImageIcon, MessageCircle, Send, Sparkles } from "lucide-react";
-import { DashboardHeader } from "../components/admin-dashboard/dashboard-header";
+import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 
 type WeeklySource = {
   id: string;
@@ -80,10 +80,10 @@ export function AdminWeeklyPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F6F2] text-[#172033]">
-      <DashboardHeader />
-
-      <main className="admin-dashboard-enter">
+    <div className="min-h-[var(--app-vh)] bg-white text-[#172033]">
+      <div className="flex items-start">
+        <AdminSidebar />
+        <main className="admin-dashboard-enter flex-1 min-w-0">
         <div className="mx-auto max-w-[1320px] space-y-5 px-5 py-7 sm:px-8 lg:py-9">
           <section className="border border-[#D8DEE8] bg-white p-5 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.42)] lg:p-6">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -115,8 +115,7 @@ export function AdminWeeklyPage() {
           <div className="grid gap-5 xl:grid-cols-[0.9fr_1.4fr]">
             <section className="border border-[#D8DEE8] bg-white">
               <div className="border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-4">
-                <p className="text-[12px] uppercase text-[#6E7786]">Source Records</p>
-                <h2 className="mt-1 text-[20px] text-[#172033]" style={{ fontWeight: 800 }}>
+                <h2 className="text-[20px] text-[#172033]" style={{ fontWeight: 800 }}>
                   종합할 발송기록 선택
                 </h2>
               </div>
@@ -155,8 +154,7 @@ export function AdminWeeklyPage() {
 
             <section className="border border-[#D8DEE8] bg-white">
               <div className="border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-4">
-                <p className="text-[12px] uppercase text-[#6E7786]">Weekly Preview</p>
-                <h2 className="mt-1 text-[20px] text-[#172033]" style={{ fontWeight: 800 }}>
+                <h2 className="text-[20px] text-[#172033]" style={{ fontWeight: 800 }}>
                   보호자 종합 메시지 초안
                 </h2>
               </div>
@@ -222,7 +220,8 @@ export function AdminWeeklyPage() {
             </section>
           </div>
         </div>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }
