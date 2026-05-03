@@ -1,0 +1,23 @@
+# 로컬 개발 환경 override
+# 백엔드/프론트엔드는 IDE에서 직접 실행
+# 사용법:
+#   docker compose --env-file .env.local \
+#     -f docker-compose.yml -f docker-compose.local.yml \
+#     up -d postgres redis kafka ai-refiner
+
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  redis:
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  kafka:
+    ports:
+      - "127.0.0.1:29092:29092"
+
+  ai-refiner:
+    ports:
+      - "127.0.0.1:8000:8000"
