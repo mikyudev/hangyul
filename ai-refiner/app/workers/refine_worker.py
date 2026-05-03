@@ -29,7 +29,7 @@ class RefineWorker:
         self._consumer = KafkaRequestConsumer(settings)
         self._producer = KafkaResultProducer(settings)
         self._llm_client = self._build_llm_client(settings)
-        self._service = RefineService(self._llm_client)
+        self._service = RefineService(self._llm_client, settings.llm_concurrency)
 
         self._task: asyncio.Task | None = None
         self._stop_event = asyncio.Event()
@@ -38,7 +38,11 @@ class RefineWorker:
         await self._consumer.start()
         await self._producer.start()
         self._task = asyncio.create_task(self._run_loop(), name="refine-worker-loop")
-        logger.info("Refine worker started")
+        logger.info(
+            "Refine worker started (llm_provider=%s, llm_concurrency=%s)",
+            self._settings.llm_provider,
+            self._settings.llm_concurrency,
+        )
 
     async def stop(self) -> None:
         self._stop_event.set()
