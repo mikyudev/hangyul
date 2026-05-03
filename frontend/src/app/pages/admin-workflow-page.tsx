@@ -658,8 +658,8 @@ function SectionEditorPanel({
   const hasNav = totalNotable > 0;
 
   return (
-    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
+    <section className="flex min-h-0 flex-col bg-white lg:border-r lg:border-[#D8DEE8]">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8DEE8] bg-[#F6F9FE] px-4 py-3">
         <div className="flex items-center gap-2 min-w-0">
           <MessageCircle className="h-4 w-4 shrink-0 text-[#263247]" />
           <h2 className="truncate text-[16px] text-[#172033]" style={{ fontWeight: 780 }}>
@@ -695,7 +695,7 @@ function SectionEditorPanel({
         ) : null}
       </header>
 
-      <div className="space-y-3 p-3">
+      <div className="space-y-3 p-4">
         {!selectedResident ? (
           <div className="flex min-h-[320px] flex-col items-center justify-center gap-2 border border-dashed border-[#D8DEE8] bg-[#FAFBFC] p-8 text-center">
             <CheckCircle2 className="h-8 w-8 text-[#3F7251]" />
@@ -809,8 +809,8 @@ function SectionEditorPanel({
 
 function KakaoPreviewPanel({ resident }: { resident?: UploadRow }) {
   return (
-    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
-      <header className="flex items-center gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
+    <section className="flex min-h-0 flex-col border-t border-[#D8DEE8] bg-white lg:border-r lg:border-t-0">
+      <header className="flex items-center gap-2 border-b border-[#D8DEE8] bg-[#F6F9FE] px-4 py-3">
         <Send className="h-4 w-4 shrink-0 text-[#263247]" />
         <h2 className="truncate text-[16px] text-[#172033]" style={{ fontWeight: 780 }}>
           카카오톡 미리보기
@@ -821,7 +821,7 @@ function KakaoPreviewPanel({ resident }: { resident?: UploadRow }) {
           </span>
         ) : null}
       </header>
-      <div className="p-3">
+      <div className="p-4">
         {!resident ? (
           <div className="flex min-h-[320px] flex-col items-center justify-center gap-2 border border-dashed border-[#D8DEE8] bg-[#FAFBFC] p-8 text-center">
             <Send className="h-7 w-7 text-[#9AA5B3]" />
@@ -886,10 +886,10 @@ function ResultPanel({
   onDismissUploadToast: () => void;
 }) {
   return (
-    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
-      <header className="border-b border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
+    <section className="flex min-h-0 flex-col border-t border-[#D8DEE8] bg-white lg:border-t-0">
+      <header className="border-b border-[#D8DEE8] bg-[#F6F9FE] px-4 py-3">
         <div className="flex items-baseline gap-2">
-          <h2 className="text-[16px] text-[#172033]" style={{ fontWeight: 780 }}>
+          <h2 className="text-[16px] text-[#172033]" style={{ fontWeight: 820 }}>
             입소자별 결과
           </h2>
           <p className="text-[12.5px] text-[#687383]">
@@ -954,7 +954,7 @@ function ResultPanel({
         </div>
       ) : null}
 
-      <div className="overflow-x-hidden">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         {pagedRows.length > 0 ? (
           <table className="w-full table-fixed border-collapse text-left">
             <thead className="sticky top-0 z-10 bg-[#EEF1F5] text-[13px] text-[#4F5968]">
@@ -1250,9 +1250,9 @@ function ActionBar({
   onSend: () => void;
 }) {
   return (
-    <section className="border border-[#D8DEE8] bg-white px-4 py-3 shadow-[0_-12px_28px_-22px_rgba(20,35,58,0.35)]">
+    <div className="flex flex-col gap-2 px-1 pt-3 lg:flex-row lg:items-center lg:justify-between">
       {scheduleEnabled ? (
-        <div className="mb-2 flex items-start gap-2 border border-[#D7E5D8] bg-[#F1F7F2] px-3 py-2 text-[12.5px] text-[#3F7251]">
+        <div className="flex items-start gap-2 border border-[#D7E5D8] bg-[#F1F7F2] px-3 py-2 text-[12.5px] text-[#3F7251]">
           <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
             예약 발송이 켜져 있어{" "}
@@ -1284,7 +1284,7 @@ function ActionBar({
           )}
         </button>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -1577,7 +1577,7 @@ export function AdminWorkflowPage() {
       <div className="flex h-full">
         <AdminSidebar />
         <main className="admin-dashboard-enter flex flex-1 min-w-0 flex-col">
-          <div className="mx-auto flex w-full max-w-[1720px] flex-1 flex-col px-5 py-6 sm:px-8 lg:py-8">
+          <div className="mx-auto flex w-full max-w-[1840px] flex-1 flex-col px-4 py-5 sm:px-6 lg:px-7 lg:py-7">
             <header className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
               <div className="min-w-0">
                 <h1 className="text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
@@ -1620,7 +1620,7 @@ export function AdminWorkflowPage() {
               ) : null}
             </header>
 
-            <div className="mt-5 flex flex-1 min-h-0 flex-col gap-3">
+            <div className="mt-4 flex flex-1 min-h-0 flex-col gap-3">
             {stage === "idle" ? (
               <div className="flex flex-1 items-center justify-center">
                 <div className="w-full max-w-[860px]">
@@ -1649,8 +1649,8 @@ export function AdminWorkflowPage() {
             ) : null}
 
             {stage === "results" ? (
-              <div className="flex flex-1 min-h-0 flex-col gap-3">
-                <div className="grid flex-1 min-h-0 gap-3 lg:grid-cols-[420px_minmax(0,1.5fr)_minmax(0,1fr)]">
+              <div className="flex flex-1 min-h-0 flex-col gap-2">
+                <div className="grid flex-1 min-h-0 overflow-hidden border border-[#D8DEE8] bg-white shadow-[0_18px_42px_-36px_rgba(20,35,58,0.45)] lg:grid-cols-[430px_minmax(0,1.55fr)_minmax(360px,0.95fr)]">
                   <ResultPanel
                     filteredCount={filteredRows.length}
                     pagedRows={pagedRows}

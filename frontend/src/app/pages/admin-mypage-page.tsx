@@ -30,10 +30,10 @@ export function AdminMypagePage() {
             </h1>
             <p className="mt-1 text-[13px] text-[#677180]">
               시설 정보와 알림 발송 시각을 한 곳에서 관리합니다. 계정과 비밀번호는 운영팀이 발급·관리하므로 변경이 필요하면{" "}
-              <a href="/admin/inquiry" className="text-[#256FC1] underline-offset-2 hover:underline">
-                운영팀에 문의
+              <a href="http://pf.kakao.com/_xjWNjX/chat" className="text-[#256FC1] underline-offset-2 hover:underline">
+                카카오톡 고객상담
               </a>
-              해 주세요.
+              으로 문의해 주세요.
             </p>
           </section>
 

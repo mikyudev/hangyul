@@ -51,10 +51,6 @@ const AdminNoticesPage = lazy(() =>
   import("./pages/admin-notices-page").then((module) => ({ default: module.AdminNoticesPage }))
 );
 
-const AdminInquiryPage = lazy(() =>
-  import("./pages/admin-inquiry-page").then((module) => ({ default: module.AdminInquiryPage }))
-);
-
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
 
 type AdminAuthState = {
@@ -219,14 +215,6 @@ export default function App() {
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <AdminNoticesPage />
-      </Suspense>
-    );
-  }
-
-  if (pathname === "/admin/inquiry") {
-    return (
-      <Suspense fallback={<AdminRouteFallback />}>
-        <AdminInquiryPage />
       </Suspense>
     );
   }

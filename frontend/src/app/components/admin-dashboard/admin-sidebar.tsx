@@ -5,7 +5,6 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
-  CircleHelp,
   Home,
   LogOut,
   MessageCircle,
@@ -60,7 +59,6 @@ const navGroups: NavGroup[] = [
     shortLabel: "지",
     items: [
       { label: "공지사항", icon: Bell, href: "/admin/notices", match: ["/admin/notices"] },
-      { label: "1:1 문의", icon: CircleHelp, href: "/admin/inquiry", match: ["/admin/inquiry"] },
     ],
   },
   {
@@ -407,7 +405,7 @@ export function AdminSidebar() {
               onClick={(event) => handleInternalNavigation(event, "/admin/dashboard")}
               aria-label="한결 관리자 홈"
               title="관리자 홈"
-              className={`evergreen-logo-hover flex min-w-0 flex-1 items-center transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
+              className={`evergreen-logo-hover inline-flex w-fit max-w-full shrink-0 items-center transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
                 collapsed ? "justify-center" : "justify-start"
               }`}
             >
