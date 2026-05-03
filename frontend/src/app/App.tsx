@@ -9,6 +9,7 @@ import { Faq } from "./components/faq";
 import { FinalCta } from "./components/final-cta";
 import { Footer } from "./components/footer";
 import { useLandingMotion } from "./hooks/use-landing-motion";
+import { getCurrentUser } from "./lib/auth-api";
 
 const AdminLoginPage = lazy(() =>
   import("./pages/admin-login-page").then((module) => ({
@@ -56,6 +57,11 @@ const AdminInquiryPage = lazy(() =>
 
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
 
+type AdminAuthState = {
+  status: "idle" | "checking" | "authenticated";
+  pathname: string;
+};
+
 function AdminRouteFallback() {
   return (
     <div className="flex min-h-[var(--app-vh)] items-center justify-center bg-white text-[#5D6B7B]">
@@ -94,6 +100,11 @@ function LandingPage() {
 
 export default function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
+  const [adminAuth, setAdminAuth] = useState<AdminAuthState>({
+    status: "idle",
+    pathname: "",
+  });
+  const requiresAdminAuth = pathname.startsWith("/admin") && pathname !== "/admin/login";
 
   useEffect(() => {
     const syncPathname = () => setPathname(window.location.pathname);
@@ -106,6 +117,40 @@ export default function App() {
       window.removeEventListener(ADMIN_NAVIGATION_EVENT, syncPathname);
     };
   }, []);
+
+  useEffect(() => {
+    if (!requiresAdminAuth) {
+      setAdminAuth({ status: "idle", pathname: "" });
+      return;
+    }
+
+    let cancelled = false;
+    const checkingPathname = pathname;
+    setAdminAuth({ status: "checking", pathname: checkingPathname });
+
+    getCurrentUser()
+      .then(() => {
+        if (!cancelled) {
+          setAdminAuth({ status: "authenticated", pathname: checkingPathname });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          window.location.href = "/admin/login";
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, requiresAdminAuth]);
+
+  if (
+    requiresAdminAuth &&
+    (adminAuth.status !== "authenticated" || adminAuth.pathname !== pathname)
+  ) {
+    return <AdminRouteFallback />;
+  }
 
   if (pathname === "/admin/login") {
     return (
