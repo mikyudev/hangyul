@@ -40,7 +40,7 @@ type ResidentSortKey =
   | "room"
   | "status"
   | "guardianCount";
-type GuardianSortKey = "name" | "resident" | "relation" | "channel" | "status";
+type GuardianSortKey = "name" | "resident" | "floor" | "relation" | "channel" | "status";
 
 const residentStatusClass: Record<ResidentStatus, string> = {
   일반: "bg-[#E9F1EC] text-[#3F7251]",
@@ -66,6 +66,7 @@ const residentSortLabels: Record<ResidentSortKey, string> = {
 const guardianSortLabels: Record<GuardianSortKey, string> = {
   name: "보호자명",
   resident: "입소자",
+  floor: "입소자 층",
   relation: "관계",
   channel: "채널",
   status: "상태",
@@ -252,13 +253,9 @@ function InnerTabs({
 function PageToolbar({
   activeTab,
   onTabChange,
-  onAddResident,
-  onAddGuardian,
 }: {
   activeTab: InnerTab;
   onTabChange: (tab: InnerTab) => void;
-  onAddResident: () => void;
-  onAddGuardian: () => void;
 }) {
   return (
     <ToolbarShell>
@@ -271,24 +268,6 @@ function PageToolbar({
 
         <div className="flex flex-wrap items-center gap-2">
           <InnerTabs activeTab={activeTab} onChange={onTabChange} />
-          <button
-            type="button"
-            onClick={onAddResident}
-            className="inline-flex h-10 items-center gap-2 bg-[#263247] px-4 text-[13px] text-white transition hover:bg-[#172033]"
-            style={{ fontWeight: 740 }}
-          >
-            <Plus className="h-4 w-4" />
-            입소자 추가
-          </button>
-          <button
-            type="button"
-            onClick={onAddGuardian}
-            className="inline-flex h-10 items-center gap-2 border border-[#C9D1DC] bg-white px-4 text-[13px] text-[#263247] transition hover:bg-[#F4F6F8]"
-            style={{ fontWeight: 740 }}
-          >
-            <Plus className="h-4 w-4" />
-            보호자 추가
-          </button>
         </div>
       </div>
     </ToolbarShell>
@@ -348,6 +327,7 @@ function ResidentFilters({
   onSortKeyChange,
   onSortDirectionChange,
   onReset,
+  onAddResident,
 }: {
   floors: string[];
   careLevels: string[];
@@ -368,6 +348,7 @@ function ResidentFilters({
   onSortKeyChange: (key: ResidentSortKey) => void;
   onSortDirectionChange: (direction: SortDirection) => void;
   onReset: () => void;
+  onAddResident: () => void;
 }) {
   return (
     <ToolbarShell>
@@ -435,9 +416,20 @@ function ResidentFilters({
               필터 초기화
             </button>
           </div>
-          <p className="text-[13px] text-[#677180]">
-            총 {totalCount}명 중 <span className="text-[#172033]" style={{ fontWeight: 760 }}>{visibleCount}명</span> 표시
-          </p>
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <p className="text-[13px] text-[#677180]">
+              총 {totalCount}명 중 <span className="text-[#172033]" style={{ fontWeight: 760 }}>{visibleCount}명</span> 표시
+            </p>
+            <button
+              type="button"
+              onClick={onAddResident}
+              className="inline-flex h-10 items-center gap-2 bg-[#263247] px-4 text-[13px] text-white transition hover:bg-[#172033]"
+              style={{ fontWeight: 740 }}
+            >
+              <Plus className="h-4 w-4" />
+              입소자 추가
+            </button>
+          </div>
         </div>
       </div>
     </ToolbarShell>
@@ -681,6 +673,8 @@ function GuardianFilters({
   search,
   statusFilter,
   channelFilter,
+  floorFilter,
+  floors,
   sortKey,
   sortDirection,
   visibleCount,
@@ -688,13 +682,17 @@ function GuardianFilters({
   onSearchChange,
   onStatusChange,
   onChannelChange,
+  onFloorChange,
   onSortKeyChange,
   onSortDirectionChange,
   onReset,
+  onAddGuardian,
 }: {
   search: string;
   statusFilter: GuardianStatusFilter;
   channelFilter: ChannelFilter;
+  floorFilter: string;
+  floors: string[];
   sortKey: GuardianSortKey;
   sortDirection: SortDirection;
   visibleCount: number;
@@ -702,34 +700,48 @@ function GuardianFilters({
   onSearchChange: (value: string) => void;
   onStatusChange: (value: GuardianStatusFilter) => void;
   onChannelChange: (value: ChannelFilter) => void;
+  onFloorChange: (value: string) => void;
   onSortKeyChange: (value: GuardianSortKey) => void;
   onSortDirectionChange: (value: SortDirection) => void;
   onReset: () => void;
+  onAddGuardian: () => void;
 }) {
   return (
     <ToolbarShell>
-      <div className="flex flex-col gap-3 xl:flex-row xl:items-end">
-        <SearchField
-          value={search}
-          onChange={onSearchChange}
-          placeholder="보호자명, 연락처, 입소자명 검색"
-        />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <SelectField
-            label="상태"
-            value={statusFilter}
-            onChange={(value) => onStatusChange(value as GuardianStatusFilter)}
-            options={["전체", "수신 가능", "확인 필요"]}
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-end">
+          <SearchField
+            value={search}
+            onChange={onSearchChange}
+            placeholder="보호자명, 연락처, 입소자명 검색"
           />
-          <SelectField
-            label="채널"
-            value={channelFilter}
-            onChange={(value) => onChannelChange(value as ChannelFilter)}
-            options={["전체", "알림톡", "문자"]}
-          />
-          <SelectField
-            label="정렬 기준"
-            value={sortKey}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:flex">
+            <SelectField
+              label="입소자 층"
+              value={floorFilter}
+              onChange={onFloorChange}
+              options={floors}
+            />
+            <SelectField
+              label="상태"
+              value={statusFilter}
+              onChange={(value) => onStatusChange(value as GuardianStatusFilter)}
+              options={["전체", "수신 가능", "확인 필요"]}
+            />
+            <SelectField
+              label="채널"
+              value={channelFilter}
+              onChange={(value) => onChannelChange(value as ChannelFilter)}
+              options={["전체", "알림톡", "문자"]}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3 border-t border-[#E4E8EF] pt-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <SelectField
+              label="정렬 기준"
+              value={sortKey}
             onChange={(value) => onSortKeyChange(value as GuardianSortKey)}
             options={Object.entries(guardianSortLabels).map(([value, label]) => ({
               value,
@@ -745,19 +757,32 @@ function GuardianFilters({
               { value: "desc", label: "내림차순" },
             ]}
           />
-          <button
-            type="button"
-            onClick={onReset}
-            className="inline-flex h-10 items-center justify-center gap-2 self-end border border-[#C9D1DC] bg-white px-3 text-[13px] text-[#4E5866] transition hover:bg-[#F4F6F8]"
-          >
-            <RotateCcw className="h-4 w-4" />
-            초기화
-          </button>
+            <button
+              type="button"
+              onClick={onReset}
+              className="inline-flex h-10 items-center justify-center gap-2 self-end border border-[#C9D1DC] bg-white px-3 text-[13px] text-[#4E5866] transition hover:bg-[#F4F6F8]"
+            >
+              <RotateCcw className="h-4 w-4" />
+              필터 초기화
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <p className="text-[13px] text-[#677180]">
+              총 {totalCount}명 중 <span className="text-[#172033]" style={{ fontWeight: 760 }}>{visibleCount}명</span> 표시
+            </p>
+            <button
+              type="button"
+              onClick={onAddGuardian}
+              className="inline-flex h-10 items-center gap-2 bg-[#263247] px-4 text-[13px] text-white transition hover:bg-[#172033]"
+              style={{ fontWeight: 740 }}
+            >
+              <Plus className="h-4 w-4" />
+              보호자 추가
+            </button>
+          </div>
         </div>
       </div>
-      <p className="mt-3 border-t border-[#E4E8EF] pt-3 text-[13px] text-[#677180]">
-        총 {totalCount}명 중 <span className="text-[#172033]" style={{ fontWeight: 760 }}>{visibleCount}명</span> 표시
-      </p>
     </ToolbarShell>
   );
 }
@@ -811,7 +836,7 @@ function GuardianSheet({
                   </td>
                   <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#303A49]">{guardian.relation}</td>
                   <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#303A49]">
-                    {linkedResident ? `${linkedResident.name} · ${linkedResident.room}` : "연결 필요"}
+                    {linkedResident ? `${linkedResident.name} · ${linkedResident.floor} ${linkedResident.room}` : "연결 필요"}
                   </td>
                   <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#303A49]">{guardian.phone}</td>
                   <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#303A49]">{guardian.channel}</td>
@@ -862,6 +887,7 @@ export function ResidentManagementView() {
   const [guardianStatusFilter, setGuardianStatusFilter] =
     useState<GuardianStatusFilter>("전체");
   const [channelFilter, setChannelFilter] = useState<ChannelFilter>("전체");
+  const [guardianFloorFilter, setGuardianFloorFilter] = useState("전체");
   const [guardianSortKey, setGuardianSortKey] =
     useState<GuardianSortKey>("name");
   const [guardianSortDirection, setGuardianSortDirection] =
@@ -978,6 +1004,8 @@ export function ResidentManagementView() {
         guardianStatusFilter === "전체" || guardian.status === guardianStatusFilter;
       const channelMatches =
         channelFilter === "전체" || guardian.channel === channelFilter;
+      const floorMatches =
+        guardianFloorFilter === "전체" || linkedResident?.floor === guardianFloorFilter;
       const keywordMatches =
         !keyword ||
         [
@@ -987,10 +1015,11 @@ export function ResidentManagementView() {
           guardian.channel,
           guardian.status,
           linkedResident?.name ?? "",
+          linkedResident?.floor ?? "",
           linkedResident?.room ?? "",
         ].some((field) => field.includes(keyword));
 
-      return statusMatches && channelMatches && keywordMatches;
+      return statusMatches && channelMatches && floorMatches && keywordMatches;
     });
 
     const direction = guardianSortDirection === "asc" ? 1 : -1;
@@ -1004,6 +1033,9 @@ export function ResidentManagementView() {
       if (guardianSortKey === "resident") {
         result = compareText(aResident?.name ?? "", bResident?.name ?? "");
       }
+      if (guardianSortKey === "floor") {
+        result = compareText(aResident?.floor ?? "", bResident?.floor ?? "");
+      }
       if (guardianSortKey === "relation") result = compareText(a.relation, b.relation);
       if (guardianSortKey === "channel") result = compareText(a.channel, b.channel);
       if (guardianSortKey === "status") result = compareText(a.status, b.status);
@@ -1012,6 +1044,7 @@ export function ResidentManagementView() {
     });
   }, [
     channelFilter,
+    guardianFloorFilter,
     guardianSearch,
     guardianSortDirection,
     guardianSortKey,
@@ -1044,6 +1077,7 @@ export function ResidentManagementView() {
     setGuardianSearch("");
     setGuardianStatusFilter("전체");
     setChannelFilter("전체");
+    setGuardianFloorFilter("전체");
     setGuardianSortKey("name");
     setGuardianSortDirection("asc");
   }
@@ -1122,8 +1156,6 @@ export function ResidentManagementView() {
       <PageToolbar
         activeTab={activeTab}
         onTabChange={setActiveTab}
-        onAddResident={handleAddResident}
-        onAddGuardian={handleAddGuardian}
       />
 
       {activeTab === "residents" ? (
@@ -1148,6 +1180,7 @@ export function ResidentManagementView() {
             onSortKeyChange={setResidentSortKey}
             onSortDirectionChange={setResidentSortDirection}
             onReset={resetResidentFilters}
+            onAddResident={handleAddResident}
           />
           <ResidentSheet
             residents={filteredResidents}
@@ -1170,6 +1203,8 @@ export function ResidentManagementView() {
             search={guardianSearch}
             statusFilter={guardianStatusFilter}
             channelFilter={channelFilter}
+            floorFilter={guardianFloorFilter}
+            floors={floors}
             sortKey={guardianSortKey}
             sortDirection={guardianSortDirection}
             visibleCount={filteredGuardians.length}
@@ -1177,9 +1212,11 @@ export function ResidentManagementView() {
             onSearchChange={setGuardianSearch}
             onStatusChange={setGuardianStatusFilter}
             onChannelChange={setChannelFilter}
+            onFloorChange={setGuardianFloorFilter}
             onSortKeyChange={setGuardianSortKey}
             onSortDirectionChange={setGuardianSortDirection}
             onReset={resetGuardianFilters}
+            onAddGuardian={handleAddGuardian}
           />
           <GuardianSheet
             guardians={filteredGuardians}
