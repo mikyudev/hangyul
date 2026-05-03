@@ -58,12 +58,11 @@ export function LoginCard({
   };
 
   return (
-    <section className="rounded-[22px] border border-[#D8DEE8] bg-white p-5 shadow-[0_20px_48px_-34px_rgba(20,35,58,0.55)] sm:p-6">
-      <h1 className="text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
-        관리자 로그인
-      </h1>
-
-      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+    <section
+      aria-label="관리자 로그인"
+      className="rounded-[22px] border border-[#D8DEE8] bg-white p-5 shadow-[0_20px_48px_-34px_rgba(20,35,58,0.55)] sm:p-6"
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label
             htmlFor="admin-id"
@@ -120,7 +119,7 @@ export function LoginCard({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center">
           <label className="flex cursor-pointer items-center gap-2 text-[14px] text-[#4E5866]">
             <input
               type="checkbox"
@@ -130,15 +129,6 @@ export function LoginCard({
             />
             아이디 저장
           </label>
-          <div className="flex items-center gap-2 text-[14px]">
-            <button type="button" className="text-[14px] text-[#263247] hover:underline">
-              회원가입
-            </button>
-            <span className="text-[#C3CED8]">|</span>
-            <button type="button" className="text-[14px] text-[#263247] hover:underline">
-              비밀번호 찾기
-            </button>
-          </div>
         </div>
 
         {errorMessage ? (
