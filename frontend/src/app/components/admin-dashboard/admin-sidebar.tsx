@@ -22,6 +22,7 @@ import {
   markAllNoticesRead,
   markNoticeRead,
 } from "../../lib/notice-state";
+import { logout as requestLogout } from "../../lib/auth-api";
 
 type NavItem = {
   label: string;
@@ -296,9 +297,20 @@ function AdminProfile({
 }
 
 function LogoutLink({ compact = false }: { compact?: boolean }) {
+  async function handleLogout(event: ReactMouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+
+    try {
+      await requestLogout();
+    } finally {
+      window.location.href = "/admin/login";
+    }
+  }
+
   return (
     <a
       href="/admin/login"
+      onClick={handleLogout}
       aria-label="로그아웃"
       title={compact ? "로그아웃" : undefined}
       className={`flex items-center justify-center border border-transparent text-[#6F7C8D] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:bg-white hover:text-[#B23A3A] ${
@@ -383,45 +395,44 @@ export function AdminSidebar() {
         collapsed ? "w-[84px]" : "w-[248px]"
       }`}
     >
-      <button
-        type="button"
-        onClick={() => setCollapsed((value) => !value)}
-        aria-label={collapsed ? "사이드바 펼치기" : "사이드바 접기"}
-        aria-expanded={!collapsed}
-        title={collapsed ? "펼치기" : "접기"}
-        className={`absolute z-20 flex h-8 w-8 items-center justify-center border border-[#E1E6ED] bg-[#FBFCFE] text-[#4E6074] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:border-[#C7DBCC] hover:bg-[#F7FBF8] hover:text-[#2F6B48] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247] ${
-          collapsed ? "-right-4 top-5" : "right-3 top-7"
-        }`}
-      >
-        {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-      </button>
-
       <div className="flex h-full min-h-0 flex-col">
         <div
           className={`py-5 transition-[padding] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
             collapsed ? "px-3" : "px-5"
           }`}
         >
-          <a
-            href="/admin/dashboard"
-            onClick={(event) => handleInternalNavigation(event, "/admin/dashboard")}
-            aria-label="한결 관리자 홈"
-            title="관리자 홈"
-            className={`evergreen-logo-hover flex min-w-0 items-center transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
-              collapsed ? "justify-center" : "justify-start"
-            }`}
-          >
-            {collapsed ? (
-              <EvergreenLogoMark className="h-9 w-9" title="한결 관리자" />
-            ) : (
-              <LogoText
-                withMark
-                className="text-[20px] leading-none text-[#111813]"
-                markClassName="h-8 w-8"
-                textClassName="-ml-1"
-              />
-            )}
-          </a>
+          <div className={collapsed ? "flex flex-col items-center gap-2" : "flex items-center justify-between gap-3"}>
+            <a
+              href="/admin/dashboard"
+              onClick={(event) => handleInternalNavigation(event, "/admin/dashboard")}
+              aria-label="한결 관리자 홈"
+              title="관리자 홈"
+              className={`evergreen-logo-hover flex min-w-0 flex-1 items-center transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
+                collapsed ? "justify-center" : "justify-start"
+              }`}
+            >
+              {collapsed ? (
+                <EvergreenLogoMark className="h-9 w-9" title="한결 관리자" />
+              ) : (
+                <LogoText
+                  withMark
+                  className="text-[20px] leading-none text-[#111813]"
+                  markClassName="h-8 w-8"
+                  textClassName="-ml-1"
+                />
+              )}
+            </a>
+            <button
+              type="button"
+              onClick={() => setCollapsed((value) => !value)}
+              aria-label={collapsed ? "사이드바 펼치기" : "사이드바 접기"}
+              aria-expanded={!collapsed}
+              title={collapsed ? "펼치기" : "접기"}
+              className="flex h-8 w-8 shrink-0 items-center justify-center border border-[#E1E6ED] bg-white text-[#4E6074] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:border-[#C7DBCC] hover:bg-[#F7FBF8] hover:text-[#2F6B48] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247]"
+            >
+              {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
 
         <div className={`px-3 pb-4 ${collapsed ? "" : "pt-1"}`}>
