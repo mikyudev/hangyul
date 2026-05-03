@@ -750,23 +750,14 @@ function SectionEditorPanel({
                         <SectionStateBadge section={section} disabled={false} withLabel />
                       </summary>
                       <div className="space-y-2 border-t border-[#E3E7EE] bg-white p-3">
-                        <label className="block">
-                          <span className="mb-1 block text-[11.5px] text-[#7A8898]" style={{ fontWeight: 720 }}>
+                        <div>
+                          <span className="block text-[11px] text-[#7A8898]" style={{ fontWeight: 720 }}>
                             요약
                           </span>
-                          <textarea
-                            value={section.summary}
-                            onChange={(event) =>
-                              onResidentSectionChange(
-                                selectedResident.id,
-                                key,
-                                "summary",
-                                event.target.value,
-                              )
-                            }
-                            className="min-h-[52px] w-full resize-none border border-[#CAD3DF] bg-white p-2 text-[12.5px] leading-relaxed text-[#182235] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
-                          />
-                        </label>
+                          <p className="mt-0.5 text-[12.5px] leading-relaxed text-[#4E5866]">
+                            {section.summary}
+                          </p>
+                        </div>
                         {hasNotable ? (
                           <label className="block">
                             <span className="mb-1 flex items-center justify-between gap-2 text-[11.5px] text-[#7A8898]" style={{ fontWeight: 720 }}>
@@ -1582,11 +1573,11 @@ export function AdminWorkflowPage() {
           : "섹션별 요약과 특이사항을 검토한 뒤 보호자에게 발송하세요.";
 
   return (
-    <div className="min-h-screen bg-white text-[#172033]">
-      <div className="flex min-h-screen">
+    <div className="h-[var(--app-vh)] overflow-hidden bg-white text-[#172033]">
+      <div className="flex h-full">
         <AdminSidebar />
         <main className="admin-dashboard-enter flex flex-1 min-w-0 flex-col">
-          <div className="mx-auto w-full max-w-[1720px] flex-1 px-5 py-6 sm:px-8 lg:py-8">
+          <div className="mx-auto flex w-full max-w-[1720px] flex-1 flex-col px-5 py-6 sm:px-8 lg:py-8">
             <header className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
               <div className="min-w-0">
                 <h1 className="text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
@@ -1606,13 +1597,13 @@ export function AdminWorkflowPage() {
                     {notableCount > 0 ? (
                       <>
                         <span className="text-[#C8CFD8]">·</span>
-                        <span className="text-[#7A4310]" style={{ fontWeight: 720 }}>특이사항 {notableCount}건</span>
+                        <span className="text-[#F59E0B]" style={{ fontWeight: 720 }}>특이사항 {notableCount}건</span>
                       </>
                     ) : null}
                     {errorCount > 0 ? (
                       <>
                         <span className="text-[#C8CFD8]">·</span>
-                        <span className="text-[#852525]" style={{ fontWeight: 720 }}>오류 {errorCount}건</span>
+                        <span className="text-[#DC2626]" style={{ fontWeight: 720 }}>오류 {errorCount}건</span>
                       </>
                     ) : null}
                   </span>
@@ -1629,9 +1620,9 @@ export function AdminWorkflowPage() {
               ) : null}
             </header>
 
-            <div className="mt-5">
+            <div className="mt-5 flex flex-1 min-h-0 flex-col gap-3">
             {stage === "idle" ? (
-              <div className="flex justify-center">
+              <div className="flex flex-1 items-center justify-center">
                 <div className="w-full max-w-[860px]">
                   <UploadHero
                     isDragging={isDragging}
@@ -1650,7 +1641,7 @@ export function AdminWorkflowPage() {
             ) : null}
 
             {stage === "loading" ? (
-              <div className="flex justify-center">
+              <div className="flex flex-1 items-center justify-center">
                 <div className="w-full max-w-[760px]">
                   <LoadingStage fileName={fileName} progress={progress} />
                 </div>
@@ -1658,8 +1649,8 @@ export function AdminWorkflowPage() {
             ) : null}
 
             {stage === "results" ? (
-              <div className="flex flex-col gap-3">
-                <div className="grid gap-3 lg:grid-cols-[420px_minmax(0,1.5fr)_minmax(0,1fr)]">
+              <div className="flex flex-1 min-h-0 flex-col gap-3">
+                <div className="grid flex-1 min-h-0 gap-3 lg:grid-cols-[420px_minmax(0,1.5fr)_minmax(0,1fr)]">
                   <ResultPanel
                     filteredCount={filteredRows.length}
                     pagedRows={pagedRows}
@@ -1750,13 +1741,6 @@ export function AdminWorkflowPage() {
             onCancel={() => setConfirmOpen(false)}
             onApprove={handleApproveSend}
           />
-
-          <footer className="border-t border-[#D8DEE8] bg-white">
-            <div className="mx-auto flex max-w-[1320px] flex-col gap-2 px-5 py-6 text-[13px] text-[#687383] sm:px-8 md:flex-row md:items-center md:justify-between">
-              <span>© 2026 한결 관리자 포털.</span>
-              <span>운영 지원: pyokyungbo@gmail.com</span>
-            </div>
-          </footer>
         </main>
       </div>
     </div>
