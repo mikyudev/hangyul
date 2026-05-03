@@ -1,17 +1,22 @@
 package com.ssafy.k14f207.backend.auth.service;
 
 
+import com.ssafy.k14f207.backend.auth.dto.LoginRequest;
 import com.ssafy.k14f207.backend.auth.dto.TokenResponse;
 import com.ssafy.k14f207.backend.auth.entity.RefreshToken;
 import com.ssafy.k14f207.backend.auth.repository.RefreshTokenRepository;
 import com.ssafy.k14f207.backend.auth.security.TokenProvider;
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
+import com.ssafy.k14f207.backend.auth.util.TokenCookieManager;
+import com.ssafy.k14f207.backend.global.config.AppProperties;
 import com.ssafy.k14f207.backend.global.exception.UnauthorizedException;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -30,9 +35,32 @@ public class AuthService {
     private final TokenProvider tokenProvider;
     private final RedissonClient redissonClient;      // 락 제어용
     private final RedisTemplate<String, Object> redisTemplate; // 결과 공유용 캐시 저장소
+    private final AuthenticationManager authenticationManager;
+    private final TokenCookieManager tokenCookieManager;
+    private final AppProperties appProperties;
 
     // 1등 쓰레드의 결과물이 유지되는 시간 (3초)
     private static final long RESULT_TTL_MS = 3000;
+
+    // 일반 로그인: AuthenticationManager 표준 흐름으로 검증 후 OAuth2와 동일한 토큰 발급
+    public void login(LoginRequest loginRequest, HttpServletResponse response) {
+        // DaoAuthenticationProvider → CustomUserDetailsService → BCryptPasswordEncoder.matches
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(loginRequest.getEmail(), loginRequest.getPassword())
+        );
+
+        UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
+
+        String accessToken = tokenProvider.createToken(authentication);
+        String refreshToken = tokenProvider.createRefreshToken(authentication);
+
+        refreshTokenRepository.save(new RefreshToken(Long.toString(userPrincipal.getId()), refreshToken));
+
+        long accessTokenExpiry = appProperties.getAuth().getTokenExpirationMsec() / 1000;
+        long refreshTokenExpiry = 1209600; // 14일
+
+        tokenCookieManager.addTokenCookies(response, accessToken, refreshToken, accessTokenExpiry, refreshTokenExpiry);
+    }
 
 //  Redis 는 @Transactional 제거 : Race Condition 대비해야하는데 .save()가 즉시 반영이 안되므로
     public TokenResponse reissue(String refreshToken) {

@@ -3,6 +3,8 @@ package com.ssafy.k14f207.backend.records;
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
 import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
+import com.ssafy.k14f207.backend.management.entity.Facility;
+import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
 import com.ssafy.k14f207.backend.records.domain.ApprovalStatus;
 import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
 import com.ssafy.k14f207.backend.records.domain.Resident;
@@ -22,12 +24,15 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -52,6 +57,9 @@ class ServiceTest {
     private FacilityReferenceRepository facilityReferenceRepository;
 
     @Mock
+    private FacilityRepository facilityRepository;
+
+    @Mock
     private CareRecordPreviewTemplateService previewTemplateService;
 
     @Mock
@@ -65,12 +73,23 @@ class ServiceTest {
         SecurityContextHolder.clearContext();
     }
 
+    @BeforeEach
+    void stubFacilityLookup() {
+        Facility facility = Facility.builder()
+                .userId(10L)
+                .name("Test Facility")
+                .contractStartedAt(OffsetDateTime.parse("2026-01-01T00:00:00+09:00"))
+                .build();
+        ReflectionTestUtils.setField(facility, "id", 10L);
+        Mockito.lenient().when(facilityRepository.findByUserId(10L)).thenReturn(Optional.of(facility));
+    }
+
     @Test
     @DisplayName("list drafts")
     void listDrafts_success() {
         authenticateUser();
 
-        given(draftRepository.findDraftSummaries(ApprovalStatus.DRAFT))
+        given(draftRepository.findDraftSummariesByFacilityId(10L, ApprovalStatus.DRAFT))
                 .willReturn(List.of(
                         new SummaryProjection(
                                 1001L,
@@ -87,7 +106,7 @@ class ServiceTest {
         assertThat(result.getTotalCount()).isEqualTo(1);
         assertThat(result.getDrafts()).hasSize(1);
         assertThat(result.getDrafts().get(0).getApprovalStatus()).isEqualTo("DRAFT");
-        then(draftRepository).should().findDraftSummaries(ApprovalStatus.DRAFT);
+        then(draftRepository).should().findDraftSummariesByFacilityId(10L, ApprovalStatus.DRAFT);
     }
 
     @Test
@@ -133,7 +152,7 @@ class ServiceTest {
         given(record.getApprovalStatus()).willReturn(ApprovalStatus.DRAFT);
         given(record.getRecordDate()).willReturn(LocalDate.parse("2026-04-29"));
         given(record.getUpdatedAt()).willReturn(OffsetDateTime.parse("2026-04-29T09:00:00+09:00"));
-        given(draftRepository.findById(1001L)).willReturn(java.util.Optional.of(record));
+        given(draftRepository.findByIdAndFacilityId(1001L, 10L)).willReturn(java.util.Optional.of(record));
 
         DetailResponse result = draftService.getDraftDetail(UserPrincipal.create(10L), 1001L);
 
@@ -148,7 +167,7 @@ class ServiceTest {
     @DisplayName("get draft detail not found")
     void getDraftDetail_notFound_whenMissing() {
         authenticateUser();
-        given(draftRepository.findById(999L)).willReturn(java.util.Optional.empty());
+        given(draftRepository.findByIdAndFacilityId(999L, 10L)).willReturn(java.util.Optional.empty());
 
         assertThatThrownBy(() -> draftService.getDraftDetail(UserPrincipal.create(10L), 999L))
                 .isInstanceOfSatisfying(BusinessException.class, exception -> {
@@ -183,7 +202,7 @@ class ServiceTest {
         given(record.getCurrentText()).willReturn("{\"sample\":true}");
         given(record.getApprovalStatus()).willReturn(ApprovalStatus.DRAFT);
         given(record.getUpdatedAt()).willReturn(OffsetDateTime.parse("2026-04-29T09:00:00+09:00"));
-        given(draftRepository.findById(1001L)).willReturn(java.util.Optional.of(record));
+        given(draftRepository.findByIdAndFacilityId(1001L, 10L)).willReturn(java.util.Optional.of(record));
         given(guardianReferenceRepository.findPreferredGuardianName(10L, 501L)).willReturn(Optional.of("김보호자"));
         given(facilityReferenceRepository.findFacilityNameById(10L)).willReturn(Optional.of("행복요양원"));
         given(previewTemplateService.buildPreviewMessage(
@@ -205,7 +224,7 @@ class ServiceTest {
     @DisplayName("get draft preview not found")
     void getDraftPreview_notFound_whenMissing() {
         authenticateUser();
-        given(draftRepository.findById(999L)).willReturn(java.util.Optional.empty());
+        given(draftRepository.findByIdAndFacilityId(999L, 10L)).willReturn(java.util.Optional.empty());
 
         assertThatThrownBy(() -> draftService.getDraftPreview(UserPrincipal.create(10L), 999L))
                 .isInstanceOfSatisfying(BusinessException.class, exception -> {
@@ -226,7 +245,7 @@ class ServiceTest {
                 "{\"sections\":{\"healthNursing\":{\"specialNote\":\"before\"}}}",
                 "{\"sections\":{\"healthNursing\":{\"specialNote\":\"after\"}}}"
         );
-        given(draftRepository.findById(1001L)).willReturn(java.util.Optional.of(record));
+        given(draftRepository.findByIdAndFacilityId(1001L, 10L)).willReturn(java.util.Optional.of(record));
         given(jsonEditMergeService.mergeObjectPatch(
                 "{\"sections\":{\"healthNursing\":{\"specialNote\":\"before\"}}}",
                 "{\"sections\":{\"healthNursing\":{\"specialNote\":\"after\"}}}"
@@ -266,7 +285,7 @@ class ServiceTest {
         RefinedRecord record = mock(RefinedRecord.class);
         given(record.getApprovalStatus()).willReturn(ApprovalStatus.DRAFT);
         given(record.getCurrentText()).willReturn("{\"sections\":{\"healthNursing\":{\"specialNote\":\"before\"}}}");
-        given(draftRepository.findById(1001L)).willReturn(java.util.Optional.of(record));
+        given(draftRepository.findByIdAndFacilityId(1001L, 10L)).willReturn(java.util.Optional.of(record));
         given(jsonEditMergeService.mergeObjectPatch(
                 "{\"sections\":{\"healthNursing\":{\"specialNote\":\"before\"}}}",
                 "{\"unknown\":\"value\"}"
@@ -284,7 +303,7 @@ class ServiceTest {
 
         RefinedRecord record = mock(RefinedRecord.class);
         given(record.getApprovalStatus()).willReturn(ApprovalStatus.APPROVED);
-        given(draftRepository.findById(1001L)).willReturn(java.util.Optional.of(record));
+        given(draftRepository.findByIdAndFacilityId(1001L, 10L)).willReturn(java.util.Optional.of(record));
 
         assertThatThrownBy(() -> draftService.editDraftText(UserPrincipal.create(10L), 1001L, "{\"sections\":{}}"))
                 .isInstanceOfSatisfying(BusinessException.class, exception -> {
@@ -304,7 +323,7 @@ class ServiceTest {
         given(record1.getApprovalStatus()).willReturn(ApprovalStatus.DRAFT);
         given(record2.getId()).willReturn(1002L);
         given(record2.getApprovalStatus()).willReturn(ApprovalStatus.DRAFT);
-        given(draftRepository.findAllById(List.of(1001L, 1002L))).willReturn(List.of(record1, record2));
+        given(draftRepository.findByIdInAndFacilityId(List.of(1001L, 1002L), 10L)).willReturn(List.of(record1, record2));
 
         var result = draftService.approveDrafts(UserPrincipal.create(10L), List.of(1001L, 1002L));
 
@@ -332,7 +351,7 @@ class ServiceTest {
 
         RefinedRecord record = mock(RefinedRecord.class);
         given(record.getId()).willReturn(1001L);
-        given(draftRepository.findAllById(List.of(1001L, 1002L))).willReturn(List.of(record));
+        given(draftRepository.findByIdInAndFacilityId(List.of(1001L, 1002L), 10L)).willReturn(List.of(record));
 
         assertThatThrownBy(() -> draftService.approveDrafts(UserPrincipal.create(10L), List.of(1001L, 1002L)))
                 .isInstanceOfSatisfying(BusinessException.class, exception -> {
@@ -349,7 +368,7 @@ class ServiceTest {
         RefinedRecord record = mock(RefinedRecord.class);
         given(record.getId()).willReturn(1001L);
         given(record.getApprovalStatus()).willReturn(ApprovalStatus.APPROVED);
-        given(draftRepository.findAllById(List.of(1001L))).willReturn(List.of(record));
+        given(draftRepository.findByIdInAndFacilityId(List.of(1001L), 10L)).willReturn(List.of(record));
 
         assertThatThrownBy(() -> draftService.approveDrafts(UserPrincipal.create(10L), List.of(1001L)))
                 .isInstanceOfSatisfying(BusinessException.class, exception -> {

@@ -34,8 +34,17 @@ class RepositoryIntegrationTest {
     @DisplayName("실제 DB에서 DRAFT 상태 초안을 최신순으로 조회한다")
     void findDraftSummaries_readsFromRealDatabase() {
         entityManager.createNativeQuery("""
-                insert into facility (id, name, contract_started_at, created_at, updated_at)
-                values (600001, '테스트시설', now(), now(), now())
+                insert into users (
+                    user_id, email, name, provider, user_type, email_verified, created_at, updated_at
+                ) values (
+                    500001, 'facility-test@example.com', '테스트시설', 'local', 'FACILITY', false, now(), now()
+                )
+                on conflict (user_id) do nothing
+                """).executeUpdate();
+
+        entityManager.createNativeQuery("""
+                insert into facility (id, user_id, name, contract_started_at, created_at, updated_at)
+                values (600001, 500001, '테스트시설', now(), now(), now())
                 on conflict (id) do nothing
                 """).executeUpdate();
 
@@ -76,7 +85,7 @@ class RepositoryIntegrationTest {
         entityManager.flush();
         entityManager.clear();
 
-        List<SummaryProjection> result = repository.findDraftSummaries(ApprovalStatus.DRAFT);
+        List<SummaryProjection> result = repository.findDraftSummariesByFacilityId(600001L, ApprovalStatus.DRAFT);
 
         assertThat(result).isNotEmpty();
         assertThat(result.get(0).getDraftId()).isEqualTo(900002L);
