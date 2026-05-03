@@ -1,6 +1,7 @@
 import { ArrowLeft, Headphones } from "lucide-react";
 import { BrandMark } from "../components/admin-login/brand-mark";
 import { LoginCard } from "../components/admin-login/login-card";
+import { login, type LoginCredentials } from "../lib/auth-api";
 import { getPostLoginDestination } from "../lib/setup-state";
 
 function LoginVisualPanel({ compact = false }: { compact?: boolean }) {
@@ -17,7 +18,8 @@ function LoginVisualPanel({ compact = false }: { compact?: boolean }) {
 }
 
 export function AdminLoginPage() {
-  const handleLogin = () => {
+  const handleLogin = async (credentials: LoginCredentials) => {
+    await login(credentials);
     window.location.href = getPostLoginDestination();
   };
 

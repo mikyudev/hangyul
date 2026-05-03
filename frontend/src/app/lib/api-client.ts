@@ -1,0 +1,97 @@
+const DEFAULT_DEV_API_BASE_URL = "http://localhost:8081";
+
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL ??
+  (import.meta.env.DEV ? DEFAULT_DEV_API_BASE_URL : "");
+
+type ApiFetchOptions = Omit<RequestInit, "body"> & {
+  body?: unknown;
+  retryOnUnauthorized?: boolean;
+};
+
+export class ApiError extends Error {
+  status: number;
+  body: string;
+
+  constructor(status: number, body: string) {
+    super(body || `API request failed with status ${status}`);
+    this.name = "ApiError";
+    this.status = status;
+    this.body = body;
+  }
+}
+
+function resolveApiUrl(path: string) {
+  if (/^https?:\/\//.test(path)) {
+    return path;
+  }
+
+  return `${API_BASE_URL}${path}`;
+}
+
+function logApiResult(method: string, url: string, status: number) {
+  if (!import.meta.env.DEV) return;
+  console.info(`[api] ${method} ${url} -> ${status}`);
+}
+
+function logApiError(method: string, url: string, error: unknown) {
+  if (!import.meta.env.DEV) return;
+  console.error(`[api] ${method} ${url} failed`, error);
+}
+
+async function parseErrorBody(response: Response) {
+  try {
+    return await response.text();
+  } catch {
+    return "";
+  }
+}
+
+export async function apiFetch(path: string, options: ApiFetchOptions = {}) {
+  const { retryOnUnauthorized = true, headers, body, ...requestOptions } = options;
+  const isJsonBody = body !== undefined && typeof body !== "string" && !(body instanceof FormData);
+  const requestHeaders = new Headers(headers);
+  const method = requestOptions.method ?? "GET";
+  const url = resolveApiUrl(path);
+
+  if (isJsonBody && !requestHeaders.has("Content-Type")) {
+    requestHeaders.set("Content-Type", "application/json");
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...requestOptions,
+      body: isJsonBody ? JSON.stringify(body) : (body as BodyInit | null | undefined),
+      headers: requestHeaders,
+      credentials: "include",
+    });
+  } catch (error) {
+    logApiError(method, url, error);
+    throw error;
+  }
+
+  logApiResult(method, url, response.status);
+
+  if (response.status === 401 && retryOnUnauthorized) {
+    const reissueUrl = resolveApiUrl("/api/auth/reissue");
+    const reissueResponse = await fetch(reissueUrl, {
+      method: "POST",
+      credentials: "include",
+    });
+    logApiResult("POST", reissueUrl, reissueResponse.status);
+
+    if (reissueResponse.ok) {
+      return apiFetch(path, { ...options, retryOnUnauthorized: false });
+    }
+
+    window.location.href = "/admin/login";
+    throw new ApiError(401, "로그인이 만료되었습니다.");
+  }
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorBody(response));
+  }
+
+  return response;
+}
