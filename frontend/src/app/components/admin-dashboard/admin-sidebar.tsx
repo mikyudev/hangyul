@@ -1,15 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import {
   ArrowRight,
   Bell,
-  Building2,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  CircleHelp,
   Home,
+  LogOut,
   MessageCircle,
   Search,
   Send,
+  Settings,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
@@ -52,10 +54,48 @@ const navGroups: NavGroup[] = [
       { label: "일주일 알림", icon: CalendarDays, href: "/admin/weekly", match: ["/admin/weekly"] },
     ],
   },
+  {
+    label: "지원",
+    shortLabel: "지",
+    items: [
+      { label: "공지사항", icon: Bell, href: "/admin/notices", match: ["/admin/notices"] },
+      { label: "1:1 문의", icon: CircleHelp, href: "/admin/inquiry", match: ["/admin/inquiry"] },
+    ],
+  },
+  {
+    label: "설정",
+    shortLabel: "설",
+    items: [
+      { label: "마이페이지", icon: Settings, href: "/admin/mypage", match: ["/admin/mypage"] },
+    ],
+  },
 ];
 
-const PREVIEW_LIMIT = 5;
+const PREVIEW_LIMIT = 3;
 const SIDEBAR_COLLAPSED_KEY = "hangyeol-admin-sidebar-collapsed";
+const SIDEBAR_SCROLL_KEY = "hangyeol-admin-sidebar-scroll";
+const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
+
+function navigateAdmin(href: string) {
+  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (current !== href) {
+    window.history.pushState(null, "", href);
+  }
+
+  window.dispatchEvent(new Event(ADMIN_NAVIGATION_EVENT));
+
+  window.setTimeout(() => {
+    const hash = href.includes("#") ? href.split("#")[1] : "";
+    const target = hash ? document.getElementById(hash) : null;
+
+    if (target) {
+      target.scrollIntoView({ block: "start" });
+      return;
+    }
+
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }, 40);
+}
 
 function NotificationBell({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -79,7 +119,8 @@ function NotificationBell({ compact = false }: { compact?: boolean }) {
   function handleNoticeClick(id: string) {
     const next = markNoticeRead(id);
     setReadIds(next);
-    window.location.assign(`/admin/notices#notice-${id}`);
+    setOpen(false);
+    navigateAdmin(`/admin/notices#notice-${id}`);
   }
 
   function handleMarkAllRead() {
@@ -95,8 +136,8 @@ function NotificationBell({ compact = false }: { compact?: boolean }) {
         aria-label="공지사항"
         aria-expanded={open}
         title="공지사항"
-        className={`relative flex items-center justify-center border border-[#D5E2EF] bg-white text-[#4E6074] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:border-[#BBD2EA] hover:bg-[#F8FBFF] hover:text-[#263247] ${
-          compact ? "h-11 w-11 rounded-[14px]" : "h-10 w-10 rounded-full"
+        className={`relative flex items-center justify-center border border-[#D5E2EF] bg-white text-[#5D6D7D] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:border-[#C7DBCC] hover:bg-[#F7FBF8] hover:text-[#2F6B48] ${
+          compact ? "h-11 w-11" : "h-10 w-10"
         }`}
       >
         <Bell className="h-[18px] w-[18px]" />
@@ -107,18 +148,18 @@ function NotificationBell({ compact = false }: { compact?: boolean }) {
 
       {open ? (
         <div
-          className={`absolute z-50 w-[380px] overflow-hidden rounded-[18px] border border-[#D9E0EA] bg-white shadow-[0_24px_70px_-32px_rgba(20,35,58,0.45)] ${
-            compact ? "bottom-0 left-full ml-3" : "bottom-full left-0 mb-2"
+          className={`absolute z-[120] max-h-[360px] overflow-hidden border border-[#D9E0EA] bg-white shadow-[0_18px_44px_-28px_rgba(20,35,58,0.42)] ${
+            compact ? "bottom-0 left-full ml-3 w-72" : "bottom-full right-0 mb-2 w-[232px]"
           }`}
         >
-          <div className="flex items-center justify-between border-b border-[#E1E6ED] px-4 py-3">
+          <div className="flex items-center justify-between border-b border-[#E1E6ED] px-3 py-2.5">
             <div className="flex items-center gap-2">
-              <h2 className="text-[15px] text-[#14233A]" style={{ fontWeight: 760 }}>
+              <h2 className="text-[13px] text-[#14233A]" style={{ fontWeight: 760 }}>
                 공지사항
               </h2>
               {unreadCount > 0 ? (
                 <span
-                  className="inline-flex h-[18px] min-w-[24px] items-center justify-center bg-[#FFEDED] px-1.5 text-[11px] tabular-nums text-[#C24747]"
+                  className="inline-flex h-[17px] min-w-[22px] items-center justify-center bg-[#FFEDED] px-1.5 text-[10.5px] tabular-nums text-[#C24747]"
                   style={{ fontWeight: 720 }}
                 >
                   {unreadCount}
@@ -129,7 +170,7 @@ function NotificationBell({ compact = false }: { compact?: boolean }) {
               <button
                 type="button"
                 onClick={handleMarkAllRead}
-                className="text-[12px] text-[#5C7CA0] transition hover:text-[#2F4B6F]"
+                className="text-[11px] text-[#5C7CA0] transition hover:text-[#2F4B6F]"
                 style={{ fontWeight: 700 }}
               >
                 모두 읽음
@@ -151,15 +192,15 @@ function NotificationBell({ compact = false }: { compact?: boolean }) {
                   <button
                     type="button"
                     onClick={() => handleNoticeClick(notice.id)}
-                    className="block w-full py-3 pl-5 pr-4 text-left transition hover:bg-[#F4F7FB]"
+                    className="block w-full py-2.5 pl-4 pr-3 text-left transition hover:bg-[#F4F7FB]"
                   >
                     <p
-                      className={`line-clamp-1 text-[13.5px] leading-snug ${unread ? "text-[#14233A]" : "text-[#4E5866]"}`}
+                      className={`line-clamp-2 text-[12.5px] leading-snug ${unread ? "text-[#14233A]" : "text-[#4E5866]"}`}
                       style={{ fontWeight: unread ? 720 : 540 }}
                     >
                       {notice.title}
                     </p>
-                    <div className="mt-1 flex items-center gap-2 text-[11.5px] text-[#7A8898]">
+                    <div className="mt-1 flex items-center gap-1.5 text-[10.5px] text-[#7A8898]">
                       <span className="inline-flex items-center gap-1.5">
                         <span
                           aria-hidden
@@ -178,7 +219,12 @@ function NotificationBell({ compact = false }: { compact?: boolean }) {
 
           <a
             href="/admin/notices"
-            className="flex items-center justify-center gap-1.5 border-t border-[#E1E6ED] bg-[#FAFBFD] py-3 text-[12.5px] text-[#3F5878] transition hover:bg-[#F0F4F9] hover:text-[#1F2F46]"
+            onClick={(event) => {
+              event.preventDefault();
+              setOpen(false);
+              navigateAdmin("/admin/notices");
+            }}
+            className="flex items-center justify-center gap-1.5 border-t border-[#E1E6ED] bg-[#FAFBFD] py-2.5 text-[12px] text-[#3F5878] transition hover:bg-[#F0F4F9] hover:text-[#1F2F46]"
             style={{ fontWeight: 720 }}
           >
             전체 공지 보기
@@ -190,46 +236,85 @@ function NotificationBell({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function FacilityChip({ compact = false }: { compact?: boolean }) {
+function AdminProfile({
+  compact = false,
+  trailing,
+  onNavigate,
+}: {
+  compact?: boolean;
+  trailing?: ReactNode;
+  onNavigate?: (event: ReactMouseEvent<HTMLAnchorElement>, href: string) => void;
+}) {
   if (compact) {
     return (
       <a
         href="/admin/mypage"
+        onClick={(event) => onNavigate?.(event, "/admin/mypage")}
         aria-label="시설 관리자 마이페이지로 이동"
-        title="시설 관리자"
-        className="flex h-11 w-11 items-center justify-center rounded-[14px] border border-[#D5E2EF] bg-white text-[#256FC1] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:border-[#BBD2EA] hover:bg-[#F8FBFF]"
+        title="한결요양원"
+        className="flex h-11 w-11 items-center justify-center border border-[#D5E2EF] bg-white text-[#2F6B48] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:border-[#C7DBCC] hover:bg-[#F7FBF8]"
       >
-        <Building2 className="h-[19px] w-[19px]" />
+        <EvergreenLogoMark className="h-7 w-7" title="한결요양원" />
       </a>
     );
   }
 
   return (
-    <a
-      href="/admin/mypage"
-      aria-label="시설 관리자 마이페이지로 이동"
-      className="flex flex-1 min-w-0 items-center gap-2 rounded-[15px] border border-[#D5E2EF] bg-white py-1 pl-1 pr-3 transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:border-[#BBD2EA] hover:bg-[#F8FBFF]"
-    >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EEF6FF] text-[#256FC1]">
-        <Building2 className="h-[18px] w-[18px]" />
-      </span>
-      <span className="min-w-0">
-        <span
-          className="block truncate text-[13px] leading-none text-[#253B55]"
-          style={{ fontWeight: 760 }}
+    <div className="flex min-w-0 items-center gap-3 border border-[#D8E7DB] bg-white p-2">
+      <a
+        href="/admin/mypage"
+        onClick={(event) => onNavigate?.(event, "/admin/mypage")}
+        aria-label="시설 관리자 마이페이지로 이동"
+        className="flex min-w-0 flex-1 items-center gap-3 transition hover:text-[#2F6B48]"
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center border border-[#D8E7DB] bg-[#F4FAF5] text-[#2F6B48]">
+          <EvergreenLogoMark className="h-7 w-7" title="한결요양원" />
+        </span>
+        <span className="min-w-0">
+          <span
+            className="block truncate text-[13.5px] leading-tight text-[#1F2B24]"
+            style={{ fontWeight: 780 }}
+          >
+            한결요양원
+          </span>
+          <span className="mt-0.5 block truncate text-[11.5px] text-[#7A8898]">
+            시설 관리자 계정
+          </span>
+        </span>
+      </a>
+      {trailing ? (
+        <div
+          className="shrink-0"
+          onClick={(event) => event.stopPropagation()}
+          onMouseDown={(event) => event.stopPropagation()}
         >
-          한결요양원
-        </span>
-        <span className="mt-1 block truncate text-[10.5px] text-[#7A8898]">
-          시설 관리자 계정
-        </span>
-      </span>
+          {trailing}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function LogoutLink({ compact = false }: { compact?: boolean }) {
+  return (
+    <a
+      href="/admin/login"
+      aria-label="로그아웃"
+      title={compact ? "로그아웃" : undefined}
+      className={`flex items-center justify-center border border-transparent text-[#6F7C8D] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:bg-white hover:text-[#B23A3A] ${
+        compact ? "h-11 w-11" : "h-10 gap-2 px-3 text-[13px]"
+      }`}
+      style={{ fontWeight: 700 }}
+    >
+      <LogOut className="h-[18px] w-[18px]" />
+      {compact ? null : <span>로그아웃</span>}
     </a>
   );
 }
 
 export function AdminSidebar() {
   const pathname = window.location.pathname;
+  const navRef = useRef<HTMLElement>(null);
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true";
@@ -246,12 +331,56 @@ export function AdminSidebar() {
     }
   }, [collapsed]);
 
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+
+    try {
+      const savedScroll = window.localStorage.getItem(SIDEBAR_SCROLL_KEY);
+      if (savedScroll) {
+        nav.scrollTop = Number(savedScroll);
+      }
+    } catch {
+      // localStorage can be unavailable in restricted browser modes.
+    }
+  }, []);
+
+  function rememberNavScroll() {
+    const nav = navRef.current;
+    if (!nav) return;
+
+    try {
+      window.localStorage.setItem(SIDEBAR_SCROLL_KEY, String(nav.scrollTop));
+    } catch {
+      // localStorage can be unavailable in restricted browser modes.
+    }
+  }
+
+  function handleInternalNavigation(
+    event: ReactMouseEvent<HTMLAnchorElement>,
+    href: string,
+  ) {
+    if (
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      event.button !== 0
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+    rememberNavScroll();
+    navigateAdmin(href);
+  }
+
   return (
     <aside
       aria-label="관리자 주요 메뉴"
       data-collapsed={collapsed}
-      className={`sticky top-0 hidden h-screen shrink-0 border-r border-[#D9E0EA] bg-white shadow-[10px_0_30px_-34px_rgba(20,35,58,0.42)] transition-[width,box-shadow] duration-300 ease-[cubic-bezier(0.2,0,0,1)] lg:block ${
-        collapsed ? "w-[88px]" : "w-[260px]"
+      className={`sticky top-0 z-30 hidden h-[var(--app-vh)] shrink-0 self-start border-r border-[#D9E0EA] bg-[#FBFCFE] transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] lg:block ${
+        collapsed ? "w-[84px]" : "w-[248px]"
       }`}
     >
       <button
@@ -260,19 +389,22 @@ export function AdminSidebar() {
         aria-label={collapsed ? "사이드바 펼치기" : "사이드바 접기"}
         aria-expanded={!collapsed}
         title={collapsed ? "펼치기" : "접기"}
-        className="absolute -right-4 top-5 z-20 flex h-8 w-8 items-center justify-center rounded-[10px] border border-[#E1E6ED] bg-white text-[#4E6074] shadow-[0_12px_28px_-16px_rgba(20,35,58,0.55)] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:border-[#BBD2EA] hover:bg-[#F8FBFF] hover:text-[#263247] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247]"
+        className={`absolute z-20 flex h-8 w-8 items-center justify-center border border-[#E1E6ED] bg-[#FBFCFE] text-[#4E6074] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:border-[#C7DBCC] hover:bg-[#F7FBF8] hover:text-[#2F6B48] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247] ${
+          collapsed ? "-right-4 top-5" : "right-3 top-7"
+        }`}
       >
         {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
       </button>
 
-      <div className="flex h-full flex-col">
+      <div className="flex h-full min-h-0 flex-col">
         <div
-          className={`border-b border-[#E1E6ED] py-4 transition-[padding] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
-            collapsed ? "px-3" : "px-4"
+          className={`py-5 transition-[padding] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
+            collapsed ? "px-3" : "px-5"
           }`}
         >
           <a
             href="/admin/dashboard"
+            onClick={(event) => handleInternalNavigation(event, "/admin/dashboard")}
             aria-label="한결 관리자 홈"
             title="관리자 홈"
             className={`evergreen-logo-hover flex min-w-0 items-center transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
@@ -286,25 +418,25 @@ export function AdminSidebar() {
                 withMark
                 className="text-[20px] leading-none text-[#111813]"
                 markClassName="h-8 w-8"
-                textClassName="-ml-1 tracking-[-0.04em]"
+                textClassName="-ml-1"
               />
             )}
           </a>
         </div>
 
-        <div className="border-b border-[#E1E6ED] px-3 py-3">
+        <div className={`px-3 pb-4 ${collapsed ? "" : "pt-1"}`}>
           {collapsed ? (
             <button
               type="button"
               onClick={() => setCollapsed(false)}
               aria-label="검색"
               title="검색"
-              className="flex h-11 w-full items-center justify-center rounded-[14px] border border-[#C7DAEE] bg-[#FBFDFF] text-[#7890A8] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:border-[#BBD2EA] hover:bg-white hover:text-[#263247]"
+              className="flex h-11 w-full items-center justify-center border border-[#D7E2EC] bg-white text-[#7890A8] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:border-[#C7DBCC] hover:bg-[#F7FBF8] hover:text-[#2F6B48]"
             >
               <Search className="h-[18px] w-[18px]" />
             </button>
           ) : (
-            <label className="flex h-10 items-center rounded-[14px] border border-[#C7DAEE] bg-[#FBFDFF] px-3 transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] focus-within:border-[#263247] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#263247]/15">
+            <label className="flex h-10 items-center border border-[#D7E2EC] bg-white px-3 transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] focus-within:border-[#3F7251] focus-within:ring-2 focus-within:ring-[#3F7251]/12">
               <Search className="h-4 w-4 text-[#7890A8]" />
               <input
                 type="search"
@@ -316,53 +448,54 @@ export function AdminSidebar() {
         </div>
 
         <nav
-          className={`no-scrollbar flex flex-1 flex-col overflow-y-auto py-3 transition-[padding] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
-            collapsed ? "items-stretch gap-3 px-3" : "gap-4 px-3"
+          ref={navRef}
+          onScroll={rememberNavScroll}
+          className={`no-scrollbar flex flex-1 flex-col overflow-y-auto pb-4 transition-[padding] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
+            collapsed ? "gap-3 px-3" : "gap-4 px-4"
           }`}
         >
           {navGroups.map((group, groupIndex) => (
-            <div key={group.label} className="flex flex-col gap-1">
-              {collapsed ? (
-                <div
-                  aria-hidden
-                  className={`flex items-center justify-center text-[10.5px] uppercase tracking-[0.18em] text-[#9AA7B6] ${
-                    groupIndex === 0 ? "pb-1" : "border-t border-[#EEF1F5] pb-1 pt-3"
-                  }`}
-                  style={{ fontWeight: 720 }}
-                >
-                  {group.shortLabel}
-                </div>
-              ) : (
-                <div
-                  className="px-2 pb-1 pt-1 text-[10.5px] uppercase tracking-[0.16em] text-[#9AA7B6]"
-                  style={{ fontWeight: 720 }}
-                >
-                  {group.label}
-                </div>
-              )}
+            <div
+              key={group.label}
+              className={`flex flex-col gap-1.5 ${
+                groupIndex === 0 ? "" : "border-t border-[#E7ECF2] pt-4"
+              }`}
+            >
+              <div
+                aria-hidden={collapsed}
+                className={`text-[10.5px] uppercase tracking-[0.16em] text-[#A0A8B4] ${
+                  collapsed ? "h-2 overflow-hidden text-transparent" : "px-2"
+                }`}
+                style={{ fontWeight: 760 }}
+              >
+                {collapsed ? null : group.label}
+              </div>
 
               <div className={`flex flex-col gap-1 ${collapsed ? "items-center" : ""}`}>
                 {group.items.map((item) => {
-                  const active = item.match.includes(pathname);
+                  const active = item.match.some(
+                    (route) => pathname === route || pathname.startsWith(`${route}/`),
+                  );
                   return (
                     <a
                       key={item.label}
                       href={item.href}
+                      onClick={(event) => handleInternalNavigation(event, item.href)}
                       aria-current={active ? "page" : undefined}
                       title={collapsed ? item.label : undefined}
-                      className={`group/sidebar-item relative flex h-11 items-center overflow-hidden rounded-[13px] border text-[14px] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247] ${
-                        collapsed ? "w-12 justify-center px-0" : "w-full gap-3 px-3"
+                      className={`group/sidebar-item relative flex h-10 items-center overflow-hidden border text-[14px] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247] ${
+                        collapsed ? "w-11 justify-center px-0" : "w-full gap-3 px-3"
                       } ${
                         active
-                          ? "border-[#D6E7FF] bg-[#EEF6FF] text-[#1C5FD4] shadow-[0_10px_24px_-20px_rgba(37,111,193,0.7)]"
-                          : "border-transparent text-[#5F6B7A] hover:-translate-y-0.5 hover:bg-[#F6F8FB] hover:text-[#1C2B46]"
+                          ? "border-[#D6E8DC] bg-[#EAF4EE] text-[#2F6B48] shadow-[0_12px_24px_-22px_rgba(63,114,81,0.65)]"
+                          : "border-transparent text-[#687383] hover:-translate-y-0.5 hover:bg-white hover:text-[#203025]"
                       }`}
-                      style={{ fontWeight: active ? 760 : 620 }}
+                      style={{ fontWeight: active ? 780 : 620 }}
                     >
-                      <item.icon className="h-5 w-5 shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] group-hover/sidebar-item:scale-[1.04]" />
+                      <item.icon className="h-[18px] w-[18px] shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] group-hover/sidebar-item:scale-[1.04]" />
                       <span
                         className={`min-w-0 whitespace-nowrap transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
-                          collapsed ? "max-w-0 translate-x-1 opacity-0" : "max-w-[170px] translate-x-0 opacity-100"
+                          collapsed ? "max-w-0 translate-x-1 opacity-0" : "max-w-[150px] translate-x-0 opacity-100"
                         }`}
                       >
                         {item.label}
@@ -376,10 +509,18 @@ export function AdminSidebar() {
         </nav>
 
         <div className="border-t border-[#E1E6ED] p-3">
-          <div className={collapsed ? "flex flex-col items-center gap-2" : "flex items-center gap-2"}>
-            <FacilityChip compact={collapsed} />
-            <NotificationBell compact={collapsed} />
-          </div>
+          {collapsed ? (
+            <div className="flex flex-col items-center gap-2">
+              <AdminProfile compact onNavigate={handleInternalNavigation} />
+              <NotificationBell compact />
+              <LogoutLink compact />
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <AdminProfile trailing={<NotificationBell />} onNavigate={handleInternalNavigation} />
+              <LogoutLink />
+            </div>
+          )}
         </div>
       </div>
     </aside>

@@ -79,7 +79,6 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         .requestMatchers(
-                                "/*",
                                 "/",
                                 "/error",
                                 "/favicon.ico",
@@ -91,16 +90,16 @@ public class SecurityConfig {
                                 "/**.css",
                                 "/**.js"
                         ).permitAll()
-                        .requestMatchers("/auth/**", "/oauth2/**", "/actuator/**").permitAll()
+                        .requestMatchers("/api/auth/**", "/api/oauth2/**", "/actuator/**", "/api/admin/users/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .oauth2Login(oauth2 -> oauth2
                         .authorizationEndpoint(authorization -> authorization
-                                .baseUri("/oauth2/authorization")
+                                .baseUri("/api/oauth2/authorization")
                                 .authorizationRequestRepository(cookieAuthorizationRequestRepository())
                         )
                         .redirectionEndpoint(redirection -> redirection
-                                .baseUri("/oauth2/callback/*")
+                                .baseUri("/api/oauth2/callback/*")
                         )
                         .userInfoEndpoint(userInfo -> userInfo
                                 .userService(customOAuth2UserService)

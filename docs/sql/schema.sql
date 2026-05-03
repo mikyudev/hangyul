@@ -1,19 +1,56 @@
 -- =============================================================
--- 요양원 보호자-어르신 정보 연결 SaaS — Database DDL v2.7
--- 작성일: 2026.04.30
+-- 요양원 보호자-어르신 정보 연결 SaaS — Database DDL v2.8
+-- 작성일: 2026.05.03
 -- 대상: PostgreSQL 18
 --
--- 15 테이블. jsonb 중심 설계.
+-- 16 테이블. jsonb 중심 설계.
+-- 변경 요약 (v2.7 → v2.8):
+--   * 신규 users 테이블 (인증 계정 통합, FACILITY/GUARDIAN 구분)
+--   * facility.user_id (UNIQUE FK→users) 추가, facility_user 테이블 제거
+--   * guardian: 인증/관계 컬럼 분리 → user_id(UNIQUE FK→users, nullable), birth_date 추가
+--   * 신규 resident_guardian 연결 테이블 (M:N: 보호자–어르신)
+--   * audit_log.actor_type CHECK: 'USER' → 'FACILITY'
 -- =============================================================
 
 BEGIN;
 
 -- =============================================================
--- 1. 시설·계정
+-- 1. 사용자 (인증 계정 통합)
+-- =============================================================
+
+CREATE TABLE users (
+    user_id           BIGSERIAL PRIMARY KEY,
+    email             VARCHAR(100)  NOT NULL UNIQUE,
+    name              VARCHAR(50)   NOT NULL,
+    nickname          VARCHAR(50)   UNIQUE,
+    password          VARCHAR(255),
+    profile_image_url TEXT,
+    provider          VARCHAR(20)   NOT NULL CHECK (provider IN ('local','kakao')),
+    provider_id       VARCHAR(100),
+    user_type         VARCHAR(20)   NOT NULL CHECK (user_type IN ('FACILITY','GUARDIAN')),
+    email_verified    BOOLEAN       NOT NULL DEFAULT FALSE,
+    deleted_at        TIMESTAMPTZ,
+    created_at        TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+    updated_at        TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+    UNIQUE (provider, provider_id)
+);
+
+COMMENT ON TABLE  users IS '인증 계정 통합. 시설 직원(FACILITY)/보호자(GUARDIAN) 모두 수용';
+COMMENT ON COLUMN users.password IS 'local 로그인 bcrypt 해시. kakao면 NULL';
+COMMENT ON COLUMN users.provider_id IS 'kakao uid 등 외부 식별자';
+COMMENT ON COLUMN users.deleted_at IS 'soft delete';
+
+CREATE INDEX idx_user_type ON users(user_type);
+
+
+-- =============================================================
+-- 2. 시설·계정
 -- =============================================================
 
 CREATE TABLE facility (
     id                  BIGSERIAL PRIMARY KEY,
+    user_id             BIGINT        NOT NULL UNIQUE
+                        REFERENCES users(user_id) ON DELETE CASCADE,
     name                VARCHAR(100)  NOT NULL,
     contact_phone       VARCHAR(20),
     contact_email       VARCHAR(100),
@@ -24,27 +61,15 @@ CREATE TABLE facility (
     updated_at          TIMESTAMPTZ   NOT NULL DEFAULT NOW()
 );
 
+COMMENT ON COLUMN facility.user_id IS '시설당 1계정 (UNIQUE 강제). users.user_type=FACILITY';
 COMMENT ON COLUMN facility.contract_ended_at IS '종료 시 30일 후 시설 데이터 일괄 파기';
 COMMENT ON COLUMN facility.send_time IS '일일 알림톡 예약 발송 시각';
 
-
-CREATE TABLE user_account (
-    id                  BIGSERIAL PRIMARY KEY,
-    facility_id         BIGINT        NOT NULL UNIQUE REFERENCES facility(id) ON DELETE CASCADE,
-    login_id            VARCHAR(50)   NOT NULL UNIQUE,
-    password            VARCHAR(255)  NOT NULL,
-    password_history    JSONB         DEFAULT '[]'::jsonb,
-    created_at          TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
-    updated_at          TIMESTAMPTZ   NOT NULL DEFAULT NOW()
-);
-
-COMMENT ON TABLE user_account IS '시설당 1계정 (facility_id UNIQUE 강제)';
-COMMENT ON COLUMN user_account.password IS 'bcrypt 해시';
-COMMENT ON COLUMN user_account.password_history IS '최근 3개 해시 (재사용 방지)';
+CREATE INDEX idx_facility_user ON facility(user_id);
 
 
 -- =============================================================
--- 2. 어르신·보호자
+-- 3. 어르신·보호자
 -- =============================================================
 
 CREATE TABLE resident (
@@ -69,32 +94,50 @@ CREATE INDEX idx_resident_facility_active ON resident(facility_id, discharged_at
 CREATE TABLE guardian (
     id                  BIGSERIAL PRIMARY KEY,
     facility_id         BIGINT        NOT NULL REFERENCES facility(id) ON DELETE CASCADE,
-    resident_id         BIGINT        NOT NULL REFERENCES resident(id) ON DELETE CASCADE,
+    user_id             BIGINT        UNIQUE
+                        REFERENCES users(user_id) ON DELETE CASCADE,
     name                VARCHAR(50)   NOT NULL,
+    birth_date          DATE          NOT NULL,
     phone               VARCHAR(20)   NOT NULL,
-    relationship        VARCHAR(30),
-    consent_status      VARCHAR(20)   NOT NULL DEFAULT 'PENDING'
-                        CHECK (consent_status IN ('CONSENTED','REVOKED','PENDING','MATCHING_FAILED')),
-    consent_given_at    TIMESTAMPTZ,
-    kakao_uid           VARCHAR(50)   UNIQUE,
-    first_login_at      TIMESTAMPTZ,
-    last_login_at       TIMESTAMPTZ,
-    interest_tag        VARCHAR(20)
-                        CHECK (interest_tag IN ('HIGH','NORMAL','LOW')),
     created_at          TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMPTZ   NOT NULL DEFAULT NOW()
 );
 
-COMMENT ON COLUMN guardian.phone IS 'OAuth 휴대폰 매칭 키';
-COMMENT ON COLUMN guardian.kakao_uid IS '첫 OAuth 인증 시 저장. 이후 식별 키';
+COMMENT ON TABLE  guardian IS '보호자 프로필. 카카오 가입 전엔 user_id NULL(예비 슬롯). name+birth_date가 매칭 키';
+COMMENT ON COLUMN guardian.user_id IS '카카오 OAuth2 매칭 성공 시 users.user_id 채움';
+COMMENT ON COLUMN guardian.name IS '시설이 등록한 보호자 실명 (매칭 키)';
+COMMENT ON COLUMN guardian.birth_date IS '매칭 키';
+COMMENT ON COLUMN guardian.phone IS '알림톡 발송 키';
 
-CREATE INDEX idx_guardian_resident ON guardian(facility_id, resident_id);
+CREATE INDEX idx_guardian_user  ON guardian(user_id);
+CREATE INDEX idx_guardian_match ON guardian(facility_id, name, birth_date);
 CREATE INDEX idx_guardian_phone ON guardian(facility_id, phone);
-CREATE INDEX idx_guardian_consent ON guardian(consent_status);
+
+
+CREATE TABLE resident_guardian (
+    id                  BIGSERIAL PRIMARY KEY,
+    resident_id         BIGINT        NOT NULL REFERENCES resident(id)  ON DELETE CASCADE,
+    guardian_id         BIGINT        NOT NULL REFERENCES guardian(id)  ON DELETE CASCADE,
+    relationship        VARCHAR(30),
+    consent_status      VARCHAR(20)   NOT NULL DEFAULT 'PENDING'
+                        CHECK (consent_status IN ('CONSENTED','REVOKED','PENDING','MATCHING_FAILED')),
+    consent_given_at    TIMESTAMPTZ,
+    interest_tag        VARCHAR(20)
+                        CHECK (interest_tag IN ('HIGH','NORMAL','LOW')),
+    created_at          TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+    updated_at          TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+    UNIQUE (resident_id, guardian_id)
+);
+
+COMMENT ON TABLE resident_guardian IS '보호자–어르신 M:N 연결. 쌍 단위로 관계/동의/관심도 보유';
+
+CREATE INDEX idx_rg_resident ON resident_guardian(resident_id);
+CREATE INDEX idx_rg_guardian ON resident_guardian(guardian_id);
+CREATE INDEX idx_rg_consent  ON resident_guardian(consent_status);
 
 
 -- =============================================================
--- 3. 업로드 이력 (5종 통합)
+-- 4. 업로드 이력 (5종 통합)
 -- =============================================================
 
 CREATE TABLE upload_history (
@@ -120,7 +163,7 @@ CREATE INDEX idx_upload_facility_kind_period ON upload_history(facility_id, kind
 
 
 -- =============================================================
--- 4. 케어 기록 (raw → refined)
+-- 5. 케어 기록 (raw → refined)
 -- =============================================================
 
 CREATE TABLE raw_record (
@@ -150,8 +193,8 @@ CREATE TABLE refined_record (
     raw_record_id       BIGINT        NOT NULL REFERENCES raw_record(id) ON DELETE CASCADE,
     resident_id         BIGINT        NOT NULL REFERENCES resident(id) ON DELETE CASCADE,
     record_date         DATE          NOT NULL,
-    llm_text            TEXT          NOT NULL,
-    current_text        TEXT          NOT NULL,
+    llm_text            JSONB         NOT NULL,
+    current_text        JSONB         NOT NULL,
     approval_status     VARCHAR(20)   NOT NULL DEFAULT 'DRAFT'
                         CHECK (approval_status IN ('DRAFT','APPROVED','REJECTED')),
     created_at          TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
@@ -169,7 +212,7 @@ CREATE INDEX idx_refined_approval ON refined_record(approval_status);
 
 
 -- =============================================================
--- 5. 월간 프로그램 일정
+-- 6. 월간 프로그램 일정
 -- =============================================================
 
 CREATE TABLE monthly_program (
@@ -186,7 +229,7 @@ COMMENT ON COLUMN monthly_program.month_start_date IS '매월 1일';
 
 
 -- =============================================================
--- 6. 운영기록지 + 참여자
+-- 7. 운영기록지 + 참여자
 -- =============================================================
 
 CREATE TABLE program_log (
@@ -224,7 +267,7 @@ CREATE INDEX idx_participant_attended ON program_participant(resident_id, attend
 
 
 -- =============================================================
--- 7. 사진 (단체 + 개인)
+-- 8. 사진 (단체 + 개인)
 -- =============================================================
 
 CREATE TABLE program_photo (
@@ -256,7 +299,7 @@ CREATE INDEX idx_personal_photo_resident_date ON personal_photo(resident_id, tar
 
 
 -- =============================================================
--- 8. 알림톡 이력
+-- 9. 알림톡 이력
 -- =============================================================
 
 CREATE TABLE notification (
@@ -281,14 +324,14 @@ CREATE INDEX idx_notification_status ON notification(status);
 
 
 -- =============================================================
--- 9. 감사 로그
+-- 10. 감사 로그
 -- =============================================================
 
 CREATE TABLE audit_log (
     id              BIGSERIAL PRIMARY KEY,
     facility_id     BIGINT        REFERENCES facility(id) ON DELETE SET NULL,
     actor_type      VARCHAR(20)   NOT NULL
-                    CHECK (actor_type IN ('USER','GUARDIAN','SYSTEM')),
+                    CHECK (actor_type IN ('FACILITY','GUARDIAN','SYSTEM')),
     actor_id        BIGINT,
     action          VARCHAR(50)   NOT NULL,
     target_type     VARCHAR(30),
@@ -305,7 +348,7 @@ CREATE INDEX idx_audit_actor ON audit_log(actor_type, actor_id);
 
 
 -- =============================================================
--- 10. 간호사 일정 (2차 MVP)
+-- 11. 간호사 일정 (2차 MVP)
 -- =============================================================
 
 CREATE TABLE nurse_schedule (
@@ -320,7 +363,7 @@ CREATE TABLE nurse_schedule (
 
 
 -- =============================================================
--- 11. updated_at 자동 갱신 트리거
+-- 12. updated_at 자동 갱신 트리거
 -- =============================================================
 
 CREATE OR REPLACE FUNCTION trg_set_updated_at()
@@ -331,14 +374,15 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER tg_facility_updated         BEFORE UPDATE ON facility           FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
-CREATE TRIGGER tg_user_account_updated     BEFORE UPDATE ON user_account       FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
-CREATE TRIGGER tg_resident_updated         BEFORE UPDATE ON resident           FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
-CREATE TRIGGER tg_guardian_updated         BEFORE UPDATE ON guardian           FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
-CREATE TRIGGER tg_refined_updated          BEFORE UPDATE ON refined_record     FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
-CREATE TRIGGER tg_monthly_program_updated  BEFORE UPDATE ON monthly_program    FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
-CREATE TRIGGER tg_nurse_schedule_updated   BEFORE UPDATE ON nurse_schedule     FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
+CREATE TRIGGER tg_users_updated             BEFORE UPDATE ON users              FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
+CREATE TRIGGER tg_facility_updated          BEFORE UPDATE ON facility           FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
+CREATE TRIGGER tg_resident_updated          BEFORE UPDATE ON resident           FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
+CREATE TRIGGER tg_guardian_updated          BEFORE UPDATE ON guardian           FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
+CREATE TRIGGER tg_resident_guardian_updated BEFORE UPDATE ON resident_guardian  FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
+CREATE TRIGGER tg_refined_updated           BEFORE UPDATE ON refined_record     FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
+CREATE TRIGGER tg_monthly_program_updated   BEFORE UPDATE ON monthly_program    FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
+CREATE TRIGGER tg_nurse_schedule_updated    BEFORE UPDATE ON nurse_schedule     FOR EACH ROW EXECUTE FUNCTION trg_set_updated_at();
 
 COMMIT;
 
--- END OF SCHEMA v2.7
+-- END OF SCHEMA v2.8

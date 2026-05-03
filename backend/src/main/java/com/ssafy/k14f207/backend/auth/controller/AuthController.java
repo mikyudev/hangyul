@@ -1,6 +1,7 @@
 package com.ssafy.k14f207.backend.auth.controller;
 
 
+import com.ssafy.k14f207.backend.auth.dto.LoginRequest;
 import com.ssafy.k14f207.backend.auth.dto.TokenResponse;
 import com.ssafy.k14f207.backend.auth.service.AuthService;
 import com.ssafy.k14f207.backend.auth.util.CookieUtils;
@@ -9,10 +10,12 @@ import com.ssafy.k14f207.backend.global.config.AppProperties;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -25,7 +28,15 @@ public class AuthController {
     private final TokenCookieManager tokenCookieManager;
     private final AppProperties appProperties;
 
-    
+
+    // 일반 로그인 (시설 직원). 운영자가 SQL INSERT로 발급한 계정만 사용 가능
+    @PostMapping("/login")
+    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest loginRequest, HttpServletResponse response) {
+        authService.login(loginRequest, response);
+        return ResponseEntity.ok().body("로그인 성공");
+    }
+
+
     // 소셜 로그인 유저라도 Access Token(30분)이 만료되면 프런트엔드가 이 API를 호출해서 연명 치료를 해야함
     @PostMapping("/reissue")
     public ResponseEntity<?> reissue(HttpServletRequest request, HttpServletResponse response) {

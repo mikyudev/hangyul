@@ -58,7 +58,7 @@ export function FirstTimeSetupPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-[#172033]">
+    <div className="min-h-[var(--app-vh)] bg-white text-[#172033]">
       <header className="border-b border-[#D8DEE8] bg-white">
         <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <BrandMark />

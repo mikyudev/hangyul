@@ -1,0 +1,65 @@
+package com.ssafy.k14f207.backend.management.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Entity
+@Table(name = "guardian")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Guardian {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "facility_id", nullable = false)
+    private Long facilityId;
+
+    @Column(name = "user_id", unique = true)
+    private Long userId;
+
+    @Column(nullable = false, length = 50)
+    private String name;
+
+    @Column(name = "birth_date", nullable = false)
+    private LocalDate birthDate;
+
+    @Column(nullable = false, length = 20)
+    private String phone;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private OffsetDateTime createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private OffsetDateTime updatedAt;
+
+    @Builder
+    private Guardian(
+            Long facilityId,
+            Long userId,
+            String name,
+            LocalDate birthDate,
+            String phone
+    ) {
+        this.facilityId = facilityId;
+        this.userId = userId;
+        this.name = name;
+        this.birthDate = birthDate;
+        this.phone = phone;
+    }
+
+    public void linkUser(Long userId) {
+        this.userId = userId;
+    }
+}

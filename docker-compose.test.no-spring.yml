@@ -1,0 +1,131 @@
+services:
+  redis:
+    image: redis:8.6.2
+    container_name: app-test-redis
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Seoul
+    command: redis-server
+    ports:
+      - "16379:6379"
+    volumes:
+      - redis_test_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - test-network
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: app-test-kafka
+    restart: unless-stopped
+    environment:
+      # KRaft single-node 설정
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+
+      # Listener 설정
+      # INTERNAL: Docker 컨테이너끼리 통신할 때 사용
+      # EXTERNAL: IntelliJ에서 실행한 Spring Boot가 host에서 접근할 때 사용
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:19092
+
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+
+      # Local single broker용 설정
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    ports:
+      - "19092:19092"
+    volumes:
+      - kafka_test_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics --bootstrap-server localhost:9092 --list > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - test-network
+
+  ai-refiner:
+    image: python:3.11-slim
+    container_name: app-test-ai-refiner
+    restart: unless-stopped
+    working_dir: /app
+    command: >
+      sh -c "pip install --no-cache-dir -r requirements.txt &&
+      uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    environment:
+      TZ: ${TZ:-Asia/Seoul}
+      APP_ENV: ${APP_ENV:-local}
+      APP_NAME: ${APP_NAME:-ai-refiner}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+      # ai-refiner는 Docker 네트워크 안에서 Kafka에 접근하므로 kafka:9092 사용
+      KAFKA_ENABLED: ${KAFKA_ENABLED:-true}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      REQUEST_TOPIC: ${REQUEST_TOPIC:-refine-request}
+      RESULT_TOPIC: ${RESULT_TOPIC:-refine-result}
+      CONSUMER_GROUP: ${CONSUMER_GROUP:-ai-refiner}
+      KAFKA_AUTO_OFFSET_RESET: ${KAFKA_AUTO_OFFSET_RESET:-earliest}
+
+      # LLM 설정
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_MODEL: ${LLM_MODEL:-gpt-5-mini}
+      GMS_BASE_URL: ${GMS_BASE_URL:-https://gms.ssafy.io/gmsapi/api.openai.com/v1}
+      GMS_KEY: ${GMS_KEY:-change-me}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30}
+      LLM_MAX_RETRIES: ${LLM_MAX_RETRIES:-2}
+      LLM_RETRY_BACKOFF_SECONDS: ${LLM_RETRY_BACKOFF_SECONDS:-2}
+    volumes:
+      - ./ai-refiner:/app
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "18080:8000"
+    networks:
+      - test-network
+  
+  postgres:
+    image: postgres:18
+    container_name: app-test-postgres
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Seoul
+      POSTGRES_DB: ${SPRING_DATASOURCE_DBNAME:-F207}
+      POSTGRES_USER: ${SPRING_DATASOURCE_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-3532}
+    ports:
+      - "15432:5432"
+    volumes:
+      - postgres_test_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SPRING_DATASOURCE_USERNAME:-postgres} -d ${SPRING_DATASOURCE_DBNAME:-F207}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - test-network
+  
+  
+
+volumes:
+  redis_test_data:
+  kafka_test_data:
+  postgres_test_data:
+
+networks:
+  test-network:
+    driver: bridge

@@ -1,0 +1,267 @@
+package com.ssafy.k14f207.backend.records;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
+import com.ssafy.k14f207.backend.global.exception.BusinessException;
+import com.ssafy.k14f207.backend.global.exception.ErrorCode;
+import com.ssafy.k14f207.backend.management.entity.Facility;
+import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
+import com.ssafy.k14f207.backend.records.domain.MatchStatus;
+import com.ssafy.k14f207.backend.records.domain.RawRecord;
+import com.ssafy.k14f207.backend.records.domain.Resident;
+import com.ssafy.k14f207.backend.records.domain.UploadHistory;
+import com.ssafy.k14f207.backend.records.domain.UploadKind;
+import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadDetailResponse;
+import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadResponse;
+import com.ssafy.k14f207.backend.records.repository.GuardianReferenceRepository;
+import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
+import com.ssafy.k14f207.backend.records.repository.Repository;
+import com.ssafy.k14f207.backend.records.repository.ResidentRepository;
+import com.ssafy.k14f207.backend.records.repository.UploadHistoryRepository;
+import com.ssafy.k14f207.backend.records.service.CareRecordParsedSheet;
+import com.ssafy.k14f207.backend.records.service.CareRecordUploadSseService;
+import com.ssafy.k14f207.backend.records.service.CareRecordUploadService;
+import com.ssafy.k14f207.backend.records.service.CareRecordWorkbookParser;
+import com.ssafy.k14f207.backend.records.service.RefineRequestEnvelope;
+import com.ssafy.k14f207.backend.records.service.RefineRequestPublisher;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.multipart.MultipartFile;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
+
+@ExtendWith(MockitoExtension.class)
+class CareRecordUploadServiceTest {
+
+    @Mock
+    private UploadHistoryRepository uploadHistoryRepository;
+
+    @Mock
+    private RawRecordRepository rawRecordRepository;
+
+    @Mock
+    private ResidentRepository residentRepository;
+
+    @Mock
+    private GuardianReferenceRepository guardianReferenceRepository;
+
+    @Mock
+    private FacilityRepository facilityRepository;
+
+    @Mock
+    private Repository refinedRecordRepository;
+
+    @Mock
+    private CareRecordWorkbookParser workbookParser;
+
+    @Mock
+    private RefineRequestPublisher refineRequestPublisher;
+
+    @Mock
+    private CareRecordUploadSseService careRecordUploadSseService;
+
+    @Mock
+    private MultipartFile multipartFile;
+
+    @BeforeEach
+    void stubFacilityLookup() {
+        Facility facility = Facility.builder()
+                .userId(10L)
+                .name("Test Facility")
+                .contractStartedAt(OffsetDateTime.parse("2026-01-01T00:00:00+09:00"))
+                .build();
+        ReflectionTestUtils.setField(facility, "id", 10L);
+        Mockito.lenient().when(facilityRepository.findByUserId(10L)).thenReturn(Optional.of(facility));
+    }
+
+    @Test
+    @DisplayName("upload history detail success")
+    void getCareRecordUploadHistoryDetail_success() {
+        UserPrincipal userPrincipal = UserPrincipal.create(10L);
+
+        UploadHistory uploadHistory = UploadHistory.startCareRecordUpload(10L, "care-record-2026-04-30.xls", "2026-04-30");
+        uploadHistory.markDone(4);
+        ReflectionTestUtils.setField(uploadHistory, "uploadedAt", OffsetDateTime.parse("2026-04-30T11:00:00+09:00"));
+
+        given(uploadHistoryRepository.findByIdAndFacilityIdAndKind(801L, 10L, UploadKind.CARE_RECORD))
+                .willReturn(Optional.of(uploadHistory));
+
+        CareRecordUploadService service = createService();
+        CareRecordUploadDetailResponse response = service.getCareRecordUploadHistoryDetail(userPrincipal, 801L);
+
+        assertThat(response.getFileName()).isEqualTo("care-record-2026-04-30.xls");
+        assertThat(response.getStatus()).isEqualTo("DONE");
+        assertThat(response.getTargetPeriod()).isEqualTo("2026-04-30");
+        assertThat(response.getResidentCount()).isEqualTo(4);
+        assertThat(response.getUploadedAt()).isEqualTo("2026-04-30T11:00:00+09:00");
+    }
+
+    @Test
+    @DisplayName("upload history detail not found")
+    void getCareRecordUploadHistoryDetail_notFound() {
+        UserPrincipal userPrincipal = UserPrincipal.create(10L);
+
+        given(uploadHistoryRepository.findByIdAndFacilityIdAndKind(801L, 10L, UploadKind.CARE_RECORD))
+                .willReturn(Optional.empty());
+
+        CareRecordUploadService service = createService();
+
+        assertThatThrownBy(() -> service.getCareRecordUploadHistoryDetail(userPrincipal, 801L))
+                .isInstanceOfSatisfying(BusinessException.class, exception ->
+                        assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.DRAFT_NOT_FOUND));
+    }
+
+    @Test
+    @DisplayName("duplicate without approval returns warning")
+    void uploadCareRecords_duplicateWithoutApproval() {
+        UserPrincipal userPrincipal = UserPrincipal.create(10L);
+        stubBasicFile("sample.xls");
+
+        List<CareRecordParsedSheet> parsedSheets = List.of(
+                new CareRecordParsedSheet(
+                        0,
+                        "Page 1",
+                        "Resident A",
+                        LocalDate.of(2026, 4, 30),
+                        buildRawData()
+                )
+        );
+
+        given(workbookParser.parse(multipartFile)).willReturn(parsedSheets);
+        given(uploadHistoryRepository.existsByFacilityIdAndKindAndTargetPeriod(10L, UploadKind.CARE_RECORD, "2026-04-30"))
+                .willReturn(true);
+
+        CareRecordUploadService service = createService();
+        CareRecordUploadResponse response = service.uploadCareRecords(userPrincipal, multipartFile, false);
+
+        assertThat(response.isProcessed()).isFalse();
+        assertThat(response.isDuplicateDetected()).isTrue();
+        assertThat(response.getCreatedRawRecordCount()).isZero();
+        then(uploadHistoryRepository).should().existsByFacilityIdAndKindAndTargetPeriod(10L, UploadKind.CARE_RECORD, "2026-04-30");
+        then(uploadHistoryRepository).shouldHaveNoMoreInteractions();
+        then(refineRequestPublisher).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @DisplayName("duplicate approved saves and publishes")
+    void uploadCareRecords_successWithDuplicateApproval() {
+        UserPrincipal userPrincipal = UserPrincipal.create(10L);
+        stubBasicFile("sample.xls");
+
+        List<CareRecordParsedSheet> parsedSheets = List.of(
+                new CareRecordParsedSheet(
+                        0,
+                        "Page 1",
+                        "Resident A",
+                        LocalDate.of(2026, 4, 30),
+                        buildRawData()
+                )
+        );
+
+        given(workbookParser.parse(multipartFile)).willReturn(parsedSheets);
+        given(uploadHistoryRepository.existsByFacilityIdAndKindAndTargetPeriod(10L, UploadKind.CARE_RECORD, "2026-04-30"))
+                .willReturn(true);
+
+        UploadHistory uploadHistory = UploadHistory.startCareRecordUpload(10L, "sample.xls", "2026-04-30");
+        ReflectionTestUtils.setField(uploadHistory, "id", 500L);
+        given(uploadHistoryRepository.save(any(UploadHistory.class))).willReturn(uploadHistory);
+
+        Resident resident = org.mockito.Mockito.mock(Resident.class);
+        given(resident.getId()).willReturn(300L);
+        given(residentRepository.findByFacilityIdAndName(10L, "Resident A")).willReturn(Optional.of(resident));
+        given(guardianReferenceRepository.existsByFacilityIdAndResidentId(10L, 300L)).willReturn(true);
+        given(refinedRecordRepository.findByResidentIdAndRecordDate(300L, LocalDate.of(2026, 4, 30)))
+                .willReturn(Optional.empty());
+
+        RawRecord rawRecord = RawRecord.create(
+                10L,
+                uploadHistory,
+                resident,
+                "Resident A",
+                LocalDate.of(2026, 4, 30),
+                "{}",
+                MatchStatus.AUTO_MATCHED
+        );
+        ReflectionTestUtils.setField(rawRecord, "id", 700L);
+        given(rawRecordRepository.save(any(RawRecord.class))).willReturn(rawRecord);
+        given(refinedRecordRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
+
+        CareRecordUploadService service = createService();
+        CareRecordUploadResponse response = service.uploadCareRecords(userPrincipal, multipartFile, true);
+
+        assertThat(response.isProcessed()).isTrue();
+        assertThat(response.getUploadId()).isEqualTo(500L);
+        assertThat(response.getMatchedResidentCount()).isEqualTo(1);
+        assertThat(response.getUnmatchedResidentCount()).isZero();
+        assertThat(response.getPublishedItemCount()).isEqualTo(1);
+
+        ArgumentCaptor<RefineRequestEnvelope> envelopeCaptor = ArgumentCaptor.forClass(RefineRequestEnvelope.class);
+        then(refineRequestPublisher).should().publish(envelopeCaptor.capture());
+        RefineRequestEnvelope envelope = envelopeCaptor.getValue();
+        assertThat(envelope.items()).hasSize(1);
+        assertThat(envelope.items().get(0).raw_record_id()).isEqualTo(700L);
+        assertThat(envelope.items().get(0).upload_id()).isEqualTo(500L);
+    }
+
+    @Test
+    @DisplayName("unauthorized request")
+    void uploadCareRecords_unauthorized() {
+        CareRecordUploadService service = createService();
+
+        assertThatThrownBy(() -> service.uploadCareRecords(null, multipartFile, false))
+                .isInstanceOfSatisfying(BusinessException.class, exception ->
+                        assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
+    }
+
+    private CareRecordUploadService createService() {
+        return new CareRecordUploadService(
+                uploadHistoryRepository,
+                rawRecordRepository,
+                residentRepository,
+                guardianReferenceRepository,
+                facilityRepository,
+                refinedRecordRepository,
+                workbookParser,
+                refineRequestPublisher,
+                careRecordUploadSseService,
+                new ObjectMapper()
+        );
+    }
+
+    private void stubBasicFile(String filename) {
+        given(multipartFile.isEmpty()).willReturn(false);
+        given(multipartFile.getOriginalFilename()).willReturn(filename);
+    }
+
+    private Map<String, Object> buildRawData() {
+        Map<String, Object> rawData = new LinkedHashMap<>();
+        rawData.put("sheetIndex", 0);
+        rawData.put("sheetName", "Page 1");
+        rawData.put("recordDate", "2026-04-30");
+
+        Map<String, Object> sections = new LinkedHashMap<>();
+        sections.put("physicalSupport", Map.of("specialNote", "assist meal", "writer", "caregiver"));
+        sections.put("cognitiveCommunication", Map.of("specialNote", "", "writer", ""));
+        sections.put("healthNursing", Map.of("specialNote", "sleep changed", "writer", "caregiver"));
+        sections.put("functionalRecovery", Map.of("specialNote", "", "writer", ""));
+        rawData.put("sections", sections);
+        return rawData;
+    }
+}

@@ -1,12 +1,26 @@
-import { LogOut } from "lucide-react";
+import { LogOut, Volume2, VolumeX } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AdminFooter } from "../components/admin-dashboard/admin-footer";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import { FacilityInfoSection } from "../components/admin-mypage/facility-info-section";
 import { SendTimeSection } from "../components/admin-mypage/send-time-section";
+import { isBgmPlaying, subscribeBgm, toggleBgm } from "../lib/bgm";
 
 export function AdminMypagePage() {
+  const [bgmOn, setBgmOn] = useState(false);
+
+  useEffect(() => {
+    setBgmOn(isBgmPlaying());
+    return subscribeBgm(setBgmOn);
+  }, []);
+
+  const handleToggleBgm = async () => {
+    await toggleBgm();
+  };
+
   return (
-    <div className="min-h-screen bg-white text-[#172033]">
-      <div className="flex">
+    <div className="bg-white text-[#172033]">
+      <div className="flex min-h-[var(--app-vh)] items-start">
         <AdminSidebar />
         <main className="admin-dashboard-enter flex-1 min-w-0">
           <div className="mx-auto max-w-[1320px] px-5 py-7 sm:px-8 lg:py-9">
@@ -26,6 +40,29 @@ export function AdminMypagePage() {
           <div className="mt-5 grid gap-5">
             <FacilityInfoSection />
             <SendTimeSection />
+
+            <section className="border border-[#D8DEE8] bg-white px-5 py-4 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-[14px] text-[#172033]" style={{ fontWeight: 720 }}>
+                    배경음악
+                  </p>
+                  <p className="mt-0.5 text-[12.5px] text-[#677180]">
+                    작업 중 잔잔하게 흐르는 사내 BGM을 켜거나 끌 수 있어요.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleToggleBgm}
+                  aria-pressed={bgmOn}
+                  className="inline-flex h-10 items-center justify-center gap-1.5 border border-[#D8DEE8] bg-white px-4 text-[13px] text-[#172033] transition hover:border-[#B8C2D2] hover:bg-[#F5F7FB]"
+                  style={{ fontWeight: 720 }}
+                >
+                  {bgmOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+                  {bgmOn ? "끄기" : "켜기"}
+                </button>
+              </div>
+            </section>
 
             <section className="border border-[#D8DEE8] bg-white px-5 py-4 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -51,13 +88,7 @@ export function AdminMypagePage() {
           </div>
         </main>
       </div>
-
-      <footer className="border-t border-[#D8DEE8] bg-white">
-        <div className="mx-auto flex max-w-[1320px] flex-col gap-2 px-5 py-6 text-[13px] text-[#687383] sm:px-8 md:flex-row md:items-center md:justify-between">
-          <span>© 2026 한결 관리자 포털. 시설 계정 정보를 안전하게 관리합니다.</span>
-          <span>운영 지원: pyokyungbo@gmail.com</span>
-        </div>
-      </footer>
+      <AdminFooter />
     </div>
   );
 }

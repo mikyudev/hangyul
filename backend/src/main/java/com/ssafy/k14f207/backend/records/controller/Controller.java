@@ -1,5 +1,7 @@
 package com.ssafy.k14f207.backend.records.controller;
 
+import com.ssafy.k14f207.backend.auth.security.CurrentUser;
+import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
 import com.ssafy.k14f207.backend.global.response.ApiResponse;
 import com.ssafy.k14f207.backend.records.dto.request.ApproveRequest;
 import com.ssafy.k14f207.backend.records.dto.request.EditTextRequest;
@@ -25,32 +27,45 @@ public class Controller {
     private final Service service;
 
     @GetMapping
-    public ApiResponse<ListResponse> listDrafts() {
-        ListResponse response = service.listDrafts();
+    public ApiResponse<ListResponse> listDrafts(@CurrentUser UserPrincipal userPrincipal) {
+        ListResponse response = service.listDrafts(userPrincipal);
         return ApiResponse.success("초안 리스트 조회 성공", response);
     }
 
     @GetMapping("/{draftId}")
-    public ApiResponse<DetailResponse> getDraftDetail(@PathVariable Long draftId) {
-        DetailResponse response = service.getDraftDetail(draftId);
+    public ApiResponse<DetailResponse> getDraftDetail(
+            @CurrentUser UserPrincipal userPrincipal,
+            @PathVariable Long draftId
+    ) {
+        DetailResponse response = service.getDraftDetail(userPrincipal, draftId);
         return ApiResponse.success("초안 상세 조회 성공", response);
     }
 
     @GetMapping("/{draftId}/preview")
-    public ApiResponse<PreviewResponse> getDraftPreview(@PathVariable Long draftId) {
-        PreviewResponse response = service.getDraftPreview(draftId);
+    public ApiResponse<PreviewResponse> getDraftPreview(
+            @CurrentUser UserPrincipal userPrincipal,
+            @PathVariable Long draftId
+    ) {
+        PreviewResponse response = service.getDraftPreview(userPrincipal, draftId);
         return ApiResponse.success("초안 발송 미리보기 조회 성공", response);
     }
 
     @PatchMapping("/{draftId}/text")
-    public ApiResponse<EditResponse> editDraftText(@PathVariable Long draftId, @RequestBody EditTextRequest request) {
-        EditResponse response = service.editDraftText(draftId, request.getRefinedText());
+    public ApiResponse<EditResponse> editDraftText(
+            @CurrentUser UserPrincipal userPrincipal,
+            @PathVariable Long draftId,
+            @RequestBody EditTextRequest request
+    ) {
+        EditResponse response = service.editDraftText(userPrincipal, draftId, request.getRefinedText());
         return ApiResponse.success("초안 문구 수정 성공", response);
     }
 
     @PatchMapping("/approve")
-    public ApiResponse<ApproveResponse> approveDrafts(@RequestBody ApproveRequest request) {
-        ApproveResponse response = service.approveDrafts(request.getDraftIds());
+    public ApiResponse<ApproveResponse> approveDrafts(
+            @CurrentUser UserPrincipal userPrincipal,
+            @RequestBody ApproveRequest request
+    ) {
+        ApproveResponse response = service.approveDrafts(userPrincipal, request.getDraftIds());
         return ApiResponse.success("초안 승인 성공", response);
     }
 }

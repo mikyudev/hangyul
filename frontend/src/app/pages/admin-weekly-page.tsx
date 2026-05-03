@@ -80,8 +80,8 @@ export function AdminWeeklyPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-[#172033]">
-      <div className="flex">
+    <div className="min-h-[var(--app-vh)] bg-white text-[#172033]">
+      <div className="flex items-start">
         <AdminSidebar />
         <main className="admin-dashboard-enter flex-1 min-w-0">
         <div className="mx-auto max-w-[1320px] space-y-5 px-5 py-7 sm:px-8 lg:py-9">

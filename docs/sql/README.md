@@ -3,6 +3,7 @@
 이 폴더는 기본적으로 개발/AI 작업 시 참고할 SQL 문서를 두는 위치이다.
 
 - `schema.sql`: 프로젝트 DB 스키마를 참고하기 위한 SQL 파일
+- `admin-account-guide.md` / `admin-account-template.sql`: 시설 직원(일반 로그인) 계정을 운영자가 직접 발급하는 절차와 INSERT 템플릿
 - 필요 시 조회 예시 SQL 파일을 추가할 수 있음
 
 주의:
