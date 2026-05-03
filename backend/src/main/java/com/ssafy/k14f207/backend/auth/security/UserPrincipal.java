@@ -1,6 +1,7 @@
 package com.ssafy.k14f207.backend.auth.security;
 
 import com.ssafy.k14f207.backend.user.entity.User;
+import com.ssafy.k14f207.backend.user.entity.UserType;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -33,15 +34,17 @@ public class UserPrincipal implements OAuth2User, UserDetails {
     }
 
     public static UserPrincipal create(User user) {
-        List<GrantedAuthority> authorities = Collections.
-                singletonList(new SimpleGrantedAuthority("ROLE_USER"));
-
         return new UserPrincipal(
                 user.getUserId(),
                 user.getEmail(),
                 user.getPassword(),
-                authorities
+                buildAuthorities(user.getUserType())
         );
+    }
+
+    private static List<GrantedAuthority> buildAuthorities(UserType userType) {
+        String role = userType == UserType.FACILITY ? "ROLE_FACILITY" : "ROLE_GUARDIAN";
+        return Collections.singletonList(new SimpleGrantedAuthority(role));
     }
 
     public static UserPrincipal create(Long id) {
@@ -54,14 +57,11 @@ public class UserPrincipal implements OAuth2User, UserDetails {
     }
 
     public static UserPrincipal create(User user, Map<String, Object> attributes) {
-        List<GrantedAuthority> authorities = Collections.
-                singletonList(new SimpleGrantedAuthority("ROLE_USER"));
-
         return new UserPrincipal(
                 user.getUserId(),
                 user.getEmail(),
                 user.getPassword(),
-                authorities,
+                buildAuthorities(user.getUserType()),
                 attributes
         );
     }

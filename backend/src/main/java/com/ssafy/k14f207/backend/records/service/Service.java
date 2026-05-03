@@ -3,6 +3,7 @@ package com.ssafy.k14f207.backend.records.service;
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
 import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
+import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
 import com.ssafy.k14f207.backend.records.domain.ApprovalStatus;
 import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
 import com.ssafy.k14f207.backend.records.dto.response.ApproveResponse;
@@ -27,14 +28,15 @@ public class Service {
     private final Repository repository;
     private final GuardianReferenceRepository guardianReferenceRepository;
     private final FacilityReferenceRepository facilityReferenceRepository;
+    private final FacilityRepository facilityRepository;
     private final CareRecordPreviewTemplateService previewTemplateService;
     private final CareRecordJsonEditMergeService jsonEditMergeService;
 
     @Transactional(readOnly = true)
     public ListResponse listDrafts(UserPrincipal userPrincipal) {
-        validateAuthenticated(userPrincipal);
+        Long facilityId = resolveFacilityId(userPrincipal);
 
-        List<SummaryProjection> rows = repository.findDraftSummaries(ApprovalStatus.DRAFT);
+        List<SummaryProjection> rows = repository.findDraftSummariesByFacilityId(facilityId, ApprovalStatus.DRAFT);
         List<SummaryResponse> summaries = rows.stream()
                 .map(SummaryResponse::from)
                 .toList();
@@ -44,9 +46,9 @@ public class Service {
 
     @Transactional(readOnly = true)
     public DetailResponse getDraftDetail(UserPrincipal userPrincipal, Long draftId) {
-        validateAuthenticated(userPrincipal);
+        Long facilityId = resolveFacilityId(userPrincipal);
 
-        RefinedRecord refinedRecord = repository.findById(draftId)
+        RefinedRecord refinedRecord = repository.findByIdAndFacilityId(draftId, facilityId)
                 .orElseThrow(() -> new BusinessException(
                         ErrorCode.DRAFT_NOT_FOUND,
                         "초안을 찾을 수 없습니다. draftId=" + draftId
@@ -57,9 +59,9 @@ public class Service {
 
     @Transactional(readOnly = true)
     public PreviewResponse getDraftPreview(UserPrincipal userPrincipal, Long draftId) {
-        validateAuthenticated(userPrincipal);
+        Long facilityId = resolveFacilityId(userPrincipal);
 
-        RefinedRecord refinedRecord = repository.findById(draftId)
+        RefinedRecord refinedRecord = repository.findByIdAndFacilityId(draftId, facilityId)
                 .orElseThrow(() -> new BusinessException(
                         ErrorCode.DRAFT_NOT_FOUND,
                         "초안을 찾을 수 없습니다. draftId=" + draftId
@@ -83,10 +85,10 @@ public class Service {
 
     @Transactional
     public EditResponse editDraftText(UserPrincipal userPrincipal, Long draftId, String refinedText) {
-        validateAuthenticated(userPrincipal);
+        Long facilityId = resolveFacilityId(userPrincipal);
         validateEditText(refinedText);
 
-        RefinedRecord refinedRecord = repository.findById(draftId)
+        RefinedRecord refinedRecord = repository.findByIdAndFacilityId(draftId, facilityId)
                 .orElseThrow(() -> new BusinessException(
                         ErrorCode.DRAFT_NOT_FOUND,
                         "초안을 찾을 수 없습니다. draftId=" + draftId
@@ -106,11 +108,11 @@ public class Service {
 
     @Transactional
     public ApproveResponse approveDrafts(UserPrincipal userPrincipal, List<Long> draftIds) {
-        validateAuthenticated(userPrincipal);
+        Long facilityId = resolveFacilityId(userPrincipal);
         validateApproveDraftIds(draftIds);
 
         List<Long> uniqueDraftIds = draftIds.stream().distinct().toList();
-        List<RefinedRecord> records = repository.findAllById(uniqueDraftIds);
+        List<RefinedRecord> records = repository.findByIdInAndFacilityId(uniqueDraftIds, facilityId);
 
         Set<Long> foundIds = records.stream().map(RefinedRecord::getId).collect(java.util.stream.Collectors.toSet());
         List<Long> missingDraftIds = uniqueDraftIds.stream()
@@ -138,10 +140,13 @@ public class Service {
         return ApproveResponse.from(approvedDraftIds);
     }
 
-    private void validateAuthenticated(UserPrincipal userPrincipal) {
+    private Long resolveFacilityId(UserPrincipal userPrincipal) {
         if (userPrincipal == null || userPrincipal.getId() == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
+        return facilityRepository.findByUserId(userPrincipal.getId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "시설 계정이 아닙니다."))
+                .getId();
     }
 
     private void validateEditText(String refinedText) {

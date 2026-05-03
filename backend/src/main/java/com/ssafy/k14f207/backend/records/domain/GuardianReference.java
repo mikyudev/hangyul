@@ -18,8 +18,4 @@ public class GuardianReference {
 
     @Column(name = "facility_id", nullable = false)
     private Long facilityId;
-
-    @Column(name = "resident_id", nullable = false)
-    private Long residentId;
 }
-

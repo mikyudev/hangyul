@@ -7,6 +7,7 @@ import com.ssafy.k14f207.backend.auth.security.oauth2.user.OAuth2UserInfoFactory
 import com.ssafy.k14f207.backend.global.exception.OAuth2AuthenticationProcessingException;
 import com.ssafy.k14f207.backend.user.entity.AuthProvider;
 import com.ssafy.k14f207.backend.user.entity.User;
+import com.ssafy.k14f207.backend.user.entity.UserType;
 import com.ssafy.k14f207.backend.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
@@ -96,6 +97,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                 .name(oAuth2UserInfo.getName())
                 .email(oAuth2UserInfo.getEmail())
                 .profileImageUrl(oAuth2UserInfo.getImageUrl())
+                .userType(UserType.GUARDIAN)
                 .build();
 
         return userRepository.save(user);

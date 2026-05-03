@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
 import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
+import com.ssafy.k14f207.backend.management.entity.Facility;
+import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
 import com.ssafy.k14f207.backend.records.domain.MatchStatus;
 import com.ssafy.k14f207.backend.records.domain.RawRecord;
 import com.ssafy.k14f207.backend.records.domain.Resident;
@@ -28,11 +30,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.multipart.MultipartFile;
@@ -59,6 +63,9 @@ class CareRecordUploadServiceTest {
     private GuardianReferenceRepository guardianReferenceRepository;
 
     @Mock
+    private FacilityRepository facilityRepository;
+
+    @Mock
     private Repository refinedRecordRepository;
 
     @Mock
@@ -72,6 +79,17 @@ class CareRecordUploadServiceTest {
 
     @Mock
     private MultipartFile multipartFile;
+
+    @BeforeEach
+    void stubFacilityLookup() {
+        Facility facility = Facility.builder()
+                .userId(10L)
+                .name("Test Facility")
+                .contractStartedAt(OffsetDateTime.parse("2026-01-01T00:00:00+09:00"))
+                .build();
+        ReflectionTestUtils.setField(facility, "id", 10L);
+        Mockito.lenient().when(facilityRepository.findByUserId(10L)).thenReturn(Optional.of(facility));
+    }
 
     @Test
     @DisplayName("upload history detail success")
@@ -218,6 +236,7 @@ class CareRecordUploadServiceTest {
                 rawRecordRepository,
                 residentRepository,
                 guardianReferenceRepository,
+                facilityRepository,
                 refinedRecordRepository,
                 workbookParser,
                 refineRequestPublisher,

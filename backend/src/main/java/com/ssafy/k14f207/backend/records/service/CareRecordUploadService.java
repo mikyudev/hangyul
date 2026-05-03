@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
 import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
+import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
 import com.ssafy.k14f207.backend.records.domain.MatchStatus;
 import com.ssafy.k14f207.backend.records.domain.RawRecord;
 import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
@@ -42,6 +43,7 @@ public class CareRecordUploadService {
     private final RawRecordRepository rawRecordRepository;
     private final ResidentRepository residentRepository;
     private final GuardianReferenceRepository guardianReferenceRepository;
+    private final FacilityRepository facilityRepository;
     private final Repository refinedRecordRepository;
     private final CareRecordWorkbookParser workbookParser;
     private final RefineRequestPublisher refineRequestPublisher;
@@ -345,7 +347,9 @@ public class CareRecordUploadService {
         if (userPrincipal == null || userPrincipal.getId() == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED, "시설 식별 정보를 확인할 수 없습니다.");
         }
-        return userPrincipal.getId();
+        return facilityRepository.findByUserId(userPrincipal.getId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "시설 계정이 아닙니다."))
+                .getId();
     }
 
     private record UploadResult(
