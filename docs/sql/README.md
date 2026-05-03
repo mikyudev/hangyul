@@ -1,13 +1,27 @@
-# SQL 참고 자료
+# SQL Reference
 
-이 폴더는 기본적으로 개발/AI 작업 시 참고할 SQL 문서를 두는 위치이다.
+This directory contains SQL reference documents for local development and AI-assisted work.
 
-- `schema.sql`: 프로젝트 DB 스키마를 참고하기 위한 SQL 파일
-- `admin-account-guide.md` / `admin-account-template.sql`: 시설 직원(일반 로그인) 계정을 운영자가 직접 발급하는 절차와 INSERT 템플릿
-- 필요 시 조회 예시 SQL 파일을 추가할 수 있음
+- `schema.sql`: Current project schema reference (PostgreSQL 18)
+- `admin-account-guide.md` / `admin-account-template.sql`: Manual facility staff account issuance guide and SQL template
 
-주의:
+## Current Schema Version
 
-- 이 폴더의 SQL은 기본 원칙상 참고용이다.
-- 실제 운영 DB 반영 절차(마이그레이션 도구, 운영 배포 절차)와는 분리해서 관리한다.
-- 예외적으로 로컬/CI 테스트 환경에서 초기 스키마 자동 구성 용도로 `schema.sql`을 사용할 수 있다.
+- **v2.9** (2026-05-03)
+
+### Key changes in v2.9
+
+- `facility` and `guardian` relationship changed to N:M via `facility_guardian`
+- `program_log` table renamed to `program`
+- `upload_history.kind` value changed from `PROGRAM_LOG` to `PROGRAM`
+- `program` and `personal_photo` relationship changed to 1:N (`personal_photo.program_id` required)
+- `notification.refined_record_id` is now required and notification eligibility is validated by DB trigger:
+  - `refined_record.approval_status = 'APPROVED'`
+  - resident-guardian mapping exists with `resident_guardian.consent_status = 'CONSENTED'`
+  - facility consistency check
+
+## Notes
+
+- SQL files here are reference-first documents for development/test workflows.
+- Production migration/rollout scripts should be managed separately.
+- In CI/local test environments, `schema.sql` may still be used for bootstrapping.

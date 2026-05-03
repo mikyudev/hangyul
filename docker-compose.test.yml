@@ -69,6 +69,9 @@ services:
       - RESULT_TOPIC=${RESULT_TOPIC:-refine-result}
       - KAFKA_CONSUMER_GROUP=${KAFKA_CONSUMER_GROUP:-backend-refine-result}
       - TOKEN_SECRET=${TOKEN_SECRET}
+      - TOKEN_TTL=${TOKEN_TTL}
+      - COOKIE_SAME_SITE=${COOKIE_SAME_SITE}
+      - APP_ADMIN_API_KEY=${APP_ADMIN_API_KEY:-}
       - OAUTH2_CLIENT_ID=${OAUTH2_CLIENT_ID:-test-kakao-client-id}
       - OAUTH2_CLIENT_SECRET=${OAUTH2_CLIENT_SECRET:-test-kakao-client-secret}
     depends_on:
@@ -79,7 +82,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      - "18081:8080"
+      - "8080:8080"
     networks:
       - test-network
 
@@ -109,13 +112,14 @@ services:
       - LLM_TIMEOUT_SECONDS=${LLM_TIMEOUT_SECONDS:-30}
       - LLM_MAX_RETRIES=${LLM_MAX_RETRIES:-2}
       - LLM_RETRY_BACKOFF_SECONDS=${LLM_RETRY_BACKOFF_SECONDS:-2}
+      - LLM_CONCURRENCY=${LLM_CONCURRENCY:-8}
     volumes:
       - ./ai-refiner:/app
     depends_on:
       kafka:
         condition: service_healthy
     ports:
-      - "18080:8000"
+      - "8081:8000"
     networks:
       - test-network
 
