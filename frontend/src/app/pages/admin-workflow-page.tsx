@@ -34,6 +34,7 @@ import {
   saveScheduledSendSettings,
   type ScheduledSendSettings,
 } from "../lib/notification-settings";
+import kakaoBubble from "../../assets/kakao/kakao-bubble.svg";
 
 type ReviewStatus = "정상" | "특이사항" | "오류";
 type SortField = "name" | "status" | "updatedAt";
@@ -582,32 +583,32 @@ function KakaoPreview({
   };
 
   return (
-    <div className="border border-[#D8DEE8] bg-[#A6C0CC] p-3">
-      <div className="mb-2 flex items-center gap-2">
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white">
-          <span className="block h-3 w-3 rounded-full bg-[#A6C0CC]" />
+    <div className="border border-[#D8DEE8] bg-[#A6C0CC] p-4">
+      <div className="mb-3 flex items-center gap-2">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white">
+          <span className="block h-3.5 w-3.5 rounded-full bg-[#A6C0CC]" />
         </span>
-        <p className="text-[12px] text-white" style={{ fontWeight: 720 }}>
+        <p className="text-[13px] text-white" style={{ fontWeight: 720 }}>
           {facilityName}
         </p>
       </div>
 
       <div className="relative bg-white">
-        <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#3A2D17] text-[8.5px] text-[#FCE96A]" style={{ fontWeight: 720 }}>
+        <span className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-[#3A2D17] text-[9px] text-[#FCE96A]" style={{ fontWeight: 720 }}>
           kakao
         </span>
-        <div className="bg-[#FCE96A] px-3 py-1.5">
-          <p className="text-[12px] text-[#3A2D17]" style={{ fontWeight: 720 }}>
+        <div className="bg-[#FCE96A] px-4 py-2">
+          <p className="text-[13.5px] text-[#3A2D17]" style={{ fontWeight: 720 }}>
             알림톡 도착
           </p>
         </div>
-        <div className="space-y-2 px-3 py-3 text-[12px] leading-relaxed text-[#172033]">
+        <div className="space-y-2.5 px-4 py-4 text-[13.5px] leading-relaxed text-[#172033]">
           {isError ? (
             <p className="text-[#B94A48]">원본 자료 오류로 발송되지 않습니다.</p>
           ) : (
             <>
-              <p className="text-[10.5px] text-[#7A8898]">어르신의 오늘을 전합니다</p>
-              <p className="text-[15px] text-[#172033]" style={{ fontWeight: 820 }}>
+              <p className="text-[11.5px] text-[#7A8898]">어르신의 오늘을 전합니다</p>
+              <p className="text-[17px] text-[#172033]" style={{ fontWeight: 820 }}>
                 오늘 어르신 소식
               </p>
               <hr className="border-t border-[#E3E7EE]" />
@@ -619,7 +620,7 @@ function KakaoPreview({
                 const summary = renderSummary(key);
                 const notable = renderNotable(key);
                 return (
-                  <div key={key} className="pt-1">
+                  <div key={key} className="pt-1.5">
                     <p className="text-[#172033]" style={{ fontWeight: 720 }}>
                       ▶ {sectionLabels[key]}
                     </p>
@@ -628,7 +629,7 @@ function KakaoPreview({
                   </div>
                 );
               })}
-              <p className="pt-2 text-[10.5px] text-[#7A8898]">
+              <p className="pt-3 text-[11.5px] text-[#7A8898]">
                 {facilityName} {socialWorkerLabel}
               </p>
             </>
@@ -663,14 +664,14 @@ function SectionEditorPanel({
 
   return (
     <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 pb-2 pt-4">
         <div className="flex items-center gap-2 min-w-0">
           <MessageCircle className="h-4 w-4 shrink-0 text-[#263247]" />
-          <h2 className="truncate text-[16px] text-[#172033]" style={{ fontWeight: 780 }}>
+          <h2 className="truncate text-[17px] text-[#172033]" style={{ fontWeight: 780 }}>
             알림톡 내용 편집
           </h2>
           {hasNav ? (
-            <span className="text-[12.5px] tabular-nums text-[#687383]">
+            <span className="text-[13px] tabular-nums text-[#687383]">
               · 특이사항 <span className="text-[#172033]" style={{ fontWeight: 720 }}>{notablePosition || 0}</span> / {totalNotable}
             </span>
           ) : null}
@@ -699,26 +700,26 @@ function SectionEditorPanel({
         ) : null}
       </header>
 
-      <div className="space-y-3 p-3">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 pb-5 pt-2">
         {!selectedResident ? (
-          <div className="flex min-h-[320px] flex-col items-center justify-center gap-2 border border-dashed border-[#D8DEE8] bg-[#FAFBFC] p-8 text-center">
-            <CheckCircle2 className="h-8 w-8 text-[#3F7251]" />
-            <p className="text-[14px] text-[#4E5866]" style={{ fontWeight: 720 }}>
+          <div className="flex min-h-[420px] flex-col items-center justify-center gap-2 border border-dashed border-[#D8DEE8] bg-[#FAFBFC] p-8 text-center">
+            <CheckCircle2 className="h-9 w-9 text-[#3F7251]" />
+            <p className="text-[15px] text-[#4E5866]" style={{ fontWeight: 720 }}>
               검토할 특이사항이 없습니다
             </p>
-            <p className="text-[12.5px] leading-relaxed text-[#7A8898]">
+            <p className="text-[13px] leading-relaxed text-[#7A8898]">
               모든 입소자가 정상 상태입니다. 그대로 발송하시거나 표에서 다른 입소자를 직접 선택할 수 있습니다.
             </p>
           </div>
         ) : isError ? (
-          <div className="border border-[#E8C8C6] bg-[#FCEEEE] p-3.5">
-            <p className="text-[14px] text-[#172033]" style={{ fontWeight: 760 }}>
+          <div className="border border-[#E8C8C6] bg-[#FCEEEE] p-4">
+            <p className="text-[18px] text-[#172033]" style={{ fontWeight: 800 }}>
               {selectedResident.name}{" "}
-              <span className="text-[12px] text-[#7A8898]" style={{ fontWeight: 540 }}>
+              <span className="text-[13px] text-[#7A8898]" style={{ fontWeight: 540 }}>
                 · {selectedResident.floor} {selectedResident.room} · {selectedResident.activityName}
               </span>
             </p>
-            <div className="mt-2 flex items-start gap-2 text-[12.5px] leading-relaxed text-[#B94A48]">
+            <div className="mt-2 flex items-start gap-2 text-[13px] leading-relaxed text-[#B94A48]">
               <CircleSlash className="mt-0.5 h-4 w-4 shrink-0" />
               <p>
                 원본 자료에 오류가 있어 보호자에게 발송되지 않습니다. 문서를 다시 업로드해 주세요.
@@ -727,10 +728,10 @@ function SectionEditorPanel({
           </div>
         ) : (
           <>
-            <div className="border border-[#D8DEE8] bg-[#FAFBFC] p-3.5">
-              <p className="text-[14px] text-[#172033]" style={{ fontWeight: 760 }}>
+            <div>
+              <p className="text-[20px] text-[#172033]" style={{ fontWeight: 820 }}>
                 {selectedResident.name}{" "}
-                <span className="text-[12px] text-[#7A8898]" style={{ fontWeight: 540 }}>
+                <span className="text-[13px] text-[#7A8898]" style={{ fontWeight: 540 }}>
                   · {selectedResident.floor} {selectedResident.room} · {selectedResident.activityName}
                 </span>
               </p>
@@ -814,25 +815,25 @@ function SectionEditorPanel({
 function KakaoPreviewPanel({ resident }: { resident?: UploadRow }) {
   return (
     <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white">
-      <header className="flex items-center gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
-        <Send className="h-4 w-4 shrink-0 text-[#263247]" />
-        <h2 className="truncate text-[16px] text-[#172033]" style={{ fontWeight: 780 }}>
+      <header className="flex items-center gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 pb-2 pt-4">
+        <img src={kakaoBubble} alt="" aria-hidden className="h-5 w-5 shrink-0" />
+        <h2 className="truncate text-[17px] text-[#172033]" style={{ fontWeight: 780 }}>
           카카오톡 미리보기
         </h2>
         {resident ? (
-          <span className="truncate text-[12.5px] text-[#687383]">
+          <span className="truncate text-[13px] text-[#687383]">
             · {resident.name} 보호자님께 발송
           </span>
         ) : null}
       </header>
-      <div className="p-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-2">
         {!resident ? (
-          <div className="flex min-h-[320px] flex-col items-center justify-center gap-2 border border-dashed border-[#D8DEE8] bg-[#FAFBFC] p-8 text-center">
-            <Send className="h-7 w-7 text-[#9AA5B3]" />
-            <p className="text-[14px] text-[#4E5866]" style={{ fontWeight: 720 }}>
+          <div className="flex min-h-[420px] flex-col items-center justify-center gap-2 border border-dashed border-[#D8DEE8] bg-[#FAFBFC] p-8 text-center">
+            <Send className="h-8 w-8 text-[#9AA5B3]" />
+            <p className="text-[15px] text-[#4E5866]" style={{ fontWeight: 720 }}>
               미리볼 입소자가 없습니다
             </p>
-            <p className="text-[12.5px] leading-relaxed text-[#7A8898]">
+            <p className="text-[13px] leading-relaxed text-[#7A8898]">
               왼쪽 표에서 입소자를 선택하면 여기에 발송 메시지가 표시됩니다.
             </p>
           </div>
@@ -891,16 +892,16 @@ function ResultPanel({
 }) {
   return (
     <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white">
-      <header className="border-b border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
+      <header className="border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 pb-3 pt-4">
         <div className="flex items-baseline gap-2">
-          <h2 className="text-[16px] text-[#172033]" style={{ fontWeight: 780 }}>
+          <h2 className="text-[17px] text-[#172033]" style={{ fontWeight: 820 }}>
             입소자별 결과
           </h2>
-          <p className="text-[12.5px] text-[#687383]">
+          <p className="text-[13px] text-[#687383]">
             총 {filteredCount}명
           </p>
         </div>
-        <div className="mt-2 flex items-center justify-between gap-2">
+        <div className="mt-3 flex items-center justify-between gap-2">
           <label className="flex min-w-0 items-center gap-1.5">
             <span className="text-[11.5px] text-[#707A89]" style={{ fontWeight: 720 }}>
               프로그램
@@ -958,7 +959,7 @@ function ResultPanel({
         </div>
       ) : null}
 
-      <div className="overflow-x-hidden">
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         {pagedRows.length > 0 ? (
           <table className="w-full table-fixed border-collapse text-left">
             <thead className="sticky top-0 z-10 bg-[#EEF1F5] text-[13px] text-[#4F5968]">
@@ -988,8 +989,8 @@ function ResultPanel({
                       selectedId === row.id ? "bg-[#EEF4FF]" : "bg-white"
                     }`}
                   >
-                    <td className="border-r border-[#E3E7EE] px-3 py-1.5">
-                      <p className="truncate text-[14px] text-[#172033]" style={{ fontWeight: 760 }}>
+                    <td className="border-r border-[#E3E7EE] px-3 py-2.5">
+                      <p className="truncate text-[16px] text-[#172033]" style={{ fontWeight: 800 }}>
                         {row.name}
                       </p>
                       <p className="mt-0.5 truncate text-[12.5px] text-[#687383]">
@@ -1301,25 +1302,27 @@ function ActionBar({
   onSend: () => void;
 }) {
   return (
-    <section className="border border-[#D8DEE8] bg-white px-4 py-3 shadow-[0_-12px_28px_-22px_rgba(20,35,58,0.35)]">
-      {scheduleEnabled ? (
-        <div className="mb-2 flex items-start gap-2 border border-[#D7E5D8] bg-[#F1F7F2] px-3 py-2 text-[12.5px] text-[#3F7251]">
-          <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>
-            예약 발송이 켜져 있어{" "}
-            <span style={{ fontWeight: 760 }}>매일 {scheduleSendTime}</span>에 알림톡이 자동 발송됩니다.{" "}
-            <a href="/admin/mypage" className="underline hover:text-[#2F6B48]">
-              마이페이지
-            </a>
-          </p>
-        </div>
-      ) : null}
+    <div className="flex flex-col items-stretch gap-2 px-1 pt-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="min-w-0 lg:flex-1">
+        {scheduleEnabled ? (
+          <div className="flex items-start gap-2 border border-[#D7E5D8] bg-[#F1F7F2] px-3 py-2 text-[12.5px] text-[#3F7251]">
+            <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
+            <p>
+              예약 발송이 켜져 있어{" "}
+              <span style={{ fontWeight: 760 }}>매일 {scheduleSendTime}</span>에 알림톡이 자동 발송됩니다.{" "}
+              <a href="/admin/mypage" className="underline hover:text-[#2F6B48]">
+                마이페이지
+              </a>
+            </p>
+          </div>
+        ) : null}
+      </div>
       <div className="flex justify-end">
         <button
           type="button"
           onClick={onSend}
-          className="inline-flex h-10 items-center gap-1.5 bg-[#263247] px-5 text-[13px] text-white transition hover:bg-[#172033]"
-          style={{ fontWeight: 760 }}
+          className="inline-flex h-12 items-center gap-2 bg-[#263247] px-6 text-[14px] text-white shadow-[0_14px_28px_-18px_rgba(20,35,58,0.55)] transition hover:bg-[#172033] hover:shadow-[0_18px_32px_-18px_rgba(20,35,58,0.65)]"
+          style={{ fontWeight: 800 }}
         >
           {scheduleEnabled ? (
             <>
@@ -1335,7 +1338,7 @@ function ActionBar({
           )}
         </button>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -1633,7 +1636,7 @@ export function AdminWorkflowPage() {
       <div className="flex h-full">
         <AdminSidebar />
         <main className="admin-dashboard-enter flex flex-1 min-w-0 flex-col">
-          <div className="mx-auto flex w-full max-w-[1720px] flex-1 flex-col px-5 py-6 sm:px-8 lg:py-8">
+          <div className="mx-auto flex w-full max-w-[1840px] flex-1 flex-col px-4 py-5 sm:px-6 lg:px-7 lg:py-7">
             <header className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
               <div className="min-w-0">
                 <h1 className="text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
@@ -1676,7 +1679,7 @@ export function AdminWorkflowPage() {
               ) : null}
             </header>
 
-            <div className="mt-5 flex flex-1 min-h-0 flex-col gap-3">
+            <div className="mt-4 flex flex-1 min-h-0 flex-col gap-3">
             {stage === "idle" ? (
               <div className="flex flex-1 items-center justify-center">
                 <div className="w-full max-w-[860px]">
@@ -1705,8 +1708,8 @@ export function AdminWorkflowPage() {
             ) : null}
 
             {stage === "results" ? (
-              <div className="flex flex-1 min-h-0 flex-col gap-3">
-                <div className="grid flex-1 min-h-0 gap-3 lg:grid-cols-[420px_minmax(0,1.5fr)_minmax(0,1fr)]">
+              <div className="flex flex-1 min-h-0 flex-col gap-2">
+                <div className="grid flex-1 min-h-0 overflow-hidden bg-white lg:grid-cols-[430px_minmax(0,1.55fr)_minmax(380px,0.95fr)] lg:divide-x lg:divide-[#E3E7EE]">
                   <ResultPanel
                     filteredCount={filteredRows.length}
                     pagedRows={pagedRows}

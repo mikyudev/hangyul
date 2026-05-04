@@ -254,6 +254,10 @@
   animation: workflow-control-float-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.hangyeol-stat-enter {
+  animation: admin-login-enter 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .evergreen-logo-mark {
   display: inline-block;
   overflow: visible;
@@ -490,6 +494,7 @@
   .admin-dashboard-enter,
   .workflow-controls-panel,
   .workflow-control-float,
+  .hangyeol-stat-enter,
   .euonymus-annotation-label,
   .euonymus-annotation-arrow,
   .euonymus-annotation-arrow-head,

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, Check, Paperclip } from "lucide-react";
+import { Check, Paperclip } from "lucide-react";
 import { AdminFooter } from "../components/admin-dashboard/admin-footer";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import { categoryDotColor, initialNotices, type NoticeCategory } from "../lib/notices";
@@ -139,24 +139,6 @@ export function AdminNoticesPage() {
               </ul>
             )}
           </section>
-
-          <a
-            href="/admin/inquiry"
-            className="mt-5 flex items-center justify-between gap-4 border border-[#D8DEE8] bg-white px-5 py-4 transition hover:border-[#AEB8C8] hover:bg-[#F8FAFD] shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]"
-          >
-            <div>
-              <p className="text-[14px] text-[#172033]" style={{ fontWeight: 760 }}>
-                찾는 답변이 없으신가요?
-              </p>
-              <p className="mt-0.5 text-[12.5px] text-[#677180]">
-                운영팀에 직접 문의를 남기실 수 있습니다.
-              </p>
-            </div>
-            <span className="inline-flex items-center gap-1 text-[13px] text-[#256FC1]" style={{ fontWeight: 700 }}>
-              문의하기
-              <ArrowRight className="h-4 w-4" />
-            </span>
-          </a>
 
         </div>
         </main>

@@ -395,19 +395,19 @@ export function AdminSidebar() {
         collapsed ? "w-[84px]" : "w-[248px]"
       }`}
     >
-      <div className="flex h-full min-h-0 flex-col">
+      <div className="relative flex h-full min-h-0 flex-col">
         <div
-          className={`py-5 transition-[padding] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
-            collapsed ? "px-3" : "px-5"
+          className={`relative transition-[padding] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
+            collapsed ? "px-3 pb-2 pt-3" : "px-5 py-5"
           }`}
         >
-          <div className={collapsed ? "flex flex-col items-center gap-2" : "flex items-center justify-between gap-3"}>
+          <div className={collapsed ? "flex justify-center" : "flex items-center justify-between gap-3"}>
             <a
               href="/admin/dashboard"
               onClick={(event) => handleInternalNavigation(event, "/admin/dashboard")}
               aria-label="한결 관리자 홈"
               title="관리자 홈"
-              className={`evergreen-logo-hover flex min-w-0 flex-1 items-center transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
+              className={`evergreen-logo-hover inline-flex w-fit max-w-full shrink-0 items-center transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
                 collapsed ? "justify-center" : "justify-start"
               }`}
             >
@@ -422,27 +422,42 @@ export function AdminSidebar() {
                 />
               )}
             </a>
-            <button
-              type="button"
-              onClick={() => setCollapsed((value) => !value)}
-              aria-label={collapsed ? "사이드바 펼치기" : "사이드바 접기"}
-              aria-expanded={!collapsed}
-              title={collapsed ? "펼치기" : "접기"}
-              className="flex h-8 w-8 shrink-0 items-center justify-center border border-[#E1E6ED] bg-white text-[#4E6074] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:border-[#C7DBCC] hover:bg-[#F7FBF8] hover:text-[#2F6B48] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247]"
-            >
-              {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-            </button>
+            {!collapsed ? (
+              <button
+                type="button"
+                onClick={() => setCollapsed(true)}
+                aria-label="사이드바 접기"
+                aria-expanded
+                title="접기"
+                className="flex h-8 w-8 shrink-0 items-center justify-center border border-[#E1E6ED] bg-white text-[#4E6074] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:border-[#C7DBCC] hover:bg-[#F7FBF8] hover:text-[#2F6B48] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247]"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+            ) : null}
           </div>
         </div>
 
-        <div className={`px-3 pb-4 ${collapsed ? "" : "pt-1"}`}>
+        {collapsed ? (
+          <button
+            type="button"
+            onClick={() => setCollapsed(false)}
+            aria-label="사이드바 펼치기"
+            aria-expanded={false}
+            title="펼치기"
+            className="absolute -right-3 top-4 z-40 flex h-7 w-7 items-center justify-center rounded-full border border-[#D9E0EA] bg-white text-[#4E6074] shadow-[0_4px_10px_-4px_rgba(20,35,58,0.32)] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:border-[#C7DBCC] hover:bg-[#F7FBF8] hover:text-[#2F6B48] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247]"
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        ) : null}
+
+        <div className={`px-3 ${collapsed ? "pb-3" : "pb-4 pt-1"}`}>
           {collapsed ? (
             <button
               type="button"
               onClick={() => setCollapsed(false)}
               aria-label="검색"
               title="검색"
-              className="flex h-11 w-full items-center justify-center border border-[#D7E2EC] bg-white text-[#7890A8] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:border-[#C7DBCC] hover:bg-[#F7FBF8] hover:text-[#2F6B48]"
+              className="mx-auto flex h-10 w-10 items-center justify-center border border-[#D7E2EC] bg-white text-[#7890A8] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:border-[#C7DBCC] hover:bg-[#F7FBF8] hover:text-[#2F6B48]"
             >
               <Search className="h-[18px] w-[18px]" />
             </button>
@@ -462,14 +477,14 @@ export function AdminSidebar() {
           ref={navRef}
           onScroll={rememberNavScroll}
           className={`no-scrollbar flex flex-1 flex-col overflow-y-auto pb-4 transition-[padding] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
-            collapsed ? "gap-3 px-3" : "gap-4 px-4"
+            collapsed ? "gap-2 px-3" : "gap-4 px-4"
           }`}
         >
           {navGroups.map((group, groupIndex) => (
             <div
               key={group.label}
               className={`flex flex-col gap-1.5 ${
-                groupIndex === 0 ? "" : "border-t border-[#E7ECF2] pt-4"
+                groupIndex === 0 ? "" : collapsed ? "border-t border-[#E7ECF2] pt-2" : "border-t border-[#E7ECF2] pt-4"
               }`}
             >
               <div
@@ -519,9 +534,9 @@ export function AdminSidebar() {
           ))}
         </nav>
 
-        <div className="border-t border-[#E1E6ED] p-3">
+        <div className={`border-t border-[#E1E6ED] ${collapsed ? "px-3 py-2" : "p-3"}`}>
           {collapsed ? (
-            <div className="flex flex-col items-center gap-2">
+            <div className="flex flex-col items-center gap-1.5">
               <AdminProfile compact onNavigate={handleInternalNavigation} />
               <NotificationBell compact />
               <LogoutLink compact />
