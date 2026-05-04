@@ -1,4 +1,4 @@
-﻿package com.ssafy.k14f207.backend.records.service;
+package com.ssafy.k14f207.backend.records.service;
 
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
 import com.ssafy.k14f207.backend.global.exception.BusinessException;

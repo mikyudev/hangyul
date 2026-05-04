@@ -1,4 +1,4 @@
-﻿package com.ssafy.k14f207.backend.records.controller;
+package com.ssafy.k14f207.backend.records.controller;
 
 import com.ssafy.k14f207.backend.auth.security.CurrentUser;
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;

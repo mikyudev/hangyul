@@ -1,7 +1,9 @@
-﻿package com.ssafy.k14f207.backend.records.controller;
+package com.ssafy.k14f207.backend.records.controller;
 
 import com.ssafy.k14f207.backend.auth.security.CurrentUser;
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
+import com.ssafy.k14f207.backend.global.exception.BusinessException;
+import com.ssafy.k14f207.backend.global.exception.ErrorCode;
 import com.ssafy.k14f207.backend.global.response.ApiResponse;
 import com.ssafy.k14f207.backend.records.dto.request.UploadDuplicateDecisionRequest;
 import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadDetailResponse;
@@ -10,6 +12,7 @@ import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadResponse;
 import com.ssafy.k14f207.backend.records.service.CareRecordUploadService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,11 +48,22 @@ public class CareRecordUploadController {
     }
 
     @GetMapping(value = "/{uploadId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter subscribeCareRecordUploadEvents(
+    public ResponseEntity<SseEmitter> subscribeCareRecordUploadEvents(
             @CurrentUser UserPrincipal userPrincipal,
             @PathVariable Long uploadId
     ) {
-        return careRecordUploadService.subscribeCareRecordUploadEvents(userPrincipal, uploadId);
+        try {
+            SseEmitter emitter = careRecordUploadService.subscribeCareRecordUploadEvents(userPrincipal, uploadId);
+            return ResponseEntity.ok()
+                    .contentType(MediaType.TEXT_EVENT_STREAM)
+                    .body(emitter);
+        } catch (BusinessException e) {
+            if (e.getErrorCode() == ErrorCode.DRAFT_NOT_FOUND) {
+                // For SSE requests, return bare 404 to avoid content negotiation errors.
+                return ResponseEntity.notFound().build();
+            }
+            throw e;
+        }
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
