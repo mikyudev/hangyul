@@ -29,7 +29,11 @@ import {
   X,
 } from "lucide-react";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
-import { getScheduledSendSettings } from "../lib/notification-settings";
+import {
+  getScheduledSendSettings,
+  saveScheduledSendSettings,
+  type ScheduledSendSettings,
+} from "../lib/notification-settings";
 
 type ReviewStatus = "정상" | "특이사항" | "오류";
 type SortField = "name" | "status" | "updatedAt";
@@ -312,7 +316,7 @@ function UploadHero({
   onInputChange: (event: ChangeEvent<HTMLInputElement>) => void;
 }) {
   return (
-    <section className="border border-[#D8DEE8] bg-white px-5 py-7 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.42)] sm:px-8 sm:py-10">
+    <section className="border border-[#D8DEE8] bg-white px-5 py-7 sm:px-8 sm:py-10">
       <input
         ref={inputRef}
         type="file"
@@ -402,7 +406,7 @@ function LoadingStage({
   const activeIndex = firstUnreached === -1 ? loadingSteps.length - 1 : firstUnreached;
 
   return (
-    <section className="border border-[#D8DEE8] bg-white p-6 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.42)] sm:p-10">
+    <section className="border border-[#D8DEE8] bg-white p-6 sm:p-10">
       <div className="mx-auto flex max-w-[640px] flex-col items-center text-center">
         <span className="flex h-16 w-16 items-center justify-center bg-[#EEF1F5] text-[#263247]">
           <Loader2 className="h-8 w-8 animate-spin" />
@@ -658,7 +662,7 @@ function SectionEditorPanel({
   const hasNav = totalNotable > 0;
 
   return (
-    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
+    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
         <div className="flex items-center gap-2 min-w-0">
           <MessageCircle className="h-4 w-4 shrink-0 text-[#263247]" />
@@ -809,7 +813,7 @@ function SectionEditorPanel({
 
 function KakaoPreviewPanel({ resident }: { resident?: UploadRow }) {
   return (
-    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
+    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white">
       <header className="flex items-center gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
         <Send className="h-4 w-4 shrink-0 text-[#263247]" />
         <h2 className="truncate text-[16px] text-[#172033]" style={{ fontWeight: 780 }}>
@@ -886,7 +890,7 @@ function ResultPanel({
   onDismissUploadToast: () => void;
 }) {
   return (
-    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
+    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white">
       <header className="border-b border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
         <div className="flex items-baseline gap-2">
           <h2 className="text-[16px] text-[#172033]" style={{ fontWeight: 780 }}>
@@ -1095,6 +1099,7 @@ function SendConfirmModal({
   errorCount,
   scheduleEnabled,
   scheduleSendTime,
+  onScheduleChange,
   onCancel,
   onApprove,
 }: {
@@ -1105,6 +1110,7 @@ function SendConfirmModal({
   errorCount: number;
   scheduleEnabled: boolean;
   scheduleSendTime: string;
+  onScheduleChange: (next: ScheduledSendSettings) => void;
   onCancel: () => void;
   onApprove: () => void;
 }) {
@@ -1156,7 +1162,7 @@ function SendConfirmModal({
               {totalCount}명
             </span>
             의 입소자 중 오류{" "}
-            <span className="text-[#852525]" style={{ fontWeight: 720 }}>
+            <span className="text-[#DC2626]" style={{ fontWeight: 720 }}>
               {errorCount}명
             </span>
             을 제외한{" "}
@@ -1167,44 +1173,89 @@ function SendConfirmModal({
           </p>
 
           <div className="grid grid-cols-3 gap-2">
-            <div className="border border-[#86C49B] bg-[#EBF5EE] px-3 py-2.5">
-              <p className="text-[11px] text-[#1F5E37]" style={{ fontWeight: 720 }}>
+            <div className="border border-[#D8DEE8] bg-white px-3 py-2.5">
+              <p className="flex items-center gap-1.5 text-[11px] text-[#687383]" style={{ fontWeight: 720 }}>
+                <span aria-hidden className="inline-block h-2 w-2 rounded-full bg-[#16A34A]" />
                 정상
               </p>
-              <p className="mt-0.5 text-[18px] text-[#1F5E37]" style={{ fontWeight: 800 }}>
+              <p className="mt-0.5 text-[18px] text-[#16A34A]" style={{ fontWeight: 800 }}>
                 {normalCount}명
               </p>
             </div>
-            <div className="border border-[#E5B870] bg-[#FBF1DA] px-3 py-2.5">
-              <p className="text-[11px] text-[#7A4310]" style={{ fontWeight: 720 }}>
+            <div className="border border-[#D8DEE8] bg-white px-3 py-2.5">
+              <p className="flex items-center gap-1.5 text-[11px] text-[#687383]" style={{ fontWeight: 720 }}>
+                <span aria-hidden className="inline-block h-2 w-2 rounded-full bg-[#F59E0B]" />
                 특이사항
               </p>
-              <p className="mt-0.5 text-[18px] text-[#7A4310]" style={{ fontWeight: 800 }}>
+              <p className="mt-0.5 text-[18px] text-[#F59E0B]" style={{ fontWeight: 800 }}>
                 {notableCount}명
               </p>
             </div>
-            <div className="border border-[#E59595] bg-[#FAEAEA] px-3 py-2.5">
-              <p className="text-[11px] text-[#852525]" style={{ fontWeight: 720 }}>
+            <div className="border border-[#D8DEE8] bg-white px-3 py-2.5">
+              <p className="flex items-center gap-1.5 text-[11px] text-[#687383]" style={{ fontWeight: 720 }}>
+                <span aria-hidden className="inline-block h-2 w-2 rounded-full bg-[#DC2626]" />
                 오류 (제외)
               </p>
-              <p className="mt-0.5 text-[18px] text-[#852525]" style={{ fontWeight: 800 }}>
+              <p className="mt-0.5 text-[18px] text-[#DC2626]" style={{ fontWeight: 800 }}>
                 {errorCount}명
               </p>
             </div>
           </div>
 
-          {scheduleEnabled ? (
-            <div className="flex items-start gap-2 border border-[#D7E5D8] bg-[#F1F7F2] px-3 py-1.5 text-[12.5px] text-[#3F7251]">
-              <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
-              <p>
-                매일 <span style={{ fontWeight: 760 }}>{scheduleSendTime}</span>에 자동 발송되도록 예약됩니다.
-              </p>
+          <div className="border border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[13px] text-[#172033]" style={{ fontWeight: 720 }}>
+                  예약 발송
+                </p>
+                <p className="mt-0.5 text-[11.5px] text-[#677180]">
+                  켜두면 매일 정해진 시각에 자동 발송됩니다.
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-2 shrink-0">
+                <span className="text-[12px] text-[#4E5866]">
+                  {scheduleEnabled ? "사용" : "사용 안 함"}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={scheduleEnabled}
+                  onClick={() =>
+                    onScheduleChange({ enabled: !scheduleEnabled, sendTime: scheduleSendTime })
+                  }
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247] ${
+                    scheduleEnabled ? "bg-[#263247]" : "bg-[#C4CCD8]"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform duration-200 ${
+                      scheduleEnabled ? "translate-x-[22px]" : "translate-x-[2px]"
+                    }`}
+                  />
+                </button>
+              </label>
             </div>
-          ) : (
-            <p className="text-[12px] text-[#7A8898]">
-              승인하면 즉시 알림톡이 보호자에게 발송됩니다. 발송 후에는 취소할 수 없습니다.
-            </p>
-          )}
+
+            {scheduleEnabled ? (
+              <div className="mt-3 flex items-center gap-2.5">
+                <span className="text-[12px] text-[#677180]" style={{ fontWeight: 720 }}>
+                  발송 시각
+                </span>
+                <input
+                  type="time"
+                  value={scheduleSendTime}
+                  onChange={(event) =>
+                    onScheduleChange({ enabled: true, sendTime: event.target.value })
+                  }
+                  className="h-9 border border-[#CAD3DF] bg-white px-3 text-[13px] text-[#172033] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
+                />
+              </div>
+            ) : (
+              <p className="mt-2 text-[11.5px] text-[#7A8898]">
+                사용 안 함 상태에서 승인하면 즉시 알림톡이 보호자에게 발송됩니다.
+              </p>
+            )}
+          </div>
         </div>
 
         <footer className="flex justify-end gap-2 border-t border-[#D8DEE8] bg-[#FAFBFC] px-5 py-4">
@@ -1304,7 +1355,12 @@ export function AdminWorkflowPage() {
   const [page, setPage] = useState(1);
   const [photoCounts, setPhotoCounts] = useState<Record<string, number>>({});
   const [lastPhotoUpload, setLastPhotoUpload] = useState<{ count: number; total: number } | null>(null);
-  const [scheduleSettings] = useState(() => getScheduledSendSettings());
+  const [scheduleSettings, setScheduleSettings] = useState(() => getScheduledSendSettings());
+
+  const updateScheduleSettings = (next: ScheduledSendSettings) => {
+    setScheduleSettings(next);
+    saveScheduledSendSettings(next);
+  };
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [sentSummary, setSentSummary] = useState<{ totalSent: number; scheduled: boolean } | null>(null);
 
@@ -1702,7 +1758,7 @@ export function AdminWorkflowPage() {
 
             {stage === "completed" && sentSummary ? (
               <div className="flex flex-1 items-center justify-center min-h-[480px] py-8">
-                <div className="w-full max-w-[520px] border border-[#D8DEE8] bg-white p-10 text-center shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
+                <div className="w-full max-w-[520px] border border-[#D8DEE8] bg-white p-10 text-center">
                   <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#E9F1EC] text-[#2F6B48]">
                     <CheckCircle2 className="h-9 w-9" />
                   </span>
@@ -1738,6 +1794,7 @@ export function AdminWorkflowPage() {
             errorCount={errorCount}
             scheduleEnabled={scheduleSettings.enabled}
             scheduleSendTime={scheduleSettings.sendTime}
+            onScheduleChange={updateScheduleSettings}
             onCancel={() => setConfirmOpen(false)}
             onApprove={handleApproveSend}
           />
