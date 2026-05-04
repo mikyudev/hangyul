@@ -1,8 +1,0 @@
-﻿{
-    "createdAt":  "2026-05-04T11:51:47.3795051+09:00",
-    "email":  "facility-a-20260504@example.com",
-    "password":  "TestPass1234!",
-    "facilityName":  "테스트요양원A",
-    "accessToken":  "eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiIxIiwiaWF0IjoxNzc3ODYzMTA3LCJleHAiOjE3ODA0NTUxMDd9.9ov9Q1MQPKsVxZ9gVJ_BJZ_CfRRVhehMgWAaLl39LyBHIcPJQx1V6vvld2spLKKdi0ZM6aTFhYTy6_BfyGnzyw",
-    "authorizationHeader":  "Bearer eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiIxIiwiaWF0IjoxNzc3ODYzMTA3LCJleHAiOjE3ODA0NTUxMDd9.9ov9Q1MQPKsVxZ9gVJ_BJZ_CfRRVhehMgWAaLl39LyBHIcPJQx1V6vvld2spLKKdi0ZM6aTFhYTy6_BfyGnzyw"
-}
