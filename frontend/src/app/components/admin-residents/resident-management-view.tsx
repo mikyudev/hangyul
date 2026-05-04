@@ -571,7 +571,7 @@ function ResidentFilters({
 function ResidentSheet({
   residents,
   guardians,
-  selectedResidentId,
+  selectedResidentIds,
   sortKey,
   sortDirection,
   page,
@@ -592,7 +592,7 @@ function ResidentSheet({
 }: {
   residents: Resident[];
   guardians: Guardian[];
-  selectedResidentId: string;
+  selectedResidentIds: string[];
   sortKey: ResidentSortKey;
   sortDirection: SortDirection;
   page: number;
@@ -628,7 +628,6 @@ function ResidentSheet({
           <h2 className="text-[20px] text-[#172033]" style={{ fontWeight: 780 }}>
             입소자 현황표
           </h2>
-          <p className="mt-0.5 text-[12.5px] text-[#677180]">한 페이지에 최대 10명씩 표시됩니다.</p>
         </div>
         <div className="flex items-center gap-2">
           <span className="border border-[#D8DEE8] bg-white px-3 py-1 text-[12px] text-[#596371]">
@@ -694,7 +693,7 @@ function ResidentSheet({
           </thead>
           <tbody>
             {residents.map((resident) => {
-              const selected = selectedResidentId === resident.id;
+              const selected = selectedResidentIds.includes(resident.id);
               const linkedGuardians = guardianMap.get(resident.id) ?? [];
               const primaryGuardian = linkedGuardians[0];
               const editingResident = editingResidentId === resident.id;
@@ -702,29 +701,45 @@ function ResidentSheet({
               return (
                 <Fragment key={resident.id}>
                   <tr
-                    className={`border-b border-[#E3E7EE] text-[13px] transition ${
-                      selected ? "bg-[#F0F3FA]" : "bg-white hover:bg-[#F8FAFC]"
+                    role={editingResident ? undefined : "button"}
+                    tabIndex={editingResident ? -1 : 0}
+                    aria-pressed={editingResident ? undefined : selected}
+                    onClick={editingResident ? undefined : () => onSelect(resident.id)}
+                    onKeyDown={
+                      editingResident
+                        ? undefined
+                        : (event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              onSelect(resident.id);
+                            }
+                          }
+                    }
+                    className={`border-b border-[#E3E7EE] text-[13px] transition-colors duration-150 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#3F5F8F] ${
+                      editingResident ? "bg-white" : "cursor-pointer select-none"
+                    } ${
+                      selected
+                        ? "bg-[#EEF3FB] shadow-[inset_3px_0_0_#3F5F8F]"
+                        : "bg-white hover:bg-[#F6F9FC]"
                     }`}
                   >
                     <td className="border-r border-[#E3E7EE] px-3 py-3 text-center">
-                      <button
-                        type="button"
-                        onClick={() => onSelect(resident.id)}
-                        className={`inline-flex h-4 w-4 items-center justify-center border ${
-                          selected ? "border-[#263247] bg-[#263247] text-white" : "border-[#A8B1BF] bg-white"
+                      <span
+                        aria-hidden
+                        className={`inline-flex h-[18px] w-[18px] items-center justify-center rounded-[5px] border transition-all duration-150 ease-out ${
+                          selected
+                            ? "border-[#3F5F8F] bg-[#3F5F8F] text-white shadow-[0_2px_6px_-2px_rgba(63,95,143,0.55)]"
+                            : "border-[#A8B1BF] bg-white"
                         }`}
-                        aria-label={`${resident.name} 선택`}
                       >
                         {selected ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
-                      </button>
+                      </span>
                     </td>
                     <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#172033]" style={{ fontWeight: 760 }}>
                       {editingResident ? (
                         <TableInput value={resident.name} onChange={(value) => onResidentChange(resident.id, { name: value })} />
                       ) : (
-                        <button type="button" onClick={() => onSelect(resident.id)} className="text-left hover:underline">
-                          {resident.name}
-                        </button>
+                        <span className="text-left">{resident.name}</span>
                       )}
                     </td>
                     <td className="border-r border-[#E3E7EE] px-3 py-3 text-right tabular-nums text-[#303A49]">
@@ -790,7 +805,7 @@ function ResidentSheet({
                     <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#303A49]">
                       {primaryGuardian ? `${primaryGuardian.channel} · ${primaryGuardian.lastSent}` : "연결 필요"}
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-3" onClick={(event) => event.stopPropagation()}>
                       <div className="flex justify-center gap-1.5">
                         <IconAction
                           label={editingResident ? `${resident.name} 수정 완료` : `${resident.name} 수정`}
@@ -807,44 +822,49 @@ function ResidentSheet({
                     <tr key={`${resident.id}-guardians`} className="border-b border-[#D8DEE8] bg-[#F8FAFC]">
                       <td className="border-r border-[#E3E7EE]" />
                       <td colSpan={11} className="px-4 py-3">
-                        <div className="ml-5 border-l-2 border-[#C9D1DC] pl-4">
+                        <div className="ml-8 max-w-[640px] border-l-2 border-[#C9D1DC] pl-6">
                           <div className="mb-2 flex items-center justify-between gap-2">
-                            <p className="text-[12.5px] text-[#4E5866]" style={{ fontWeight: 760 }}>
+                            <p className="text-[13px] text-[#4E5866]" style={{ fontWeight: 760 }}>
                               {resident.name} 보호자
                             </p>
-                            <span className="text-[11.5px] text-[#8A95A5]">{linkedGuardians.length}명 연결</span>
+                            <span className="text-[11.5px] text-[#8A95A5]">{linkedGuardians.length}명</span>
                           </div>
                           {linkedGuardians.length ? (
-                            <div className="grid gap-2">
+                            <div className="grid gap-1.5">
                               {linkedGuardians.map((guardian) => {
                                 const editingGuardian = editingGuardianId === guardian.id;
                                 return (
-                                  <div key={guardian.id} className="grid grid-cols-[1fr_82px_140px_92px_92px_auto] items-center gap-2 bg-white px-3 py-2 text-[12.5px] shadow-[inset_0_0_0_1px_#E3E7EE]">
+                                  <div
+                                    key={guardian.id}
+                                    className="grid grid-cols-[80px_56px_120px_56px_88px_auto] items-center gap-x-5 bg-white px-3 py-2 text-[12.5px] shadow-[inset_0_0_0_1px_#E3E7EE]"
+                                  >
                                     {editingGuardian ? (
                                       <TableInput value={guardian.name} onChange={(value) => onGuardianChange(guardian.id, { name: value })} />
                                     ) : (
-                                      <span className="font-semibold text-[#172033]">{guardian.name}</span>
+                                      <span className="truncate font-semibold text-[#172033]">{guardian.name}</span>
                                     )}
                                     {editingGuardian ? (
                                       <TableInput value={guardian.relation} onChange={(value) => onGuardianChange(guardian.id, { relation: value })} />
                                     ) : (
-                                      <span className="text-[#303A49]">{guardian.relation}</span>
+                                      <span className="truncate text-[#687383]">{guardian.relation}</span>
                                     )}
                                     {editingGuardian ? (
                                       <TableInput value={guardian.phone} onChange={(value) => onGuardianChange(guardian.id, { phone: value })} />
                                     ) : (
-                                      <span className="tabular-nums text-[#303A49]">{guardian.phone}</span>
+                                      <span className="truncate tabular-nums text-[#303A49]">{guardian.phone}</span>
                                     )}
                                     {editingGuardian ? (
                                       <TableSelect value={guardian.channel} options={channelOptions} onChange={(value) => onGuardianChange(guardian.id, { channel: value })} />
                                     ) : (
-                                      <span className="text-[#303A49]">{guardian.channel}</span>
+                                      <span className="truncate text-[#687383]">{guardian.channel}</span>
                                     )}
-                                    {editingGuardian ? (
-                                      <TableSelect value={guardian.status} options={guardianStatusOptions} onChange={(value) => onGuardianChange(guardian.id, { status: value })} />
-                                    ) : (
-                                      <GuardianStatusPill status={guardian.status} />
-                                    )}
+                                    <div className="flex justify-center">
+                                      {editingGuardian ? (
+                                        <TableSelect value={guardian.status} options={guardianStatusOptions} onChange={(value) => onGuardianChange(guardian.id, { status: value })} />
+                                      ) : (
+                                        <GuardianStatusPill status={guardian.status} />
+                                      )}
+                                    </div>
                                     <div className="flex justify-end gap-1.5">
                                       <IconAction
                                         label={editingGuardian ? `${guardian.name} 수정 완료` : `${guardian.name} 수정`}
@@ -1041,7 +1061,6 @@ function GuardianSheet({
           <h2 className="text-[20px] text-[#172033]" style={{ fontWeight: 780 }}>
             보호자 현황표
           </h2>
-          <p className="mt-0.5 text-[12.5px] text-[#677180]">한 페이지에 최대 10명씩 표시됩니다.</p>
         </div>
         <div className="flex items-center gap-2">
           <span className="border border-[#D8DEE8] bg-white px-3 py-1 text-[12px] text-[#596371]">
@@ -1323,8 +1342,8 @@ export function ResidentManagementView() {
   const [activeTab, setActiveTab] = useState<InnerTab>("residents");
   const [residents, setResidents] = useState(initialResidents);
   const [guardians, setGuardians] = useState(initialGuardians);
-  const [selectedResidentId, setSelectedResidentId] = useState(
-    initialResidents[0]?.id ?? "",
+  const [selectedResidentIds, setSelectedResidentIds] = useState<string[]>(
+    () => (initialResidents[0] ? [initialResidents[0].id] : []),
   );
   const [floorFilter, setFloorFilter] = useState("전체");
   const [statusFilter, setStatusFilter] = useState<ResidentStatusFilter>("전체");
@@ -1441,8 +1460,9 @@ export function ResidentManagementView() {
     statusFilter,
   ]);
 
+  const primarySelectedId = selectedResidentIds[selectedResidentIds.length - 1];
   const selectedResident =
-    residents.find((resident) => resident.id === selectedResidentId) ??
+    residents.find((resident) => resident.id === primarySelectedId) ??
     filteredResidents[0];
 
   const residentMap = useMemo(
@@ -1567,7 +1587,7 @@ export function ResidentManagementView() {
     };
 
     setResidents((current) => [newResident, ...current]);
-    setSelectedResidentId(id);
+    setSelectedResidentIds([id]);
     setActiveTab("residents");
     setResidentPage(1);
     setModalMode(null);
@@ -1577,9 +1597,7 @@ export function ResidentManagementView() {
     const nextResidents = residents.filter((resident) => resident.id !== residentId);
     setResidents(nextResidents);
     setGuardians((current) => current.filter((guardian) => guardian.residentId !== residentId));
-    if (selectedResidentId === residentId) {
-      setSelectedResidentId(nextResidents[0]?.id ?? "");
-    }
+    setSelectedResidentIds((current) => current.filter((id) => id !== residentId));
     if (editingResidentId === residentId) {
       setEditingResidentId(undefined);
     }
@@ -1614,7 +1632,9 @@ export function ResidentManagementView() {
           : resident,
       ),
     );
-    setSelectedResidentId(linkedResident.id);
+    setSelectedResidentIds((current) =>
+      current.includes(linkedResident.id) ? current : [...current, linkedResident.id],
+    );
     setActiveTab("guardians");
     setGuardianPage(1);
     setModalMode(null);
@@ -1730,7 +1750,7 @@ export function ResidentManagementView() {
           <ResidentSheet
             residents={pagedResidents}
             guardians={guardians}
-            selectedResidentId={selectedResident?.id ?? ""}
+            selectedResidentIds={selectedResidentIds}
             sortKey={residentSortKey}
             sortDirection={residentSortDirection}
             page={currentResidentPage}
@@ -1739,7 +1759,13 @@ export function ResidentManagementView() {
             editingResidentId={editingResidentId}
             editingGuardianId={editingGuardianId}
             onSort={handleResidentSort}
-            onSelect={setSelectedResidentId}
+            onSelect={(residentId) =>
+              setSelectedResidentIds((current) =>
+                current.includes(residentId)
+                  ? current.filter((id) => id !== residentId)
+                  : [...current, residentId],
+              )
+            }
             onPageChange={setResidentPage}
             onToggleDeleteMode={() => setResidentDeleteMode((current) => !current)}
             onEditResident={setEditingResidentId}
@@ -1805,14 +1831,11 @@ export function ResidentManagementView() {
         </div>
       )}
 
-      <section className="border border-[#D8DEE8] bg-white px-5 py-4">
-        <div className="flex flex-col gap-3 text-[14px] text-[#596371] sm:flex-row sm:items-center sm:justify-between">
-          <span>
-            표에서 선택한 입소자와 보호자 정보는 알림톡 발송, AI 검토, 메시지 발송 대상과 연결됩니다.
-          </span>
+      <section className="border border-[#D8DEE8] bg-white px-5 py-3">
+        <div className="flex justify-end">
           <a
             href="/admin/workflow"
-            className="inline-flex items-center gap-1 text-[#263247]"
+            className="inline-flex items-center gap-1 text-[14px] text-[#263247] transition hover:text-[#0F1A2C]"
             style={{ fontWeight: 760 }}
           >
             알림톡 발송으로 이동

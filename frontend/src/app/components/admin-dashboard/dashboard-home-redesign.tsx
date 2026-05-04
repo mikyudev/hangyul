@@ -6,6 +6,8 @@ import {
   Bell,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   FileSpreadsheet,
   HeartPulse,
@@ -13,7 +15,7 @@ import {
   Plus,
   ShieldCheck,
   Sparkles,
-  UploadCloud,
+  Trash2,
   UserRound,
   UsersRound,
   type LucideIcon,
@@ -190,11 +192,29 @@ function DashboardCard({
   );
 }
 
-function MiniDonut({ data }: { data: Array<{ name: string; value: number; color: string }> }) {
+function MiniDonut({
+  data,
+  animationKey = "static",
+}: {
+  data: Array<{ name: string; value: number; color: string }>;
+  animationKey?: string | number;
+}) {
   return (
     <ResponsiveContainer width="100%" height={120}>
       <PieChart>
-        <Pie data={data} dataKey="value" innerRadius={34} outerRadius={52} paddingAngle={3} strokeWidth={0}>
+        <Pie
+          key={animationKey}
+          data={data}
+          dataKey="value"
+          innerRadius={34}
+          outerRadius={52}
+          paddingAngle={3}
+          strokeWidth={0}
+          isAnimationActive
+          animationBegin={80}
+          animationDuration={900}
+          animationEasing="ease-out"
+        >
           {data.map((entry) => (
             <Cell key={entry.name} fill={entry.color} />
           ))}
@@ -245,17 +265,19 @@ function UploadState({
   );
 }
 
-function ResidentMiniState() {
+function ResidentMiniState({ animationKey }: { animationKey: number }) {
   return (
-    <div className="mt-4 grid grid-cols-[0.8fr_1fr] items-center gap-4">
+    <div key={animationKey} className="hangyeol-stat-enter mt-4 grid grid-cols-[0.8fr_1fr] items-center gap-4">
       <div>
         <p className="text-sm text-slate-500">전체 입소자</p>
         <p className="mt-2 text-3xl font-bold tabular-nums text-slate-900">
-          68<span className="ml-1 text-sm font-semibold text-slate-400">명</span>
+          68
+          <span className="ml-1 text-sm font-semibold text-slate-400">명</span>
         </p>
         <p className="mt-4 text-xs text-slate-400">최근 업로드: 2일 전</p>
       </div>
       <MiniDonut
+        animationKey={animationKey}
         data={[
           { name: "1등급", value: 12, color: "#22C55E" },
           { name: "2등급", value: 21, color: "#256FC1" },
@@ -267,14 +289,15 @@ function ResidentMiniState() {
   );
 }
 
-function GuardianMiniState() {
+function GuardianMiniState({ animationKey }: { animationKey: number }) {
   return (
-    <div className="mt-4">
+    <div key={animationKey} className="hangyeol-stat-enter mt-4">
       <div className="flex items-end justify-between">
         <div>
           <p className="text-sm text-slate-500">보호자 연결 수</p>
           <p className="mt-2 text-3xl font-bold tabular-nums text-slate-900">
-            74<span className="ml-1 text-sm font-semibold text-slate-400">명</span>
+            74
+            <span className="ml-1 text-sm font-semibold text-slate-400">명</span>
           </p>
         </div>
         <span className="rounded-md bg-orange-50 px-2 py-1 text-xs font-semibold text-orange-700">미연결 3명</span>
@@ -282,10 +305,10 @@ function GuardianMiniState() {
       <div className="mt-6">
         <div className="mb-2 flex justify-between text-xs text-slate-500">
           <span>입소자 매칭률</span>
-          <span className="font-semibold text-slate-900">96%</span>
+          <span className="font-semibold tabular-nums text-slate-900">96%</span>
         </div>
         <div className="h-3 overflow-hidden rounded-full bg-slate-100">
-          <div className="h-full w-[96%] rounded-full bg-[#22C55E]" />
+          <span className="block h-full rounded-full bg-[#22C55E]" style={{ width: "96%" }} />
         </div>
       </div>
       <p className="mt-4 text-xs text-slate-400">최근 업로드: 오늘 09:20</p>
@@ -293,14 +316,17 @@ function GuardianMiniState() {
   );
 }
 
-function ScheduleMiniState({ events }: { events: CalendarEvent[] }) {
+function ScheduleMiniState({ events, animationKey }: { events: CalendarEvent[]; animationKey: number }) {
   const upcomingEvents = [...events].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
 
   return (
-    <div className="mt-4 space-y-3">
+    <div key={animationKey} className="hangyeol-stat-enter mt-4 space-y-3">
       {upcomingEvents.length ? (
         upcomingEvents.map((event) => (
-          <div key={event.id} className="grid grid-cols-[58px_1fr_auto] items-center gap-3 rounded-lg bg-slate-50 px-3 py-2">
+          <div
+            key={event.id}
+            className="grid grid-cols-[58px_1fr_auto] items-center gap-3 rounded-lg bg-slate-50 px-3 py-2"
+          >
             <span className="text-xs font-semibold tabular-nums text-slate-500">{event.date.slice(5).replace("-", ".")}</span>
             <span className="truncate text-sm font-semibold text-slate-900">{event.title}</span>
             <span className="rounded bg-white px-2 py-0.5 text-[11px] text-slate-500">{event.time ?? "종일"}</span>
@@ -319,12 +345,14 @@ function HeroDataCard({
   config,
   hasData,
   scheduleEvents,
+  animationKey,
   onUpload,
   onDelete,
 }: {
   config: HeroCardConfig;
   hasData: boolean;
   scheduleEvents: CalendarEvent[];
+  animationKey: number;
   onUpload: () => void;
   onDelete: () => void;
 }) {
@@ -356,11 +384,11 @@ function HeroDataCard({
       </div>
       {hasData ? (
         config.id === "residents" ? (
-          <ResidentMiniState />
+          <ResidentMiniState animationKey={animationKey} />
         ) : config.id === "guardians" ? (
-          <GuardianMiniState />
+          <GuardianMiniState animationKey={animationKey} />
         ) : (
-          <ScheduleMiniState events={scheduleEvents} />
+          <ScheduleMiniState events={scheduleEvents} animationKey={animationKey} />
         )
       ) : (
         <UploadState config={config} onUpload={onUpload} />
@@ -381,6 +409,16 @@ function HeroCards({
     guardians: false,
     schedule: false,
   });
+  const [animationKeys, setAnimationKeys] = useState<Record<UploadKey, number>>({
+    residents: 0,
+    guardians: 0,
+    schedule: 0,
+  });
+
+  const handleUpload = (key: UploadKey) => {
+    setDataReady((current) => ({ ...current, [key]: true }));
+    setAnimationKeys((current) => ({ ...current, [key]: current[key] + 1 }));
+  };
 
   return (
     <>
@@ -391,7 +429,8 @@ function HeroCards({
             config={card}
             hasData={card.id === "schedule" ? dataReady.schedule || scheduleEvents.length > 0 : dataReady[card.id]}
             scheduleEvents={scheduleEvents}
-            onUpload={() => setDataReady((current) => ({ ...current, [card.id]: true }))}
+            animationKey={animationKeys[card.id]}
+            onUpload={() => handleUpload(card.id)}
             onDelete={() => {
               setDataReady((current) => ({ ...current, [card.id]: false }));
               if (card.id === "schedule") {
@@ -459,12 +498,144 @@ function getCalendarCells(month: Date): CalendarCell[] {
   });
 }
 
+type Meridiem = "오전" | "오후";
+
+function timeToParts(time: string): { meridiem: Meridiem; hour12: number; minute: number } {
+  const [rawHour = 0, rawMinute = 0] = time.split(":").map((v) => Number(v) || 0);
+  const meridiem: Meridiem = rawHour < 12 ? "오전" : "오후";
+  const hour12 = rawHour === 0 ? 12 : rawHour > 12 ? rawHour - 12 : rawHour;
+  return { meridiem, hour12, minute: rawMinute };
+}
+
+function partsToTime(meridiem: Meridiem, hour12: number, minute: number) {
+  const hour24 =
+    meridiem === "오전"
+      ? hour12 === 12
+        ? 0
+        : hour12
+      : hour12 === 12
+        ? 12
+        : hour12 + 12;
+  return `${String(hour24).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+
+function formatTimeLabel(time: string) {
+  const { meridiem, hour12, minute } = timeToParts(time);
+  return `${meridiem} ${hour12}:${String(minute).padStart(2, "0")}`;
+}
+
+function NumberStepper({
+  value,
+  min,
+  max,
+  step = 1,
+  onChange,
+  label,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (next: number) => void;
+  label: string;
+}) {
+  function clamp(next: number) {
+    const span = max - min + step;
+    const wrapped = ((next - min) % span + span) % span + min;
+    return wrapped > max ? min : wrapped;
+  }
+
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <button
+        type="button"
+        aria-label={`${label} 올리기`}
+        onClick={() => onChange(clamp(value + step))}
+        className="flex h-7 w-12 items-center justify-center rounded-full bg-white text-slate-400 shadow-sm transition hover:bg-[#EFF6FF] hover:text-[#256FC1]"
+      >
+        <ChevronUp className="h-4 w-4" />
+      </button>
+      <div className="flex h-14 w-16 items-center justify-center rounded-2xl bg-white text-3xl tabular-nums text-slate-900 shadow-[inset_0_2px_6px_rgba(15,23,42,0.06)]" style={{ fontWeight: 800 }}>
+        {String(value).padStart(2, "0")}
+      </div>
+      <button
+        type="button"
+        aria-label={`${label} 내리기`}
+        onClick={() => onChange(clamp(value - step))}
+        className="flex h-7 w-12 items-center justify-center rounded-full bg-white text-slate-400 shadow-sm transition hover:bg-[#EFF6FF] hover:text-[#256FC1]"
+      >
+        <ChevronDown className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+function SoftTimePicker({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+  const { meridiem, hour12, minute } = timeToParts(value);
+
+  function update(nextMeridiem: Meridiem, nextHour: number, nextMinute: number) {
+    onChange(partsToTime(nextMeridiem, nextHour, nextMinute));
+  }
+
+  return (
+    <div className="rounded-3xl bg-gradient-to-br from-[#F4F8FF] via-white to-[#FAF5FF] p-4 ring-1 ring-inset ring-slate-100">
+      <div className="flex justify-center gap-2">
+        {(["오전", "오후"] as const).map((m) => {
+          const active = m === meridiem;
+          return (
+            <button
+              key={m}
+              type="button"
+              onClick={() => update(m, hour12, minute)}
+              className={`h-9 min-w-[68px] rounded-full px-4 text-sm transition ${
+                active
+                  ? "bg-[#256FC1] text-white shadow-[0_8px_18px_-8px_rgba(37,111,193,0.55)]"
+                  : "bg-white text-slate-500 hover:bg-[#EEF4FF] hover:text-[#256FC1]"
+              }`}
+              style={{ fontWeight: active ? 800 : 660 }}
+            >
+              {m}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-4 flex items-center justify-center gap-4">
+        <NumberStepper
+          label="시"
+          value={hour12}
+          min={1}
+          max={12}
+          onChange={(next) => update(meridiem, next, minute)}
+        />
+        <span className="text-3xl text-slate-300" style={{ fontWeight: 800 }}>
+          :
+        </span>
+        <NumberStepper
+          label="분"
+          value={minute}
+          min={0}
+          max={55}
+          step={5}
+          onChange={(next) => update(meridiem, hour12, next)}
+        />
+      </div>
+
+      <p className="mt-3 text-center text-xs text-slate-400">
+        {formatTimeLabel(value)}
+      </p>
+    </div>
+  );
+}
+
 function MonthlyCalendar({
   events,
   onAddEvent,
+  onDeleteEvent,
 }: {
   events: CalendarEvent[];
   onAddEvent: (event: CalendarEvent) => void;
+  onDeleteEvent: (eventId: string) => void;
 }) {
   const [viewMonth, setViewMonth] = useState(() => {
     const now = new Date();
@@ -473,6 +644,7 @@ function MonthlyCalendar({
   const [addMode, setAddMode] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [draft, setDraft] = useState<CalendarDraft>(emptyCalendarDraft);
+  const [viewingEvent, setViewingEvent] = useState<CalendarEvent | null>(null);
   const today = new Date();
   const todayKey = formatDateKey(today);
   const weekLabels = ["일", "월", "화", "수", "목", "금", "토"];
@@ -547,7 +719,7 @@ function MonthlyCalendar({
         </button>
       </header>
 
-      <div className="grid grid-cols-7 overflow-hidden rounded-lg border border-slate-200 text-center text-xs font-semibold text-slate-500">
+      <div className="grid grid-cols-7 overflow-hidden rounded-lg border border-slate-300 text-center text-xs font-semibold text-slate-500">
         {weekLabels.map((label, index) => {
           const isSunday = index === 0;
           const isSaturday = index === 6;
@@ -557,10 +729,12 @@ function MonthlyCalendar({
             <div
               key={label}
               className={`flex items-center justify-center gap-1 border-r py-2 last:border-r-0 ${
-                isSunday ? "bg-red-50 text-red-500" : isSaturday ? "bg-blue-50 text-blue-600" : "bg-slate-50"
-              } ${isSunday ? "border-r-red-200" : isSaturday ? "border-r-blue-200" : "border-slate-200"} ${
-                isTodayWeekday ? "ring-1 ring-inset ring-[#22C55E]/40" : ""
-              }`}
+                isSunday
+                  ? "border-r-red-300 bg-red-100 text-red-600 ring-1 ring-inset ring-red-300"
+                  : isSaturday
+                    ? "border-r-blue-300 bg-blue-100 text-blue-700 ring-1 ring-inset ring-blue-300"
+                    : "border-r-slate-300 bg-slate-100 text-slate-600"
+              } ${isTodayWeekday ? "ring-1 ring-inset ring-[#22C55E]/60" : ""}`}
             >
               {label}
               {isTodayWeekday ? <span className="rounded-full bg-[#22C55E]/10 px-1.5 py-0.5 text-[10px] text-[#166534]">오늘</span> : null}
@@ -576,10 +750,14 @@ function MonthlyCalendar({
           return (
             <div
               key={cell.dateKey}
-              className={`group relative min-h-[128px] border-r border-t border-slate-200 p-2 text-left transition last:border-r-0 hover:bg-slate-50 ${
-                cell.currentMonth ? "bg-white" : "bg-slate-50 text-slate-300"
-              } ${isSunday ? "border-l-2 border-l-red-200 border-r-red-200 bg-red-50/30" : ""} ${
-                isSaturday ? "border-l-2 border-l-blue-200 border-r-blue-200 bg-blue-50/30" : ""
+              className={`group relative min-h-[128px] border-r border-t p-2 text-left transition last:border-r-0 ${
+                isSunday
+                  ? "border-r-red-300 border-t-red-300 bg-red-50/40 hover:bg-red-50"
+                  : isSaturday
+                    ? "border-r-blue-300 border-t-blue-300 bg-blue-50/40 hover:bg-blue-50"
+                    : "border-r-slate-300 border-t-slate-300 hover:bg-slate-50"
+              } ${
+                cell.currentMonth ? (isSunday || isSaturday ? "" : "bg-white") : isSunday || isSaturday ? "" : "bg-slate-50 text-slate-300"
               } ${isToday ? "ring-2 ring-inset ring-[#22C55E]" : ""}`}
             >
               <span
@@ -611,9 +789,11 @@ function MonthlyCalendar({
 
               <div className="mt-3 space-y-1">
                 {dayEvents.slice(0, 3).map((event) => (
-                  <div
+                  <button
                     key={event.id}
-                    className={`flex min-h-5 items-center gap-1.5 rounded px-1.5 py-1 text-[11px] font-semibold leading-none text-white shadow-sm ${
+                    type="button"
+                    onClick={() => setViewingEvent(event)}
+                    className={`flex w-full min-h-5 items-center gap-1.5 rounded px-1.5 py-1 text-left text-[11px] font-semibold leading-none text-white shadow-sm transition hover:-translate-y-0.5 hover:brightness-110 ${
                       cell.currentMonth ? "" : "opacity-60"
                     }`}
                     style={{ backgroundColor: event.color }}
@@ -621,7 +801,7 @@ function MonthlyCalendar({
                   >
                     {event.time ? <span className="shrink-0 tabular-nums opacity-90">{event.time}</span> : null}
                     <span className="truncate">{event.title}</span>
-                  </div>
+                  </button>
                 ))}
                 {dayEvents.length > 3 ? <p className="text-[11px] font-semibold text-slate-400">+{dayEvents.length - 3} more</p> : null}
               </div>
@@ -669,15 +849,13 @@ function MonthlyCalendar({
             </label>
 
             {draft.hasTime ? (
-              <label className="mt-3 block text-sm font-semibold text-slate-700">
-                시간
-                <input
-                  type="time"
+              <div className="mt-3">
+                <p className="mb-2 text-sm font-semibold text-slate-700">시간</p>
+                <SoftTimePicker
                   value={draft.time}
-                  onChange={(event) => setDraft((current) => ({ ...current, time: event.target.value }))}
-                  className="mt-2 h-10 w-full rounded-md border border-slate-200 px-3 text-sm font-medium text-slate-900 outline-none transition focus:border-[#256FC1] focus:ring-2 focus:ring-[#256FC1]/15"
+                  onChange={(next) => setDraft((current) => ({ ...current, time: next }))}
                 />
-              </label>
+              </div>
             ) : (
               <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-500">종일 일정으로 등록됩니다.</p>
             )}
@@ -728,6 +906,76 @@ function MonthlyCalendar({
               </button>
             </div>
           </form>
+        </div>
+      ) : null}
+
+      {viewingEvent ? (
+        <div
+          className="absolute inset-0 z-50 flex items-center justify-center rounded-xl bg-slate-900/30 px-4 py-6 backdrop-blur-[1px]"
+          onClick={() => setViewingEvent(null)}
+        >
+          <div
+            className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div
+              className="px-5 py-4 text-white"
+              style={{ backgroundColor: viewingEvent.color }}
+            >
+              <p className="text-xs font-semibold opacity-90">
+                {(() => {
+                  const [year, month, day] = viewingEvent.date.split("-").map(Number);
+                  return formatReadableDate(new Date(year, (month ?? 1) - 1, day ?? 1));
+                })()}
+              </p>
+              <h3 className="mt-1 text-xl leading-tight" style={{ fontWeight: 800 }}>
+                {viewingEvent.title}
+              </h3>
+            </div>
+
+            <div className="space-y-3 px-5 py-4">
+              <div className="flex items-start gap-3">
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                <p className="text-sm font-medium text-slate-700">
+                  {viewingEvent.time ? formatTimeLabel(viewingEvent.time) : "종일 일정"}
+                </p>
+              </div>
+              <div className="flex items-start gap-3">
+                <span
+                  aria-hidden
+                  className="mt-1 h-3 w-3 shrink-0 rounded-full"
+                  style={{ backgroundColor: viewingEvent.color }}
+                />
+                <div className="min-w-0">
+                  <p className="text-xs text-slate-400">메모</p>
+                  <p className="mt-0.5 whitespace-pre-line text-sm leading-relaxed text-slate-700">
+                    {viewingEvent.memo?.trim() || "메모가 없습니다."}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteEvent(viewingEvent.id);
+                  setViewingEvent(null);
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-semibold text-rose-600 transition hover:bg-rose-50"
+              >
+                <Trash2 className="h-4 w-4" />
+                일정 삭제
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewingEvent(null)}
+                className="h-9 rounded-md bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800"
+              >
+                닫기
+              </button>
+            </div>
+          </div>
         </div>
       ) : null}
     </section>
@@ -1044,7 +1292,11 @@ export function DashboardHomeRedesign() {
   return (
     <div className="space-y-6">
       <HeroCards scheduleEvents={scheduleEvents} onClearSchedule={() => setScheduleEvents([])} />
-      <MonthlyCalendar events={scheduleEvents} onAddEvent={(event) => setScheduleEvents((current) => [...current, event])} />
+      <MonthlyCalendar
+        events={scheduleEvents}
+        onAddEvent={(event) => setScheduleEvents((current) => [...current, event])}
+        onDeleteEvent={(eventId) => setScheduleEvents((current) => current.filter((event) => event.id !== eventId))}
+      />
       <WidgetCatalog />
     </div>
   );
