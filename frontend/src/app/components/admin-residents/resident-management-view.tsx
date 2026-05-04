@@ -822,7 +822,7 @@ function ResidentSheet({
                     <tr key={`${resident.id}-guardians`} className="border-b border-[#D8DEE8] bg-[#F8FAFC]">
                       <td className="border-r border-[#E3E7EE]" />
                       <td colSpan={11} className="px-4 py-3">
-                        <div className="ml-8 max-w-[640px] border-l-2 border-[#C9D1DC] pl-6">
+                        <div className="ml-8 max-w-[720px] border-l-2 border-[#C9D1DC] pl-6">
                           <div className="mb-2 flex items-center justify-between gap-2">
                             <p className="text-[13px] text-[#4E5866]" style={{ fontWeight: 760 }}>
                               {resident.name} 보호자
@@ -836,36 +836,44 @@ function ResidentSheet({
                                 return (
                                   <div
                                     key={guardian.id}
-                                    className="grid grid-cols-[80px_56px_120px_56px_88px_auto] items-center gap-x-5 bg-white px-3 py-2 text-[12.5px] shadow-[inset_0_0_0_1px_#E3E7EE]"
+                                    className="grid grid-cols-[96px_72px_140px_88px_104px_auto] items-center gap-x-4 bg-white px-3 py-2 text-[12.5px] shadow-[inset_0_0_0_1px_#E3E7EE]"
                                   >
-                                    {editingGuardian ? (
-                                      <TableInput value={guardian.name} onChange={(value) => onGuardianChange(guardian.id, { name: value })} />
-                                    ) : (
-                                      <span className="truncate font-semibold text-[#172033]">{guardian.name}</span>
-                                    )}
-                                    {editingGuardian ? (
-                                      <TableInput value={guardian.relation} onChange={(value) => onGuardianChange(guardian.id, { relation: value })} />
-                                    ) : (
-                                      <span className="truncate text-[#687383]">{guardian.relation}</span>
-                                    )}
-                                    {editingGuardian ? (
-                                      <TableInput value={guardian.phone} onChange={(value) => onGuardianChange(guardian.id, { phone: value })} />
-                                    ) : (
-                                      <span className="truncate tabular-nums text-[#303A49]">{guardian.phone}</span>
-                                    )}
-                                    {editingGuardian ? (
-                                      <TableSelect value={guardian.channel} options={channelOptions} onChange={(value) => onGuardianChange(guardian.id, { channel: value })} />
-                                    ) : (
-                                      <span className="truncate text-[#687383]">{guardian.channel}</span>
-                                    )}
-                                    <div className="flex justify-center">
+                                    <div className="flex items-center">
+                                      {editingGuardian ? (
+                                        <TableInput value={guardian.name} onChange={(value) => onGuardianChange(guardian.id, { name: value })} />
+                                      ) : (
+                                        <span className="truncate font-semibold text-[#172033]">{guardian.name}</span>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center">
+                                      {editingGuardian ? (
+                                        <TableInput value={guardian.relation} onChange={(value) => onGuardianChange(guardian.id, { relation: value })} />
+                                      ) : (
+                                        <span className="truncate text-[#687383]">{guardian.relation}</span>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center">
+                                      {editingGuardian ? (
+                                        <TableInput value={guardian.phone} onChange={(value) => onGuardianChange(guardian.id, { phone: value })} />
+                                      ) : (
+                                        <span className="truncate tabular-nums text-[#303A49]">{guardian.phone}</span>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center">
+                                      {editingGuardian ? (
+                                        <TableSelect value={guardian.channel} options={channelOptions} onChange={(value) => onGuardianChange(guardian.id, { channel: value })} />
+                                      ) : (
+                                        <span className="truncate text-[#687383]">{guardian.channel}</span>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center justify-center">
                                       {editingGuardian ? (
                                         <TableSelect value={guardian.status} options={guardianStatusOptions} onChange={(value) => onGuardianChange(guardian.id, { status: value })} />
                                       ) : (
                                         <GuardianStatusPill status={guardian.status} />
                                       )}
                                     </div>
-                                    <div className="flex justify-end gap-1.5">
+                                    <div className="flex items-center justify-end gap-1.5">
                                       <IconAction
                                         label={editingGuardian ? `${guardian.name} 수정 완료` : `${guardian.name} 수정`}
                                         icon={editingGuardian ? Check : Pencil}
