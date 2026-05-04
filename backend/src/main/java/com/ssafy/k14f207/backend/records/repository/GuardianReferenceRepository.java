@@ -12,8 +12,8 @@ public interface GuardianReferenceRepository extends JpaRepository<GuardianRefer
             SELECT EXISTS (
                 SELECT 1
                   FROM resident_guardian rg
-                  JOIN guardian g ON g.id = rg.guardian_id
-                 WHERE g.facility_id  = :facilityId
+                  JOIN facility_guardian fg ON fg.guardian_id = rg.guardian_id
+                 WHERE fg.facility_id = :facilityId
                    AND rg.resident_id = :residentId
             )
             """, nativeQuery = true)
@@ -26,7 +26,8 @@ public interface GuardianReferenceRepository extends JpaRepository<GuardianRefer
             SELECT g.name
               FROM resident_guardian rg
               JOIN guardian g ON g.id = rg.guardian_id
-             WHERE g.facility_id  = :facilityId
+              JOIN facility_guardian fg ON fg.guardian_id = g.id
+             WHERE fg.facility_id = :facilityId
                AND rg.resident_id = :residentId
              ORDER BY CASE WHEN rg.consent_status = 'CONSENTED' THEN 0 ELSE 1 END,
                       rg.id ASC

@@ -10,8 +10,10 @@ import com.ssafy.k14f207.backend.records.domain.MatchStatus;
 import com.ssafy.k14f207.backend.records.domain.RawRecord;
 import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
 import com.ssafy.k14f207.backend.records.domain.Resident;
+import com.ssafy.k14f207.backend.records.domain.UploadDuplicateDecision;
 import com.ssafy.k14f207.backend.records.domain.UploadHistory;
 import com.ssafy.k14f207.backend.records.domain.UploadKind;
+import com.ssafy.k14f207.backend.records.domain.UploadStatus;
 import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadDetailResponse;
 import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadHistoryItemResponse;
 import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadHistoryListResponse;
@@ -49,6 +51,7 @@ public class CareRecordUploadService {
     private final RefineRequestPublisher refineRequestPublisher;
     private final CareRecordUploadSseService careRecordUploadSseService;
     private final ObjectMapper objectMapper;
+    private final UploadPendingDecisionStore uploadPendingDecisionStore;
 
     public CareRecordUploadHistoryListResponse listCareRecordUploadHistories(UserPrincipal userPrincipal) {
         Long facilityId = extractFacilityId(userPrincipal);
@@ -106,8 +109,7 @@ public class CareRecordUploadService {
 
     public CareRecordUploadResponse uploadCareRecords(
             UserPrincipal userPrincipal,
-            MultipartFile file,
-            boolean approveDuplicate
+            MultipartFile file
     ) {
         Long facilityId = extractFacilityId(userPrincipal);
         validateFile(file);
@@ -122,13 +124,24 @@ public class CareRecordUploadService {
                 targetPeriod
         );
 
-        if (duplicateDetected && !approveDuplicate) {
+        if (duplicateDetected) {
+            UploadHistory pendingUpload = uploadHistoryRepository.save(UploadHistory.startPendingDuplicateUpload(
+                    facilityId,
+                    UploadKind.CARE_RECORD,
+                    file.getOriginalFilename(),
+                    targetPeriod
+            ));
+            uploadPendingDecisionStore.save(pendingUpload.getId(), PendingCareUploadPayload.from(parsedSheets));
+
             return CareRecordUploadResponse.builder()
                     .uploadId(null)
+                    .pendingUploadId(pendingUpload.getId())
                     .targetPeriod(targetPeriod)
                     .duplicateDetected(true)
-                    .approvedDuplicate(false)
                     .processed(false)
+                    .requiresDecision(true)
+                    .decisionStatus("PENDING")
+                    .pendingTtlSeconds(uploadPendingDecisionStore.pendingTtlSeconds())
                     .totalSheets(parsedSheets.size())
                     .matchedResidentCount(0)
                     .unmatchedResidentCount(0)
@@ -158,10 +171,13 @@ public class CareRecordUploadService {
 
             return CareRecordUploadResponse.builder()
                     .uploadId(uploadHistory.getId())
+                    .pendingUploadId(null)
                     .targetPeriod(targetPeriod)
-                    .duplicateDetected(duplicateDetected)
-                    .approvedDuplicate(approveDuplicate)
+                    .duplicateDetected(false)
                     .processed(true)
+                    .requiresDecision(false)
+                    .decisionStatus("NONE")
+                    .pendingTtlSeconds(null)
                     .totalSheets(parsedSheets.size())
                     .matchedResidentCount(uploadResult.matchedResidentCount())
                     .unmatchedResidentCount(uploadResult.unmatchedResidentCount())
@@ -178,6 +194,102 @@ public class CareRecordUploadService {
             uploadHistory.markFailed("건강기록 업로드 처리에 실패했습니다.");
             uploadHistoryRepository.save(uploadHistory);
             careRecordUploadSseService.emitUploadFailed(uploadHistory.getId(), "건강기록 업로드 처리에 실패했습니다.");
+            throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "건강기록 업로드 처리에 실패했습니다.");
+        }
+    }
+
+    public CareRecordUploadResponse decideCareRecordDuplicate(
+            UserPrincipal userPrincipal,
+            Long pendingUploadId,
+            String decisionValue
+    ) {
+        Long facilityId = extractFacilityId(userPrincipal);
+        UploadHistory pendingUpload = uploadHistoryRepository.findByIdAndFacilityIdAndKind(
+                        pendingUploadId,
+                        facilityId,
+                        UploadKind.CARE_RECORD
+                )
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REQUEST, "중복 확인 대기 업로드를 찾을 수 없습니다."));
+
+        if (pendingUpload.getStatus() != UploadStatus.PENDING) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "이미 처리된 업로드입니다.");
+        }
+
+        UploadDuplicateDecision decision = parseDecision(decisionValue);
+        PendingCareUploadPayload payload = uploadPendingDecisionStore
+                .get(pendingUploadId, PendingCareUploadPayload.class)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REQUEST, "중복 확인 대기 시간이 만료되었습니다. 파일을 다시 업로드해 주세요."));
+
+        if (decision == UploadDuplicateDecision.REJECT) {
+            pendingUpload.markFailed("사용자가 중복 업로드를 거절했습니다.");
+            uploadHistoryRepository.save(pendingUpload);
+            uploadPendingDecisionStore.delete(pendingUploadId);
+            careRecordUploadSseService.emitUploadFailed(pendingUpload.getId(), "사용자가 중복 업로드를 거절했습니다.");
+
+            return CareRecordUploadResponse.builder()
+                    .uploadId(pendingUpload.getId())
+                    .pendingUploadId(null)
+                    .targetPeriod(pendingUpload.getTargetPeriod())
+                    .duplicateDetected(true)
+                    .processed(false)
+                    .requiresDecision(false)
+                    .decisionStatus("REJECTED")
+                    .pendingTtlSeconds(null)
+                    .totalSheets(payload.totalSheets())
+                    .matchedResidentCount(0)
+                    .unmatchedResidentCount(0)
+                    .createdRawRecordCount(0)
+                    .createdRefinedRecordCount(0)
+                    .publishedItemCount(0)
+                    .build();
+        }
+
+        try {
+            pendingUpload.markParsing();
+            uploadHistoryRepository.save(pendingUpload);
+            careRecordUploadSseService.emitUploadAccepted(pendingUpload.getId(), pendingUpload.getFileName());
+
+            List<CareRecordParsedSheet> parsedSheets = payload.toParsedSheets();
+            UploadResult uploadResult = saveRecordsAndBuildRefineRequest(facilityId, pendingUpload, parsedSheets);
+            if (!uploadResult.refineItems().isEmpty()) {
+                refineRequestPublisher.publish(new RefineRequestEnvelope(
+                        "req-" + UUID.randomUUID(),
+                        uploadResult.refineItems()
+                ));
+            }
+            careRecordUploadSseService.initializeRefineProgress(pendingUpload.getId(), uploadResult.refineItems().size());
+
+            pendingUpload.markDone(payload.totalSheets());
+            uploadHistoryRepository.save(pendingUpload);
+            uploadPendingDecisionStore.delete(pendingUploadId);
+
+            return CareRecordUploadResponse.builder()
+                    .uploadId(pendingUpload.getId())
+                    .pendingUploadId(null)
+                    .targetPeriod(pendingUpload.getTargetPeriod())
+                    .duplicateDetected(true)
+                    .processed(true)
+                    .requiresDecision(false)
+                    .decisionStatus("ACCEPTED")
+                    .pendingTtlSeconds(null)
+                    .totalSheets(payload.totalSheets())
+                    .matchedResidentCount(uploadResult.matchedResidentCount())
+                    .unmatchedResidentCount(uploadResult.unmatchedResidentCount())
+                    .createdRawRecordCount(uploadResult.createdRawRecordCount())
+                    .createdRefinedRecordCount(uploadResult.createdRefinedRecordCount())
+                    .publishedItemCount(uploadResult.refineItems().size())
+                    .build();
+        } catch (BusinessException e) {
+            pendingUpload.markFailed(e.getMessage());
+            uploadHistoryRepository.save(pendingUpload);
+            uploadPendingDecisionStore.delete(pendingUploadId);
+            careRecordUploadSseService.emitUploadFailed(pendingUpload.getId(), e.getMessage());
+            throw e;
+        } catch (Exception e) {
+            pendingUpload.markFailed("건강기록 업로드 처리에 실패했습니다.");
+            uploadHistoryRepository.save(pendingUpload);
+            uploadPendingDecisionStore.delete(pendingUploadId);
+            careRecordUploadSseService.emitUploadFailed(pendingUpload.getId(), "건강기록 업로드 처리에 실패했습니다.");
             throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "건강기록 업로드 처리에 실패했습니다.");
         }
     }
@@ -348,8 +460,19 @@ public class CareRecordUploadService {
             throw new BusinessException(ErrorCode.UNAUTHORIZED, "시설 식별 정보를 확인할 수 없습니다.");
         }
         return facilityRepository.findByUserId(userPrincipal.getId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "시설 계정이 아닙니다."))
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "시설 계정만 요청할 수 있습니다."))
                 .getId();
+    }
+
+    private UploadDuplicateDecision parseDecision(String decisionValue) {
+        if (decisionValue == null || decisionValue.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "decision 값이 필요합니다. (ACCEPT 또는 REJECT)");
+        }
+        try {
+            return UploadDuplicateDecision.valueOf(decisionValue.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "decision 값은 ACCEPT 또는 REJECT만 허용됩니다.");
+        }
     }
 
     private record UploadResult(
@@ -359,5 +482,49 @@ public class CareRecordUploadService {
             int createdRefinedRecordCount,
             List<RefineRequestItem> refineItems
     ) {
+    }
+
+    private record PendingCareUploadPayload(
+            int totalSheets,
+            List<PendingCareSheet> sheets
+    ) {
+        static PendingCareUploadPayload from(List<CareRecordParsedSheet> parsedSheets) {
+            List<PendingCareSheet> converted = parsedSheets.stream()
+                    .map(PendingCareSheet::from)
+                    .toList();
+            return new PendingCareUploadPayload(parsedSheets.size(), converted);
+        }
+
+        List<CareRecordParsedSheet> toParsedSheets() {
+            return sheets.stream().map(PendingCareSheet::toParsedSheet).toList();
+        }
+    }
+
+    private record PendingCareSheet(
+            int sheetIndex,
+            String sheetName,
+            String residentName,
+            String recordDate,
+            Map<String, Object> rawData
+    ) {
+        static PendingCareSheet from(CareRecordParsedSheet sheet) {
+            return new PendingCareSheet(
+                    sheet.sheetIndex(),
+                    sheet.sheetName(),
+                    sheet.residentName(),
+                    sheet.recordDate() == null ? null : sheet.recordDate().toString(),
+                    sheet.rawData()
+            );
+        }
+
+        CareRecordParsedSheet toParsedSheet() {
+            return new CareRecordParsedSheet(
+                    sheetIndex,
+                    sheetName,
+                    residentName,
+                    LocalDate.parse(recordDate),
+                    rawData
+            );
+        }
     }
 }

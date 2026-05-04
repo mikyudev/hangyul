@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import lombok.Getter;
@@ -19,7 +20,10 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 @Entity
-@Table(name = "refined_record")
+@Table(
+        name = "refined_record",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"resident_id", "record_date"})
+)
 @Getter
 @NoArgsConstructor
 public class RefinedRecord {

@@ -1,6 +1,6 @@
 -- =============================================================
--- Yodam Database DDL v2.9
--- Date: 2026-05-03
+-- Yodam Database DDL v2.11
+-- Date: 2026-05-04
 -- Target: PostgreSQL 18
 --
 -- Summary:
@@ -9,6 +9,8 @@
 --   * upload_history.kind value PROGRAM_LOG renamed to PROGRAM
 --   * program -> personal_photo relation changed to 1:N
 --   * notification creation restricted to APPROVED refined_record and CONSENTED guardian mapping
+--   * users.nickname UNIQUE constraint removed
+--   * guardian.birth_date is now nullable
 -- =============================================================
 
 BEGIN;
@@ -21,7 +23,7 @@ CREATE TABLE users (
     user_id           BIGSERIAL PRIMARY KEY,
     email             VARCHAR(100)  NOT NULL UNIQUE,
     name              VARCHAR(50)   NOT NULL,
-    nickname          VARCHAR(50)   UNIQUE,
+    nickname          VARCHAR(50),
     password          VARCHAR(255),
     profile_image_url TEXT,
     provider          VARCHAR(20)   NOT NULL CHECK (provider IN ('local','kakao')),
@@ -95,7 +97,7 @@ CREATE TABLE guardian (
     user_id             BIGINT        UNIQUE
                         REFERENCES users(user_id) ON DELETE CASCADE,
     name                VARCHAR(50)   NOT NULL,
-    birth_date          DATE          NOT NULL,
+    birth_date          DATE,
     phone               VARCHAR(20)   NOT NULL,
     created_at          TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMPTZ   NOT NULL DEFAULT NOW()
@@ -104,7 +106,7 @@ CREATE TABLE guardian (
 COMMENT ON TABLE guardian IS 'Guardian profile. user_id is nullable before kakao linking.';
 COMMENT ON COLUMN guardian.user_id IS 'Filled when kakao OAuth2 linking succeeds.';
 COMMENT ON COLUMN guardian.name IS 'Guardian legal name.';
-COMMENT ON COLUMN guardian.birth_date IS 'Primary matching key with name.';
+COMMENT ON COLUMN guardian.birth_date IS 'Primary matching key with name when available.';
 COMMENT ON COLUMN guardian.phone IS 'Notification destination phone number.';
 
 CREATE INDEX idx_guardian_user  ON guardian(user_id);
@@ -452,4 +454,4 @@ CREATE TRIGGER tg_notification_validate
 
 COMMIT;
 
--- END OF SCHEMA v2.9
+-- END OF SCHEMA v2.11

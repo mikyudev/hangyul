@@ -1,6 +1,7 @@
 package com.ssafy.k14f207.backend.records.repository;
 
 import com.ssafy.k14f207.backend.records.domain.RawRecord;
+import java.util.Collection;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -15,4 +16,6 @@ public interface RawRecordRepository extends JpaRepository<RawRecord, Long> {
             where rr.id = :rawRecordId
             """)
     Optional<RawRecord> findWithUploadHistoryById(@Param("rawRecordId") Long rawRecordId);
+
+    void deleteByResident_IdIn(Collection<Long> residentIds);
 }

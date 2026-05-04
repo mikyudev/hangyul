@@ -15,7 +15,12 @@ import java.time.LocalDateTime;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @SQLDelete(sql = "UPDATE users SET deleted_at = NOW() WHERE user_id = ?")
 @Where(clause = "deleted_at IS NULL")
-@Table(name = "users", uniqueConstraints = {@UniqueConstraint(columnNames = "email")})
+@Table(
+        name = "users",
+        uniqueConstraints = {
+                @UniqueConstraint(columnNames = {"provider", "provider_id"})
+        }
+)
 public class User extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -23,12 +28,13 @@ public class User extends BaseEntity {
     private Long userId;
 
     @Email
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false, unique = true, length = 100)
     private String email;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false, length = 50)
     private String name;
 
+    @Column(length = 50)
     private String nickname;
 
     private String password;
@@ -40,7 +46,7 @@ public class User extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private AuthProvider provider;
 
-    @Column(name = "provider_id")
+    @Column(name = "provider_id", length = 100)
     private String providerId;
 
     @Column(name = "user_type", nullable = false, length = 20)
