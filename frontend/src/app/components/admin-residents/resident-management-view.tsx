@@ -1350,9 +1350,7 @@ export function ResidentManagementView() {
   const [activeTab, setActiveTab] = useState<InnerTab>("residents");
   const [residents, setResidents] = useState(initialResidents);
   const [guardians, setGuardians] = useState(initialGuardians);
-  const [selectedResidentIds, setSelectedResidentIds] = useState<string[]>(
-    () => (initialResidents[0] ? [initialResidents[0].id] : []),
-  );
+  const [selectedResidentIds, setSelectedResidentIds] = useState<string[]>([]);
   const [floorFilter, setFloorFilter] = useState("전체");
   const [statusFilter, setStatusFilter] = useState<ResidentStatusFilter>("전체");
   const [careLevelFilter, setCareLevelFilter] = useState("전체");
