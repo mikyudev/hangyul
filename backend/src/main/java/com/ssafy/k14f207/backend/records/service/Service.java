@@ -5,19 +5,26 @@ import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
 import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
 import com.ssafy.k14f207.backend.records.domain.ApprovalStatus;
+import com.ssafy.k14f207.backend.records.domain.NotificationStatus;
 import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
+import com.ssafy.k14f207.backend.records.domain.UploadDuplicateDecision;
+import com.ssafy.k14f207.backend.records.dto.response.ApproveDuplicateTargetResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ApproveResponse;
 import com.ssafy.k14f207.backend.records.dto.response.DetailResponse;
 import com.ssafy.k14f207.backend.records.dto.response.EditResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.PreviewResponse;
 import com.ssafy.k14f207.backend.records.dto.response.SummaryResponse;
+import com.ssafy.k14f207.backend.records.repository.AppNotificationRepository;
+import com.ssafy.k14f207.backend.records.repository.ApprovalDuplicateTargetProjection;
 import com.ssafy.k14f207.backend.records.repository.FacilityReferenceRepository;
 import com.ssafy.k14f207.backend.records.repository.GuardianReferenceRepository;
 import com.ssafy.k14f207.backend.records.repository.Repository;
 import com.ssafy.k14f207.backend.records.repository.SummaryProjection;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +38,8 @@ public class Service {
     private final FacilityRepository facilityRepository;
     private final CareRecordPreviewTemplateService previewTemplateService;
     private final CareRecordJsonEditMergeService jsonEditMergeService;
+    private final AppNotificationRepository appNotificationRepository;
+    private final ApprovalPendingDecisionStore approvalPendingDecisionStore;
 
     @Transactional(readOnly = true)
     public ListResponse listDrafts(UserPrincipal userPrincipal) {
@@ -109,16 +118,69 @@ public class Service {
     @Transactional
     public ApproveResponse approveDrafts(UserPrincipal userPrincipal, List<Long> draftIds) {
         Long facilityId = resolveFacilityId(userPrincipal);
+        List<RefinedRecord> records = loadAndValidateDraftRecords(facilityId, draftIds);
+        List<ApproveDuplicateTargetResponse> duplicateTargets = findDuplicateSendTargets(facilityId, records);
+
+        if (!duplicateTargets.isEmpty()) {
+            List<Long> pendingDraftIds = records.stream().map(RefinedRecord::getId).toList();
+            PendingApprovalPayload payload = new PendingApprovalPayload(facilityId, pendingDraftIds, duplicateTargets);
+            Long pendingApprovalId = approvalPendingDecisionStore.save(payload);
+
+            return ApproveResponse.pendingDecision(
+                    pendingApprovalId,
+                    approvalPendingDecisionStore.pendingTtlSeconds(),
+                    duplicateTargets
+            );
+        }
+
+        return approveRecords(records, false, List.of());
+    }
+
+    @Transactional
+    public ApproveResponse decideApproveDraftsDuplicate(
+            UserPrincipal userPrincipal,
+            Long pendingApprovalId,
+            String decisionValue
+    ) {
+        Long facilityId = resolveFacilityId(userPrincipal);
+        UploadDuplicateDecision decision = parseDecision(decisionValue);
+
+        PendingApprovalPayload payload = approvalPendingDecisionStore
+                .get(pendingApprovalId, PendingApprovalPayload.class)
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.INVALID_REQUEST,
+                        "중복 승인 확인 요청이 만료되었습니다. 승인을 다시 요청해주세요."
+                ));
+
+        if (!payload.facilityId().equals(facilityId)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+
+        if (decision == UploadDuplicateDecision.REJECT) {
+            approvalPendingDecisionStore.delete(pendingApprovalId);
+            return ApproveResponse.rejectedWithDuplicateWarning(payload.duplicateTargets());
+        }
+
+        List<RefinedRecord> records = loadAndValidateDraftRecords(facilityId, payload.draftIds());
+        ApproveResponse response = approveRecords(records, true, payload.duplicateTargets());
+        approvalPendingDecisionStore.delete(pendingApprovalId);
+        return response;
+    }
+
+    private List<RefinedRecord> loadAndValidateDraftRecords(Long facilityId, List<Long> draftIds) {
         validateApproveDraftIds(draftIds);
 
         List<Long> uniqueDraftIds = draftIds.stream().distinct().toList();
         List<RefinedRecord> records = repository.findByIdInAndFacilityId(uniqueDraftIds, facilityId);
 
-        Set<Long> foundIds = records.stream().map(RefinedRecord::getId).collect(java.util.stream.Collectors.toSet());
-        List<Long> missingDraftIds = uniqueDraftIds.stream()
-                .filter(id -> !foundIds.contains(id))
-                .toList();
+        Map<Long, RefinedRecord> recordsById = new LinkedHashMap<>();
+        for (RefinedRecord record : records) {
+            recordsById.put(record.getId(), record);
+        }
 
+        List<Long> missingDraftIds = uniqueDraftIds.stream()
+                .filter(id -> !recordsById.containsKey(id))
+                .toList();
         if (!missingDraftIds.isEmpty()) {
             throw new BusinessException(
                     ErrorCode.DRAFT_NOT_FOUND,
@@ -126,7 +188,7 @@ public class Service {
             );
         }
 
-        for (RefinedRecord record : records) {
+        for (RefinedRecord record : recordsById.values()) {
             if (record.getApprovalStatus() != ApprovalStatus.DRAFT) {
                 throw new BusinessException(
                         ErrorCode.DRAFT_NOT_APPROVABLE,
@@ -135,9 +197,74 @@ public class Service {
             }
         }
 
+        return uniqueDraftIds.stream().map(recordsById::get).toList();
+    }
+
+    private List<ApproveDuplicateTargetResponse> findDuplicateSendTargets(Long facilityId, List<RefinedRecord> records) {
+        List<Long> draftIds = records.stream().map(RefinedRecord::getId).toList();
+        List<ApprovalDuplicateTargetProjection> rows = appNotificationRepository
+                .findDuplicateSendTargetsByFacilityAndDraftIds(facilityId, NotificationStatus.SENT, draftIds);
+
+        List<ApproveDuplicateTargetResponse> targets = new ArrayList<>();
+        for (ApprovalDuplicateTargetProjection row : rows) {
+            targets.add(ApproveDuplicateTargetResponse.builder()
+                    .draftId(row.getDraftId())
+                    .residentId(row.getResidentId())
+                    .residentName(row.getResidentName())
+                    .targetDate(row.getTargetDate())
+                    .guardianId(row.getGuardianId())
+                    .guardianName(row.getGuardianName())
+                    .guardianPhoneMasked(maskPhone(row.getGuardianPhone()))
+                    .lastSentAt(row.getLastSentAt())
+                    .sentCount(row.getSentCount())
+                    .build());
+        }
+        return targets;
+    }
+
+    private ApproveResponse approveRecords(
+            List<RefinedRecord> records,
+            boolean approvedByDuplicateDecision,
+            List<ApproveDuplicateTargetResponse> duplicateTargets
+    ) {
         records.forEach(RefinedRecord::approve);
         List<Long> approvedDraftIds = records.stream().map(RefinedRecord::getId).toList();
-        return ApproveResponse.from(approvedDraftIds);
+        if (approvedByDuplicateDecision) {
+            return ApproveResponse.acceptedWithDuplicateWarning(approvedDraftIds, duplicateTargets);
+        }
+        return ApproveResponse.approved(approvedDraftIds);
+    }
+
+    private UploadDuplicateDecision parseDecision(String decisionValue) {
+        if (decisionValue == null || decisionValue.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "decision 값이 필요합니다. (ACCEPT 또는 REJECT)");
+        }
+        try {
+            return UploadDuplicateDecision.valueOf(decisionValue.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "decision 값은 ACCEPT 또는 REJECT만 허용됩니다.");
+        }
+    }
+
+    private String maskPhone(String phone) {
+        if (phone == null || phone.isBlank()) {
+            return null;
+        }
+        String digits = phone.replaceAll("\\D", "");
+        if (digits.length() >= 7) {
+            return digits.substring(0, 3) + "****" + digits.substring(digits.length() - 4);
+        }
+        if (digits.length() >= 3) {
+            return digits.substring(0, 1) + "**" + digits.substring(digits.length() - 1);
+        }
+        return "***";
+    }
+
+    private record PendingApprovalPayload(
+            Long facilityId,
+            List<Long> draftIds,
+            List<ApproveDuplicateTargetResponse> duplicateTargets
+    ) {
     }
 
     private Long resolveFacilityId(UserPrincipal userPrincipal) {
@@ -166,3 +293,4 @@ public class Service {
         }
     }
 }
+
