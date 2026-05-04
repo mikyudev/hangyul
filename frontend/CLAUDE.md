@@ -32,11 +32,13 @@ frontend/
 │   └── Guidelines.md
 └── src/
     ├── main.tsx
+    ├── vite-env.d.ts           # Vite 환경 변수 및 이미지 모듈 타입 선언
     ├── styles/
     │   ├── fonts.css
     │   ├── index.css
     │   ├── tailwind.css
     │   └── theme.css
+    ├── assets/                 # 이미지/SVG 등 정적 자산
     ├── imports/                # 외부 자료 임포트용 폴더
     └── app/
         ├── App.tsx             # 라우팅 진입점
@@ -54,18 +56,22 @@ frontend/
 
 라우팅은 `src/app/App.tsx`에서 진입 경로(pathname)에 따라 명시적으로 분기한다.
 
-| 경로                     | 화면                    | 진입 조건                             |
-| ------------------------ | ----------------------- | ------------------------------------- |
-| `/`                      | 랜딩 페이지             | 제한 없음                             |
-| `/admin/login`           | 시설 관리자 로그인      | 제한 없음                             |
-| `/admin/setup/residents` | 최초 설정 - 어르신 등록 | 초기 설정이 완료되지 않은 경우만 진입 |
-| `/admin/setup/guardians` | 최초 설정 - 보호자 등록 | 어르신 설정 완료 이후만 진입          |
-| `/admin/dashboard`       | 관리자 대시보드         | 초기 설정 완료 이후만 진입            |
-| `/admin/workflow`        | 관리자 워크플로우       | 초기 설정 완료 이후만 진입            |
-| `/admin/residents`       | 어르신 관리             | 초기 설정 완료 이후만 진입            |
-| `/admin/inquiry`         | 1:1 문의(카카오톡 상담) | 초기 설정 완료 이후만 진입            |
+| 경로                     | 화면                    | 진입 조건                                        |
+| ------------------------ | ----------------------- | ------------------------------------------------ |
+| `/`                      | 랜딩 페이지             | 제한 없음                                        |
+| `/admin/login`           | 시설 관리자 로그인      | 제한 없음                                        |
+| `/admin/setup/residents` | (리다이렉트)            | `/admin/dashboard`로 리다이렉트                  |
+| `/admin/setup/guardians` | (리다이렉트)            | `/admin/dashboard`로 리다이렉트                  |
+| `/admin/dashboard`       | 관리자 대시보드         | 인증 필요                                        |
+| `/admin/workflow`        | 관리자 워크플로우       | 인증 필요                                        |
+| `/admin/residents`       | 어르신 관리             | 인증 필요                                        |
+| `/admin/sends`           | 발송 내역               | 인증 필요                                        |
+| `/admin/weekly`          | 주간 보고               | 인증 필요                                        |
+| `/admin/mypage`          | 마이페이지              | 인증 필요                                        |
+| `/admin/notices`         | 공지사항                | 인증 필요                                        |
+| `/admin/inquiry`         | 1:1 문의(카카오톡 상담) | 인증 필요                                        |
 
-초기 설정 상태는 `src/app/lib/setup-state.ts`의 헬퍼를 통해 확인한다.
+`/admin/login`을 제외한 모든 `/admin/*` 경로는 `getCurrentUser()` 인증 확인 후 접근 가능하며, 미인증 시 `/admin/login`으로 리다이렉트된다.
 보호자 화면 라우팅은 별도로 추가될 때 시설 직원 라우트와 명확히 분리해 둔다.
 
 ---
@@ -73,7 +79,8 @@ frontend/
 ## 4. 화면 분리 기준
 
 - 페이지 단위 컴포넌트는 `src/app/pages/`에 둔다.
-- 페이지를 구성하는 하위 컴포넌트는 `src/app/components/`의 화면별 폴더(`admin-dashboard`, `admin-login`, `admin-residents`, `admin-setup`, `admin-workflow`)에 둔다.
+- 페이지를 구성하는 하위 컴포넌트는 `src/app/components/`의 화면별 폴더(`admin-dashboard`, `admin-login`, `admin-mypage`, `admin-residents`, `admin-setup`, `admin-workflow`)에 둔다.
+- `src/app/components/figma/`에는 Figma 디자인 연동용 공통 컴포넌트를 둔다.
 - 랜딩 페이지를 구성하는 컴포넌트는 `src/app/components/` 직하의 컴포넌트 파일로 둔다.
 - 재사용 가능한 일반 UI 컴포넌트는 `src/app/components/ui/`에 둔다.
 
