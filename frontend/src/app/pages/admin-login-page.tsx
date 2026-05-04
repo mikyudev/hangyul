@@ -1,7 +1,9 @@
-import { Headphones } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { LoginCard } from "../components/admin-login/login-card";
 import { login, type LoginCredentials } from "../lib/auth-api";
 import { getPostLoginDestination } from "../lib/setup-state";
+import kakaoCircle from "../../assets/kakao/kakao-circle.svg";
+import kakaoWordmark from "../../assets/kakao/kakao-wordmark.svg";
 
 export function AdminLoginPage() {
   const handleLogin = async (credentials: LoginCredentials) => {
@@ -24,14 +26,26 @@ export function AdminLoginPage() {
 
           <div className="w-full">
             <LoginCard onLogin={handleLogin} />
-            <a
-              href="http://pf.kakao.com/_xjWNjX/chat"
-              className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-[14px] border border-[#D9D0C3] bg-white/[0.74] text-[15px] text-[#263247] transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247]"
-              style={{ fontWeight: 720 }}
-            >
-              <Headphones className="h-5 w-5 text-[#5D745F]" />
-              고객상담
-            </a>
+            <div className="mt-5 flex justify-center">
+              <a
+                href="http://pf.kakao.com/_xjWNjX/chat"
+                target="_blank"
+                rel="noreferrer"
+                className="group inline-flex w-full max-w-[340px] items-center gap-3 rounded-[18px] border border-[#F2D86B] bg-[#FEE500] px-4 py-3 text-left shadow-[0_18px_44px_-30px_rgba(52,43,18,0.55)] transition hover:-translate-y-0.5 hover:bg-[#FFD600] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247]"
+              >
+                <img src={kakaoCircle} alt="" aria-hidden className="h-11 w-11 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block text-[13px] text-[#7A6418]" style={{ fontWeight: 720 }}>
+                    로그인 도움이 필요하세요?
+                  </span>
+                  <span className="mt-0.5 flex items-center gap-1.5 text-[15px] text-[#3C1E1E]" style={{ fontWeight: 820 }}>
+                    <img src={kakaoWordmark} alt="kakaotalk" className="h-3.5 w-auto" />
+                    고객상담
+                    <ArrowUpRight className="h-4 w-4 text-[#3C1E1E] transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  </span>
+                </span>
+              </a>
+            </div>
           </div>
         </section>
       </main>

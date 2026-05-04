@@ -1,4 +1,6 @@
 import { LogoText } from "../logo-text";
+import kakaoBubble from "../../../assets/kakao/kakao-bubble.svg";
+import kakaoWordmark from "../../../assets/kakao/kakao-wordmark.svg";
 
 const policyLinks = [
   { label: "이용약관", href: "#terms" },
@@ -47,7 +49,7 @@ export function AdminFooter() {
             >
               고객센터
             </h3>
-            <div className="mt-2 space-y-1 text-[12.5px] leading-relaxed text-[#626860]">
+            <div className="mt-2 space-y-1.5 text-[12.5px] leading-relaxed text-[#626860]">
               <p>
                 이메일{" "}
                 <a
@@ -55,6 +57,18 @@ export function AdminFooter() {
                   className="text-[#111813] underline underline-offset-4 transition-colors hover:text-[#4F7A6A]"
                 >
                   pyokyungbo@gmail.com
+                </a>
+              </p>
+              <p>
+                <a
+                  href="http://pf.kakao.com/_xjWNjX/chat"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 align-middle text-[#3C1E1E] transition hover:opacity-80"
+                >
+                  <img src={kakaoBubble} alt="" aria-hidden className="h-4 w-4" />
+                  <img src={kakaoWordmark} alt="kakaotalk" className="h-3 w-auto" />
+                  <span className="underline underline-offset-4">상담하러 가기</span>
                 </a>
               </p>
               <p>
