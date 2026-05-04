@@ -21,9 +21,12 @@ import com.ssafy.k14f207.backend.records.repository.ResidentRepository;
 import com.ssafy.k14f207.backend.records.repository.UploadHistoryRepository;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -116,7 +119,7 @@ public class GuardianBaseUploadService {
                     .totalRows(parseResult.rows().size())
                     .totalGuardianSlots(parseResult.totalGuardianSlots())
                     .createdGuardianCount(processResult.createdGuardianCount())
-                    .existingGuardianCount(processResult.existingGuardianCount())
+                    .existingGuardianCount(processResult.updatedGuardianCount())
                     .linkedFacilityGuardianCount(processResult.linkedFacilityGuardianCount())
                     .linkedResidentGuardianCount(processResult.linkedResidentGuardianCount())
                     .unmatchedResidentCount(processResult.unmatchedResidentCount())
@@ -202,7 +205,7 @@ public class GuardianBaseUploadService {
                     .totalRows(payload.totalRows())
                     .totalGuardianSlots(payload.totalGuardianSlots())
                     .createdGuardianCount(processResult.createdGuardianCount())
-                    .existingGuardianCount(processResult.existingGuardianCount())
+                    .existingGuardianCount(processResult.updatedGuardianCount())
                     .linkedFacilityGuardianCount(processResult.linkedFacilityGuardianCount())
                     .linkedResidentGuardianCount(processResult.linkedResidentGuardianCount())
                     .unmatchedResidentCount(processResult.unmatchedResidentCount())
@@ -225,69 +228,147 @@ public class GuardianBaseUploadService {
             Facility facility,
             List<GuardianBaseWorkbookParser.GuardianBaseParsedRow> rows
     ) {
-        Set<Long> createdGuardianIds = new HashSet<>();
-        Set<Long> existingGuardianIds = new HashSet<>();
-        int linkedFacilityGuardianCount = 0;
-        int linkedResidentGuardianCount = 0;
+        Long facilityId = facility.getId();
+        List<Resident> facilityResidents = residentRepository.findByFacilityIdOrderByAdmittedAtDescIdDesc(facilityId);
+        Map<String, Resident> residentByKey = facilityResidents.stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        resident -> toResidentKey(resident.getName(), resident.getBirthDate()),
+                        resident -> resident,
+                        (left, right) -> right
+                ));
+        List<Long> facilityResidentIds = facilityResidents.stream().map(Resident::getId).toList();
+
+        List<FacilityGuardian> existingFacilityLinks = facilityGuardianRepository.findByFacility_Id(facilityId);
+        Map<String, Guardian> existingGuardianByPhone = existingFacilityLinks.stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        link -> link.getGuardian().getPhone(),
+                        FacilityGuardian::getGuardian,
+                        (left, right) -> right
+                ));
+        Set<Long> existingFacilityGuardianIds = existingFacilityLinks.stream()
+                .map(link -> link.getGuardian().getId())
+                .collect(java.util.stream.Collectors.toSet());
+
+        Map<String, DesiredGuardian> desiredGuardianByPhone = new LinkedHashMap<>();
+        List<DesiredResidentGuardianLink> desiredLinks = new ArrayList<>();
         int unmatchedResidentCount = 0;
 
         for (GuardianBaseWorkbookParser.GuardianBaseParsedRow row : rows) {
-            Optional<Resident> residentOptional = residentRepository.findByFacilityIdAndNameAndBirthDate(
-                    facility.getId(),
-                    row.residentName(),
-                    row.residentBirthDate()
-            );
+            Resident resident = residentByKey.get(toResidentKey(row.residentName(), row.residentBirthDate()));
 
             for (GuardianBaseWorkbookParser.GuardianSlot slot : row.slots()) {
-                Optional<Guardian> existingGuardian = guardianRepository.findByFacilityIdAndPhone(facility.getId(), slot.phone());
-                Guardian guardian;
-                if (existingGuardian.isPresent()) {
-                    guardian = existingGuardian.get();
-                    if (!createdGuardianIds.contains(guardian.getId())) {
-                        existingGuardianIds.add(guardian.getId());
-                    }
-                } else {
-                    guardian = guardianRepository.save(Guardian.createForBaseUpload(
-                            slot.guardianName(),
-                            null,
-                            slot.phone()
-                    ));
-                    createdGuardianIds.add(guardian.getId());
-                }
+                desiredGuardianByPhone.put(slot.phone(), new DesiredGuardian(slot.guardianName(), slot.phone()));
 
-                boolean facilityLinkExists = facilityGuardianRepository.existsByFacility_IdAndGuardian_Id(
-                        facility.getId(),
-                        guardian.getId()
-                );
-                if (!facilityLinkExists) {
-                    facilityGuardianRepository.save(FacilityGuardian.link(facility, guardian));
-                    linkedFacilityGuardianCount++;
-                }
-
-                if (residentOptional.isEmpty()) {
+                if (resident == null) {
                     unmatchedResidentCount++;
                     continue;
                 }
 
-                Resident resident = residentOptional.get();
-                boolean residentGuardianExists = residentGuardianRepository.existsByResidentIdAndGuardianId(
+                desiredLinks.add(new DesiredResidentGuardianLink(
                         resident.getId(),
-                        guardian.getId()
-                );
-                if (!residentGuardianExists) {
-                    residentGuardianRepository.save(ResidentGuardian.createPending(
-                            resident.getId(),
-                            guardian.getId(),
-                            slot.relationship()
-                    ));
-                    linkedResidentGuardianCount++;
+                        slot.phone(),
+                        slot.relationship()
+                ));
+            }
+        }
+
+        int createdGuardianCount = 0;
+        int updatedGuardianCount = 0;
+        int linkedFacilityGuardianCount = 0;
+
+        Map<String, Guardian> resolvedGuardianByPhone = new HashMap<>();
+        for (DesiredGuardian desiredGuardian : desiredGuardianByPhone.values()) {
+            Guardian existingGuardian = existingGuardianByPhone.get(desiredGuardian.phone());
+            if (existingGuardian == null) {
+                Guardian createdGuardian = guardianRepository.save(Guardian.createForBaseUpload(
+                        desiredGuardian.name(),
+                        null,
+                        desiredGuardian.phone()
+                ));
+                facilityGuardianRepository.save(FacilityGuardian.link(facility, createdGuardian));
+                resolvedGuardianByPhone.put(desiredGuardian.phone(), createdGuardian);
+                createdGuardianCount++;
+                linkedFacilityGuardianCount++;
+            } else {
+                existingGuardian.overwriteFromBaseUpload(desiredGuardian.name(), desiredGuardian.phone());
+                resolvedGuardianByPhone.put(desiredGuardian.phone(), existingGuardian);
+                updatedGuardianCount++;
+            }
+        }
+
+        Set<Long> desiredGuardianIds = resolvedGuardianByPhone.values().stream()
+                .map(Guardian::getId)
+                .collect(java.util.stream.Collectors.toSet());
+        Set<Long> scopedGuardianIds = new HashSet<>(existingFacilityGuardianIds);
+        scopedGuardianIds.addAll(desiredGuardianIds);
+
+        List<ResidentGuardian> existingResidentGuardiansInScope;
+        if (facilityResidentIds.isEmpty() || scopedGuardianIds.isEmpty()) {
+            existingResidentGuardiansInScope = List.of();
+        } else {
+            existingResidentGuardiansInScope = residentGuardianRepository.findByResidentIdIn(facilityResidentIds).stream()
+                    .filter(link -> scopedGuardianIds.contains(link.getGuardianId()))
+                    .toList();
+        }
+
+        Map<String, ResidentGuardian> existingLinkByKey = existingResidentGuardiansInScope.stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        link -> residentGuardianKey(link.getResidentId(), link.getGuardianId()),
+                        link -> link,
+                        (left, right) -> right
+                ));
+
+        int linkedResidentGuardianCount = 0;
+        Set<String> desiredLinkKeys = new HashSet<>();
+        for (DesiredResidentGuardianLink desiredLink : desiredLinks) {
+            Guardian guardian = resolvedGuardianByPhone.get(desiredLink.guardianPhone());
+            if (guardian == null) {
+                continue;
+            }
+
+            String linkKey = residentGuardianKey(desiredLink.residentId(), guardian.getId());
+            desiredLinkKeys.add(linkKey);
+
+            ResidentGuardian existingLink = existingLinkByKey.get(linkKey);
+            if (existingLink == null) {
+                residentGuardianRepository.save(ResidentGuardian.createPending(
+                        desiredLink.residentId(),
+                        guardian.getId(),
+                        desiredLink.relationship()
+                ));
+                linkedResidentGuardianCount++;
+            } else {
+                existingLink.updateRelationship(desiredLink.relationship());
+            }
+        }
+
+        List<ResidentGuardian> linksToDelete = existingResidentGuardiansInScope.stream()
+                .filter(link -> !desiredLinkKeys.contains(residentGuardianKey(link.getResidentId(), link.getGuardianId())))
+                .toList();
+        if (!linksToDelete.isEmpty()) {
+            residentGuardianRepository.deleteAllInBatch(linksToDelete);
+        }
+
+        Set<Long> guardianIdsToRemoveFromFacility = new HashSet<>(existingFacilityGuardianIds);
+        guardianIdsToRemoveFromFacility.removeAll(desiredGuardianIds);
+
+        if (!guardianIdsToRemoveFromFacility.isEmpty()) {
+            if (!facilityResidentIds.isEmpty()) {
+                residentGuardianRepository.deleteByResidentIdInAndGuardianIdIn(facilityResidentIds, guardianIdsToRemoveFromFacility);
+            }
+            facilityGuardianRepository.deleteByFacility_IdAndGuardian_IdIn(facilityId, guardianIdsToRemoveFromFacility);
+
+            for (Long guardianId : guardianIdsToRemoveFromFacility) {
+                if (facilityGuardianRepository.countByGuardian_Id(guardianId) == 0) {
+                    residentGuardianRepository.deleteByGuardianId(guardianId);
+                    guardianRepository.deleteById(guardianId);
                 }
             }
         }
 
         return new GuardianProcessResult(
-                createdGuardianIds.size(),
-                existingGuardianIds.size(),
+                createdGuardianCount,
+                updatedGuardianCount,
                 linkedFacilityGuardianCount,
                 linkedResidentGuardianCount,
                 unmatchedResidentCount
@@ -303,6 +384,16 @@ public class GuardianBaseUploadService {
         } catch (IllegalArgumentException e) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "decision 값은 ACCEPT 또는 REJECT만 허용됩니다.");
         }
+    }
+
+    private String toResidentKey(String residentName, LocalDate birthDate) {
+        String normalizedName = residentName == null ? "" : residentName.trim().toLowerCase();
+        String normalizedBirthDate = birthDate == null ? "" : birthDate.toString();
+        return normalizedName + "|" + normalizedBirthDate;
+    }
+
+    private String residentGuardianKey(Long residentId, Long guardianId) {
+        return residentId + "|" + guardianId;
     }
 
     private Facility extractFacility(UserPrincipal userPrincipal) {
@@ -330,10 +421,23 @@ public class GuardianBaseUploadService {
 
     private record GuardianProcessResult(
             int createdGuardianCount,
-            int existingGuardianCount,
+            int updatedGuardianCount,
             int linkedFacilityGuardianCount,
             int linkedResidentGuardianCount,
             int unmatchedResidentCount
+    ) {
+    }
+
+    private record DesiredGuardian(
+            String name,
+            String phone
+    ) {
+    }
+
+    private record DesiredResidentGuardianLink(
+            Long residentId,
+            String guardianPhone,
+            String relationship
     ) {
     }
 
@@ -424,3 +528,4 @@ public class GuardianBaseUploadService {
         }
     }
 }
+

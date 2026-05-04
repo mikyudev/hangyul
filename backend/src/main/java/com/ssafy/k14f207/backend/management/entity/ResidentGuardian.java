@@ -80,6 +80,11 @@ public class ResidentGuardian {
         this.interestTag = interestTag;
     }
 
+    public void updateRelationship(String relationship) {
+        this.relationship = relationship;
+        this.updatedAt = OffsetDateTime.now();
+    }
+
     public static ResidentGuardian createPending(Long residentId, Long guardianId, String relationship) {
         OffsetDateTime now = OffsetDateTime.now();
         ResidentGuardian residentGuardian = ResidentGuardian.builder()

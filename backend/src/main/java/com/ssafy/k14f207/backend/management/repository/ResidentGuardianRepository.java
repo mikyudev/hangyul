@@ -19,6 +19,14 @@ public interface ResidentGuardianRepository extends JpaRepository<ResidentGuardi
 
     boolean existsByResidentIdAndGuardianId(Long residentId, Long guardianId);
 
+    void deleteByResidentIdIn(Collection<Long> residentIds);
+
+    void deleteByResidentIdInAndGuardianIdIn(Collection<Long> residentIds, Collection<Long> guardianIds);
+
+    void deleteByResidentIdAndGuardianId(Long residentId, Long guardianId);
+
+    void deleteByGuardianId(Long guardianId);
+
     @Query(value = """
             SELECT EXISTS (
                 SELECT 1

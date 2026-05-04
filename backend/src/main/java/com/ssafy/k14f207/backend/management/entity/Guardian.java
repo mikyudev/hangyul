@@ -69,4 +69,17 @@ public class Guardian {
         guardian.updatedAt = now;
         return guardian;
     }
+
+    public void overwriteFromBaseUpload(String name, String phone) {
+        this.name = name;
+        this.phone = phone;
+        this.updatedAt = OffsetDateTime.now();
+    }
+
+    public void updateProfile(String name, LocalDate birthDate, String phone) {
+        this.name = name;
+        this.birthDate = birthDate;
+        this.phone = phone;
+        this.updatedAt = OffsetDateTime.now();
+    }
 }

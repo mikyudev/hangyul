@@ -6,8 +6,6 @@ import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
 import com.ssafy.k14f207.backend.global.response.ApiResponse;
 import com.ssafy.k14f207.backend.records.dto.request.UploadDuplicateDecisionRequest;
-import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadDetailResponse;
-import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadHistoryListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadResponse;
 import com.ssafy.k14f207.backend.records.service.CareRecordUploadService;
 import lombok.RequiredArgsConstructor;
@@ -29,23 +27,6 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 public class CareRecordUploadController {
 
     private final CareRecordUploadService careRecordUploadService;
-
-    @GetMapping
-    public ApiResponse<CareRecordUploadHistoryListResponse> listCareRecordUploadHistories(
-            @CurrentUser UserPrincipal userPrincipal
-    ) {
-        CareRecordUploadHistoryListResponse response = careRecordUploadService.listCareRecordUploadHistories(userPrincipal);
-        return ApiResponse.success("Care record upload histories retrieved.", response);
-    }
-
-    @GetMapping("/{uploadId}")
-    public ApiResponse<CareRecordUploadDetailResponse> getCareRecordUploadHistoryDetail(
-            @CurrentUser UserPrincipal userPrincipal,
-            @PathVariable Long uploadId
-    ) {
-        CareRecordUploadDetailResponse response = careRecordUploadService.getCareRecordUploadHistoryDetail(userPrincipal, uploadId);
-        return ApiResponse.success("Care record upload history detail retrieved.", response);
-    }
 
     @GetMapping(value = "/{uploadId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> subscribeCareRecordUploadEvents(

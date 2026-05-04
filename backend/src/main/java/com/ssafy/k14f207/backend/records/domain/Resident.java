@@ -65,6 +65,21 @@ public class Resident {
         resident.updatedAt = now;
         return resident;
     }
+
+    public void overwriteFromBaseUpload(
+            String name,
+            LocalDate birthDate,
+            String room,
+            LocalDate admittedAt,
+            LocalDate dischargedAt
+    ) {
+        this.name = name;
+        this.birthDate = birthDate;
+        this.room = room;
+        this.admittedAt = admittedAt;
+        this.dischargedAt = dischargedAt;
+        this.updatedAt = OffsetDateTime.now();
+    }
 }
 
 

@@ -5,17 +5,25 @@ import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
 import com.ssafy.k14f207.backend.management.entity.Facility;
 import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
+import com.ssafy.k14f207.backend.management.repository.ResidentGuardianRepository;
+import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
 import com.ssafy.k14f207.backend.records.domain.Resident;
 import com.ssafy.k14f207.backend.records.domain.UploadDuplicateDecision;
 import com.ssafy.k14f207.backend.records.domain.UploadHistory;
 import com.ssafy.k14f207.backend.records.domain.UploadKind;
 import com.ssafy.k14f207.backend.records.domain.UploadStatus;
 import com.ssafy.k14f207.backend.records.dto.response.ResidentBaseUploadResponse;
+import com.ssafy.k14f207.backend.records.repository.AppNotificationRepository;
+import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
+import com.ssafy.k14f207.backend.records.repository.Repository;
 import com.ssafy.k14f207.backend.records.repository.ResidentRepository;
 import com.ssafy.k14f207.backend.records.repository.UploadHistoryRepository;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +38,10 @@ public class ResidentBaseUploadService {
     private final FacilityRepository facilityRepository;
     private final UploadHistoryRepository uploadHistoryRepository;
     private final ResidentRepository residentRepository;
+    private final ResidentGuardianRepository residentGuardianRepository;
+    private final RawRecordRepository rawRecordRepository;
+    private final Repository refinedRecordRepository;
+    private final AppNotificationRepository appNotificationRepository;
     private final ResidentBaseWorkbookParser residentBaseWorkbookParser;
     private final UploadPendingDecisionStore uploadPendingDecisionStore;
 
@@ -98,7 +110,7 @@ public class ResidentBaseUploadService {
                     .pendingTtlSeconds(null)
                     .totalRows(parseResult.rows().size())
                     .createdResidentCount(processResult.createdCount())
-                    .existingResidentCount(processResult.existingCount())
+                    .existingResidentCount(processResult.updatedCount())
                     .skippedRowCount(parseResult.skippedRowCount())
                     .build();
         } catch (BusinessException e) {
@@ -178,7 +190,7 @@ public class ResidentBaseUploadService {
                     .pendingTtlSeconds(null)
                     .totalRows(payload.totalRows())
                     .createdResidentCount(processResult.createdCount())
-                    .existingResidentCount(processResult.existingCount())
+                    .existingResidentCount(processResult.updatedCount())
                     .skippedRowCount(payload.skippedRowCount())
                     .build();
         } catch (BusinessException e) {
@@ -198,32 +210,76 @@ public class ResidentBaseUploadService {
             Long facilityId,
             List<ResidentBaseWorkbookParser.ResidentBaseParsedRow> rows
     ) {
-        int createdCount = 0;
-        int existingCount = 0;
-
+        Map<String, ResidentBaseWorkbookParser.ResidentBaseParsedRow> desiredByKey = new LinkedHashMap<>();
         for (ResidentBaseWorkbookParser.ResidentBaseParsedRow row : rows) {
-            boolean exists = residentRepository.existsByFacilityIdAndNameAndBirthDate(
-                    facilityId,
-                    row.residentName(),
-                    row.birthDate()
-            );
-            if (exists) {
-                existingCount++;
-                continue;
-            }
-
-            residentRepository.save(Resident.createForBaseUpload(
-                    facilityId,
-                    row.residentName(),
-                    row.birthDate(),
-                    row.room(),
-                    row.admittedAt(),
-                    row.dischargedAt()
-            ));
-            createdCount++;
+            desiredByKey.put(toResidentKey(row.residentName(), row.birthDate()), row);
         }
 
-        return new ResidentProcessResult(createdCount, existingCount);
+        List<Resident> existingResidents = residentRepository.findByFacilityIdOrderByAdmittedAtDescIdDesc(facilityId);
+        Map<String, Resident> existingByKey = existingResidents.stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        resident -> toResidentKey(resident.getName(), resident.getBirthDate()),
+                        resident -> resident,
+                        (left, right) -> right
+                ));
+
+        int createdCount = 0;
+        int updatedCount = 0;
+        Set<Long> remainingResidentIds = new java.util.HashSet<>();
+
+        for (ResidentBaseWorkbookParser.ResidentBaseParsedRow row : desiredByKey.values()) {
+            String key = toResidentKey(row.residentName(), row.birthDate());
+            Resident existing = existingByKey.get(key);
+
+            if (existing == null) {
+                Resident created = residentRepository.save(Resident.createForBaseUpload(
+                        facilityId,
+                        row.residentName(),
+                        row.birthDate(),
+                        row.room(),
+                        row.admittedAt(),
+                        row.dischargedAt()
+                ));
+                remainingResidentIds.add(created.getId());
+                createdCount++;
+            } else {
+                existing.overwriteFromBaseUpload(
+                        row.residentName(),
+                        row.birthDate(),
+                        row.room(),
+                        row.admittedAt(),
+                        row.dischargedAt()
+                );
+                remainingResidentIds.add(existing.getId());
+                updatedCount++;
+            }
+        }
+
+        List<Long> deleteResidentIds = existingResidents.stream()
+                .map(Resident::getId)
+                .filter(id -> !remainingResidentIds.contains(id))
+                .toList();
+
+        deleteResidentsWithDependencies(deleteResidentIds);
+
+        return new ResidentProcessResult(createdCount, updatedCount);
+    }
+
+    private void deleteResidentsWithDependencies(List<Long> residentIds) {
+        if (residentIds.isEmpty()) {
+            return;
+        }
+
+        List<RefinedRecord> refinedRecords = refinedRecordRepository.findByResidentIdIn(residentIds);
+        List<Long> refinedIds = refinedRecords.stream().map(RefinedRecord::getId).toList();
+        if (!refinedIds.isEmpty()) {
+            appNotificationRepository.deleteByRefinedRecord_IdIn(refinedIds);
+        }
+
+        refinedRecordRepository.deleteByResidentIdIn(residentIds);
+        rawRecordRepository.deleteByResident_IdIn(residentIds);
+        residentGuardianRepository.deleteByResidentIdIn(residentIds);
+        residentRepository.deleteAllByIdInBatch(residentIds);
     }
 
     private UploadDuplicateDecision parseDecision(String decisionValue) {
@@ -235,6 +291,12 @@ public class ResidentBaseUploadService {
         } catch (IllegalArgumentException e) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "decision 값은 ACCEPT 또는 REJECT만 허용됩니다.");
         }
+    }
+
+    private String toResidentKey(String name, LocalDate birthDate) {
+        String normalizedName = name == null ? "" : name.trim().toLowerCase();
+        String normalizedBirth = birthDate == null ? "" : birthDate.toString();
+        return normalizedName + "|" + normalizedBirth;
     }
 
     private Facility extractFacility(UserPrincipal userPrincipal) {
@@ -262,7 +324,7 @@ public class ResidentBaseUploadService {
 
     private record ResidentProcessResult(
             int createdCount,
-            int existingCount
+            int updatedCount
     ) {
     }
 
@@ -326,3 +388,4 @@ public class ResidentBaseUploadService {
         }
     }
 }
+
