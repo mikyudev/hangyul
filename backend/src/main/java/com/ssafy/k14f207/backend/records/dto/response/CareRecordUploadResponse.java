@@ -12,10 +12,13 @@ import lombok.NoArgsConstructor;
 public class CareRecordUploadResponse {
 
     private Long uploadId;
+    private Long pendingUploadId;
     private String targetPeriod;
     private boolean duplicateDetected;
-    private boolean approvedDuplicate;
     private boolean processed;
+    private boolean requiresDecision;
+    private String decisionStatus;
+    private Long pendingTtlSeconds;
     private int totalSheets;
     private int matchedResidentCount;
     private int unmatchedResidentCount;

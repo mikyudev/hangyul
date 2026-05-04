@@ -408,6 +408,127 @@ data:
 
 ---
 
+### 1.6 Management — 어르신/보호자 조회
+
+#### 1.6.1 어르신 목록 조회
+
+- **API Path**: `/api/management/residents`
+- **HTTP Method**: GET
+- **한줄 설명**: 현재 로그인한 시설 계정 기준 어르신 목록을 조회한다.
+- **요청 헤더**: `Authorization: Bearer <accessToken>`
+- **요청 바디**: 없음
+- **응답 HTTP Status**: 200 / 401 / 403
+- **응답 헤더**: 없음
+- **응답 바디**: `ApiResponse<ResidentListResponse>`
+
+```
+data:
+  residents: [
+    {
+      residentId: Long
+      name: string
+      birthDate: string | null      // YYYY-MM-DD
+      room: string | null
+      admittedAt: string            // YYYY-MM-DD
+      dischargedAt: string | null   // YYYY-MM-DD
+      guardianCount: int
+    }
+  ]
+  totalCount: int
+```
+
+#### 1.6.2 어르신 상세 조회
+
+- **API Path**: `/api/management/residents/{residentId}`
+- **HTTP Method**: GET
+- **한줄 설명**: 특정 어르신 1명의 기본 정보와 연결된 보호자 목록을 조회한다.
+- **요청 헤더**: `Authorization: Bearer <accessToken>`
+- **요청 바디**: 없음
+- **Path Variable**: `residentId` (Long)
+- **응답 HTTP Status**: 200 / 401 / 403 / 404(`RESIDENT_NOT_FOUND`)
+- **응답 헤더**: 없음
+- **응답 바디**: `ApiResponse<ResidentDetailResponse>`
+
+```
+data:
+  residentId: Long
+  name: string
+  birthDate: string | null
+  room: string | null
+  admittedAt: string
+  dischargedAt: string | null
+  guardians: [
+    {
+      guardianId: Long
+      name: string
+      birthDate: string | null
+      phone: string
+      relationship: string | null
+      consentStatus: string         // CONSENTED | REVOKED | PENDING | MATCHING_FAILED
+      interestTag: string | null    // HIGH | NORMAL | LOW
+    }
+  ]
+  guardianCount: int
+```
+
+#### 1.6.3 보호자 목록 조회
+
+- **API Path**: `/api/management/guardians`
+- **HTTP Method**: GET
+- **한줄 설명**: 현재 로그인한 시설 계정 기준 보호자 목록을 조회한다.
+- **요청 헤더**: `Authorization: Bearer <accessToken>`
+- **요청 바디**: 없음
+- **응답 HTTP Status**: 200 / 401 / 403
+- **응답 헤더**: 없음
+- **응답 바디**: `ApiResponse<GuardianListResponse>`
+
+```
+data:
+  guardians: [
+    {
+      guardianId: Long
+      name: string
+      birthDate: string | null
+      phone: string
+      residentCount: int
+    }
+  ]
+  totalCount: int
+```
+
+#### 1.6.4 보호자 상세 조회
+
+- **API Path**: `/api/management/guardians/{guardianId}`
+- **HTTP Method**: GET
+- **한줄 설명**: 특정 보호자 1명의 기본 정보와 연결된 어르신 목록을 조회한다.
+- **요청 헤더**: `Authorization: Bearer <accessToken>`
+- **요청 바디**: 없음
+- **Path Variable**: `guardianId` (Long)
+- **응답 HTTP Status**: 200 / 401 / 403 / 404(`GUARDIAN_NOT_FOUND`)
+- **응답 헤더**: 없음
+- **응답 바디**: `ApiResponse<GuardianDetailResponse>`
+
+```
+data:
+  guardianId: Long
+  name: string
+  birthDate: string | null
+  phone: string
+  residents: [
+    {
+      residentId: Long
+      residentName: string
+      room: string | null
+      relationship: string | null
+      consentStatus: string         // CONSENTED | REVOKED | PENDING | MATCHING_FAILED
+      interestTag: string | null    // HIGH | NORMAL | LOW
+    }
+  ]
+  residentCount: int
+```
+
+---
+
 ## 2. AI Refiner (FastAPI)
 
 본 서비스는 Kafka 워커가 본체이며, 외부에 노출되는 HTTP API는 헬스체크 1건뿐이다.

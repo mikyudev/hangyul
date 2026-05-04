@@ -67,15 +67,46 @@ public class UploadHistory {
         this.uploadedAt = uploadedAt;
     }
 
-    public static UploadHistory startCareRecordUpload(Long facilityId, String fileName, String targetPeriod) {
+    public static UploadHistory startUpload(
+            Long facilityId,
+            UploadKind kind,
+            String fileName,
+            String targetPeriod
+    ) {
         return new UploadHistory(
                 facilityId,
-                UploadKind.CARE_RECORD,
+                kind,
                 fileName,
                 UploadStatus.PARSING,
                 targetPeriod,
                 OffsetDateTime.now()
         );
+    }
+
+    public static UploadHistory startCareRecordUpload(Long facilityId, String fileName, String targetPeriod) {
+        return startUpload(facilityId, UploadKind.CARE_RECORD, fileName, targetPeriod);
+    }
+
+    public static UploadHistory startPendingDuplicateUpload(
+            Long facilityId,
+            UploadKind kind,
+            String fileName,
+            String targetPeriod
+    ) {
+        return new UploadHistory(
+                facilityId,
+                kind,
+                fileName,
+                UploadStatus.PENDING,
+                targetPeriod,
+                OffsetDateTime.now()
+        );
+    }
+
+    public void markParsing() {
+        this.status = UploadStatus.PARSING;
+        this.errorMessage = null;
+        this.completedAt = null;
     }
 
     public void markDone(int residentCount) {

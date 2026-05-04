@@ -160,7 +160,7 @@ class ServiceTest {
         assertThat(result.getResidentId()).isEqualTo(501L);
         assertThat(result.getOriginalText()).isEqualTo("original draft");
         assertThat(result.getRefinedText()).isEqualTo("edited draft");
-        then(draftRepository).should().findById(1001L);
+        then(draftRepository).should().findByIdAndFacilityId(1001L, 10L);
     }
 
     @Test

@@ -4,7 +4,7 @@ public enum UploadKind {
     RESIDENT_BASE,
     GUARDIAN_BASE,
     CARE_RECORD,
-    PROGRAM_LOG,
+    PROGRAM,
     MONTHLY_PROGRAM
 }
 
