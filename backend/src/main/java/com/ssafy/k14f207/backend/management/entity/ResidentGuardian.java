@@ -79,4 +79,17 @@ public class ResidentGuardian {
     public void updateInterestTag(InterestTag interestTag) {
         this.interestTag = interestTag;
     }
+
+    public static ResidentGuardian createPending(Long residentId, Long guardianId, String relationship) {
+        OffsetDateTime now = OffsetDateTime.now();
+        ResidentGuardian residentGuardian = ResidentGuardian.builder()
+                .residentId(residentId)
+                .guardianId(guardianId)
+                .relationship(relationship)
+                .consentStatus(ConsentStatus.PENDING)
+                .build();
+        residentGuardian.createdAt = now;
+        residentGuardian.updatedAt = now;
+        return residentGuardian;
+    }
 }

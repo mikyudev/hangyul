@@ -23,16 +23,13 @@ public class Guardian {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "facility_id", nullable = false)
-    private Long facilityId;
-
     @Column(name = "user_id", unique = true)
     private Long userId;
 
     @Column(nullable = false, length = 50)
     private String name;
 
-    @Column(name = "birth_date", nullable = false)
+    @Column(name = "birth_date")
     private LocalDate birthDate;
 
     @Column(nullable = false, length = 20)
@@ -46,13 +43,11 @@ public class Guardian {
 
     @Builder
     private Guardian(
-            Long facilityId,
             Long userId,
             String name,
             LocalDate birthDate,
             String phone
     ) {
-        this.facilityId = facilityId;
         this.userId = userId;
         this.name = name;
         this.birthDate = birthDate;
@@ -61,5 +56,17 @@ public class Guardian {
 
     public void linkUser(Long userId) {
         this.userId = userId;
+    }
+
+    public static Guardian createForBaseUpload(String name, LocalDate birthDate, String phone) {
+        OffsetDateTime now = OffsetDateTime.now();
+        Guardian guardian = Guardian.builder()
+                .name(name)
+                .birthDate(birthDate)
+                .phone(phone)
+                .build();
+        guardian.createdAt = now;
+        guardian.updatedAt = now;
+        return guardian;
     }
 }

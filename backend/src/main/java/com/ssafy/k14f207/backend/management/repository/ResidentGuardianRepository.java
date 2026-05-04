@@ -12,13 +12,15 @@ public interface ResidentGuardianRepository extends JpaRepository<ResidentGuardi
 
     List<ResidentGuardian> findByGuardianId(Long guardianId);
 
+    boolean existsByResidentIdAndGuardianId(Long residentId, Long guardianId);
+
     @Query(value = """
             SELECT EXISTS (
                 SELECT 1
                   FROM resident_guardian rg
-                  JOIN guardian g ON g.id = rg.guardian_id
+                  JOIN facility_guardian fg ON fg.guardian_id = rg.guardian_id
                  WHERE rg.resident_id = :residentId
-                   AND g.facility_id  = :facilityId
+                   AND fg.facility_id = :facilityId
             )
             """, nativeQuery = true)
     boolean existsByResidentIdAndGuardianFacilityId(
