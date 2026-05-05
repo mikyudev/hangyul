@@ -1,2 +1,0 @@
-﻿{"status":200,"message":"건강기록 업로드 처리가 완료되었습니다.","data":{"uploadId":12,"pendingUploadId":null,"targetPeriod":"2026-04-30","duplicateDetected":false,"processed":true,"requiresDecision":false,"decisionStatus":"NONE","pendingTtlSeconds":null,"totalSheets":4,"matchedResidentCount":2,"unmatchedResidentCount":2,"createdRawRecordCount":4,"createdRefinedRecordCount":2,"publishedItemCount":2}}
-HTTP_STATUS:200

@@ -1,2 +1,0 @@
-﻿{"userId":1,"email":"facility.20260504165405@yodam.local","name":"facility_20260504165405","nickname":"facility_20260504165405","profileImageUrl":null,"provider":"local"}
-HTTP_STATUS:200

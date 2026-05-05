@@ -1,2 +1,0 @@
-﻿{"timestamp":"2026-05-05T00:04:36.045+00:00","status":401,"error":"Unauthorized","path":"/api/user/me"}
-HTTP_STATUS:401
