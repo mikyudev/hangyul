@@ -7,22 +7,6 @@ const policyLinks = [
   { label: "개인정보처리방침", href: "#privacy" },
 ];
 
-const companyInfo = [
-  { label: "상호", value: "한결서원" },
-  { label: "대표자", value: "표경보" },
-  { label: "주소", value: "부산광역시 강서구 명지오션시티9로 50" },
-  {
-    label: "사업자등록번호",
-    value: "418-14-75126",
-    action: {
-      label: "사업자정보확인",
-      href: "https://www.ftc.go.kr/bizCommPop.do?wrkr_no=4181475126",
-    },
-  },
-  { label: "통신판매업신고번호", value: "0116-341-5152-404" },
-  { label: "호스팅", value: "Amazon Web Services, Inc." },
-];
-
 export function AdminFooter() {
   return (
     <footer className="border-t border-[#DDD9CE] bg-white text-[#111813]">
@@ -78,37 +62,7 @@ export function AdminFooter() {
           </section>
         </div>
 
-        <section aria-labelledby="admin-footer-company-info" className="border-t border-[#E5E1D6] pt-6">
-          <h3
-            id="admin-footer-company-info"
-            className="text-[13px] text-[#111813]"
-            style={{ fontWeight: 700 }}
-          >
-            회사 정보
-          </h3>
-          <dl className="mt-3 grid gap-x-8 gap-y-2 text-[12.5px] leading-relaxed text-[#626860] sm:grid-cols-2 lg:grid-cols-3">
-            {companyInfo.map((item) => (
-              <div key={item.label} className="flex flex-wrap items-baseline gap-x-2">
-                <dt className="text-[11.5px] text-[#8A8E87]">{item.label}</dt>
-                <dd className="text-[#4A5049]">
-                  <span>{item.value}</span>
-                  {item.action ? (
-                    <a
-                      href={item.action.href}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="ml-1.5 inline-flex text-[#111813] underline underline-offset-4 transition-colors hover:text-[#4F7A6A]"
-                    >
-                      {item.action.label}
-                    </a>
-                  ) : null}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
-        <div className="mt-7 flex flex-col gap-2 border-t border-[#E5E1D6] pt-5 text-[12px] text-[#71766F] md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-2 border-t border-[#E5E1D6] pt-5 text-[12px] text-[#71766F] md:flex-row md:items-center md:justify-between">
           <p>Copyright © 한결서원. All rights reserved.</p>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {policyLinks.map((link) => (

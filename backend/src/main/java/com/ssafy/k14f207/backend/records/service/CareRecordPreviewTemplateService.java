@@ -55,22 +55,14 @@ public class CareRecordPreviewTemplateService {
 
     private final ObjectMapper objectMapper;
 
-    public String buildPreviewMessage(
+    public Map<String, String> buildTemplateVariables(
             String currentTextJson,
             String residentName,
             String guardianName,
             String facilityName
     ) {
         String raw = sanitize(currentTextJson);
-        if (raw.isBlank()) {
-            return raw;
-        }
-
-        Map<String, Object> root = parseRoot(raw);
-        if (root.isEmpty()) {
-            return raw;
-        }
-
+        Map<String, Object> root = raw.isBlank() ? Map.of() : parseRoot(raw);
         Map<String, Object> resident = asMap(root.get("resident"));
         Map<String, Object> sections = asMap(root.get("sections"));
 
@@ -78,33 +70,83 @@ public class CareRecordPreviewTemplateService {
         String resolvedGuardian = resolveGuardianSalutation(guardianName);
         String resolvedFacilityName = firstNonBlank(facilityName, getString(resident, "facilityName"), "시설");
 
-        String healthSummary = buildHealthSummary(sections);
-        String healthSpecial = buildHealthSpecial(sections);
-        String mealSummary = buildMealSummary(root, sections);
-        String mealSpecial = buildMealSpecial(sections);
+        String healthSummary = root.isEmpty()
+                ? "건강·간호 영역은 오늘 전반적으로 안정적으로 지내셨습니다."
+                : buildHealthSummary(sections);
+        String healthSpecial = root.isEmpty()
+                ? "오늘 특이하게 전달드릴 내용은 없었습니다."
+                : buildHealthSpecial(sections);
+        String mealSummary = root.isEmpty()
+                ? "식사·신체활동은 당일 상태에 맞춰 무리 없이 진행해드렸습니다."
+                : buildMealSummary(root, sections);
+        String mealSpecial = root.isEmpty()
+                ? "오늘 특이하게 전달드릴 내용은 없었습니다."
+                : buildMealSpecial(sections);
+
+        Map<String, String> variables = new LinkedHashMap<>();
+        variables.put("#{보호자호칭}", resolvedGuardian);
+        variables.put("#{어르신성명}", resolvedResidentName);
+        // 카카오 알림톡 템플릿이 라벨 없이 변수만 갖고 있어, 변수값에 라벨을 미리 박아 보낸다.
+        // 미리보기와 카카오 발송 본문이 동일한 변수 맵을 사용하므로 양쪽에 라벨이 모두 반영된다.
+        variables.put("#{건강간호요약}", "\n요약 : " + healthSummary);
+        variables.put("#{건강간호특이사항}", "\n특이사항 : " + healthSpecial);
+        variables.put("#{식사신체활동요약}", "\n요약 : " + mealSummary);
+        variables.put("#{식사신체활동특이사항}", "\n특이사항 : " + mealSpecial);
+        variables.put("#{시설명}", resolvedFacilityName);
+        return variables;
+    }
+
+    /**
+     * 카카오 알림톡 템플릿과 동일한 구조의 단일 문자열을 만들어 반환한다.
+     * 카카오 템플릿(솔라피 등록본):
+     * <pre>
+     * #{보호자호칭}님, 오늘 #{어르신성명} 어르신의 케어 내용입니다.
+     *
+     * ▸ 건강·간호
+     * #{건강간호요약}
+     * #{건강간호특이사항}
+     *
+     * ▸ 식사·신체활동
+     * #{식사신체활동요약}
+     * #{식사신체활동특이사항}
+     *
+     * #{시설명}드림
+     *
+     * ※ 본 메시지는 보호자님께서 수신 동의하신 어르신의 일일 케어 알림으로, 매일 1회 발송됩니다.
+     * </pre>
+     * 변수값은 {@link #buildTemplateVariables}와 같은 출처를 사용하므로 미리보기 텍스트와
+     * 카카오가 렌더링하는 알림톡 본문이 일치한다.
+     */
+    public String buildPreviewMessage(
+            String currentTextJson,
+            String residentName,
+            String guardianName,
+            String facilityName
+    ) {
+        Map<String, String> vars = buildTemplateVariables(currentTextJson, residentName, guardianName, facilityName);
 
         return """
-                %s, 오늘 %s 어르신의 케어 내용입니다.
+                %s님, 오늘 %s 어르신의 케어 내용입니다.
 
                 ▸ 건강·간호
-                요약: %s
-                특이사항: %s
+                %s
+                %s
 
                 ▸ 식사·신체활동
-                요약: %s
-                특이사항: %s
-
                 %s
+                %s
+
+                %s드림
 
                 ※ 본 메시지는 보호자님께서 수신 동의하신 어르신의 일일 케어 알림으로, 매일 1회 발송됩니다.
                 """.formatted(
-                resolvedGuardian,
-                resolvedResidentName,
-                healthSummary,
-                healthSpecial,
-                mealSummary,
-                mealSpecial,
-                resolvedFacilityName
+                vars.get("#{보호자호칭}"),
+                vars.get("#{어르신성명}"),
+                vars.get("#{건강간호요약}"),
+                vars.get("#{건강간호특이사항}"),
+                vars.get("#{식사신체활동요약}"),
+                vars.get("#{식사신체활동특이사항}"),
+                vars.get("#{시설명}")
         ).trim();
     }
 
@@ -415,15 +457,23 @@ public class CareRecordPreviewTemplateService {
         return sanitize(map.get(key));
     }
 
+    /**
+     * 카카오 알림톡 템플릿이 `#{보호자호칭}님` 형태로 변수 뒤에 "님"을 직접 붙이므로
+     * 변수값에는 "님"을 포함하지 않는다. 미리보기 템플릿(`buildPreviewMessage`)도
+     * 같은 규칙(`%s님`)을 따르도록 정렬되어 있어 양쪽 출력이 일치한다.
+     */
     private String resolveGuardianSalutation(String guardianName) {
         String sanitized = sanitize(guardianName);
         if (sanitized.isBlank()) {
-            return "보호자님";
+            return "보호자";
         }
-        if (sanitized.endsWith("님")) {
-            return sanitized;
+        while (sanitized.endsWith("님")) {
+            sanitized = sanitized.substring(0, sanitized.length() - 1).trim();
+            if (sanitized.isBlank()) {
+                return "보호자";
+            }
         }
-        return sanitized + "님";
+        return sanitized;
     }
 
     private String firstNonBlank(String... values) {

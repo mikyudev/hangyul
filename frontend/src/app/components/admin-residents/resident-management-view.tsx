@@ -893,22 +893,16 @@ function ResidentSheet({
                   {selected ? (
                     <tr key={`${resident.id}-guardians`} className="border-b border-[#D8DEE8] bg-[#F8FAFC]">
                       <td className="border-r border-[#E3E7EE]" />
-                      <td colSpan={11} className="px-4 py-3">
-                        <div className="ml-8 max-w-[720px] border-l-2 border-[#C9D1DC] pl-6">
-                          <div className="mb-2 flex items-center justify-between gap-2">
-                            <p className="text-[13px] text-[#4E5866]" style={{ fontWeight: 760 }}>
-                              {resident.name} 보호자
-                            </p>
-                            <span className="text-[11.5px] text-[#8A95A5]">{linkedGuardians.length}명</span>
-                          </div>
+                      <td colSpan={11} className="px-3 py-2">
+                        <div className="max-w-[680px]">
                           {linkedGuardians.length ? (
-                            <div className="grid gap-1.5">
+                            <div className="grid gap-1">
                               {linkedGuardians.map((guardian) => {
                                 const editingGuardian = editingGuardianId === guardian.id;
                                 return (
                                   <div
                                     key={guardian.id}
-                                    className="grid grid-cols-[96px_72px_140px_88px_104px_auto] items-center gap-x-4 bg-white px-3 py-2 text-[12.5px] shadow-[inset_0_0_0_1px_#E3E7EE]"
+                                    className="grid min-h-10 grid-cols-[96px_62px_132px_78px_96px_minmax(40px,auto)] items-center gap-x-3 bg-white px-3 py-1.5 text-[12.5px] shadow-[inset_0_0_0_1px_#D8DEE8]"
                                   >
                                     <div className="flex items-center">
                                       {editingGuardian ? (
@@ -960,7 +954,7 @@ function ResidentSheet({
                               })}
                             </div>
                           ) : (
-                            <p className="bg-white px-3 py-3 text-[12.5px] text-[#687383] shadow-[inset_0_0_0_1px_#E3E7EE]">
+                            <p className="bg-white px-3 py-2 text-[12.5px] text-[#687383] shadow-[inset_0_0_0_1px_#D8DEE8]">
                               연결된 보호자가 없습니다.
                             </p>
                           )}

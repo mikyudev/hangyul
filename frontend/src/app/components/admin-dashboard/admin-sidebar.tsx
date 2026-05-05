@@ -43,7 +43,7 @@ const navGroups: NavGroup[] = [
     shortLabel: "운",
     items: [
       { label: "업무 홈", icon: Home, href: "/admin/dashboard", match: ["/admin/dashboard"] },
-      { label: "입소자 관리", icon: UsersRound, href: "/admin/residents", match: ["/admin/residents"] },
+      { label: "입소자 관리", icon: UsersRound, href: "/admin/residents", match: ["/admin/residents", "/admin/guardians"] },
     ],
   },
   {
@@ -454,22 +454,38 @@ export function AdminSidebar() {
           {collapsed ? (
             <button
               type="button"
-              onClick={() => setCollapsed(false)}
+              onClick={() => {
+                rememberNavScroll();
+                navigateAdmin("/admin/search");
+              }}
               aria-label="검색"
               title="검색"
-              className="mx-auto flex h-10 w-10 items-center justify-center text-[#7890A8] transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:bg-[#F4F8F4] hover:text-[#2F6B48]"
+              className={`mx-auto flex h-10 w-10 items-center justify-center border transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:border-[#C7DBCC] hover:bg-[#F7FBF8] hover:text-[#2F6B48] ${
+                pathname === "/admin/search"
+                  ? "border-[#D6E8DC] bg-[#EAF4EE] text-[#2F6B48]"
+                  : "border-[#D7E2EC] bg-white text-[#7890A8]"
+              }`}
             >
               <Search className="h-[18px] w-[18px]" />
             </button>
           ) : (
-            <label className="flex h-10 items-center border border-[#D7E2EC] bg-white px-3 transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] focus-within:border-[#3F7251] focus-within:ring-2 focus-within:ring-[#3F7251]/12">
+            <button
+              type="button"
+              onClick={() => {
+                rememberNavScroll();
+                navigateAdmin("/admin/search");
+              }}
+              className={`flex h-10 w-full items-center border px-3 text-left transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:border-[#C7DBCC] hover:bg-[#F7FBF8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247] ${
+                pathname === "/admin/search"
+                  ? "border-[#D6E8DC] bg-[#EAF4EE]"
+                  : "border-[#D7E2EC] bg-white"
+              }`}
+            >
               <Search className="h-4 w-4 text-[#7890A8]" />
-              <input
-                type="search"
-                placeholder="입소자, 보호자, 문서명"
-                className="h-full min-w-0 flex-1 bg-transparent px-2 text-[13px] text-[#14233A] outline-none placeholder:text-[#899BAD]"
-              />
-            </label>
+              <span className="min-w-0 flex-1 px-2 text-[13px] text-[#899BAD]">
+                입소자, 보호자, 문서명
+              </span>
+            </button>
           )}
         </div>
 
