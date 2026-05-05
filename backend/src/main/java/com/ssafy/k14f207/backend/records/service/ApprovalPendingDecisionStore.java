@@ -4,9 +4,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class ApprovalPendingDecisionStore {
@@ -27,7 +29,18 @@ public class ApprovalPendingDecisionStore {
         if (pendingApprovalId == null) {
             throw new IllegalStateException("Failed to allocate pending approval id");
         }
-        redisTemplate.opsForValue().set(buildKey(pendingApprovalId), payload, PENDING_TTL);
+        String redisKey = buildKey(pendingApprovalId);
+        try {
+            String serializedPayload = objectMapper.writeValueAsString(payload);
+            redisTemplate.opsForValue().set(redisKey, serializedPayload, PENDING_TTL);
+        } catch (Exception e) {
+            log.error("Failed to store pending approval payload. pendingApprovalId={}, payloadType={}",
+                    pendingApprovalId,
+                    payload == null ? "null" : payload.getClass().getName(),
+                    e);
+            redisTemplate.delete(redisKey);
+            throw new IllegalStateException("Failed to store pending approval payload", e);
+        }
         return pendingApprovalId;
     }
 
@@ -36,10 +49,21 @@ public class ApprovalPendingDecisionStore {
         if (value == null) {
             return Optional.empty();
         }
-        if (type.isInstance(value)) {
-            return Optional.of(type.cast(value));
+        try {
+            if (value instanceof String serializedPayload) {
+                return Optional.of(objectMapper.readValue(serializedPayload, type));
+            }
+            if (type.isInstance(value)) {
+                return Optional.of(type.cast(value));
+            }
+            return Optional.of(objectMapper.convertValue(value, type));
+        } catch (Exception e) {
+            log.error("Failed to deserialize pending approval payload. pendingApprovalId={}, targetType={}",
+                    pendingApprovalId,
+                    type.getName(),
+                    e);
+            return Optional.empty();
         }
-        return Optional.of(objectMapper.convertValue(value, type));
     }
 
     public void delete(Long pendingApprovalId) {
