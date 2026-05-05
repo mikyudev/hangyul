@@ -258,6 +258,11 @@
   animation: admin-login-enter 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.hangyeol-donut-enter {
+  animation: hangyeol-donut-enter 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: center;
+}
+
 .evergreen-logo-mark {
   display: inline-block;
   overflow: visible;
@@ -409,6 +414,23 @@
   }
 }
 
+@keyframes hangyeol-donut-enter {
+  0% {
+    opacity: 0;
+    transform: scale(0.55) rotate(-90deg);
+  }
+
+  60% {
+    opacity: 1;
+    transform: scale(1.05) rotate(6deg);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
+}
+
 @keyframes evergreen-trunk-grow {
   to {
     stroke-dashoffset: 0;
@@ -495,6 +517,7 @@
   .workflow-controls-panel,
   .workflow-control-float,
   .hangyeol-stat-enter,
+  .hangyeol-donut-enter,
   .euonymus-annotation-label,
   .euonymus-annotation-arrow,
   .euonymus-annotation-arrow-head,

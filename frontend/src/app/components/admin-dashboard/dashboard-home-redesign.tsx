@@ -1,4 +1,4 @@
-import { useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -24,11 +24,8 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Line,
   LineChart,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -199,30 +196,111 @@ function MiniDonut({
   data: Array<{ name: string; value: number; color: string }>;
   animationKey?: string | number;
 }) {
+  const total = data.reduce((sum, item) => sum + item.value, 0) || 1;
+  const cx = 60;
+  const cy = 60;
+  const radius = 43;
+  const strokeWidth = 18;
+  const circumference = 2 * Math.PI * radius;
+  const gapAngle = 4;
+  const gapLength = (gapAngle / 360) * circumference;
+
+  const segments = useMemo(() => {
+    let cumulativeAngle = 0;
+    return data.map((entry) => {
+      const fraction = entry.value / total;
+      const segmentAngle = fraction * 360;
+      const arcLength = Math.max(0, (segmentAngle / 360) * circumference - gapLength);
+      const offset = -((cumulativeAngle / 360) * circumference) - gapLength / 2;
+      cumulativeAngle += segmentAngle;
+      return { entry, arcLength, offset };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, total]);
+
+  const [drawn, setDrawn] = useState(false);
+
+  useEffect(() => {
+    setDrawn(false);
+    const timer = window.setTimeout(() => setDrawn(true), 60);
+    return () => window.clearTimeout(timer);
+  }, [animationKey]);
+
+  const segmentDuration = 520;
+  const segmentStagger = 240;
+
   return (
-    <ResponsiveContainer width="100%" height={120}>
-      <PieChart>
-        <Pie
-          key={animationKey}
-          data={data}
-          dataKey="value"
-          innerRadius={34}
-          outerRadius={52}
-          paddingAngle={3}
-          strokeWidth={0}
-          isAnimationActive
-          animationBegin={80}
-          animationDuration={900}
-          animationEasing="ease-out"
-        >
-          {data.map((entry) => (
-            <Cell key={entry.name} fill={entry.color} />
+    <div className="flex h-[120px] w-full items-center justify-center">
+      <svg viewBox="0 0 120 120" className="h-[120px] w-[120px]" role="img" aria-label="입소자 등급 비율">
+        <g transform="rotate(-90 60 60)">
+          {segments.map(({ entry, arcLength, offset }, index) => (
+            <circle
+              key={entry.name}
+              cx={cx}
+              cy={cy}
+              r={radius}
+              fill="none"
+              stroke={entry.color}
+              strokeWidth={strokeWidth}
+              style={{
+                strokeDasharray: drawn
+                  ? `${arcLength} ${circumference}`
+                  : `0 ${circumference}`,
+                strokeDashoffset: offset,
+                transition: `stroke-dasharray ${segmentDuration}ms cubic-bezier(0.22, 1, 0.36, 1) ${index * segmentStagger}ms`,
+              }}
+            >
+              <title>{`${entry.name} ${entry.value}`}</title>
+            </circle>
           ))}
-        </Pie>
-        <Tooltip formatter={(value: number, name: string) => [`${value}`, name]} />
-      </PieChart>
-    </ResponsiveContainer>
+        </g>
+      </svg>
+    </div>
   );
+}
+
+function easeOutCubic(progress: number) {
+  return 1 - Math.pow(1 - progress, 3);
+}
+
+function useCountUp(target: number, duration = 1100, trigger: unknown = target) {
+  const [value, setValue] = useState(0);
+  const frameRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      setValue(target);
+      return;
+    }
+
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      setValue(target);
+      return;
+    }
+
+    const start = performance.now();
+    setValue(0);
+
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / duration);
+      setValue(Math.round(target * easeOutCubic(progress)));
+
+      if (progress < 1) {
+        frameRef.current = window.requestAnimationFrame(tick);
+      }
+    };
+
+    frameRef.current = window.requestAnimationFrame(tick);
+
+    return () => {
+      if (frameRef.current) {
+        window.cancelAnimationFrame(frameRef.current);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target, duration, trigger]);
+
+  return value;
 }
 
 function UploadState({
@@ -266,12 +344,13 @@ function UploadState({
 }
 
 function ResidentMiniState({ animationKey }: { animationKey: number }) {
+  const total = useCountUp(68, 1200, animationKey);
   return (
     <div key={animationKey} className="hangyeol-stat-enter mt-4 grid grid-cols-[0.8fr_1fr] items-center gap-4">
       <div>
         <p className="text-sm text-slate-500">전체 입소자</p>
         <p className="mt-2 text-3xl font-bold tabular-nums text-slate-900">
-          68
+          {total}
           <span className="ml-1 text-sm font-semibold text-slate-400">명</span>
         </p>
         <p className="mt-4 text-xs text-slate-400">최근 업로드: 2일 전</p>
@@ -290,13 +369,16 @@ function ResidentMiniState({ animationKey }: { animationKey: number }) {
 }
 
 function GuardianMiniState({ animationKey }: { animationKey: number }) {
+  const linked = useCountUp(74, 1200, animationKey);
+  const matchRate = useCountUp(96, 1300, animationKey);
+
   return (
     <div key={animationKey} className="hangyeol-stat-enter mt-4">
       <div className="flex items-end justify-between">
         <div>
           <p className="text-sm text-slate-500">보호자 연결 수</p>
           <p className="mt-2 text-3xl font-bold tabular-nums text-slate-900">
-            74
+            {linked}
             <span className="ml-1 text-sm font-semibold text-slate-400">명</span>
           </p>
         </div>
@@ -305,10 +387,13 @@ function GuardianMiniState({ animationKey }: { animationKey: number }) {
       <div className="mt-6">
         <div className="mb-2 flex justify-between text-xs text-slate-500">
           <span>입소자 매칭률</span>
-          <span className="font-semibold tabular-nums text-slate-900">96%</span>
+          <span className="font-semibold tabular-nums text-slate-900">{matchRate}%</span>
         </div>
         <div className="h-3 overflow-hidden rounded-full bg-slate-100">
-          <span className="block h-full rounded-full bg-[#22C55E]" style={{ width: "96%" }} />
+          <span
+            className="block h-full rounded-full bg-[#22C55E] transition-[width] duration-[1200ms] ease-out"
+            style={{ width: `${matchRate}%` }}
+          />
         </div>
       </div>
       <p className="mt-4 text-xs text-slate-400">최근 업로드: 오늘 09:20</p>

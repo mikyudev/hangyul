@@ -444,7 +444,7 @@ export function AdminSidebar() {
             aria-label="사이드바 펼치기"
             aria-expanded={false}
             title="펼치기"
-            className="absolute -right-3 top-4 z-40 flex h-7 w-7 items-center justify-center rounded-full border border-[#D9E0EA] bg-white text-[#4E6074] shadow-[0_4px_10px_-4px_rgba(20,35,58,0.32)] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:border-[#C7DBCC] hover:bg-[#F7FBF8] hover:text-[#2F6B48] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247]"
+            className="absolute -right-3 top-4 z-40 flex h-7 w-7 items-center justify-center border border-[#D9E0EA] bg-white text-[#4E6074] shadow-[0_4px_10px_-4px_rgba(20,35,58,0.32)] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:border-[#C7DBCC] hover:bg-[#F7FBF8] hover:text-[#2F6B48] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247]"
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
