@@ -39,7 +39,15 @@ export function AdminLoginPage() {
                     로그인 도움이 필요하세요?
                   </span>
                   <span className="mt-0.5 flex items-center gap-1.5 text-[15px] text-[#3C1E1E]" style={{ fontWeight: 820 }}>
-                    <img src={kakaoWordmark} alt="kakaotalk" className="h-3.5 w-auto" />
+                    <img
+                      src={kakaoWordmark}
+                      alt="kakaotalk"
+                      className="h-3.5 w-auto"
+                      style={{
+                        filter:
+                          "brightness(0) saturate(100%) invert(13%) sepia(25%) saturate(1394%) hue-rotate(318deg) brightness(88%) contrast(91%)",
+                      }}
+                    />
                     고객상담
                     <ArrowUpRight className="h-4 w-4 text-[#3C1E1E] transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </span>

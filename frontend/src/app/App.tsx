@@ -55,6 +55,14 @@ const AdminInquiryPage = lazy(() =>
   import("./pages/admin-inquiry-page").then((module) => ({ default: module.AdminInquiryPage }))
 );
 
+const AdminSearchPage = lazy(() =>
+  import("./pages/admin-search-page").then((module) => ({ default: module.AdminSearchPage }))
+);
+
+const AdminPersonDetailPage = lazy(() =>
+  import("./pages/admin-person-detail-page").then((module) => ({ default: module.AdminPersonDetailPage }))
+);
+
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
 
 type AdminAuthState = {
@@ -227,6 +235,22 @@ export default function App() {
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <AdminInquiryPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/admin/search") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <AdminSearchPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname.startsWith("/admin/residents/") || pathname.startsWith("/admin/guardians/")) {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <AdminPersonDetailPage />
       </Suspense>
     );
   }
