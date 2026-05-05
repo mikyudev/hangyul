@@ -1,34 +1,43 @@
-import { type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  Bell,
-  CalendarDays,
-  CheckCircle2,
-  Clock3,
+  Check,
   Edit3,
-  FileText,
-  HeartPulse,
-  Home,
   MessageCircle,
-  Phone,
-  ShieldCheck,
   UserRound,
   UsersRound,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { AdminFooter } from "../components/admin-dashboard/admin-footer";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import { initialGuardians, initialResidents } from "../components/admin-residents/mock-data";
-import type { Guardian, Resident } from "../components/admin-residents/types";
+import type {
+  Guardian,
+  GuardianStatus,
+  MessageChannel,
+  Resident,
+  ResidentStatus,
+} from "../components/admin-residents/types";
 
-type Tone = "green" | "blue" | "amber" | "rose" | "slate";
+type Tone = "green" | "amber" | "rose" | "slate";
 
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
+const residentStatusOptions: ResidentStatus[] = ["일반", "특이사항", "검토 필요"];
+const guardianStatusOptions: GuardianStatus[] = ["수신 가능", "확인 필요"];
+const channelOptions: MessageChannel[] = ["알림톡", "문자"];
+const careLevelOptions = [
+  "장기요양 1등급",
+  "장기요양 2등급",
+  "장기요양 3등급",
+  "장기요양 4등급",
+  "장기요양 5등급",
+  "인지지원",
+];
 
 const toneClass: Record<Tone, string> = {
   green: "border-[#D8E8DD] bg-[#F4FAF6] text-[#2F6B48]",
-  blue: "border-[#D9E5F6] bg-[#F5F8FD] text-[#335F95]",
   amber: "border-[#F0E1BE] bg-[#FFFBF1] text-[#956816]",
   rose: "border-[#EED7DA] bg-[#FFF6F7] text-[#A34C58]",
   slate: "border-[#DCE3EC] bg-[#F8FAFC] text-[#4B5B6E]",
@@ -75,17 +84,6 @@ function getAge(birthDate: string) {
   return passed ? age : age - 1;
 }
 
-function getDaysSince(dateText: string) {
-  const started = new Date(dateText.replaceAll(".", "-")).getTime();
-  if (Number.isNaN(started)) return 0;
-  return Math.max(0, Math.floor((Date.now() - started) / 86_400_000));
-}
-
-function formatDays(days: number) {
-  if (days >= 365) return `${Math.floor(days / 365)}년 ${days % 365}일`;
-  return `${days}일`;
-}
-
 function getInitials(name: string) {
   return Array.from(name).slice(0, 2).join("");
 }
@@ -95,34 +93,6 @@ function statusTone(status: string): Tone {
   if (status.includes("필요") || status.includes("검토")) return "amber";
   if (status.includes("특이")) return "rose";
   return "slate";
-}
-
-function completionScore(resident: Resident, guardians: Guardian[]) {
-  const fields = [
-    resident.name,
-    resident.floor,
-    resident.room,
-    resident.birthDate,
-    resident.admissionDate,
-    resident.careLevel,
-    resident.status,
-  ];
-  const base = Math.round((fields.filter(Boolean).length / fields.length) * 72);
-  const guardianBonus = Math.min(28, guardians.length * 14);
-  return Math.min(100, base + guardianBonus);
-}
-
-function guardianCompletionScore(guardian: Guardian, resident?: Resident) {
-  const fields = [
-    guardian.name,
-    guardian.relation,
-    guardian.phone,
-    guardian.channel,
-    guardian.status,
-    guardian.lastSent,
-    resident?.name ?? "",
-  ];
-  return Math.round((fields.filter(Boolean).length / fields.length) * 100);
 }
 
 function SectionShell({
@@ -144,49 +114,6 @@ function SectionShell({
       </div>
       <div className="p-5">{children}</div>
     </section>
-  );
-}
-
-function MetricTile({
-  label,
-  value,
-  helper,
-  icon: Icon,
-  tone = "slate",
-  progress,
-}: {
-  label: string;
-  value: string;
-  helper: string;
-  icon: LucideIcon;
-  tone?: Tone;
-  progress?: number;
-}) {
-  return (
-    <div className="border border-[#DCE3EC] bg-white p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[12px] text-[#7A8898]" style={{ fontWeight: 720 }}>
-            {label}
-          </p>
-          <p className="mt-2 text-[26px] leading-none text-[#172033]" style={{ fontWeight: 840 }}>
-            {value}
-          </p>
-        </div>
-        <span className={`flex h-9 w-9 items-center justify-center border ${toneClass[tone]}`}>
-          <Icon className="h-[18px] w-[18px]" />
-        </span>
-      </div>
-      <p className="mt-3 min-h-4 truncate text-[12.5px] text-[#657386]">{helper}</p>
-      {typeof progress === "number" ? (
-        <div className="mt-3 h-1.5 bg-[#EEF2F6]">
-          <div
-            className="h-full bg-[#55749A] transition-[width] duration-500"
-            style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}
-          />
-        </div>
-      ) : null}
-    </div>
   );
 }
 
@@ -218,14 +145,92 @@ function ActionLink({
   );
 }
 
-function InfoRow({ label, value }: { label: string; value: ReactNode }) {
+function ActionButton({
+  icon: Icon,
+  children,
+  onClick,
+  primary = false,
+}: {
+  icon: LucideIcon;
+  children: ReactNode;
+  onClick: () => void;
+  primary?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`inline-flex h-10 items-center justify-center gap-2 border px-4 text-[13px] transition hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247] ${
+        primary
+          ? "border-[#263247] bg-[#263247] text-white hover:bg-[#1E283A]"
+          : "border-[#D8E0EA] bg-white text-[#435064] hover:border-[#C7D5E5] hover:bg-[#F8FAFC]"
+      }`}
+      style={{ fontWeight: 760 }}
+    >
+      <Icon className="h-4 w-4" />
+      {children}
+    </button>
+  );
+}
+
+function TextInput({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <input
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      className="h-9 w-full min-w-0 border border-[#CAD3DF] bg-white px-3 text-[13px] text-[#172033] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
+    />
+  );
+}
+
+function SelectInput<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: readonly T[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <select
+      value={value}
+      onChange={(event) => onChange(event.target.value as T)}
+      className="h-9 w-full min-w-0 border border-[#CAD3DF] bg-white px-3 text-[13px] text-[#172033] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
+    >
+      {options.map((option) => (
+        <option key={option} value={option}>
+          {option}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function DetailRow({
+  label,
+  value,
+  editing,
+  editor,
+}: {
+  label: string;
+  value: ReactNode;
+  editing?: boolean;
+  editor?: ReactNode;
+}) {
   return (
     <div className="grid grid-cols-[92px_minmax(0,1fr)] items-center gap-3 border-b border-[#EEF2F6] py-3 last:border-b-0">
       <dt className="text-[12px] text-[#8794A4]" style={{ fontWeight: 720 }}>
         {label}
       </dt>
-      <dd className="min-w-0 truncate text-[13.5px] text-[#253244]" style={{ fontWeight: 680 }}>
-        {value}
+      <dd className="min-w-0 text-[13.5px] text-[#253244]" style={{ fontWeight: 680 }}>
+        {editing && editor ? editor : <span className="block truncate">{value}</span>}
       </dd>
     </div>
   );
@@ -281,59 +286,6 @@ function ProfileHeader({
   );
 }
 
-function MiniSignal({
-  title,
-  value,
-  helper,
-  tone,
-}: {
-  title: string;
-  value: number;
-  helper: string;
-  tone: Tone;
-}) {
-  return (
-    <div className={`border p-4 ${toneClass[tone]}`}>
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-[13px]" style={{ fontWeight: 780 }}>
-          {title}
-        </p>
-        <span className="text-[20px] leading-none" style={{ fontWeight: 840 }}>
-          {value}%
-        </span>
-      </div>
-      <div className="mt-3 h-1.5 bg-white/70">
-        <div className="h-full bg-current" style={{ width: `${value}%` }} />
-      </div>
-      <p className="mt-2 text-[12px] opacity-75">{helper}</p>
-    </div>
-  );
-}
-
-function TimelineItem({
-  icon: Icon,
-  title,
-  text,
-}: {
-  icon: LucideIcon;
-  title: string;
-  text: string;
-}) {
-  return (
-    <li className="flex gap-3">
-      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center border border-[#DCE3EC] bg-[#F8FAFC] text-[#5C6D82]">
-        <Icon className="h-4 w-4" />
-      </span>
-      <span className="min-w-0">
-        <span className="block text-[13.5px] text-[#172033]" style={{ fontWeight: 760 }}>
-          {title}
-        </span>
-        <span className="mt-0.5 block text-[12.5px] text-[#667386]">{text}</span>
-      </span>
-    </li>
-  );
-}
-
 function NotFoundDetail() {
   return (
     <div className="bg-[#F6F8FB] text-[#172033]">
@@ -359,179 +311,242 @@ function NotFoundDetail() {
 }
 
 function ResidentDetail({ resident }: { resident: Resident }) {
-  const guardians = initialGuardians.filter((guardian) => guardian.residentId === resident.id);
-  const readyGuardians = guardians.filter((guardian) => guardian.status.includes("가능")).length;
-  const stayDays = getDaysSince(resident.admissionDate);
-  const completion = completionScore(resident, guardians);
+  const [draft, setDraft] = useState<Resident>(resident);
+  const [editing, setEditing] = useState(false);
+  const guardians = initialGuardians.filter((guardian) => guardian.residentId === draft.id);
   const latestGuardian = guardians[0];
 
   return (
     <>
       <ProfileHeader
-        title={resident.name}
-        subtitle={`${resident.floor} ${resident.room} · ${resident.careLevel}`}
-        meta={`${resident.admissionDate} 입소 · 만 ${getAge(resident.birthDate)}세`}
-        badge={<StatusBadge status={resident.status} />}
+        title={draft.name}
+        subtitle={`${draft.floor} ${draft.room} · ${draft.careLevel}`}
+        meta={`${draft.admissionDate} 입소 · 만 ${getAge(draft.birthDate)}세`}
+        badge={<StatusBadge status={draft.status} />}
         icon={UserRound}
         actions={
           <>
-            <ActionLink href={`/admin/workflow?resident=${resident.id}`} icon={MessageCircle} primary>
+            <ActionLink href={`/admin/workflow?resident=${draft.id}`} icon={MessageCircle} primary>
               알림톡 발송하기
             </ActionLink>
-            <ActionLink href="/admin/residents" icon={Edit3}>정보 수정</ActionLink>
+            <ActionButton icon={editing ? Check : Edit3} onClick={() => setEditing((current) => !current)}>
+              {editing ? "수정 완료" : "정보 수정"}
+            </ActionButton>
+            {editing ? (
+              <ActionButton
+                icon={X}
+                onClick={() => {
+                  setDraft(resident);
+                  setEditing(false);
+                }}
+              >
+                취소
+              </ActionButton>
+            ) : null}
           </>
         }
       />
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricTile label="정보 완성도" value={`${completion}%`} helper="기본정보와 보호자 연결 기준" icon={ShieldCheck} tone="green" progress={completion} />
-        <MetricTile label="입소 기간" value={formatDays(stayDays)} helper={resident.admissionDate} icon={CalendarDays} tone="blue" progress={Math.min(100, stayDays / 12)} />
-        <MetricTile label="연결 보호자" value={`${guardians.length}명`} helper={`${readyGuardians}명 수신 가능`} icon={UsersRound} tone="amber" progress={guardians.length ? (readyGuardians / guardians.length) * 100 : 0} />
-        <MetricTile label="최근 발송" value={latestGuardian?.lastSent ?? "없음"} helper={latestGuardian ? `${latestGuardian.name} · ${latestGuardian.channel}` : "보호자 연결 필요"} icon={Bell} tone="slate" progress={latestGuardian ? 72 : 18} />
-      </section>
-
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(360px,0.75fr)]">
-        <SectionShell title="한눈에 보는 상태" description="이후 실제 데이터가 붙으면 홈 대시보드처럼 조정하기 좋은 수치 영역입니다.">
-          <div className="grid gap-3 md:grid-cols-2">
-            <MiniSignal title="수신 준비율" value={guardians.length ? Math.round((readyGuardians / guardians.length) * 100) : 0} helper="보호자 수신 상태 기준" tone="green" />
-            <MiniSignal title="생활기록 충실도" value={resident.status.includes("검토") ? 68 : 86} helper="최근 기록 입력 상태 예상" tone={resident.status.includes("검토") ? "amber" : "blue"} />
-            <MiniSignal title="관심 필요도" value={resident.status.includes("특이") ? 74 : resident.status.includes("검토") ? 58 : 24} helper="상태값과 발송 대기 기준" tone={resident.status.includes("일반") ? "slate" : "rose"} />
-            <MiniSignal title="발송 적합도" value={readyGuardians > 0 ? 92 : 36} helper="채널·수신 가능 여부 기준" tone={readyGuardians > 0 ? "green" : "amber"} />
-          </div>
-        </SectionShell>
-
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
         <SectionShell title="기본 정보">
           <dl>
-            <InfoRow label="이름" value={resident.name} />
-            <InfoRow label="생년월일" value={resident.birthDate} />
-            <InfoRow label="나이" value={`만 ${getAge(resident.birthDate)}세`} />
-            <InfoRow label="위치" value={`${resident.floor} ${resident.room}`} />
-            <InfoRow label="입소일" value={resident.admissionDate} />
-            <InfoRow label="등급" value={resident.careLevel} />
-            <InfoRow label="상태" value={<StatusBadge status={resident.status} />} />
+            <DetailRow
+              label="이름"
+              value={draft.name}
+              editing={editing}
+              editor={<TextInput value={draft.name} onChange={(name) => setDraft((current) => ({ ...current, name }))} />}
+            />
+            <DetailRow
+              label="생년월일"
+              value={draft.birthDate}
+              editing={editing}
+              editor={<TextInput value={draft.birthDate} onChange={(birthDate) => setDraft((current) => ({ ...current, birthDate }))} />}
+            />
+            <DetailRow label="나이" value={`만 ${getAge(draft.birthDate)}세`} />
+            <DetailRow
+              label="층"
+              value={draft.floor}
+              editing={editing}
+              editor={<TextInput value={draft.floor} onChange={(floor) => setDraft((current) => ({ ...current, floor }))} />}
+            />
+            <DetailRow
+              label="호실"
+              value={draft.room}
+              editing={editing}
+              editor={<TextInput value={draft.room} onChange={(room) => setDraft((current) => ({ ...current, room }))} />}
+            />
+            <DetailRow
+              label="입소일"
+              value={draft.admissionDate}
+              editing={editing}
+              editor={<TextInput value={draft.admissionDate} onChange={(admissionDate) => setDraft((current) => ({ ...current, admissionDate }))} />}
+            />
+            <DetailRow
+              label="등급"
+              value={draft.careLevel}
+              editing={editing}
+              editor={<SelectInput value={draft.careLevel} options={careLevelOptions} onChange={(careLevel) => setDraft((current) => ({ ...current, careLevel }))} />}
+            />
+            <DetailRow
+              label="상태"
+              value={<StatusBadge status={draft.status} />}
+              editing={editing}
+              editor={<SelectInput value={draft.status} options={residentStatusOptions} onChange={(status) => setDraft((current) => ({ ...current, status }))} />}
+            />
           </dl>
+        </SectionShell>
+
+        <SectionShell title="연결 보호자" description="보호자 상세와 알림톡 발송으로 이어집니다.">
+          {guardians.length > 0 ? (
+            <div className="grid gap-2">
+              {guardians.map((guardian) => (
+                <div key={guardian.id} className="grid gap-3 border border-[#E0E6EE] bg-[#FBFCFE] p-3 md:grid-cols-[minmax(120px,0.8fr)_minmax(80px,0.45fr)_minmax(130px,0.75fr)_auto] md:items-center">
+                  <div>
+                    <p className="text-[15px] text-[#172033]" style={{ fontWeight: 820 }}>{guardian.name}</p>
+                    <p className="mt-0.5 text-[12px] text-[#7A8898]">{guardian.relation}</p>
+                  </div>
+                  <span className="text-[13px] text-[#4E5866]">{guardian.channel}</span>
+                  <span className="text-[13px] tabular-nums text-[#303A49]">{guardian.phone}</span>
+                  <div className="flex flex-wrap gap-2 md:justify-end">
+                    <ActionLink href={`/admin/guardians/${guardian.id}`} icon={ArrowRight}>상세</ActionLink>
+                    <ActionLink href={`/admin/workflow?guardian=${guardian.id}`} icon={MessageCircle}>발송</ActionLink>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="border border-dashed border-[#DCE3EC] bg-[#FBFCFE] px-4 py-8 text-center text-[13px] text-[#7A8898]">
+              연결된 보호자가 없습니다.
+            </p>
+          )}
         </SectionShell>
       </div>
 
-      <SectionShell title="연결 보호자" description="각 보호자 기준 상세와 해당 보호자 대상 알림톡 발송으로 이어집니다.">
-        {guardians.length > 0 ? (
-          <div className="grid gap-2">
-            {guardians.map((guardian) => (
-              <div key={guardian.id} className="grid gap-3 border border-[#E0E6EE] bg-[#FBFCFE] p-3 md:grid-cols-[minmax(120px,0.8fr)_minmax(80px,0.5fr)_minmax(140px,0.8fr)_minmax(110px,0.7fr)_auto] md:items-center">
-                <div>
-                  <p className="text-[15px] text-[#172033]" style={{ fontWeight: 820 }}>{guardian.name}</p>
-                  <p className="mt-0.5 text-[12px] text-[#7A8898]">{guardian.relation}</p>
-                </div>
-                <span className="text-[13px] text-[#4E5866]">{guardian.channel}</span>
-                <span className="text-[13px] tabular-nums text-[#303A49]">{guardian.phone}</span>
-                <StatusBadge status={guardian.status} />
-                <div className="flex flex-wrap gap-2 md:justify-end">
-                  <ActionLink href={`/admin/guardians/${guardian.id}`} icon={ArrowRight}>상세</ActionLink>
-                  <ActionLink href={`/admin/workflow?guardian=${guardian.id}`} icon={MessageCircle}>발송</ActionLink>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="border border-dashed border-[#DCE3EC] bg-[#FBFCFE] px-4 py-8 text-center text-[13px] text-[#7A8898]">
-            연결된 보호자가 없습니다.
-          </p>
-        )}
-      </SectionShell>
-
-      <SectionShell title="최근 흐름">
-        <ol className="grid gap-4 md:grid-cols-3">
-          <TimelineItem icon={Home} title="입소 등록" text={`${resident.admissionDate} · ${resident.floor} ${resident.room}`} />
-          <TimelineItem icon={MessageCircle} title="최근 보호자 연락" text={latestGuardian ? `${latestGuardian.lastSent} · ${latestGuardian.name}` : "발송 이력 없음"} />
-          <TimelineItem icon={FileText} title="다음 추천 작업" text={readyGuardians > 0 ? "생활기록 확인 후 알림톡 발송" : "보호자 수신 상태 확인"} />
-        </ol>
+      <SectionShell title="최근 발송">
+        <dl>
+          <DetailRow label="대상" value={latestGuardian?.name ?? "없음"} />
+          <DetailRow label="채널" value={latestGuardian?.channel ?? "없음"} />
+          <DetailRow label="발송 시각" value={latestGuardian?.lastSent ?? "없음"} />
+        </dl>
       </SectionShell>
     </>
   );
 }
 
 function GuardianDetail({ guardian }: { guardian: Guardian }) {
-  const resident = initialResidents.find((item) => item.id === guardian.residentId);
+  const [draft, setDraft] = useState<Guardian>(guardian);
+  const [editing, setEditing] = useState(false);
+  const resident = initialResidents.find((item) => item.id === draft.residentId);
   const linkedGuardians = resident ? initialGuardians.filter((item) => item.residentId === resident.id) : [];
-  const completion = guardianCompletionScore(guardian, resident);
-  const sendReady = guardian.status.includes("가능") ? 96 : 42;
 
   return (
     <>
       <ProfileHeader
-        title={guardian.name}
-        subtitle={resident ? `${resident.name} 보호자 · ${guardian.relation}` : guardian.relation}
-        meta={`${guardian.phone} · ${guardian.channel} · 최근 발송 ${guardian.lastSent}`}
-        badge={<StatusBadge status={guardian.status} />}
+        title={draft.name}
+        subtitle={resident ? `${resident.name} 보호자 · ${draft.relation}` : draft.relation}
+        meta={`${draft.phone} · ${draft.channel} · 최근 발송 ${draft.lastSent}`}
+        badge={<StatusBadge status={draft.status} />}
         icon={UsersRound}
         actions={
           <>
-            <ActionLink href={`/admin/workflow?guardian=${guardian.id}`} icon={MessageCircle} primary>
+            <ActionLink href={`/admin/workflow?guardian=${draft.id}`} icon={MessageCircle} primary>
               알림톡 발송하기
             </ActionLink>
-            <ActionLink href="/admin/residents" icon={Edit3}>정보 수정</ActionLink>
+            <ActionButton icon={editing ? Check : Edit3} onClick={() => setEditing((current) => !current)}>
+              {editing ? "수정 완료" : "정보 수정"}
+            </ActionButton>
+            {editing ? (
+              <ActionButton
+                icon={X}
+                onClick={() => {
+                  setDraft(guardian);
+                  setEditing(false);
+                }}
+              >
+                취소
+              </ActionButton>
+            ) : null}
           </>
         }
       />
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricTile label="연락 정보 완성도" value={`${completion}%`} helper="연락처·관계·연결 입소자 기준" icon={ShieldCheck} tone="green" progress={completion} />
-        <MetricTile label="수신 준비도" value={`${sendReady}%`} helper={guardian.status} icon={CheckCircle2} tone={guardian.status.includes("가능") ? "green" : "amber"} progress={sendReady} />
-        <MetricTile label="연결 입소자" value={resident ? "1명" : "0명"} helper={resident ? `${resident.floor} ${resident.room}` : "연결 필요"} icon={UserRound} tone="blue" progress={resident ? 100 : 0} />
-        <MetricTile label="최근 발송" value={guardian.lastSent} helper={guardian.channel} icon={Clock3} tone="slate" progress={guardian.lastSent.includes("미") ? 20 : 76} />
-      </section>
-
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
         <SectionShell title="보호자 정보">
           <dl>
-            <InfoRow label="이름" value={guardian.name} />
-            <InfoRow label="관계" value={guardian.relation} />
-            <InfoRow label="연락처" value={guardian.phone} />
-            <InfoRow label="채널" value={guardian.channel} />
-            <InfoRow label="상태" value={<StatusBadge status={guardian.status} />} />
-            <InfoRow label="최근 발송" value={guardian.lastSent} />
+            <DetailRow
+              label="이름"
+              value={draft.name}
+              editing={editing}
+              editor={<TextInput value={draft.name} onChange={(name) => setDraft((current) => ({ ...current, name }))} />}
+            />
+            <DetailRow
+              label="관계"
+              value={draft.relation}
+              editing={editing}
+              editor={<TextInput value={draft.relation} onChange={(relation) => setDraft((current) => ({ ...current, relation }))} />}
+            />
+            <DetailRow
+              label="연락처"
+              value={draft.phone}
+              editing={editing}
+              editor={<TextInput value={draft.phone} onChange={(phone) => setDraft((current) => ({ ...current, phone }))} />}
+            />
+            <DetailRow
+              label="입소자"
+              value={resident ? resident.name : "연결 필요"}
+              editing={editing}
+              editor={
+                <SelectInput
+                  value={draft.residentId}
+                  options={initialResidents.map((item) => item.id)}
+                  onChange={(residentId) => setDraft((current) => ({ ...current, residentId }))}
+                />
+              }
+            />
+            <DetailRow
+              label="채널"
+              value={draft.channel}
+              editing={editing}
+              editor={<SelectInput value={draft.channel} options={channelOptions} onChange={(channel) => setDraft((current) => ({ ...current, channel }))} />}
+            />
+            <DetailRow
+              label="상태"
+              value={<StatusBadge status={draft.status} />}
+              editing={editing}
+              editor={<SelectInput value={draft.status} options={guardianStatusOptions} onChange={(status) => setDraft((current) => ({ ...current, status }))} />}
+            />
+            <DetailRow
+              label="최근 발송"
+              value={draft.lastSent}
+              editing={editing}
+              editor={<TextInput value={draft.lastSent} onChange={(lastSent) => setDraft((current) => ({ ...current, lastSent }))} />}
+            />
           </dl>
         </SectionShell>
 
-        <SectionShell title="발송 준비 요약">
-          <div className="grid gap-3">
-            <MiniSignal title="카카오톡 연결성" value={guardian.channel.includes("알림") ? 92 : 64} helper={`${guardian.channel} 채널 기준`} tone="green" />
-            <MiniSignal title="응답 기대도" value={guardian.status.includes("가능") ? 88 : 46} helper="수신 가능 상태 기준" tone={guardian.status.includes("가능") ? "blue" : "amber"} />
-            <MiniSignal title="확인 필요도" value={guardian.status.includes("필요") ? 82 : 18} helper="운영자 확인 우선순위" tone={guardian.status.includes("필요") ? "rose" : "slate"} />
-          </div>
-        </SectionShell>
-      </div>
-
-      {resident ? (
-        <SectionShell title="연결 입소자" description="보호자에게 발송할 메시지는 연결 입소자의 생활기록을 기준으로 준비됩니다.">
-          <div className="grid gap-4 border border-[#E0E6EE] bg-[#FBFCFE] p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-[18px] text-[#172033]" style={{ fontWeight: 840 }}>{resident.name}</p>
-                <StatusBadge status={resident.status} />
+        {resident ? (
+          <SectionShell title="연결 입소자" description="보호자에게 발송할 메시지는 연결 입소자 기준으로 준비됩니다.">
+            <div className="grid gap-4 border border-[#E0E6EE] bg-[#FBFCFE] p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-[18px] text-[#172033]" style={{ fontWeight: 840 }}>{resident.name}</p>
+                  <StatusBadge status={resident.status} />
+                </div>
+                <p className="mt-1 text-[13px] text-[#5F6D7E]">
+                  {resident.floor} {resident.room} · {resident.careLevel} · {resident.admissionDate} 입소
+                </p>
+                <p className="mt-2 text-[12.5px] text-[#7A8898]">
+                  같은 입소자에 연결된 보호자 {linkedGuardians.length}명
+                </p>
               </div>
-              <p className="mt-1 text-[13px] text-[#5F6D7E]">
-                {resident.floor} {resident.room} · {resident.careLevel} · {resident.admissionDate} 입소
-              </p>
-              <p className="mt-2 text-[12.5px] text-[#7A8898]">
-                같은 입소자에 연결된 보호자 {linkedGuardians.length}명
-              </p>
+              <div className="flex flex-wrap gap-2 lg:justify-end">
+                <ActionLink href={`/admin/residents/${resident.id}`} icon={UserRound}>입소자 상세</ActionLink>
+                <ActionLink href={`/admin/workflow?resident=${resident.id}`} icon={MessageCircle}>입소자 기준 발송</ActionLink>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2 lg:justify-end">
-              <ActionLink href={`/admin/residents/${resident.id}`} icon={UserRound}>입소자 상세</ActionLink>
-              <ActionLink href={`/admin/workflow?resident=${resident.id}`} icon={MessageCircle}>입소자 기준 발송</ActionLink>
-            </div>
-          </div>
-        </SectionShell>
-      ) : null}
-
-      <SectionShell title="최근 흐름">
-        <ol className="grid gap-4 md:grid-cols-3">
-          <TimelineItem icon={Phone} title="연락 채널" text={`${guardian.channel} · ${guardian.phone}`} />
-          <TimelineItem icon={Bell} title="최근 발송" text={guardian.lastSent} />
-          <TimelineItem icon={HeartPulse} title="다음 추천 작업" text={guardian.status.includes("가능") ? "입소자 생활기록 확인 후 발송" : "수신 상태 확인 후 발송"} />
-        </ol>
-      </SectionShell>
+          </SectionShell>
+        ) : null}
+      </div>
     </>
   );
 }
