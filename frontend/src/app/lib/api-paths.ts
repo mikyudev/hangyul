@@ -24,6 +24,9 @@ export const API_PATHS = {
     residents: "/api/management/residents",
     guardians: "/api/management/guardians",
   },
+  notif: {
+    send: "/api/notif/send",
+  },
 } as const;
 
 // 동적 경로 (ID를 포함하므로 함수로 분리)

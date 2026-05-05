@@ -37,6 +37,7 @@ import {
   type ScheduledSendSettings,
 } from "../lib/notification-settings";
 import { isGuardianSetupComplete, isResidentSetupComplete } from "../lib/setup-state";
+import { sendNotifs } from "../lib/notif-api";
 import {
   approveDrafts,
   approveDecision,
@@ -1966,8 +1967,25 @@ export function AdminWorkflowPage() {
         return;
       }
 
+      // 승인 성공 후, 예약 발송이 켜져 있지 않으면 곧바로 알림톡 디스패치
+      let dispatchedCount = result.approvedCount;
+      if (!scheduleSettings.enabled && result.approvedDraftIds.length > 0) {
+        try {
+          const notifResult = await sendNotifs(result.approvedDraftIds);
+          dispatchedCount = notifResult.dispatched;
+          if (notifResult.failed > 0) {
+            setUploadError(
+              `발송 ${notifResult.dispatched}건 성공, ${notifResult.failed}건 실패. 실패 건은 발송 내역에서 확인해 주세요.`,
+            );
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "알림톡 발송 중 오류가 발생했습니다.";
+          setUploadError(`승인은 완료되었으나 발송에 실패했습니다: ${msg}`);
+        }
+      }
+
       setConfirmOpen(false);
-      setSentSummary({ totalSent: result.approvedCount, scheduled: scheduleSettings.enabled });
+      setSentSummary({ totalSent: dispatchedCount, scheduled: scheduleSettings.enabled });
       setStage("completed");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "발송 처리 중 오류가 발생했습니다.";
@@ -1983,7 +2001,22 @@ export function AdminWorkflowPage() {
     try {
       const result = await approveDecision(pendingApprovalId, decision);
       if (decision === "ACCEPT") {
-        setSentSummary({ totalSent: result.approvedCount, scheduled: scheduleSettings.enabled });
+        let dispatchedCount = result.approvedCount;
+        if (!scheduleSettings.enabled && result.approvedDraftIds.length > 0) {
+          try {
+            const notifResult = await sendNotifs(result.approvedDraftIds);
+            dispatchedCount = notifResult.dispatched;
+            if (notifResult.failed > 0) {
+              setUploadError(
+                `발송 ${notifResult.dispatched}건 성공, ${notifResult.failed}건 실패. 실패 건은 발송 내역에서 확인해 주세요.`,
+              );
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : "알림톡 발송 중 오류가 발생했습니다.";
+            setUploadError(`승인은 완료되었으나 발송에 실패했습니다: ${msg}`);
+          }
+        }
+        setSentSummary({ totalSent: dispatchedCount, scheduled: scheduleSettings.enabled });
         setStage("completed");
       }
     } catch (err) {
