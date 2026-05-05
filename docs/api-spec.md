@@ -1,548 +1,394 @@
-# API 명세서
+# API 명세서 (구현 동기화본)
 
-본 문서는 `backend/`(Spring Boot)와 `ai-refiner/`(FastAPI)에 현재 구현된 모든 HTTP API를 정리한다.
+- 기준 시각: 2026-05-05
+- 기준 코드: `backend/` + `ai-refiner/`
+- 범위: 구현된 외부 호출 API 전체
+  - 포함: Backend 컨트롤러 API, OAuth2 진입/콜백 경로, ai-refiner `/healthz`
+  - 제외: 정적 리소스 경로, actuator 일반 경로
 
 ---
 
-## 공통 사항
+## 1) 공통 규칙
 
-### 응답 래퍼 `ApiResponse<T>`
+### 1.1 응답 형식
 
-대부분의 backend 엔드포인트는 다음 형식으로 응답을 감싼다.
+대부분의 Backend API는 아래 `ApiResponse<T>` 래퍼를 사용한다.
 
 ```json
 {
   "status": 200,
-  "message": "조회 성공",
-  "data": { ... }
+  "message": "처리 결과 메시지",
+  "data": {}
 }
 ```
 
-| 필드 | 타입 | 설명 |
-| --- | --- | --- |
-| status | int | HTTP 상태 코드와 동일 |
-| message | string | 사람이 읽는 메시지 |
-| data | T \| null | 페이로드. 실패 시 null |
-
 예외:
-- `auth` 도메인 엔드포인트는 평문 문자열을 반환한다 (예: `"로그인 성공"`).
-- `AdminUserController`는 `ApiResponse` 래핑 없이 DTO를 직접 반환한다.
+- `POST /api/auth/login`, `POST /api/auth/reissue`, `POST /api/auth/logout`: 평문 문자열
+- `GET/PATCH /api/user/me`, `DELETE /api/user/me`: DTO 또는 평문 문자열
+- `POST /api/admin/users/facility`: DTO 직접 반환
+- `GET /api/records/uploads/care-records/{uploadId}/events`: SSE 스트림
+- OAuth2 경로: 302 Redirect
 
-### 인증 방식
+### 1.2 인증/권한
 
-| 방식 | 적용 위치 | 헤더 / 쿠키 |
-| --- | --- | --- |
-| JWT | `@CurrentUser UserPrincipal` 가 붙은 모든 API | `Authorization: Bearer <accessToken>` |
-| Refresh Token Cookie | `/api/auth/reissue`, `/api/auth/logout` | `Cookie: refresh_token=<token>` |
-| Admin API Key | `/api/admin/users/**` | `X-Admin-Api-Key: <key>` |
+- Access Token: `Authorization: Bearer <access_token>`
+- Refresh Token: `Cookie: refresh_token=<token>`
+- Admin API Key: `X-Admin-Api-Key: <key>`
 
-### 공통 에러 응답 (`GlobalExceptionHandler`)
+### 1.3 공통 에러 코드(`ErrorCode`)
 
-| 예외 | HTTP Status | 응답 형식 |
-| --- | --- | --- |
-| `BadRequestException` | 400 | 평문 문자열 (예외 메시지) |
-| `UnauthorizedException` | 401 | 평문 문자열 |
-| `DuplicateResourceException` | 409 | 평문 문자열 |
-| `BusinessException` | ErrorCode.status | `ApiResponse<Void>` |
-| `HttpMessageNotReadableException` | 400 | `ApiResponse<Void>` (`잘못된 요청입니다.`) |
-| `AuthenticationException` | 401 | `ApiResponse<Void>` (`이메일 또는 비밀번호가 올바르지 않습니다.`) |
-| `Exception` (그 외) | 500 | `ApiResponse<Void>` (`서버 내부 오류가 발생했습니다.`) |
-| `AsyncRequestNotUsableException` | 204 | (SSE 클라이언트 종료 시) |
-
-`ErrorCode` 정의:
-
-| 코드 | Status | 메시지 |
+| 코드 | HTTP | 메시지 |
 | --- | --- | --- |
 | INVALID_REQUEST | 400 | 잘못된 요청입니다. |
 | UNAUTHORIZED | 401 | 인증 정보가 올바르지 않습니다. |
 | INVALID_CREDENTIALS | 401 | 이메일 또는 비밀번호가 올바르지 않습니다. |
 | FORBIDDEN | 403 | 접근 권한이 없습니다. |
 | DRAFT_NOT_FOUND | 404 | 초안을 찾을 수 없습니다. |
+| RESIDENT_NOT_FOUND | 404 | 어르신 정보를 찾을 수 없습니다. |
+| GUARDIAN_NOT_FOUND | 404 | 보호자 정보를 찾을 수 없습니다. |
 | DRAFT_NOT_EDITABLE | 409 | 초안 상태에서만 수정할 수 있습니다. |
 | DRAFT_NOT_APPROVABLE | 409 | 초안 상태에서만 승인할 수 있습니다. |
 | INTERNAL_SERVER_ERROR | 500 | 서버 내부 오류가 발생했습니다. |
 
 ---
 
-## 1. Backend (Spring Boot)
+## 2) 구현 API 인벤토리 (전체)
 
-### 1.1 Auth — 인증
+### 2.1 Auth
 
-#### 1.1.1 시설 직원 로그인
-
-- **API Path**: `/api/auth/login`
-- **HTTP Method**: POST
-- **한줄 설명**: 시설 직원 이메일/비밀번호 로그인. 운영자가 발급한 계정만 사용 가능.
-- **요청 헤더**: `Content-Type: application/json`
-- **요청 바디**:
-
-| 필드 | 타입 | 필수 | 제약 |
-| --- | --- | --- | --- |
-| email | string | Y | `@NotBlank`, `@Email` |
-| password | string | Y | `@NotBlank` |
-
-- **응답 HTTP Status**: 200 / 401(`INVALID_CREDENTIALS`) / 400(검증 실패)
-- **응답 헤더**: `Set-Cookie: access_token=...; HttpOnly`, `Set-Cookie: refresh_token=...; HttpOnly`
-- **응답 바디**: 평문 문자열 `"로그인 성공"`
-
-#### 1.1.2 액세스 토큰 재발급
-
-- **API Path**: `/api/auth/reissue`
-- **HTTP Method**: POST
-- **한줄 설명**: refresh_token 쿠키로 access_token / refresh_token을 재발급한다.
-- **요청 헤더**: `Cookie: refresh_token=<token>`
-- **요청 바디**: 없음
-- **응답 HTTP Status**: 200 / 401(refresh token 검증 실패)
-- **응답 헤더**: `Set-Cookie: access_token=... (30분)`, `Set-Cookie: refresh_token=... (14일)`
-- **응답 바디**: 평문 문자열 `"토큰 재발급 완료."`
-
-#### 1.1.3 로그아웃
-
-- **API Path**: `/api/auth/logout`
-- **HTTP Method**: POST
-- **한줄 설명**: refresh_token을 무효화하고 토큰 쿠키를 제거한다.
-- **요청 헤더**: `Cookie: refresh_token=<token>`
-- **요청 바디**: 없음
-- **응답 HTTP Status**: 200
-- **응답 헤더**: `Set-Cookie` (access_token / refresh_token 만료 처리)
-- **응답 바디**: 평문 문자열 `"로그아웃 성공"`
-
----
-
-### 1.2 User — 내 정보
-
-#### 1.2.1 내 정보 조회
-
-- **API Path**: `/api/user/me`
-- **HTTP Method**: GET
-- **한줄 설명**: 현재 로그인한 사용자의 프로필을 조회한다.
-- **요청 헤더**: `Authorization: Bearer <accessToken>`
-- **요청 바디**: 없음
-- **응답 HTTP Status**: 200 / 401
-- **응답 헤더**: 없음
-- **응답 바디**: `UserInfoResponse` (래핑 없음)
-
-| 필드 | 타입 |
-| --- | --- |
-| userId | Long |
-| email | string |
-| name | string |
-| nickname | string |
-| profileImageUrl | string |
-| provider | AuthProvider (enum: `local`, `kakao` 등) |
-
-#### 1.2.2 닉네임 수정
-
-- **API Path**: `/api/user/me`
-- **HTTP Method**: PATCH
-- **한줄 설명**: 닉네임을 수정한다.
-- **요청 헤더**: `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
-- **요청 바디**:
-
-| 필드 | 타입 | 필수 |
+| Method | Path | Function |
 | --- | --- | --- |
-| nickname | string | Y |
+| POST | `/api/auth/login` | login |
+| POST | `/api/auth/reissue` | reissue |
+| POST | `/api/auth/logout` | logout |
 
-- **응답 HTTP Status**: 200 / 401
-- **응답 헤더**: 없음
-- **응답 바디**: `UserInfoResponse` (1.2.1과 동일)
+### 2.2 User
 
-#### 1.2.3 회원 탈퇴
-
-- **API Path**: `/api/user/me`
-- **HTTP Method**: DELETE
-- **한줄 설명**: 현재 사용자를 탈퇴 처리한다.
-- **요청 헤더**: `Authorization: Bearer <accessToken>`
-- **요청 바디**: 없음
-- **응답 HTTP Status**: 200 / 401
-- **응답 헤더**: 없음
-- **응답 바디**: 평문 문자열 `"회원 탈퇴가 완료되었습니다."`
-
----
-
-### 1.3 Admin / Users — 시설 직원 계정 발급
-
-#### 1.3.1 시설 직원 계정 발급
-
-- **API Path**: `/api/admin/users/facility`
-- **HTTP Method**: POST
-- **한줄 설명**: 운영자가 시설에 전달할 시설 직원 계정(이메일/비밀번호)을 발급한다. JWT 인증 대상이 아니며 API Key로 보호된다.
-- **요청 헤더**: `X-Admin-Api-Key: <key>` (필수), `Content-Type: application/json`
-- **요청 바디**:
-
-| 필드 | 타입 | 필수 | 제약 |
-| --- | --- | --- | --- |
-| email | string | Y | `@NotBlank`, `@Email` |
-| name | string | Y | `@NotBlank` |
-| password | string | Y | `@NotBlank`, `@Size(min=8, max=64)` |
-| nickname | string | N | |
-
-- **응답 HTTP Status**: 201 / 401(API Key 불일치) / 409(이메일 중복) / 400(검증 실패)
-- **응답 헤더**: 없음
-- **응답 바디**: `AdminCreateFacilityUserResponse` (래핑 없음)
-
-| 필드 | 타입 |
-| --- | --- |
-| userId | Long |
-| email | string |
-| name | string |
-| nickname | string |
-| userType | UserType (enum: `FACILITY` 등) |
-
----
-
-### 1.4 Records — 돌봄기록 업로드
-
-#### 1.4.1 업로드 이력 목록
-
-- **API Path**: `/api/records/uploads/care-records`
-- **HTTP Method**: GET
-- **한줄 설명**: 시설의 돌봄기록 엑셀 업로드 이력 목록을 조회한다.
-- **요청 헤더**: `Authorization: Bearer <accessToken>`
-- **요청 바디**: 없음
-- **응답 HTTP Status**: 200 / 401
-- **응답 헤더**: 없음
-- **응답 바디**: `ApiResponse<CareRecordUploadHistoryListResponse>`
-
-```
-data:
-  uploads: [
-    {
-      fileName: string,
-      status: string,           // UploadStatus enum name
-      targetPeriod: string,     // 예: "2025-04"
-      residentCount: int,
-      uploadedAt: string        // ISO 8601
-    }
-  ]
-  totalCount: int
-```
-
-#### 1.4.2 업로드 상세
-
-- **API Path**: `/api/records/uploads/care-records/{uploadId}`
-- **HTTP Method**: GET
-- **한줄 설명**: 특정 업로드 이력의 상세 정보를 조회한다.
-- **요청 헤더**: `Authorization: Bearer <accessToken>`
-- **요청 바디**: 없음
-- **Path Variable**: `uploadId` (Long)
-- **응답 HTTP Status**: 200 / 401 / 404
-- **응답 헤더**: 없음
-- **응답 바디**: `ApiResponse<CareRecordUploadDetailResponse>`
-
-```
-data:
-  fileName: string
-  status: string
-  targetPeriod: string
-  residentCount: int
-  uploadedAt: string
-```
-
-#### 1.4.3 업로드 처리 이벤트 SSE 구독
-
-- **API Path**: `/api/records/uploads/care-records/{uploadId}/events`
-- **HTTP Method**: GET
-- **한줄 설명**: 특정 업로드의 비동기 처리 진행 상황을 Server-Sent Events 스트림으로 받는다.
-- **요청 헤더**: `Authorization: Bearer <accessToken>`, `Accept: text/event-stream`
-- **요청 바디**: 없음
-- **Path Variable**: `uploadId` (Long)
-- **응답 HTTP Status**: 200 (스트림) / 401 / 404 / 204(클라이언트 disconnect)
-- **응답 헤더**: `Content-Type: text/event-stream`
-- **응답 바디**: SSE 이벤트 스트림 (`SseEmitter`). 이벤트 페이로드는 처리 단계별 상태/결과를 전달.
-
-#### 1.4.4 돌봄기록 엑셀 업로드
-
-- **API Path**: `/api/records/uploads/care-records`
-- **HTTP Method**: POST
-- **한줄 설명**: 돌봄기록 엑셀 파일을 업로드하여 정제 파이프라인을 시작한다. 동일 기간 중복 시 `approveDuplicate=true`로 재요청해야 처리된다.
-- **요청 헤더**: `Authorization: Bearer <accessToken>`, `Content-Type: multipart/form-data`
-- **요청 바디** (multipart):
-
-| 파트/파라미터 | 위치 | 타입 | 필수 |
-| --- | --- | --- | --- |
-| file | `@RequestPart` | binary (xlsx) | Y |
-| approveDuplicate | `@RequestParam` (query) | boolean | N (기본 false) |
-
-- **응답 HTTP Status**: 200 / 400(파일 형식 오류) / 401 / 409(중복 미승인 케이스는 200으로 `processed=false`)
-- **응답 헤더**: 없음
-- **응답 바디**: `ApiResponse<CareRecordUploadResponse>`
-
-```
-data:
-  uploadId: Long
-  targetPeriod: string
-  duplicateDetected: boolean
-  approvedDuplicate: boolean
-  processed: boolean
-  totalSheets: int
-  matchedResidentCount: int
-  unmatchedResidentCount: int
-  createdRawRecordCount: int
-  createdRefinedRecordCount: int
-  publishedItemCount: int
-```
-
----
-
-### 1.5 Records — 초안(Drafts)
-
-#### 1.5.1 초안 목록 조회
-
-- **API Path**: `/api/records/drafts`
-- **HTTP Method**: GET
-- **한줄 설명**: 시설 직원 검토 대기/완료 초안 목록을 조회한다.
-- **요청 헤더**: `Authorization: Bearer <accessToken>`
-- **요청 바디**: 없음
-- **응답 HTTP Status**: 200 / 401
-- **응답 헤더**: 없음
-- **응답 바디**: `ApiResponse<ListResponse>`
-
-```
-data:
-  drafts: [
-    {
-      draftId: Long,
-      residentId: Long,
-      residentName: string,
-      previewText: string,
-      approvalStatus: string,  // ApprovalStatus enum name
-      updatedAt: string        // ISO 8601
-    }
-  ]
-  totalCount: int
-```
-
-#### 1.5.2 초안 상세 조회
-
-- **API Path**: `/api/records/drafts/{draftId}`
-- **HTTP Method**: GET
-- **한줄 설명**: 초안의 원문/정제문 등 상세 내용을 조회한다.
-- **요청 헤더**: `Authorization: Bearer <accessToken>`
-- **요청 바디**: 없음
-- **Path Variable**: `draftId` (Long)
-- **응답 HTTP Status**: 200 / 401 / 404(`DRAFT_NOT_FOUND`)
-- **응답 헤더**: 없음
-- **응답 바디**: `ApiResponse<DetailResponse>`
-
-```
-data:
-  draftId: Long
-  residentId: Long
-  residentName: string
-  originalText: string
-  refinedText: string
-  approvalStatus: string
-  recordDate: string
-  updatedAt: string
-```
-
-#### 1.5.3 초안 발송 미리보기
-
-- **API Path**: `/api/records/drafts/{draftId}/preview`
-- **HTTP Method**: GET
-- **한줄 설명**: 보호자에게 발송될 알림톡 본문 미리보기를 조회한다.
-- **요청 헤더**: `Authorization: Bearer <accessToken>`
-- **요청 바디**: 없음
-- **Path Variable**: `draftId` (Long)
-- **응답 HTTP Status**: 200 / 401 / 404
-- **응답 헤더**: 없음
-- **응답 바디**: `ApiResponse<PreviewResponse>`
-
-```
-data:
-  draftId: Long
-  residentId: Long
-  residentName: string
-  sendText: string
-  approvalStatus: string
-  updatedAt: string
-```
-
-#### 1.5.4 초안 문구 수정
-
-- **API Path**: `/api/records/drafts/{draftId}/text`
-- **HTTP Method**: PATCH
-- **한줄 설명**: 초안의 정제문(refinedText)을 수정한다. `DRAFT` 상태에서만 가능.
-- **요청 헤더**: `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
-- **요청 바디**:
-
-| 필드 | 타입 | 필수 |
+| Method | Path | Function |
 | --- | --- | --- |
-| refinedText | string | Y |
+| GET | `/api/user/me` | getCurrentUser |
+| PATCH | `/api/user/me` | updateUserProfile |
+| DELETE | `/api/user/me` | withdraw |
 
-- **Path Variable**: `draftId` (Long)
-- **응답 HTTP Status**: 200 / 401 / 404 / 409(`DRAFT_NOT_EDITABLE`)
-- **응답 헤더**: 없음
-- **응답 바디**: `ApiResponse<EditResponse>`
+### 2.3 Admin
 
-```
-data:
-  draftId: Long
-  refinedText: string
-  approvalStatus: string
-```
-
-#### 1.5.5 초안 일괄 승인
-
-- **API Path**: `/api/records/drafts/approve`
-- **HTTP Method**: PATCH
-- **한줄 설명**: 여러 초안을 일괄 승인 상태로 전환한다.
-- **요청 헤더**: `Authorization: Bearer <accessToken>`, `Content-Type: application/json`
-- **요청 바디**:
-
-| 필드 | 타입 | 필수 |
+| Method | Path | Function |
 | --- | --- | --- |
-| draftIds | List\<Long\> | Y |
+| POST | `/api/admin/users/facility` | createFacility |
 
-- **응답 HTTP Status**: 200 / 401 / 404 / 409(`DRAFT_NOT_APPROVABLE`)
-- **응답 헤더**: 없음
-- **응답 바디**: `ApiResponse<ApproveResponse>`
+### 2.4 Management
 
-```
-data:
-  approvedDraftIds: [Long, ...]
-  approvedCount: int
-  approvalStatus: "APPROVED"
-```
+| Method | Path | Function |
+| --- | --- | --- |
+| GET | `/api/management/guardians` | listGuardians |
+| GET | `/api/management/guardians/{guardianId}` | getGuardianDetail |
+| GET | `/api/management/residents` | listResidents |
+| GET | `/api/management/residents/{residentId}` | getResidentDetail |
+| POST | `/api/management/residents` | createResident |
+| PATCH | `/api/management/residents/{residentId}` | updateResident |
+| DELETE | `/api/management/residents/{residentId}` | deleteResident |
+| POST | `/api/management/guardians` | createGuardian |
+| PATCH | `/api/management/guardians/{guardianId}` | updateGuardian |
+| DELETE | `/api/management/guardians/{guardianId}` | deleteGuardian |
 
----
+### 2.5 Records - Draft
 
-### 1.6 Management — 어르신/보호자 조회
+| Method | Path | Function |
+| --- | --- | --- |
+| GET | `/api/records/drafts` | listDrafts |
+| GET | `/api/records/drafts/{draftId}` | getDraftDetail |
+| GET | `/api/records/drafts/{draftId}/preview` | getDraftPreview |
+| PATCH | `/api/records/drafts/{draftId}/text` | editDraftText |
+| PATCH | `/api/records/drafts/approve` | approveDrafts |
+| POST | `/api/records/drafts/approve/{pendingApprovalId}/decision` | decideApproveDraftsDuplicate |
 
-#### 1.6.1 어르신 목록 조회
+### 2.6 Records - Upload
 
-- **API Path**: `/api/management/residents`
-- **HTTP Method**: GET
-- **한줄 설명**: 현재 로그인한 시설 계정 기준 어르신 목록을 조회한다.
-- **요청 헤더**: `Authorization: Bearer <accessToken>`
-- **요청 바디**: 없음
-- **응답 HTTP Status**: 200 / 401 / 403
-- **응답 헤더**: 없음
-- **응답 바디**: `ApiResponse<ResidentListResponse>`
+| Method | Path | Function |
+| --- | --- | --- |
+| POST | `/api/records/uploads/residents` | uploadResidentBase |
+| POST | `/api/records/uploads/residents/{pendingUploadId}/decision` | decideResidentBaseDuplicate |
+| POST | `/api/records/uploads/guardians` | uploadGuardianBase |
+| POST | `/api/records/uploads/guardians/{pendingUploadId}/decision` | decideGuardianBaseDuplicate |
+| POST | `/api/records/uploads/care-records` | uploadCareRecords |
+| POST | `/api/records/uploads/care-records/{pendingUploadId}/decision` | decideCareRecordDuplicate |
+| GET | `/api/records/uploads/care-records/{uploadId}/events` | subscribeCareRecordUploadEvents (SSE) |
 
-```
-data:
-  residents: [
-    {
-      residentId: Long
-      name: string
-      birthDate: string | null      // YYYY-MM-DD
-      room: string | null
-      admittedAt: string            // YYYY-MM-DD
-      dischargedAt: string | null   // YYYY-MM-DD
-      guardianCount: int
-    }
-  ]
-  totalCount: int
-```
+> 참고: 아래 2개는 현재 구현에서 제거됨 (문서에서 삭제 반영)
+> - `GET /api/records/uploads/care-records`
+> - `GET /api/records/uploads/care-records/{uploadId}`
 
-#### 1.6.2 어르신 상세 조회
+### 2.7 OAuth2 (Spring Security)
 
-- **API Path**: `/api/management/residents/{residentId}`
-- **HTTP Method**: GET
-- **한줄 설명**: 특정 어르신 1명의 기본 정보와 연결된 보호자 목록을 조회한다.
-- **요청 헤더**: `Authorization: Bearer <accessToken>`
-- **요청 바디**: 없음
-- **Path Variable**: `residentId` (Long)
-- **응답 HTTP Status**: 200 / 401 / 403 / 404(`RESIDENT_NOT_FOUND`)
-- **응답 헤더**: 없음
-- **응답 바디**: `ApiResponse<ResidentDetailResponse>`
+| Method | Path | Function |
+| --- | --- | --- |
+| GET | `/api/oauth2/authorization/{registrationId}` | OAuth2 authorization start |
+| GET | `/api/oauth2/callback/{registrationId}` | OAuth2 callback handling |
 
-```
-data:
-  residentId: Long
-  name: string
-  birthDate: string | null
-  room: string | null
-  admittedAt: string
-  dischargedAt: string | null
-  guardians: [
-    {
-      guardianId: Long
-      name: string
-      birthDate: string | null
-      phone: string
-      relationship: string | null
-      consentStatus: string         // CONSENTED | REVOKED | PENDING | MATCHING_FAILED
-      interestTag: string | null    // HIGH | NORMAL | LOW
-    }
-  ]
-  guardianCount: int
-```
+### 2.8 AI Refiner
 
-#### 1.6.3 보호자 목록 조회
-
-- **API Path**: `/api/management/guardians`
-- **HTTP Method**: GET
-- **한줄 설명**: 현재 로그인한 시설 계정 기준 보호자 목록을 조회한다.
-- **요청 헤더**: `Authorization: Bearer <accessToken>`
-- **요청 바디**: 없음
-- **응답 HTTP Status**: 200 / 401 / 403
-- **응답 헤더**: 없음
-- **응답 바디**: `ApiResponse<GuardianListResponse>`
-
-```
-data:
-  guardians: [
-    {
-      guardianId: Long
-      name: string
-      birthDate: string | null
-      phone: string
-      residentCount: int
-    }
-  ]
-  totalCount: int
-```
-
-#### 1.6.4 보호자 상세 조회
-
-- **API Path**: `/api/management/guardians/{guardianId}`
-- **HTTP Method**: GET
-- **한줄 설명**: 특정 보호자 1명의 기본 정보와 연결된 어르신 목록을 조회한다.
-- **요청 헤더**: `Authorization: Bearer <accessToken>`
-- **요청 바디**: 없음
-- **Path Variable**: `guardianId` (Long)
-- **응답 HTTP Status**: 200 / 401 / 403 / 404(`GUARDIAN_NOT_FOUND`)
-- **응답 헤더**: 없음
-- **응답 바디**: `ApiResponse<GuardianDetailResponse>`
-
-```
-data:
-  guardianId: Long
-  name: string
-  birthDate: string | null
-  phone: string
-  residents: [
-    {
-      residentId: Long
-      residentName: string
-      room: string | null
-      relationship: string | null
-      consentStatus: string         // CONSENTED | REVOKED | PENDING | MATCHING_FAILED
-      interestTag: string | null    // HIGH | NORMAL | LOW
-    }
-  ]
-  residentCount: int
-```
+| Method | Path | Function |
+| --- | --- | --- |
+| GET | `/healthz` | healthz |
 
 ---
 
-## 2. AI Refiner (FastAPI)
+## 3) 상세 스펙
 
-본 서비스는 Kafka 워커가 본체이며, 외부에 노출되는 HTTP API는 헬스체크 1건뿐이다.
+## 3.1 Auth
 
-### 2.1 헬스체크
+### 3.1.1 로그인
 
-- **API Path**: `/healthz`
-- **HTTP Method**: GET
-- **한줄 설명**: 워커의 헬스 상태와 주요 설정값을 반환한다.
-- **요청 헤더**: 없음
-- **요청 바디**: 없음
-- **응답 HTTP Status**: 200
-- **응답 헤더**: `Content-Type: application/json`
-- **응답 바디**:
+- Method/Path: `POST /api/auth/login`
+- 요청: `LoginRequest`
+  - `email`(string, 필수, email)
+  - `password`(string, 필수)
+- 응답: `200 OK`, body=`"로그인 성공"`
+- 헤더: `Set-Cookie`(access_token, refresh_token)
+- 주요 실패: `401`(자격 증명 오류), `400`(요청 형식/검증 오류)
+
+### 3.1.2 토큰 재발급
+
+- Method/Path: `POST /api/auth/reissue`
+- 요청: 쿠키 `refresh_token`
+- 응답: `200 OK`, body=`"토큰 재발급 완료."`
+- 헤더: `Set-Cookie`(access_token, refresh_token 재발급)
+- 주요 실패: `401`(리프레시 토큰 오류)
+
+### 3.1.3 로그아웃
+
+- Method/Path: `POST /api/auth/logout`
+- 요청: 쿠키 `refresh_token`
+- 응답: `200 OK`, body=`"로그아웃 성공"`
+- 헤더: 토큰 쿠키 만료 처리
+
+## 3.2 User
+
+### 3.2.1 내 정보 조회
+
+- Method/Path: `GET /api/user/me`
+- 응답 DTO: `UserInfoResponse`
+  - `userId`, `email`, `name`, `nickname`, `profileImageUrl`, `provider(local|kakao)`
+
+### 3.2.2 내 정보 수정
+
+- Method/Path: `PATCH /api/user/me`
+- 요청 DTO: `UserInfoRequest.updateUserProfile`
+  - `nickname`(string)
+- 응답 DTO: `UserInfoResponse`
+
+### 3.2.3 회원 탈퇴
+
+- Method/Path: `DELETE /api/user/me`
+- 응답: `200 OK`, body=`"회원 탈퇴가 완료되었습니다."`
+
+## 3.3 Admin
+
+### 3.3.1 시설 계정 생성
+
+- Method/Path: `POST /api/admin/users/facility`
+- 헤더: `X-Admin-Api-Key`
+- 요청 DTO: `AdminCreateFacilityUserRequest`
+  - `email`(필수/email)
+  - `name`(필수)
+  - `password`(필수, 8~64)
+  - `nickname`(선택)
+- 응답 DTO(201): `AdminCreateFacilityUserResponse`
+  - `userId`, `email`, `name`, `nickname`, `userType(FACILITY)`
+- 주요 실패: `401`(API Key 불일치), `409`(중복 계정)
+
+## 3.4 Management
+
+### 3.4.1 보호자 목록 조회
+
+- Method/Path: `GET /api/management/guardians`
+- Query: `keyword`(선택)
+- 응답: `ApiResponse<GuardianListResponse>`
+  - `data.guardians[]`: `guardianId`, `name`, `birthDate`, `phone`, `residentCount`
+  - `data.totalCount`
+
+### 3.4.2 보호자 상세 조회
+
+- Method/Path: `GET /api/management/guardians/{guardianId}`
+- 응답: `ApiResponse<GuardianDetailResponse>`
+  - 상위: `guardianId`, `name`, `birthDate`, `phone`, `residentCount`
+  - `residents[]`: `residentId`, `residentName`, `room`, `relationship`, `consentStatus`, `interestTag`
+
+### 3.4.3 어르신 목록 조회
+
+- Method/Path: `GET /api/management/residents`
+- Query: `keyword`(선택)
+- 응답: `ApiResponse<ResidentListResponse>`
+  - `data.residents[]`: `residentId`, `name`, `birthDate`, `room`, `admittedAt`, `dischargedAt`, `guardianCount`
+  - `data.totalCount`
+
+### 3.4.4 어르신 상세 조회
+
+- Method/Path: `GET /api/management/residents/{residentId}`
+- 응답: `ApiResponse<ResidentDetailResponse>`
+  - 상위: `residentId`, `name`, `birthDate`, `room`, `admittedAt`, `dischargedAt`, `guardianCount`
+  - `guardians[]`: `guardianId`, `name`, `birthDate`, `phone`, `relationship`, `consentStatus`, `interestTag`
+
+### 3.4.5 어르신 등록
+
+- Method/Path: `POST /api/management/residents`
+- 요청 DTO: `ResidentUpsertRequest`
+  - `name`(필수), `birthDate`, `room`, `admittedAt`(필수), `dischargedAt`
+- 응답: `ApiResponse<ResidentDetailResponse>`
+
+### 3.4.6 어르신 수정
+
+- Method/Path: `PATCH /api/management/residents/{residentId}`
+- 요청 DTO: `ResidentUpsertRequest`
+- 응답: `ApiResponse<ResidentDetailResponse>`
+
+### 3.4.7 어르신 삭제
+
+- Method/Path: `DELETE /api/management/residents/{residentId}`
+- 응답: `ApiResponse<Void>`
+
+### 3.4.8 보호자 등록
+
+- Method/Path: `POST /api/management/guardians`
+- 요청 DTO: `GuardianCreateRequest`
+  - `name`(필수), `birthDate`, `phone`(필수), `residentId`, `relationship`
+- 응답: `ApiResponse<GuardianDetailResponse>`
+
+### 3.4.9 보호자 수정
+
+- Method/Path: `PATCH /api/management/guardians/{guardianId}`
+- 요청 DTO: `GuardianUpdateRequest`
+  - `name`(필수), `birthDate`, `phone`(필수)
+- 응답: `ApiResponse<GuardianDetailResponse>`
+
+### 3.4.10 보호자 삭제
+
+- Method/Path: `DELETE /api/management/guardians/{guardianId}`
+- 응답: `ApiResponse<Void>`
+
+## 3.5 Records - Draft
+
+### 3.5.1 초안 목록
+
+- Method/Path: `GET /api/records/drafts`
+- 응답: `ApiResponse<ListResponse>`
+  - `data.drafts[]`: `draftId`, `residentId`, `residentName`, `previewText`, `approvalStatus`, `updatedAt`
+  - `data.totalCount`
+
+### 3.5.2 초안 상세
+
+- Method/Path: `GET /api/records/drafts/{draftId}`
+- 응답: `ApiResponse<DetailResponse>`
+  - `draftId`, `residentId`, `residentName`, `originalText`, `refinedText`, `approvalStatus`, `recordDate`, `updatedAt`
+
+### 3.5.3 발송 미리보기
+
+- Method/Path: `GET /api/records/drafts/{draftId}/preview`
+- 응답: `ApiResponse<PreviewResponse>`
+  - `draftId`, `residentId`, `residentName`, `sendText`, `approvalStatus`, `updatedAt`
+
+### 3.5.4 초안 문구 수정
+
+- Method/Path: `PATCH /api/records/drafts/{draftId}/text`
+- 요청: `EditTextRequest.refinedText`
+- 응답: `ApiResponse<EditResponse>`
+  - `draftId`, `refinedText`, `approvalStatus`
+
+### 3.5.5 초안 일괄 승인
+
+- Method/Path: `PATCH /api/records/drafts/approve`
+- 요청: `ApproveRequest.draftIds: List<Long>`
+- 응답: `ApiResponse<ApproveResponse>`
+  - `approvedDraftIds`, `approvedCount`, `approvalStatus`
+  - `pendingApprovalId`, `duplicateDetected`, `processed`, `requiresDecision`, `decisionStatus`, `pendingTtlSeconds`
+  - `duplicateTargets[]`
+
+### 3.5.6 초안 승인 중복 의사결정
+
+- Method/Path: `POST /api/records/drafts/approve/{pendingApprovalId}/decision`
+- 요청: `UploadDuplicateDecisionRequest.decision` (`ACCEPT`/`REJECT`)
+- 응답: `ApiResponse<ApproveResponse>`
+
+## 3.6 Records - Upload
+
+### 3.6.1 어르신 기초정보 업로드
+
+- Method/Path: `POST /api/records/uploads/residents`
+- Content-Type: `multipart/form-data`
+- 요청 파트: `file`(xlsx)
+- 응답: `ApiResponse<ResidentBaseUploadResponse>`
+  - `uploadId`, `pendingUploadId`, `targetPeriod`
+  - `duplicateDetected`, `processed`, `requiresDecision`, `decisionStatus`, `pendingTtlSeconds`
+  - `totalRows`, `createdResidentCount`, `existingResidentCount`, `skippedRowCount`
+
+### 3.6.2 어르신 업로드 중복 의사결정
+
+- Method/Path: `POST /api/records/uploads/residents/{pendingUploadId}/decision`
+- 요청: `decision` (`ACCEPT`/`REJECT`)
+- 응답: `ApiResponse<ResidentBaseUploadResponse>`
+
+### 3.6.3 보호자 기초정보 업로드
+
+- Method/Path: `POST /api/records/uploads/guardians`
+- Content-Type: `multipart/form-data`
+- 요청 파트: `file`(xlsx)
+- 응답: `ApiResponse<GuardianBaseUploadResponse>`
+  - `uploadId`, `pendingUploadId`, `targetPeriod`
+  - `duplicateDetected`, `processed`, `requiresDecision`, `decisionStatus`, `pendingTtlSeconds`
+  - `totalRows`, `totalGuardianSlots`, `createdGuardianCount`, `existingGuardianCount`
+  - `linkedFacilityGuardianCount`, `linkedResidentGuardianCount`, `unmatchedResidentCount`, `skippedGuardianSlotCount`
+
+### 3.6.4 보호자 업로드 중복 의사결정
+
+- Method/Path: `POST /api/records/uploads/guardians/{pendingUploadId}/decision`
+- 요청: `decision` (`ACCEPT`/`REJECT`)
+- 응답: `ApiResponse<GuardianBaseUploadResponse>`
+
+### 3.6.5 건강기록 업로드
+
+- Method/Path: `POST /api/records/uploads/care-records`
+- Content-Type: `multipart/form-data`
+- 요청 파트: `file`(xlsx)
+- 응답: `ApiResponse<CareRecordUploadResponse>`
+  - `uploadId`, `pendingUploadId`, `targetPeriod`
+  - `duplicateDetected`, `processed`, `requiresDecision`, `decisionStatus`, `pendingTtlSeconds`
+  - `totalSheets`, `matchedResidentCount`, `unmatchedResidentCount`
+  - `createdRawRecordCount`, `createdRefinedRecordCount`, `publishedItemCount`
+
+### 3.6.6 건강기록 업로드 중복 의사결정
+
+- Method/Path: `POST /api/records/uploads/care-records/{pendingUploadId}/decision`
+- 요청: `decision` (`ACCEPT`/`REJECT`)
+- 응답: `ApiResponse<CareRecordUploadResponse>`
+
+### 3.6.7 건강기록 업로드 이벤트 구독(SSE)
+
+- Method/Path: `GET /api/records/uploads/care-records/{uploadId}/events`
+- 응답 타입: `text/event-stream`
+- 성공: `200`
+- 특이사항: 구독 대상 없으면 `404`(본문 없음), 클라이언트 중단 시 `204`
+
+## 3.7 OAuth2
+
+### 3.7.1 OAuth2 로그인 시작
+
+- Method/Path: `GET /api/oauth2/authorization/{registrationId}`
+- 지원 `registrationId`: `kakao`
+- Query(선택): `redirect_uri`
+- 동작: OAuth2 인가 페이지로 302 리다이렉트, 내부적으로 인증 요청/redirect URI 쿠키 저장
+
+### 3.7.2 OAuth2 콜백
+
+- Method/Path: `GET /api/oauth2/callback/{registrationId}`
+- 동작(성공): access/refresh 쿠키 발급 후 프런트 redirect URI로 302
+- 동작(실패): redirect URI에 `error` 쿼리 파라미터를 붙여 302
+
+## 3.8 AI Refiner
+
+### 3.8.1 헬스체크
+
+- Method/Path: `GET /healthz`
+- 응답 예시:
 
 ```json
 {
@@ -553,53 +399,11 @@ data:
 }
 ```
 
-| 필드 | 타입 |
-| --- | --- |
-| status | string (`"ok"` 고정) |
-| app_name | string (config) |
-| kafka_enabled | boolean (config) |
-| llm_provider | string (config: `gms` / `mock` 등) |
+---
 
-### 2.2 (참고) Kafka 메시지 스키마
+## 4) 제거 반영 확인
 
-`ai-refiner`의 실 운영 인터페이스는 Kafka이며 HTTP는 헬스체크에 한정된다. 메시지 스키마는 다음과 같다.
+본 문서는 현재 코드 기준으로 업데이트되었으며, 아래 API는 문서에서 제거되었다.
 
-#### 정제 요청 토픽 (기본명: `refine-request`) — backend → ai-refiner
-
-`RefineRequestEnvelope`:
-
-| 필드 | 타입 | 필수 | 비고 |
-| --- | --- | --- | --- |
-| request_id | string | Y | 추적용 식별자 |
-| items | RefineRequestItem[] | Y | |
-
-`RefineRequestItem`:
-
-| 필드 | 타입 | 필수 |
-| --- | --- | --- |
-| raw_record_id | int | Y |
-| facility_id | int | Y |
-| upload_id | int | Y |
-| resident_id | int | Y |
-| record_date | string | Y |
-| raw_data | object | Y |
-
-#### 정제 결과 토픽 (기본명: `refine-result`) — ai-refiner → backend
-
-`RefineResultEnvelope`:
-
-| 필드 | 타입 | 필수 |
-| --- | --- | --- |
-| request_id | string | Y |
-| upload_id | int | Y |
-| items | RefineResultItem[] | Y |
-
-`RefineResultItem`:
-
-| 필드 | 타입 | 필수 | 비고 |
-| --- | --- | --- | --- |
-| raw_record_id | int | Y | |
-| status | enum | Y | `SUCCEEDED` \| `FAILED` |
-| special_notes | object \| null | N | physicalSupport / cognitiveCommunication / healthNursing / functionalRecovery |
-| failure_reason | string \| null | N | FAILED 시 사유 |
-| processed_at | datetime | Y | |
+- `GET /api/records/uploads/care-records`
+- `GET /api/records/uploads/care-records/{uploadId}`

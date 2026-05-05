@@ -260,13 +260,6 @@ public class Service {
         return "***";
     }
 
-    private record PendingApprovalPayload(
-            Long facilityId,
-            List<Long> draftIds,
-            List<ApproveDuplicateTargetResponse> duplicateTargets
-    ) {
-    }
-
     private Long resolveFacilityId(UserPrincipal userPrincipal) {
         if (userPrincipal == null || userPrincipal.getId() == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED);

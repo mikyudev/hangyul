@@ -318,9 +318,11 @@ public class GuardianBaseUploadService {
                         (left, right) -> right
                 ));
 
+        List<DesiredResidentGuardianLink> dedupedDesiredLinks = dedupeDesiredLinks(desiredLinks);
+
         int linkedResidentGuardianCount = 0;
         Set<String> desiredLinkKeys = new HashSet<>();
-        for (DesiredResidentGuardianLink desiredLink : desiredLinks) {
+        for (DesiredResidentGuardianLink desiredLink : dedupedDesiredLinks) {
             Guardian guardian = resolvedGuardianByPhone.get(desiredLink.guardianPhone());
             if (guardian == null) {
                 continue;
@@ -331,14 +333,19 @@ public class GuardianBaseUploadService {
 
             ResidentGuardian existingLink = existingLinkByKey.get(linkKey);
             if (existingLink == null) {
-                residentGuardianRepository.save(ResidentGuardian.createPending(
+                ResidentGuardian createdLink = residentGuardianRepository.save(ResidentGuardian.createPending(
                         desiredLink.residentId(),
                         guardian.getId(),
-                        desiredLink.relationship()
+                        normalizeRelationship(desiredLink.relationship())
                 ));
+                // Prevent duplicate insert attempts within a single upload request.
+                existingLinkByKey.put(linkKey, createdLink);
                 linkedResidentGuardianCount++;
             } else {
-                existingLink.updateRelationship(desiredLink.relationship());
+                String nextRelationship = normalizeRelationship(desiredLink.relationship());
+                if (nextRelationship != null) {
+                    existingLink.updateRelationship(nextRelationship);
+                }
             }
         }
 
@@ -390,6 +397,54 @@ public class GuardianBaseUploadService {
         String normalizedName = residentName == null ? "" : residentName.trim().toLowerCase();
         String normalizedBirthDate = birthDate == null ? "" : birthDate.toString();
         return normalizedName + "|" + normalizedBirthDate;
+    }
+
+    private List<DesiredResidentGuardianLink> dedupeDesiredLinks(List<DesiredResidentGuardianLink> desiredLinks) {
+        Map<String, DesiredResidentGuardianLink> deduped = new LinkedHashMap<>();
+
+        for (DesiredResidentGuardianLink desiredLink : desiredLinks) {
+            String residentPhoneKey = residentPhoneKey(desiredLink.residentId(), desiredLink.guardianPhone());
+            DesiredResidentGuardianLink existing = deduped.get(residentPhoneKey);
+
+            if (existing == null) {
+                deduped.put(residentPhoneKey, new DesiredResidentGuardianLink(
+                        desiredLink.residentId(),
+                        desiredLink.guardianPhone(),
+                        normalizeRelationship(desiredLink.relationship())
+                ));
+                continue;
+            }
+
+            // Keep the latest non-blank relationship when duplicates exist.
+            String mergedRelationship = mergeRelationship(existing.relationship(), desiredLink.relationship());
+            deduped.put(residentPhoneKey, new DesiredResidentGuardianLink(
+                    desiredLink.residentId(),
+                    desiredLink.guardianPhone(),
+                    mergedRelationship
+            ));
+        }
+
+        return new ArrayList<>(deduped.values());
+    }
+
+    private String residentPhoneKey(Long residentId, String guardianPhone) {
+        return residentId + "|" + guardianPhone;
+    }
+
+    private String mergeRelationship(String currentRelationship, String candidateRelationship) {
+        String normalizedCandidate = normalizeRelationship(candidateRelationship);
+        if (normalizedCandidate != null) {
+            return normalizedCandidate;
+        }
+        return normalizeRelationship(currentRelationship);
+    }
+
+    private String normalizeRelationship(String relationship) {
+        if (relationship == null) {
+            return null;
+        }
+        String trimmed = relationship.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private String residentGuardianKey(Long residentId, Long guardianId) {
