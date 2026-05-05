@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -11,6 +11,7 @@ import {
   Clock,
   FileSpreadsheet,
   HeartPulse,
+  Loader2,
   MoreVertical,
   Plus,
   ShieldCheck,
@@ -20,6 +21,14 @@ import {
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
+import {
+  uploadGuardians,
+  uploadResidents,
+  type GuardianBaseUploadResult,
+  type ResidentBaseUploadResult,
+} from "../../lib/records-api";
+import { listGuardians, listResidents } from "../../lib/management-api";
+import { ApiError } from "../../lib/api-client";
 import {
   Bar,
   BarChart,
@@ -306,9 +315,13 @@ function useCountUp(target: number, duration = 1100, trigger: unknown = target) 
 function UploadState({
   config,
   onUpload,
+  uploading,
+  errorMessage,
 }: {
   config: HeroCardConfig;
-  onUpload: () => void;
+  onUpload: (file: File) => void;
+  uploading: boolean;
+  errorMessage: string | null;
 }) {
   const [dragging, setDragging] = useState(false);
   const Icon = config.icon;
@@ -316,87 +329,146 @@ function UploadState({
   function handleDrop(event: DragEvent<HTMLLabelElement>) {
     event.preventDefault();
     setDragging(false);
-    onUpload();
+    const file = event.dataTransfer.files?.[0];
+    if (file) onUpload(file);
+  }
+
+  function handleChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (file) onUpload(file);
+    event.target.value = "";
   }
 
   return (
-    <label
-      onDragOver={(event) => {
-        event.preventDefault();
-        setDragging(true);
-      }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={handleDrop}
-      className={`mt-4 flex min-h-[184px] cursor-pointer flex-col items-center justify-center border border-dashed p-5 text-center transition ${
-        dragging ? "border-[#22C55E] bg-[#F0FDF4]" : "border-slate-300 bg-slate-50 hover:border-[#22C55E]"
-      }`}
-    >
-      <Icon className="h-8 w-8 text-[#22C55E]" />
-      <p className="mt-3 text-sm font-semibold text-slate-900">엑셀 파일을 끌어다 놓으세요</p>
-      <p className="mt-1 text-xs leading-relaxed text-slate-500">{config.required}</p>
-      <span className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-semibold text-white">
-        <FileSpreadsheet className="h-3.5 w-3.5" />
-        엑셀 파일 선택
-      </span>
-      <input type="file" accept=".xlsx,.xls,.csv" className="sr-only" onChange={onUpload} />
-    </label>
+    <div>
+      <label
+        onDragOver={(event) => {
+          event.preventDefault();
+          if (!uploading) setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={uploading ? undefined : handleDrop}
+        className={`mt-4 flex min-h-[184px] cursor-pointer flex-col items-center justify-center border border-dashed p-5 text-center transition ${
+          uploading
+            ? "cursor-not-allowed border-slate-300 bg-slate-50"
+            : dragging
+              ? "border-[#22C55E] bg-[#F0FDF4]"
+              : "border-slate-300 bg-slate-50 hover:border-[#22C55E]"
+        }`}
+      >
+        {uploading ? (
+          <>
+            <Loader2 className="h-8 w-8 animate-spin text-[#22C55E]" />
+            <p className="mt-3 text-sm font-semibold text-slate-900">업로드 중입니다</p>
+            <p className="mt-1 text-xs text-slate-500">백엔드가 파일을 파싱하고 있어요.</p>
+          </>
+        ) : (
+          <>
+            <Icon className="h-8 w-8 text-[#22C55E]" />
+            <p className="mt-3 text-sm font-semibold text-slate-900">엑셀 파일을 끌어다 놓으세요</p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-500">{config.required}</p>
+            <span className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-semibold text-white">
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              엑셀 파일 선택
+            </span>
+          </>
+        )}
+        <input
+          type="file"
+          accept=".xlsx,.xls"
+          className="sr-only"
+          onChange={handleChange}
+          disabled={uploading}
+        />
+      </label>
+      {errorMessage ? (
+        <p className="mt-2 text-xs text-rose-600">{errorMessage}</p>
+      ) : null}
+    </div>
   );
 }
 
-function ResidentMiniState({ animationKey }: { animationKey: number }) {
-  const total = useCountUp(68, 1200, animationKey);
+function ResidentMiniState({
+  animationKey,
+  totalCount,
+  uploadResult,
+}: {
+  animationKey: number;
+  totalCount: number;
+  uploadResult: ResidentBaseUploadResult | null;
+}) {
+  const total = useCountUp(totalCount, 1200, animationKey);
   return (
-    <div key={animationKey} className="hangyeol-stat-enter mt-4 grid grid-cols-[0.8fr_1fr] items-center gap-4">
+    <div key={animationKey} className="hangyeol-stat-enter mt-4">
       <div>
         <p className="text-sm text-slate-500">전체 입소자</p>
         <p className="mt-2 text-3xl font-bold tabular-nums text-slate-900">
           {total}
           <span className="ml-1 text-sm font-semibold text-slate-400">명</span>
         </p>
-        <p className="mt-4 text-xs text-slate-400">최근 업로드: 2일 전</p>
       </div>
-      <MiniDonut
-        animationKey={animationKey}
-        data={[
-          { name: "1등급", value: 12, color: "#22C55E" },
-          { name: "2등급", value: 21, color: "#256FC1" },
-          { name: "3등급", value: 27, color: "#D58A42" },
-          { name: "기타", value: 8, color: "#94A3B8" },
-        ]}
-      />
+      {uploadResult ? (
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <UploadStat label="신규 등록" value={uploadResult.createdResidentCount} accent />
+          <UploadStat label="기존" value={uploadResult.existingResidentCount} />
+          <UploadStat label="건너뜀" value={uploadResult.skippedRowCount} muted />
+        </div>
+      ) : (
+        <p className="mt-4 text-xs text-slate-400">엑셀 업로드 시 신규/기존/건너뜀 카운트가 표시됩니다.</p>
+      )}
     </div>
   );
 }
 
-function GuardianMiniState({ animationKey }: { animationKey: number }) {
-  const linked = useCountUp(74, 1200, animationKey);
-  const matchRate = useCountUp(96, 1300, animationKey);
+function GuardianMiniState({
+  animationKey,
+  totalCount,
+  uploadResult,
+}: {
+  animationKey: number;
+  totalCount: number;
+  uploadResult: GuardianBaseUploadResult | null;
+}) {
+  const linked = useCountUp(totalCount, 1200, animationKey);
 
   return (
     <div key={animationKey} className="hangyeol-stat-enter mt-4">
-      <div className="flex items-end justify-between">
-        <div>
-          <p className="text-sm text-slate-500">보호자 연결 수</p>
-          <p className="mt-2 text-3xl font-bold tabular-nums text-slate-900">
-            {linked}
-            <span className="ml-1 text-sm font-semibold text-slate-400">명</span>
-          </p>
-        </div>
-        <span className="rounded-md bg-orange-50 px-2 py-1 text-xs font-semibold text-orange-700">미연결 3명</span>
+      <div>
+        <p className="text-sm text-slate-500">전체 보호자</p>
+        <p className="mt-2 text-3xl font-bold tabular-nums text-slate-900">
+          {linked}
+          <span className="ml-1 text-sm font-semibold text-slate-400">명</span>
+        </p>
       </div>
-      <div className="mt-6">
-        <div className="mb-2 flex justify-between text-xs text-slate-500">
-          <span>입소자 매칭률</span>
-          <span className="font-semibold tabular-nums text-slate-900">{matchRate}%</span>
+      {uploadResult ? (
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <UploadStat label="신규" value={uploadResult.createdGuardianCount} accent />
+          <UploadStat label="입소자 연결" value={uploadResult.linkedResidentGuardianCount} />
+          <UploadStat label="미매칭 입소자" value={uploadResult.unmatchedResidentCount} muted />
         </div>
-        <div className="h-3 overflow-hidden rounded-full bg-slate-100">
-          <span
-            className="block h-full rounded-full bg-[#22C55E] transition-[width] duration-[1200ms] ease-out"
-            style={{ width: `${matchRate}%` }}
-          />
-        </div>
-      </div>
-      <p className="mt-4 text-xs text-slate-400">최근 업로드: 오늘 09:20</p>
+      ) : (
+        <p className="mt-4 text-xs text-slate-400">엑셀 업로드 시 신규/연결/미매칭 카운트가 표시됩니다.</p>
+      )}
+    </div>
+  );
+}
+
+function UploadStat({
+  label,
+  value,
+  accent,
+  muted,
+}: {
+  label: string;
+  value: number;
+  accent?: boolean;
+  muted?: boolean;
+}) {
+  const valueColor = accent ? "text-[#16A34A]" : muted ? "text-slate-400" : "text-slate-900";
+  return (
+    <div className="border border-slate-200 bg-white px-2 py-1.5">
+      <p className="text-[10px] font-semibold text-slate-500">{label}</p>
+      <p className={`mt-0.5 text-base font-bold tabular-nums ${valueColor}`}>{value}</p>
     </div>
   );
 }
@@ -433,13 +505,23 @@ function HeroDataCard({
   animationKey,
   onUpload,
   onDelete,
+  uploading,
+  errorMessage,
+  totalCount,
+  residentResult,
+  guardianResult,
 }: {
   config: HeroCardConfig;
   hasData: boolean;
   scheduleEvents: CalendarEvent[];
   animationKey: number;
-  onUpload: () => void;
+  onUpload: (file?: File) => void;
   onDelete: () => void;
+  uploading: boolean;
+  errorMessage: string | null;
+  totalCount: number;
+  residentResult: ResidentBaseUploadResult | null;
+  guardianResult: GuardianBaseUploadResult | null;
 }) {
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -454,14 +536,11 @@ function HeroDataCard({
           </button>
           <div className="pointer-events-none absolute right-0 top-full z-20 w-36 pt-2 opacity-0 transition group-hover:pointer-events-auto group-hover:opacity-100">
             <div className="rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
-              <button type="button" onClick={onUpload} className="block w-full rounded px-2 py-1.5 text-left text-xs text-slate-600 hover:bg-slate-50">
+              <button type="button" onClick={() => onUpload()} className="block w-full rounded px-2 py-1.5 text-left text-xs text-slate-600 hover:bg-slate-50">
                 재업로드
               </button>
-              <button type="button" className="block w-full rounded px-2 py-1.5 text-left text-xs text-slate-600 hover:bg-slate-50">
-                다운로드
-              </button>
               <button type="button" onClick={onDelete} className="block w-full rounded px-2 py-1.5 text-left text-xs text-red-600 hover:bg-red-50">
-                삭제
+                초기화
               </button>
             </div>
           </div>
@@ -469,14 +548,27 @@ function HeroDataCard({
       </div>
       {hasData ? (
         config.id === "residents" ? (
-          <ResidentMiniState animationKey={animationKey} />
+          <ResidentMiniState
+            animationKey={animationKey}
+            totalCount={totalCount}
+            uploadResult={residentResult}
+          />
         ) : config.id === "guardians" ? (
-          <GuardianMiniState animationKey={animationKey} />
+          <GuardianMiniState
+            animationKey={animationKey}
+            totalCount={totalCount}
+            uploadResult={guardianResult}
+          />
         ) : (
           <ScheduleMiniState events={scheduleEvents} animationKey={animationKey} />
         )
       ) : (
-        <UploadState config={config} onUpload={onUpload} />
+        <UploadState
+          config={config}
+          onUpload={(file) => onUpload(file)}
+          uploading={uploading}
+          errorMessage={errorMessage}
+        />
       )}
     </section>
   );
@@ -499,10 +591,134 @@ function HeroCards({
     guardians: 0,
     schedule: 0,
   });
+  const [counts, setCounts] = useState<{ residents: number; guardians: number }>({
+    residents: 0,
+    guardians: 0,
+  });
+  const [uploadingKey, setUploadingKey] = useState<UploadKey | null>(null);
+  const [uploadErrors, setUploadErrors] = useState<Record<UploadKey, string | null>>({
+    residents: null,
+    guardians: null,
+    schedule: null,
+  });
+  const [residentResult, setResidentResult] = useState<ResidentBaseUploadResult | null>(null);
+  const [guardianResult, setGuardianResult] = useState<GuardianBaseUploadResult | null>(null);
 
-  const handleUpload = (key: UploadKey) => {
-    setDataReady((current) => ({ ...current, [key]: true }));
-    setAnimationKeys((current) => ({ ...current, [key]: current[key] + 1 }));
+  // 마운트 시 백엔드의 현재 카운트 로드 (실패 시 빈 상태로 두고 업로드 프롬프트 노출)
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [residentsResult, guardiansResult] = await Promise.all([
+          listResidents().catch(() => null),
+          listGuardians().catch(() => null),
+        ]);
+        if (cancelled) return;
+        if (residentsResult) {
+          setCounts((c) => ({ ...c, residents: residentsResult.totalCount }));
+          if (residentsResult.totalCount > 0) {
+            setDataReady((d) => ({ ...d, residents: true }));
+          }
+        }
+        if (guardiansResult) {
+          setCounts((c) => ({ ...c, guardians: guardiansResult.totalCount }));
+          if (guardiansResult.totalCount > 0) {
+            setDataReady((d) => ({ ...d, guardians: true }));
+          }
+        }
+      } catch {
+        // 무시 — 업로드 프롬프트로 진입
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const refetchCount = async (key: "residents" | "guardians") => {
+    try {
+      if (key === "residents") {
+        const res = await listResidents();
+        setCounts((c) => ({ ...c, residents: res.totalCount }));
+      } else {
+        const res = await listGuardians();
+        setCounts((c) => ({ ...c, guardians: res.totalCount }));
+      }
+    } catch {
+      // 무시
+    }
+  };
+
+  const handleUpload = async (key: UploadKey, file?: File) => {
+    // schedule 키는 백엔드 미연결 — 기존 로컬 토글만
+    if (key === "schedule") {
+      setDataReady((current) => ({ ...current, schedule: true }));
+      setAnimationKeys((current) => ({ ...current, schedule: current.schedule + 1 }));
+      return;
+    }
+
+    // file이 없으면 (재업로드 메뉴 클릭 등) 카드 상태만 업로드 프롬프트로 되돌림
+    if (!file) {
+      setDataReady((current) => ({ ...current, [key]: false }));
+      setUploadErrors((current) => ({ ...current, [key]: null }));
+      return;
+    }
+
+    setUploadingKey(key);
+    setUploadErrors((current) => ({ ...current, [key]: null }));
+    try {
+      if (key === "residents") {
+        const result = await uploadResidents(file);
+        if (result.requiresDecision && result.pendingUploadId != null) {
+          setUploadErrors((current) => ({
+            ...current,
+            residents: "이미 업로드된 데이터가 있습니다. 입소자 관리 → 재업로드 화면에서 진행해 주세요.",
+          }));
+          return;
+        }
+        if (!result.processed) {
+          setUploadErrors((current) => ({
+            ...current,
+            residents: "업로드 처리가 중단되었습니다. 파일을 확인해 주세요.",
+          }));
+          return;
+        }
+        setResidentResult(result);
+        setDataReady((current) => ({ ...current, residents: true }));
+        setAnimationKeys((current) => ({ ...current, residents: current.residents + 1 }));
+        await refetchCount("residents");
+      } else if (key === "guardians") {
+        const result = await uploadGuardians(file);
+        if (result.requiresDecision && result.pendingUploadId != null) {
+          setUploadErrors((current) => ({
+            ...current,
+            guardians: "이미 업로드된 데이터가 있습니다. 입소자 관리 → 재업로드 화면에서 진행해 주세요.",
+          }));
+          return;
+        }
+        if (!result.processed) {
+          setUploadErrors((current) => ({
+            ...current,
+            guardians: "업로드 처리가 중단되었습니다. 파일을 확인해 주세요.",
+          }));
+          return;
+        }
+        setGuardianResult(result);
+        setDataReady((current) => ({ ...current, guardians: true }));
+        setAnimationKeys((current) => ({ ...current, guardians: current.guardians + 1 }));
+        await refetchCount("guardians");
+      }
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : "업로드 중 오류가 발생했습니다.";
+      setUploadErrors((current) => ({ ...current, [key]: msg }));
+    } finally {
+      setUploadingKey(null);
+    }
   };
 
   return (
@@ -515,13 +731,21 @@ function HeroCards({
             hasData={card.id === "schedule" ? dataReady.schedule || scheduleEvents.length > 0 : dataReady[card.id]}
             scheduleEvents={scheduleEvents}
             animationKey={animationKeys[card.id]}
-            onUpload={() => handleUpload(card.id)}
+            onUpload={(file) => { void handleUpload(card.id, file); }}
             onDelete={() => {
               setDataReady((current) => ({ ...current, [card.id]: false }));
+              setUploadErrors((current) => ({ ...current, [card.id]: null }));
+              if (card.id === "residents") setResidentResult(null);
+              if (card.id === "guardians") setGuardianResult(null);
               if (card.id === "schedule") {
                 onClearSchedule();
               }
             }}
+            uploading={uploadingKey === card.id}
+            errorMessage={uploadErrors[card.id]}
+            totalCount={card.id === "residents" ? counts.residents : card.id === "guardians" ? counts.guardians : 0}
+            residentResult={residentResult}
+            guardianResult={guardianResult}
           />
         ))}
       </div>
