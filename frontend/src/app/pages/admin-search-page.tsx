@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { FormEvent, useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent } from "react";
 import {
   ArrowRight,
   ChevronDown,
@@ -12,7 +12,24 @@ import {
 } from "lucide-react";
 import { AdminFooter } from "../components/admin-dashboard/admin-footer";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
-import { initialGuardians, initialResidents } from "../components/admin-residents/mock-data";
+import {
+  getResidentDetail,
+  listGuardians,
+  listResidents,
+} from "../lib/management-api";
+
+function deriveFloor(room: string | null | undefined): string {
+  if (!room) return "";
+  const trimmed = room.trim();
+  const match = trimmed.match(/^(\d{1,2})\d{2}/);
+  if (match) return `${match[1]}층`;
+  if (/^[A-Za-z]/.test(trimmed)) return "치매안심";
+  return "";
+}
+
+function dotDate(iso: string | null | undefined): string {
+  return iso ? iso.replaceAll("-", ".") : "";
+}
 
 type SearchKind = "입소자" | "보호자";
 
@@ -105,54 +122,69 @@ function relevanceScore(item: SearchItem, query: string, filters: string[]) {
   return score;
 }
 
-function getSearchItems(): SearchItem[] {
-  const residentMap = new Map(initialResidents.map((resident) => [resident.id, resident]));
+async function loadSearchItems(): Promise<SearchItem[]> {
+  const [residentsResult, guardiansResult] = await Promise.all([
+    listResidents(),
+    listGuardians(),
+  ]);
 
-  const residentItems: SearchItem[] = initialResidents.map((resident) => ({
-    id: `resident-${resident.id}`,
-    kind: "입소자",
-    title: resident.name,
-    description: `${resident.floor} ${resident.room} · ${resident.careLevel}`,
-    meta: `${resident.admissionDate} 입소`,
-    href: `/admin/residents/${resident.id}`,
-    icon: UserRound,
-    tags: [
-      "입소자",
-      resident.name,
-      resident.floor,
-      resident.room,
-      resident.careLevel,
-      resident.status,
-      resident.admissionDate,
-      "생활기록",
-      "업로드",
-    ],
-  }));
+  // 보호자→연결 입소자 매핑을 위해 입소자 detail을 병렬 조회
+  const details = await Promise.all(
+    residentsResult.residents.map((r) =>
+      getResidentDetail(r.residentId).catch(() => null),
+    ),
+  );
+  const guardianResidentMap = new Map<number, { name: string; room: string | null; relationship: string | null }>();
+  for (const detail of details) {
+    if (!detail) continue;
+    for (const link of detail.guardians) {
+      if (!guardianResidentMap.has(link.guardianId)) {
+        guardianResidentMap.set(link.guardianId, {
+          name: detail.name,
+          room: detail.room,
+          relationship: link.relationship,
+        });
+      }
+    }
+  }
 
-  const guardianItems: SearchItem[] = initialGuardians.map((guardian) => {
-    const resident = residentMap.get(guardian.residentId);
+  const residentItems: SearchItem[] = residentsResult.residents.map((resident) => {
+    const floor = deriveFloor(resident.room);
+    const room = resident.room ?? "";
+    const admission = dotDate(resident.admittedAt);
     return {
-      id: `guardian-${guardian.id}`,
+      id: `resident-${resident.residentId}`,
+      kind: "입소자",
+      title: resident.name,
+      description: [floor, room].filter(Boolean).join(" "),
+      meta: admission ? `${admission} 입소` : "",
+      href: `/admin/residents/${resident.residentId}`,
+      icon: UserRound,
+      tags: ["입소자", resident.name, floor, room, admission].filter(Boolean),
+    };
+  });
+
+  const guardianItems: SearchItem[] = guardiansResult.guardians.map((guardian) => {
+    const link = guardianResidentMap.get(guardian.guardianId);
+    const floor = deriveFloor(link?.room);
+    return {
+      id: `guardian-${guardian.guardianId}`,
       kind: "보호자",
       title: guardian.name,
-      description: resident ? `${resident.name} 보호자 · ${guardian.relation}` : guardian.relation,
-      meta: `${guardian.phone} · ${guardian.channel}`,
-      href: `/admin/guardians/${guardian.id}`,
+      description: link
+        ? `${link.name} 보호자${link.relationship ? ` · ${link.relationship}` : ""}`
+        : link?.relationship ?? "",
+      meta: guardian.phone,
+      href: `/admin/guardians/${guardian.guardianId}`,
       icon: UsersRound,
       tags: [
         "보호자",
         guardian.name,
-        guardian.relation,
         guardian.phone,
-        guardian.channel,
-        guardian.status,
-        guardian.lastSent,
-        resident?.name ?? "",
-        resident?.floor ?? "",
-        resident?.room ?? "",
-        resident?.careLevel ?? "",
-        resident?.status ?? "",
-      ],
+        link?.relationship ?? "",
+        link?.name ?? "",
+        floor,
+      ].filter(Boolean),
     };
   });
 
@@ -173,7 +205,13 @@ export function AdminSearchPage() {
   const [filtersOpen, setFiltersOpen] = useState(true);
   const [selectedFilters, setSelectedFilters] = useState<string[]>([]);
   const [sortKey, setSortKey] = useState<SortKey>("relevance");
-  const items = useMemo(() => getSearchItems(), []);
+  const [items, setItems] = useState<SearchItem[]>([]);
+
+  useEffect(() => {
+    void loadSearchItems()
+      .then(setItems)
+      .catch(() => setItems([]));
+  }, []);
 
   const searched = submittedQuery.length > 0 || selectedFilters.length > 0;
   const normalizedQuery = submittedQuery.toLowerCase();

@@ -1,9 +1,10 @@
-import { useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   Edit3,
+  Loader2,
   MessageCircle,
   UserRound,
   UsersRound,
@@ -12,7 +13,6 @@ import {
 } from "lucide-react";
 import { AdminFooter } from "../components/admin-dashboard/admin-footer";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
-import { initialGuardians, initialResidents } from "../components/admin-residents/mock-data";
 import type {
   Guardian,
   GuardianStatus,
@@ -20,6 +20,58 @@ import type {
   Resident,
   ResidentStatus,
 } from "../components/admin-residents/types";
+import {
+  getGuardianDetail,
+  getResidentDetail,
+  listResidents,
+  type GuardianDetail as ApiGuardianDetail,
+  type ResidentDetail as ApiResidentDetail,
+} from "../lib/management-api";
+
+function deriveFloor(room: string | null | undefined): string {
+  if (!room) return "층 미정";
+  const trimmed = room.trim();
+  if (!trimmed) return "층 미정";
+  const match = trimmed.match(/^(\d{1,2})\d{2}/);
+  if (match) return `${match[1]}층`;
+  if (/^[A-Za-z]/.test(trimmed)) return "치매안심";
+  return "기타";
+}
+
+function dotDate(iso: string | null | undefined): string {
+  return iso ? iso.replaceAll("-", ".") : "";
+}
+
+function backendToResident(detail: ApiResidentDetail): Resident {
+  return {
+    id: String(detail.residentId),
+    name: detail.name,
+    floor: deriveFloor(detail.room),
+    room: detail.room ?? "",
+    birthDate: detail.birthDate ? dotDate(detail.birthDate) : "1900.01.01",
+    admissionDate: dotDate(detail.admittedAt),
+    careLevel: "장기요양 등급 미정",
+    status: "일반",
+    guardianIds: detail.guardians.map((g) => String(g.guardianId)),
+  };
+}
+
+function backendToGuardian(
+  detail: ApiGuardianDetail,
+  linkedResidentId: string,
+  relationship: string | null,
+): Guardian {
+  return {
+    id: String(detail.guardianId),
+    name: detail.name,
+    relation: relationship ?? "가족",
+    phone: detail.phone,
+    residentId: linkedResidentId,
+    channel: "알림톡",
+    status: "수신 가능",
+    lastSent: "미발송",
+  };
+}
 
 type Tone = "green" | "amber" | "rose" | "slate";
 
@@ -310,10 +362,16 @@ function NotFoundDetail() {
   );
 }
 
-function ResidentDetail({ resident }: { resident: Resident }) {
+function ResidentDetail({
+  resident,
+  linkedGuardians,
+}: {
+  resident: Resident;
+  linkedGuardians: Guardian[];
+}) {
   const [draft, setDraft] = useState<Resident>(resident);
   const [editing, setEditing] = useState(false);
-  const guardians = initialGuardians.filter((guardian) => guardian.residentId === draft.id);
+  const guardians = linkedGuardians;
   const latestGuardian = guardians[0];
 
   return (
@@ -433,11 +491,19 @@ function ResidentDetail({ resident }: { resident: Resident }) {
   );
 }
 
-function GuardianDetail({ guardian }: { guardian: Guardian }) {
+function GuardianDetail({
+  guardian,
+  linkedResident,
+  allResidents,
+}: {
+  guardian: Guardian;
+  linkedResident: Resident | undefined;
+  allResidents: Resident[];
+}) {
   const [draft, setDraft] = useState<Guardian>(guardian);
   const [editing, setEditing] = useState(false);
-  const resident = initialResidents.find((item) => item.id === draft.residentId);
-  const linkedGuardians = resident ? initialGuardians.filter((item) => item.residentId === resident.id) : [];
+  const resident = linkedResident;
+  const linkedGuardians: Guardian[] = []; // 같은 입소자의 다른 보호자 — 현재 detail API에서 조회하지 않음, placeholder
 
   return (
     <>
@@ -498,7 +564,7 @@ function GuardianDetail({ guardian }: { guardian: Guardian }) {
               editor={
                 <SelectInput
                   value={draft.residentId}
-                  options={initialResidents.map((item) => item.id)}
+                  options={allResidents.map((item) => item.id)}
                   onChange={(residentId) => setDraft((current) => ({ ...current, residentId }))}
                 />
               }
@@ -554,10 +620,103 @@ function GuardianDetail({ guardian }: { guardian: Guardian }) {
 export function AdminPersonDetailPage() {
   const entityId = getEntityId();
   const isGuardianPage = window.location.pathname.startsWith("/admin/guardians/");
-  const resident = !isGuardianPage ? initialResidents.find((item) => item.id === entityId) : undefined;
-  const guardian = isGuardianPage ? initialGuardians.find((item) => item.id === entityId) : undefined;
+  const idNum = Number(entityId);
 
-  if (!resident && !guardian) {
+  const [resident, setResident] = useState<Resident | undefined>();
+  const [linkedGuardians, setLinkedGuardians] = useState<Guardian[]>([]);
+  const [guardian, setGuardian] = useState<Guardian | undefined>();
+  const [linkedResident, setLinkedResident] = useState<Resident | undefined>();
+  const [allResidents, setAllResidents] = useState<Resident[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+
+  useEffect(() => {
+    if (!Number.isFinite(idNum)) {
+      setNotFound(true);
+      setIsLoading(false);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        if (isGuardianPage) {
+          const [detail, residentsList] = await Promise.all([
+            getGuardianDetail(idNum),
+            listResidents(),
+          ]);
+          if (cancelled) return;
+          // 입소자 단순 매핑(상세 호출 없이 summary만 기반)
+          const allMapped: Resident[] = residentsList.residents.map((r) => ({
+            id: String(r.residentId),
+            name: r.name,
+            floor: deriveFloor(r.room),
+            room: r.room ?? "",
+            birthDate: r.birthDate ? dotDate(r.birthDate) : "1900.01.01",
+            admissionDate: dotDate(r.admittedAt),
+            careLevel: "장기요양 등급 미정",
+            status: "일반",
+            guardianIds: [],
+          }));
+          const firstLink = detail.residents[0];
+          const linkedRes = firstLink
+            ? allMapped.find((r) => r.id === String(firstLink.residentId))
+            : undefined;
+          setGuardian(
+            backendToGuardian(
+              detail,
+              firstLink ? String(firstLink.residentId) : "",
+              firstLink?.relationship ?? null,
+            ),
+          );
+          setLinkedResident(linkedRes);
+          setAllResidents(allMapped);
+        } else {
+          const detail = await getResidentDetail(idNum);
+          if (cancelled) return;
+          setResident(backendToResident(detail));
+          setLinkedGuardians(
+            detail.guardians.map((g) => ({
+              id: String(g.guardianId),
+              name: g.name,
+              relation: g.relationship ?? "가족",
+              phone: g.phone,
+              residentId: String(detail.residentId),
+              channel: "알림톡",
+              status: "수신 가능",
+              lastSent: "미발송",
+            })),
+          );
+        }
+      } catch {
+        if (!cancelled) setNotFound(true);
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [idNum, isGuardianPage]);
+
+  if (isLoading) {
+    return (
+      <div className="bg-[#F6F8FB] text-[#172033]">
+        <div className="flex min-h-[var(--app-vh)] items-start">
+          <AdminSidebar />
+          <main className="admin-dashboard-enter min-w-0 flex-1">
+            <div className="mx-auto grid max-w-[1320px] gap-5 px-5 py-7 sm:px-8 lg:py-9">
+              <div className="flex items-center justify-center gap-2 border border-[#DCE3EC] bg-white px-4 py-12 text-[13px] text-[#687383]">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                상세 정보를 불러오는 중입니다.
+              </div>
+            </div>
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  if (notFound || (!resident && !guardian)) {
     return <NotFoundDetail />;
   }
 
@@ -582,8 +741,16 @@ export function AdminPersonDetailPage() {
               </span>
             </div>
 
-            {resident ? <ResidentDetail resident={resident} /> : null}
-            {guardian ? <GuardianDetail guardian={guardian} /> : null}
+            {resident ? (
+              <ResidentDetail resident={resident} linkedGuardians={linkedGuardians} />
+            ) : null}
+            {guardian ? (
+              <GuardianDetail
+                guardian={guardian}
+                linkedResident={linkedResident}
+                allResidents={allResidents}
+              />
+            ) : null}
           </div>
           <AdminFooter />
         </main>

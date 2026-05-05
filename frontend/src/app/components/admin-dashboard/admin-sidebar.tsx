@@ -137,7 +137,7 @@ function NotificationBell({ compact = false }: { compact?: boolean }) {
         aria-label="공지사항"
         aria-expanded={open}
         title="공지사항"
-        className={`relative flex items-center justify-center border border-[#D5E2EF] bg-white text-[#5D6D7D] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:border-[#C7DBCC] hover:bg-[#F7FBF8] hover:text-[#2F6B48] ${
+        className={`relative flex items-center justify-center text-[#5D6D7D] transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:bg-[#F4F8F4] hover:text-[#2F6B48] ${
           compact ? "h-11 w-11" : "h-10 w-10"
         }`}
       >
@@ -253,7 +253,7 @@ function AdminProfile({
         onClick={(event) => onNavigate?.(event, "/admin/mypage")}
         aria-label="시설 관리자 마이페이지로 이동"
         title="한결요양원"
-        className="flex h-11 w-11 items-center justify-center border border-[#D5E2EF] bg-white text-[#2F6B48] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:border-[#C7DBCC] hover:bg-[#F7FBF8]"
+        className="flex h-11 w-11 items-center justify-center text-[#2F6B48] transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:bg-[#F4F8F4]"
       >
         <EvergreenLogoMark className="h-7 w-7" title="한결요양원" />
       </a>
