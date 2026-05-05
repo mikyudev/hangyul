@@ -131,6 +131,12 @@
 | --- | --- | --- |
 | GET | `/healthz` | healthz |
 
+### 2.9 Notification
+
+| Method | Path | Function |
+| --- | --- | --- |
+| POST | `/api/notif/send` | 카카오 알림톡 발송 (다건) |
+
 ---
 
 ## 3) 상세 스펙
@@ -398,6 +404,40 @@
   "llm_provider": "gms"
 }
 ```
+
+## 3.9 Notification
+
+### 3.9.1 알림톡 발송
+
+- Method/Path: `POST /api/notif/send`
+- 권한: 시설 직원 (JWT 쿠키 인증, `FacilityRepository.findByUserId`로 격리)
+- 요청 바디 (`NotifSendRequest`):
+  ```json
+  { "refinedRecordIds": [101, 102] }
+  ```
+  - `refinedRecordIds` (list of long, 필수): `ApprovalStatus.APPROVED` 상태인 정제 기록 ID 목록
+- 동작:
+  - 각 정제 기록의 어르신과 매핑된 보호자 중 `ConsentStatus.CONSENTED`인 보호자에게만 발송
+  - 매핑 0건이면 해당 기록은 조용히 스킵 (에러 없음)
+  - 보호자별로 `notification` 행 생성 (`status=QUEUED` → 솔라피 호출 후 `SENT`/`FAILED`)
+  - 솔라피 호출 자체 실패 시 해당 묶음의 모든 행을 `FAILED`로 마킹
+  - `audit_log`에 `action=NOTIF_SEND` 기록
+- 응답 (`NotifSendResponse`):
+  ```json
+  {
+    "dispatched": 2,
+    "skipped": 0,
+    "failed": 0,
+    "perRecord": [
+      { "refinedRecordId": 101, "residentId": 11, "dispatched": 2, "skipped": 0, "failed": 0 }
+    ]
+  }
+  ```
+- 주요 실패:
+  - `404 DRAFT_NOT_FOUND` — 시설 격리 실패 또는 존재하지 않는 ID
+  - `409 REFINED_RECORD_NOT_APPROVED` — APPROVED가 아닌 기록 포함
+  - `403 FORBIDDEN` — 시설 계정이 아님
+  - `502 NOTIF_PROVIDER_ERROR` — 솔라피 호출 실패 (행은 FAILED로 기록됨)
 
 ---
 

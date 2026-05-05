@@ -70,3 +70,14 @@ app:
     result-topic: ${RESULT_TOPIC:refine-result}
     consumer-group: ${KAFKA_CONSUMER_GROUP:backend-refine-result}
 
+solapi:
+  api-key: ${SOLAPI_API_KEY:}
+  api-secret: ${SOLAPI_API_SECRET:}
+  sender-phone: ${SOLAPI_SENDER_PHONE:029302266}
+  pf-id: ${SOLAPI_PF_ID:}
+  template-id: ${SOLAPI_TEMPLATE_ID:}
+  endpoint: ${SOLAPI_ENDPOINT:https://api.solapi.com/messages/v4/send-many/detail}
+  connect-timeout-ms: ${SOLAPI_CONNECT_TIMEOUT_MS:5000}
+  read-timeout-ms: ${SOLAPI_READ_TIMEOUT_MS:10000}
+  template-code: ${SOLAPI_TEMPLATE_CODE:TPL-A}
+
