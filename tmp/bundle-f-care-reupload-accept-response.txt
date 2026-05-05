@@ -1,0 +1,2 @@
+﻿{"status":200,"message":"중복 업로드 수락으로 처리가 완료되었습니다.","data":{"uploadId":15,"pendingUploadId":null,"targetPeriod":"2026-04-30","duplicateDetected":true,"processed":true,"requiresDecision":false,"decisionStatus":"ACCEPTED","pendingTtlSeconds":null,"totalSheets":4,"matchedResidentCount":2,"unmatchedResidentCount":2,"createdRawRecordCount":4,"createdRefinedRecordCount":2,"publishedItemCount":2}}
+HTTP_STATUS:200

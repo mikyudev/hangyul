@@ -1,0 +1,17 @@
+﻿HTTP/1.1 200 
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Set-Cookie: access_token=eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiIxIiwiaWF0IjoxNzc3OTM5NDUzLCJleHAiOjE3ODA1MzE0NTN9.BqOH5MfwBS2F0PeI37Aygk_8ajvS-Wns4qTk-bTLghFL_z31hN4cvwjCDy7yT8v_DcPMa4xz_ESNwMb0OIK6Yw; Path=/; Max-Age=2592000; Expires=Thu, 04 Jun 2026 00:04:13 GMT; Secure; HttpOnly; SameSite=None
+Set-Cookie: refresh_token=eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiIxIiwiaWF0IjoxNzc3OTM5NDUzLCJleHAiOjE3NzkxNDkwNTN9.tNa9tqClz4mXxhADVReOzWVcUxwhkHqWSu_D9kcL392Ybdw97XvGOBIJDV781jWVqWvoEJYU-S6iW13TryQj7Q; Path=/api/auth; Max-Age=1209600; Expires=Tue, 19 May 2026 00:04:13 GMT; Secure; HttpOnly; SameSite=None
+X-Content-Type-Options: nosniff
+X-XSS-Protection: 0
+Cache-Control: no-cache, no-store, max-age=0, must-revalidate
+Pragma: no-cache
+Expires: 0
+X-Frame-Options: DENY
+Content-Type: text/plain;charset=UTF-8
+Content-Length: 16
+Date: Tue, 05 May 2026 00:04:13 GMT
+
+로그인 성공

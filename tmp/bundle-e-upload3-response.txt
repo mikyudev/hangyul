@@ -1,0 +1,2 @@
+﻿{"status":200,"message":"중복 업로드가 감지되었습니다. 수락 또는 거절을 선택해 주세요.","data":{"uploadId":null,"pendingUploadId":14,"targetPeriod":"2026-04-30","duplicateDetected":true,"processed":false,"requiresDecision":true,"decisionStatus":"PENDING","pendingTtlSeconds":600,"totalSheets":4,"matchedResidentCount":0,"unmatchedResidentCount":0,"createdRawRecordCount":0,"createdRefinedRecordCount":0,"publishedItemCount":0}}
+HTTP_STATUS:200

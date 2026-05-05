@@ -1,0 +1,2 @@
+﻿{"status":200,"message":"중복 업로드를 거절하여 처리를 종료했습니다.","data":{"uploadId":13,"pendingUploadId":null,"targetPeriod":"2026-04-30","duplicateDetected":true,"processed":false,"requiresDecision":false,"decisionStatus":"REJECTED","pendingTtlSeconds":null,"totalSheets":4,"matchedResidentCount":0,"unmatchedResidentCount":0,"createdRawRecordCount":0,"createdRefinedRecordCount":0,"publishedItemCount":0}}
+HTTP_STATUS:200

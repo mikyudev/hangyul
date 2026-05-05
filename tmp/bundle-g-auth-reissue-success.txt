@@ -1,0 +1,17 @@
+﻿HTTP/1.1 200 
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Set-Cookie: access_token=eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiIxIiwiaWF0IjoxNzc3OTM5NDc2LCJleHAiOjE3ODA1MzE0NzZ9.KwMnCQJwcV7hR9aN261ZgPRcVRp1OBHBogcdeD3H3oa8fRCE5Kdkc6Jm8OL6QZ88WJP8KCLHa1GmY6zE4MdMQQ; Path=/; Max-Age=2592000; Expires=Thu, 04 Jun 2026 00:04:36 GMT; Secure; HttpOnly; SameSite=None
+Set-Cookie: refresh_token=eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiIxIiwiaWF0IjoxNzc3OTM5NDc2LCJleHAiOjE3NzkxNDkwNzZ9.WgOBUhKGLcyu3EnErAamwZtPowopY3Br-tKWGs3PlZM5u6MEWd23u1Y2y0774bE1rVD-Ly06ZJtWiH7UMFCJRw; Path=/api/auth; Max-Age=1209600; Expires=Tue, 19 May 2026 00:04:36 GMT; Secure; HttpOnly; SameSite=None
+X-Content-Type-Options: nosniff
+X-XSS-Protection: 0
+Cache-Control: no-cache, no-store, max-age=0, must-revalidate
+Pragma: no-cache
+Expires: 0
+X-Frame-Options: DENY
+Content-Type: text/plain;charset=UTF-8
+Content-Length: 24
+Date: Tue, 05 May 2026 00:04:36 GMT
+
+토큰 재발급 완료.

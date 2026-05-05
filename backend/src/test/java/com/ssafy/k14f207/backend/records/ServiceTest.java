@@ -6,18 +6,24 @@ import com.ssafy.k14f207.backend.global.exception.ErrorCode;
 import com.ssafy.k14f207.backend.management.entity.Facility;
 import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
 import com.ssafy.k14f207.backend.records.domain.ApprovalStatus;
+import com.ssafy.k14f207.backend.records.domain.NotificationStatus;
 import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
 import com.ssafy.k14f207.backend.records.domain.Resident;
+import com.ssafy.k14f207.backend.records.dto.response.ApproveDuplicateTargetResponse;
 import com.ssafy.k14f207.backend.records.dto.response.DetailResponse;
 import com.ssafy.k14f207.backend.records.dto.response.EditResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.PreviewResponse;
+import com.ssafy.k14f207.backend.records.repository.AppNotificationRepository;
+import com.ssafy.k14f207.backend.records.repository.ApprovalDuplicateTargetProjection;
 import com.ssafy.k14f207.backend.records.repository.FacilityReferenceRepository;
 import com.ssafy.k14f207.backend.records.repository.GuardianReferenceRepository;
 import com.ssafy.k14f207.backend.records.repository.Repository;
 import com.ssafy.k14f207.backend.records.repository.SummaryProjection;
+import com.ssafy.k14f207.backend.records.service.ApprovalPendingDecisionStore;
 import com.ssafy.k14f207.backend.records.service.CareRecordJsonEditMergeService;
 import com.ssafy.k14f207.backend.records.service.CareRecordPreviewTemplateService;
+import com.ssafy.k14f207.backend.records.service.PendingApprovalPayload;
 import com.ssafy.k14f207.backend.records.service.Service;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -40,9 +46,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 
 @ExtendWith(MockitoExtension.class)
 class ServiceTest {
@@ -64,6 +72,12 @@ class ServiceTest {
 
     @Mock
     private CareRecordJsonEditMergeService jsonEditMergeService;
+
+    @Mock
+    private AppNotificationRepository appNotificationRepository;
+
+    @Mock
+    private ApprovalPendingDecisionStore approvalPendingDecisionStore;
 
     @InjectMocks
     private Service draftService;
@@ -324,6 +338,11 @@ class ServiceTest {
         given(record2.getId()).willReturn(1002L);
         given(record2.getApprovalStatus()).willReturn(ApprovalStatus.DRAFT);
         given(draftRepository.findByIdInAndFacilityId(List.of(1001L, 1002L), 10L)).willReturn(List.of(record1, record2));
+        given(appNotificationRepository.findDuplicateSendTargetsByFacilityAndDraftIds(
+                10L,
+                NotificationStatus.SENT,
+                List.of(1001L, 1002L)
+        )).willReturn(List.of());
 
         var result = draftService.approveDrafts(UserPrincipal.create(10L), List.of(1001L, 1002L));
 
@@ -332,6 +351,125 @@ class ServiceTest {
         assertThat(result.getApprovalStatus()).isEqualTo("APPROVED");
         then(record1).should().approve();
         then(record2).should().approve();
+    }
+
+    @Test
+    @DisplayName("approve drafts requires decision when duplicate targets exist")
+    void approveDrafts_pendingDecision_whenDuplicateTargetsExist() {
+        authenticateUser();
+
+        RefinedRecord record1 = mock(RefinedRecord.class);
+        RefinedRecord record2 = mock(RefinedRecord.class);
+        given(record1.getId()).willReturn(1001L);
+        given(record1.getApprovalStatus()).willReturn(ApprovalStatus.DRAFT);
+        given(record2.getId()).willReturn(1002L);
+        given(record2.getApprovalStatus()).willReturn(ApprovalStatus.DRAFT);
+        given(draftRepository.findByIdInAndFacilityId(List.of(1001L, 1002L), 10L)).willReturn(List.of(record1, record2));
+        given(appNotificationRepository.findDuplicateSendTargetsByFacilityAndDraftIds(
+                10L,
+                NotificationStatus.SENT,
+                List.of(1001L, 1002L)
+        )).willReturn(List.of(
+                new ApprovalDuplicateTargetProjection(
+                        1001L,
+                        501L,
+                        "Hong Gil Dong",
+                        LocalDate.parse("2026-04-29"),
+                        7001L,
+                        "Guardian Kim",
+                        "01012345678",
+                        OffsetDateTime.parse("2026-04-29T09:00:00+09:00"),
+                        1L
+                )
+        ));
+        given(approvalPendingDecisionStore.save(any())).willReturn(55L);
+
+        var result = draftService.approveDrafts(UserPrincipal.create(10L), List.of(1001L, 1002L));
+
+        assertThat(result.isRequiresDecision()).isTrue();
+        assertThat(result.getPendingApprovalId()).isEqualTo(55L);
+        assertThat(result.isProcessed()).isFalse();
+        assertThat(result.getDecisionStatus()).isEqualTo("PENDING");
+        assertThat(result.getDuplicateTargets()).hasSize(1);
+        then(record1).should(never()).approve();
+        then(record2).should(never()).approve();
+        then(approvalPendingDecisionStore).should().save(any(PendingApprovalPayload.class));
+    }
+
+    @Test
+    @DisplayName("approve duplicate decision accept")
+    void decideApproveDraftsDuplicate_acceptsAndApprovesDrafts() {
+        authenticateUser();
+
+        RefinedRecord record1 = mock(RefinedRecord.class);
+        RefinedRecord record2 = mock(RefinedRecord.class);
+        given(record1.getId()).willReturn(1001L);
+        given(record1.getApprovalStatus()).willReturn(ApprovalStatus.DRAFT);
+        given(record2.getId()).willReturn(1002L);
+        given(record2.getApprovalStatus()).willReturn(ApprovalStatus.DRAFT);
+
+        ApproveDuplicateTargetResponse duplicateTarget = ApproveDuplicateTargetResponse.builder()
+                .draftId(1001L)
+                .residentId(501L)
+                .residentName("Hong Gil Dong")
+                .targetDate(LocalDate.parse("2026-04-29"))
+                .guardianId(7001L)
+                .guardianName("Guardian Kim")
+                .guardianPhoneMasked("010****5678")
+                .lastSentAt(OffsetDateTime.parse("2026-04-29T09:00:00+09:00"))
+                .sentCount(1L)
+                .build();
+
+        PendingApprovalPayload payload = new PendingApprovalPayload(
+                10L,
+                List.of(1001L, 1002L),
+                List.of(duplicateTarget)
+        );
+
+        given(approvalPendingDecisionStore.get(55L, PendingApprovalPayload.class)).willReturn(Optional.of(payload));
+        given(draftRepository.findByIdInAndFacilityId(List.of(1001L, 1002L), 10L)).willReturn(List.of(record1, record2));
+
+        var result = draftService.decideApproveDraftsDuplicate(UserPrincipal.create(10L), 55L, "ACCEPT");
+
+        assertThat(result.isProcessed()).isTrue();
+        assertThat(result.getDecisionStatus()).isEqualTo("ACCEPTED");
+        assertThat(result.getApprovedDraftIds()).containsExactly(1001L, 1002L);
+        then(record1).should().approve();
+        then(record2).should().approve();
+        then(approvalPendingDecisionStore).should().delete(55L);
+    }
+
+    @Test
+    @DisplayName("approve duplicate decision reject")
+    void decideApproveDraftsDuplicate_rejects() {
+        authenticateUser();
+
+        ApproveDuplicateTargetResponse duplicateTarget = ApproveDuplicateTargetResponse.builder()
+                .draftId(1001L)
+                .residentId(501L)
+                .residentName("Hong Gil Dong")
+                .targetDate(LocalDate.parse("2026-04-29"))
+                .guardianId(7001L)
+                .guardianName("Guardian Kim")
+                .guardianPhoneMasked("010****5678")
+                .lastSentAt(OffsetDateTime.parse("2026-04-29T09:00:00+09:00"))
+                .sentCount(1L)
+                .build();
+
+        PendingApprovalPayload payload = new PendingApprovalPayload(
+                10L,
+                List.of(1001L, 1002L),
+                List.of(duplicateTarget)
+        );
+
+        given(approvalPendingDecisionStore.get(77L, PendingApprovalPayload.class)).willReturn(Optional.of(payload));
+
+        var result = draftService.decideApproveDraftsDuplicate(UserPrincipal.create(10L), 77L, "REJECT");
+
+        assertThat(result.isProcessed()).isFalse();
+        assertThat(result.getDecisionStatus()).isEqualTo("REJECTED");
+        then(draftRepository).should(never()).findByIdInAndFacilityId(List.of(1001L, 1002L), 10L);
+        then(approvalPendingDecisionStore).should().delete(77L);
     }
 
     @Test
