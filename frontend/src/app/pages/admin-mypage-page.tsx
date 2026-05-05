@@ -4,6 +4,7 @@ import { AdminFooter } from "../components/admin-dashboard/admin-footer";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import { FacilityInfoSection } from "../components/admin-mypage/facility-info-section";
 import { isBgmPlaying, subscribeBgm, toggleBgm } from "../lib/bgm";
+import { logout as requestLogout } from "../lib/auth-api";
 import kakaoBubble from "../../assets/kakao/kakao-bubble.svg";
 
 export function AdminMypagePage() {
@@ -16,6 +17,15 @@ export function AdminMypagePage() {
 
   const handleToggleBgm = async () => {
     await toggleBgm();
+  };
+
+  const handleLogout = async () => {
+    try {
+      await requestLogout();
+    } catch {
+      // 백엔드 응답 실패해도 진행 (쿠키 만료/네트워크 오류 등)
+    }
+    window.location.href = "/admin/login";
   };
 
   return (
@@ -79,14 +89,15 @@ export function AdminMypagePage() {
                     공용 PC에서 사용하셨다면 사용 후 반드시 로그아웃해 주세요.
                   </p>
                 </div>
-                <a
-                  href="/admin/login"
+                <button
+                  type="button"
+                  onClick={() => { void handleLogout(); }}
                   className="inline-flex h-10 items-center justify-center gap-1.5 border border-[#E2C5C5] bg-white px-4 text-[13px] text-[#B23A3A] transition hover:border-[#D8A8A8] hover:bg-[#FDF5F5]"
                   style={{ fontWeight: 720 }}
                 >
                   <LogOut className="h-4 w-4" />
                   로그아웃
-                </a>
+                </button>
               </div>
             </section>
           </div>
