@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsUpDown,
+  Loader2,
   Pencil,
   Plus,
   RotateCcw,
@@ -17,7 +18,6 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { initialGuardians, initialResidents } from "./mock-data";
 import type {
   Guardian,
   GuardianStatus,
@@ -25,6 +25,78 @@ import type {
   Resident,
   ResidentStatus,
 } from "./types";
+import {
+  createGuardian,
+  createResident,
+  deleteGuardian as apiDeleteGuardian,
+  deleteResident as apiDeleteResident,
+  getResidentDetail,
+  listGuardians,
+  listResidents,
+  updateGuardian,
+  updateResident,
+  type GuardianSummary,
+  type ResidentGuardianSummary,
+  type ResidentSummary,
+} from "../../lib/management-api";
+
+// ─── 백엔드 ↔ UI 타입 매퍼 ──────────────────────────────────────────────────────
+
+function deriveFloor(room: string | null | undefined): string {
+  if (!room) return "층 미정";
+  const trimmed = room.trim();
+  if (!trimmed) return "층 미정";
+  // "301호" → "3층", "1502호" → "15층" (앞 1~2자리 숫자 + "층")
+  const match = trimmed.match(/^(\d{1,2})\d{2}/);
+  if (match) return `${match[1]}층`;
+  // "A-12" 등 영문/특수기호로 시작 → 치매안심 동
+  if (/^[A-Za-z]/.test(trimmed)) return "치매안심";
+  return "기타";
+}
+
+function dotDate(iso: string | null | undefined): string {
+  if (!iso) return "";
+  return iso.replaceAll("-", ".");
+}
+
+function mapResident(r: ResidentSummary, guardianIds: string[]): Resident {
+  return {
+    id: String(r.residentId),
+    name: r.name,
+    floor: deriveFloor(r.room),
+    room: r.room ?? "",
+    birthDate: r.birthDate ? dotDate(r.birthDate) : "1900.01.01",
+    admissionDate: dotDate(r.admittedAt),
+    careLevel: "장기요양 등급 미정",
+    status: "일반",
+    guardianIds,
+  };
+}
+
+function mapGuardian(
+  g: GuardianSummary,
+  residentId: string,
+  relationship: string | null,
+): Guardian {
+  return {
+    id: String(g.guardianId),
+    name: g.name,
+    relation: relationship ?? "가족",
+    phone: g.phone,
+    residentId,
+    channel: "알림톡",
+    status: "수신 가능",
+    lastSent: "미발송",
+  };
+}
+
+// 입력된 "YYYY.MM.DD" 형식을 백엔드가 기대하는 "YYYY-MM-DD"로 변환
+function toIsoDate(dot: string | null | undefined): string | null {
+  if (!dot) return null;
+  const trimmed = dot.trim();
+  if (!trimmed) return null;
+  return trimmed.replaceAll(".", "-");
+}
 
 type InnerTab = "residents" | "guardians";
 type ResidentStatusFilter = "전체" | ResidentStatus;
@@ -1348,8 +1420,10 @@ function GuardianModal({
 
 export function ResidentManagementView() {
   const [activeTab, setActiveTab] = useState<InnerTab>("residents");
-  const [residents, setResidents] = useState(initialResidents);
-  const [guardians, setGuardians] = useState(initialGuardians);
+  const [residents, setResidents] = useState<Resident[]>([]);
+  const [guardians, setGuardians] = useState<Guardian[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedResidentIds, setSelectedResidentIds] = useState<string[]>([]);
   const [floorFilter, setFloorFilter] = useState("전체");
   const [statusFilter, setStatusFilter] = useState<ResidentStatusFilter>("전체");
@@ -1378,7 +1452,71 @@ export function ResidentManagementView() {
   const [editingGuardianId, setEditingGuardianId] = useState<string>();
   const [modalMode, setModalMode] = useState<ResidentModalMode>(null);
   const [residentDraft, setResidentDraft] = useState(emptyResidentDraft);
-  const [guardianDraft, setGuardianDraft] = useState(() => emptyGuardianDraft(initialResidents[0]?.id ?? ""));
+  const [guardianDraft, setGuardianDraft] = useState(() => emptyGuardianDraft(""));
+
+  // ─── 백엔드 데이터 로드 ───────────────────────────────────────────────────
+  const loadAll = async () => {
+    setLoadError(null);
+    try {
+      const [residentsResult, guardiansResult] = await Promise.all([
+        listResidents(),
+        listGuardians(),
+      ]);
+
+      // 각 입소자의 detail을 병렬로 가져와 보호자-입소자 연결 정보 확보
+      const residentDetails = await Promise.all(
+        residentsResult.residents.map((r) =>
+          getResidentDetail(r.residentId).catch(() => null),
+        ),
+      );
+
+      // 입소자별 보호자 링크 맵
+      const residentLinks = new Map<number, ResidentGuardianSummary[]>();
+      for (const detail of residentDetails) {
+        if (detail) residentLinks.set(detail.residentId, detail.guardians);
+      }
+      // 보호자 → (첫 번째로 발견된) 입소자/관계 맵
+      const guardianResidentMap = new Map<
+        number,
+        { residentId: number; relationship: string | null }
+      >();
+      for (const [residentId, links] of residentLinks) {
+        for (const link of links) {
+          if (!guardianResidentMap.has(link.guardianId)) {
+            guardianResidentMap.set(link.guardianId, {
+              residentId,
+              relationship: link.relationship,
+            });
+          }
+        }
+      }
+
+      const mappedResidents: Resident[] = residentsResult.residents.map((r) => {
+        const links = residentLinks.get(r.residentId) ?? [];
+        const guardianIds = links.map((g) => String(g.guardianId));
+        return mapResident(r, guardianIds);
+      });
+
+      const mappedGuardians: Guardian[] = guardiansResult.guardians.map((g) => {
+        const link = guardianResidentMap.get(g.guardianId);
+        return mapGuardian(g, link ? String(link.residentId) : "", link?.relationship ?? null);
+      });
+
+      setResidents(mappedResidents);
+      setGuardians(mappedGuardians);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "입소자/보호자 정보를 불러오지 못했습니다.";
+      setLoadError(msg);
+    }
+  };
+
+  useEffect(() => {
+    void (async () => {
+      setIsLoading(true);
+      await loadAll();
+      setIsLoading(false);
+    })();
+  }, []);
 
   const floors = useMemo(
     () => ["전체", ...Array.from(new Set(residents.map((resident) => resident.floor)))],
@@ -1584,28 +1722,41 @@ export function ResidentManagementView() {
     setModalMode("resident");
   }
 
-  function handleSubmitResident() {
-    const id = `resident-${Date.now()}`;
-    const newResident: Resident = {
-      id,
-      ...residentDraft,
-      guardianIds: [],
-    };
-
-    setResidents((current) => [newResident, ...current]);
-    setSelectedResidentIds([id]);
-    setActiveTab("residents");
-    setResidentPage(1);
-    setModalMode(null);
+  async function handleSubmitResident() {
+    const admittedAt = toIsoDate(residentDraft.admissionDate);
+    if (!admittedAt) {
+      setLoadError("입소일을 YYYY.MM.DD 형식으로 입력해 주세요.");
+      return;
+    }
+    try {
+      const created = await createResident({
+        name: residentDraft.name.trim(),
+        birthDate: toIsoDate(residentDraft.birthDate),
+        room: residentDraft.room.trim() || null,
+        admittedAt,
+      });
+      setActiveTab("residents");
+      setResidentPage(1);
+      setModalMode(null);
+      setSelectedResidentIds([String(created.residentId)]);
+      await loadAll();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "입소자 등록 중 오류가 발생했습니다.";
+      setLoadError(msg);
+    }
   }
 
-  function handleDeleteResident(residentId: string) {
-    const nextResidents = residents.filter((resident) => resident.id !== residentId);
-    setResidents(nextResidents);
-    setGuardians((current) => current.filter((guardian) => guardian.residentId !== residentId));
-    setSelectedResidentIds((current) => current.filter((id) => id !== residentId));
-    if (editingResidentId === residentId) {
-      setEditingResidentId(undefined);
+  async function handleDeleteResident(residentId: string) {
+    const idNum = Number(residentId);
+    if (!Number.isFinite(idNum)) return;
+    try {
+      await apiDeleteResident(idNum);
+      setSelectedResidentIds((current) => current.filter((id) => id !== residentId));
+      if (editingResidentId === residentId) setEditingResidentId(undefined);
+      await loadAll();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "입소자 삭제 중 오류가 발생했습니다.";
+      setLoadError(msg);
     }
   }
 
@@ -1618,46 +1769,44 @@ export function ResidentManagementView() {
     setModalMode("guardian");
   }
 
-  function handleSubmitGuardian() {
-    const linkedResident = residents.find((resident) => resident.id === guardianDraft.residentId) ?? selectedResident ?? residents[0];
-    if (!linkedResident) return;
-
-    const id = `guardian-${Date.now()}`;
-    const newGuardian: Guardian = {
-      id,
-      ...guardianDraft,
-      residentId: linkedResident.id,
-      lastSent: "미발송",
-    };
-
-    setGuardians((current) => [newGuardian, ...current]);
-    setResidents((current) =>
-      current.map((resident) =>
-        resident.id === linkedResident.id
-          ? { ...resident, guardianIds: [...resident.guardianIds, id] }
-          : resident,
-      ),
-    );
-    setSelectedResidentIds((current) =>
-      current.includes(linkedResident.id) ? current : [...current, linkedResident.id],
-    );
-    setActiveTab("guardians");
-    setGuardianPage(1);
-    setModalMode(null);
+  async function handleSubmitGuardian() {
+    const linkedResident =
+      residents.find((resident) => resident.id === guardianDraft.residentId) ??
+      selectedResident ??
+      residents[0];
+    if (!linkedResident) {
+      setLoadError("연결할 입소자를 먼저 등록해 주세요.");
+      return;
+    }
+    const residentIdNum = Number(linkedResident.id);
+    if (!Number.isFinite(residentIdNum)) return;
+    try {
+      await createGuardian({
+        name: guardianDraft.name.trim(),
+        phone: guardianDraft.phone.trim(),
+        residentId: residentIdNum,
+        relationship: guardianDraft.relation || null,
+      });
+      setActiveTab("guardians");
+      setGuardianPage(1);
+      setModalMode(null);
+      await loadAll();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "보호자 등록 중 오류가 발생했습니다.";
+      setLoadError(msg);
+    }
   }
 
-  function handleDeleteGuardian(guardianId: string) {
-    setGuardians((current) =>
-      current.filter((guardian) => guardian.id !== guardianId),
-    );
-    setResidents((current) =>
-      current.map((resident) => ({
-        ...resident,
-        guardianIds: resident.guardianIds.filter((id) => id !== guardianId),
-      })),
-    );
-    if (editingGuardianId === guardianId) {
-      setEditingGuardianId(undefined);
+  async function handleDeleteGuardian(guardianId: string) {
+    const idNum = Number(guardianId);
+    if (!Number.isFinite(idNum)) return;
+    try {
+      await apiDeleteGuardian(idNum);
+      if (editingGuardianId === guardianId) setEditingGuardianId(undefined);
+      await loadAll();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "보호자 삭제 중 오류가 발생했습니다.";
+      setLoadError(msg);
     }
   }
 
@@ -1667,6 +1816,31 @@ export function ResidentManagementView() {
         resident.id === residentId ? { ...resident, ...patch } : resident,
       ),
     );
+
+    // 백엔드에 저장 가능한 필드(name/birthDate/room/admissionDate)가 patch에 있을 때만 PATCH 호출
+    const persistableKeys: (keyof Resident)[] = ["name", "birthDate", "room", "admissionDate"];
+    const hasPersistable = persistableKeys.some((k) => k in patch);
+    if (!hasPersistable) return;
+
+    const idNum = Number(residentId);
+    if (!Number.isFinite(idNum)) return;
+
+    const target = residents.find((r) => r.id === residentId);
+    if (!target) return;
+    const merged = { ...target, ...patch } as Resident;
+
+    const admittedAt = toIsoDate(merged.admissionDate);
+    if (!admittedAt) return;
+
+    void updateResident(idNum, {
+      name: merged.name.trim(),
+      birthDate: toIsoDate(merged.birthDate),
+      room: merged.room.trim() || null,
+      admittedAt,
+    }).catch((err) => {
+      const msg = err instanceof Error ? err.message : "입소자 정보 수정 실패";
+      setLoadError(msg);
+    });
   }
 
   function handleGuardianChange(guardianId: string, patch: Partial<Guardian>) {
@@ -1699,6 +1873,23 @@ export function ResidentManagementView() {
         }),
       );
     }
+
+    // 백엔드 PATCH 가능한 필드(name/phone)가 patch에 있을 때만 호출
+    const persistableKeys: (keyof Guardian)[] = ["name", "phone"];
+    const hasPersistable = persistableKeys.some((k) => k in patch);
+    if (!hasPersistable) return;
+
+    const idNum = Number(guardianId);
+    if (!Number.isFinite(idNum) || !previousGuardian) return;
+    const merged = { ...previousGuardian, ...patch } as Guardian;
+
+    void updateGuardian(idNum, {
+      name: merged.name.trim(),
+      phone: merged.phone.trim(),
+    }).catch((err) => {
+      const msg = err instanceof Error ? err.message : "보호자 정보 수정 실패";
+      setLoadError(msg);
+    });
   }
 
   return (
@@ -1707,6 +1898,27 @@ export function ResidentManagementView() {
         activeTab={activeTab}
         onTabChange={setActiveTab}
       />
+
+      {loadError ? (
+        <div className="flex items-start gap-2 border border-[#F5C6CB] bg-[#FEF2F2] px-4 py-2.5 text-[13px] text-[#B91C1C]">
+          <span className="flex-1 leading-relaxed">{loadError}</span>
+          <button
+            type="button"
+            onClick={() => setLoadError(null)}
+            className="text-[#B91C1C] hover:opacity-70"
+            aria-label="닫기"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      ) : null}
+
+      {isLoading ? (
+        <div className="flex items-center justify-center gap-2 border border-[#D8DEE8] bg-white px-4 py-10 text-[13px] text-[#687383]">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          입소자/보호자 정보를 불러오는 중입니다.
+        </div>
+      ) : null}
 
       {activeTab === "residents" ? (
         <div className="space-y-0">

@@ -1,11 +1,6 @@
 /**
  * 백엔드 API path 중앙 관리.
- * 각 도메인별 path를 객체 트리로 묶어 import해서 사용한다.
- *
- * 사용 예
- *   import { API_PATHS } from "../lib/api-paths";
- *   await apiFetch(API_PATHS.auth.login, { ... });
- *   await apiFetch(API_PATHS.records.refine(recordId));
+ * 정적 경로는 as const 트리, 동적 경로(ID 포함)는 함수로 노출한다.
  */
 export const API_PATHS = {
   auth: {
@@ -16,4 +11,36 @@ export const API_PATHS = {
   user: {
     me: "/api/user/me",
   },
+  records: {
+    // Drafts
+    drafts: "/api/records/drafts",
+    approveDrafts: "/api/records/drafts/approve",
+    // Uploads
+    careRecordsUpload: "/api/records/uploads/care-records",
+    residentsUpload: "/api/records/uploads/residents",
+    guardiansUpload: "/api/records/uploads/guardians",
+  },
+  management: {
+    residents: "/api/management/residents",
+    guardians: "/api/management/guardians",
+  },
 } as const;
+
+// 동적 경로 (ID를 포함하므로 함수로 분리)
+export const API_PATH_FNS = {
+  draft: (draftId: number) => `/api/records/drafts/${draftId}`,
+  draftPreview: (draftId: number) => `/api/records/drafts/${draftId}/preview`,
+  draftText: (draftId: number) => `/api/records/drafts/${draftId}/text`,
+  approveDecision: (pendingApprovalId: number) =>
+    `/api/records/drafts/approve/${pendingApprovalId}/decision`,
+  careRecordsDecision: (pendingUploadId: number) =>
+    `/api/records/uploads/care-records/${pendingUploadId}/decision`,
+  careRecordsSse: (uploadId: number) =>
+    `/api/records/uploads/care-records/${uploadId}/events`,
+  residentsUploadDecision: (pendingUploadId: number) =>
+    `/api/records/uploads/residents/${pendingUploadId}/decision`,
+  guardiansUploadDecision: (pendingUploadId: number) =>
+    `/api/records/uploads/guardians/${pendingUploadId}/decision`,
+  resident: (residentId: number) => `/api/management/residents/${residentId}`,
+  guardian: (guardianId: number) => `/api/management/guardians/${guardianId}`,
+};

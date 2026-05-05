@@ -55,6 +55,10 @@ const AdminInquiryPage = lazy(() =>
   import("./pages/admin-inquiry-page").then((module) => ({ default: module.AdminInquiryPage }))
 );
 
+const FirstTimeSetupPage = lazy(() =>
+  import("./pages/first-time-setup-page").then((module) => ({ default: module.FirstTimeSetupPage }))
+);
+
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
 
 type AdminAuthState = {
@@ -68,14 +72,6 @@ function AdminRouteFallback() {
       관리자 화면을 불러오는 중입니다.
     </div>
   );
-}
-
-function RedirectTo({ to }: { to: string }) {
-  useEffect(() => {
-    window.location.replace(to);
-  }, [to]);
-
-  return <AdminRouteFallback />;
 }
 
 function LandingPage() {
@@ -164,7 +160,11 @@ export default function App() {
     pathname === "/admin/setup/residents" ||
     pathname === "/admin/setup/guardians"
   ) {
-    return <RedirectTo to="/admin/dashboard" />;
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <FirstTimeSetupPage />
+      </Suspense>
+    );
   }
 
   if (pathname === "/admin/dashboard") {
