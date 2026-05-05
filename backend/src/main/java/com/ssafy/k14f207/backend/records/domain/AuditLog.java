@@ -13,6 +13,8 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
+import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -21,7 +23,7 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Table(name = "audit_log")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class AuditLog {
 
     @Id
@@ -58,5 +60,48 @@ public class AuditLog {
 
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
-}
 
+    @Builder
+    private AuditLog(
+            Facility facility,
+            AuditActorType actorType,
+            Long actorId,
+            String action,
+            String targetType,
+            Long targetId,
+            String beforeValue,
+            String afterValue,
+            OffsetDateTime createdAt
+    ) {
+        this.facility = facility;
+        this.actorType = actorType;
+        this.actorId = actorId;
+        this.action = action;
+        this.targetType = targetType;
+        this.targetId = targetId;
+        this.beforeValue = beforeValue;
+        this.afterValue = afterValue;
+        this.createdAt = createdAt;
+    }
+
+    public static AuditLog forFacilityAction(
+            Facility facility,
+            AuditActorType actorType,
+            Long actorId,
+            String action,
+            String targetType,
+            Long targetId,
+            String afterValue
+    ) {
+        return AuditLog.builder()
+                .facility(facility)
+                .actorType(actorType)
+                .actorId(actorId)
+                .action(action)
+                .targetType(targetType)
+                .targetId(targetId)
+                .afterValue(afterValue)
+                .createdAt(OffsetDateTime.now())
+                .build();
+    }
+}

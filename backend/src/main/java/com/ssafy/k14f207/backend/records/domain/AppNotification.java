@@ -15,13 +15,15 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "notification")
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class AppNotification {
 
     @Id
@@ -58,5 +60,59 @@ public class AppNotification {
 
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
-}
 
+    @Builder
+    private AppNotification(
+            Facility facility,
+            Guardian guardian,
+            String templateCode,
+            LocalDate targetDate,
+            RefinedRecord refinedRecord,
+            NotificationStatus status,
+            OffsetDateTime createdAt
+    ) {
+        this.facility = facility;
+        this.guardian = guardian;
+        this.templateCode = templateCode;
+        this.targetDate = targetDate;
+        this.refinedRecord = refinedRecord;
+        this.status = status;
+        this.createdAt = createdAt;
+    }
+
+    public static AppNotification createQueued(
+            Facility facility,
+            Guardian guardian,
+            RefinedRecord refinedRecord,
+            String templateCode,
+            LocalDate targetDate
+    ) {
+        return AppNotification.builder()
+                .facility(facility)
+                .guardian(guardian)
+                .refinedRecord(refinedRecord)
+                .templateCode(templateCode)
+                .targetDate(targetDate)
+                .status(NotificationStatus.QUEUED)
+                .createdAt(OffsetDateTime.now())
+                .build();
+    }
+
+    public void markSent(OffsetDateTime sentAt) {
+        this.status = NotificationStatus.SENT;
+        this.sentAt = sentAt;
+        this.failReason = null;
+    }
+
+    public void markFailed(String failReason) {
+        this.status = NotificationStatus.FAILED;
+        this.failReason = truncateReason(failReason);
+    }
+
+    private static String truncateReason(String reason) {
+        if (reason == null) {
+            return null;
+        }
+        return reason.length() > 50 ? reason.substring(0, 50) : reason;
+    }
+}
