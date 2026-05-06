@@ -26,6 +26,7 @@ export const API_PATHS = {
   },
   notif: {
     send: "/api/notif/send",
+    uploads: "/api/notif/uploads",
   },
 } as const;
 
@@ -46,4 +47,8 @@ export const API_PATH_FNS = {
     `/api/records/uploads/guardians/${pendingUploadId}/decision`,
   resident: (residentId: number) => `/api/management/residents/${residentId}`,
   guardian: (guardianId: number) => `/api/management/guardians/${guardianId}`,
+  guardianConsent: (residentId: number, guardianId: number) =>
+    `/api/management/residents/${residentId}/guardians/${guardianId}/consent`,
+  notifUploadItems: (uploadId: number) => `/api/notif/uploads/${uploadId}/items`,
+  notifItemDetail: (notificationId: number) => `/api/notif/items/${notificationId}`,
 };

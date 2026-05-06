@@ -504,7 +504,6 @@ function HeroDataCard({
   scheduleEvents,
   animationKey,
   onUpload,
-  onDelete,
   uploading,
   errorMessage,
   totalCount,
@@ -516,7 +515,6 @@ function HeroDataCard({
   scheduleEvents: CalendarEvent[];
   animationKey: number;
   onUpload: (file?: File) => void;
-  onDelete: () => void;
   uploading: boolean;
   errorMessage: string | null;
   totalCount: number;
@@ -538,9 +536,6 @@ function HeroDataCard({
             <div className="rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
               <button type="button" onClick={() => onUpload()} className="block w-full rounded px-2 py-1.5 text-left text-xs text-slate-600 hover:bg-slate-50">
                 재업로드
-              </button>
-              <button type="button" onClick={onDelete} className="block w-full rounded px-2 py-1.5 text-left text-xs text-red-600 hover:bg-red-50">
-                초기화
               </button>
             </div>
           </div>
@@ -576,10 +571,8 @@ function HeroDataCard({
 
 function HeroCards({
   scheduleEvents,
-  onClearSchedule,
 }: {
   scheduleEvents: CalendarEvent[];
-  onClearSchedule: () => void;
 }) {
   const [dataReady, setDataReady] = useState<Record<UploadKey, boolean>>({
     residents: false,
@@ -732,15 +725,6 @@ function HeroCards({
             scheduleEvents={scheduleEvents}
             animationKey={animationKeys[card.id]}
             onUpload={(file) => { void handleUpload(card.id, file); }}
-            onDelete={() => {
-              setDataReady((current) => ({ ...current, [card.id]: false }));
-              setUploadErrors((current) => ({ ...current, [card.id]: null }));
-              if (card.id === "residents") setResidentResult(null);
-              if (card.id === "guardians") setGuardianResult(null);
-              if (card.id === "schedule") {
-                onClearSchedule();
-              }
-            }}
             uploading={uploadingKey === card.id}
             errorMessage={uploadErrors[card.id]}
             totalCount={card.id === "residents" ? counts.residents : card.id === "guardians" ? counts.guardians : 0}
@@ -1600,7 +1584,7 @@ export function DashboardHomeRedesign() {
 
   return (
     <div className="space-y-6">
-      <HeroCards scheduleEvents={scheduleEvents} onClearSchedule={() => setScheduleEvents([])} />
+      <HeroCards scheduleEvents={scheduleEvents} />
       <MonthlyCalendar
         events={scheduleEvents}
         onAddEvent={(event) => setScheduleEvents((current) => [...current, event])}

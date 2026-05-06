@@ -43,7 +43,7 @@ import {
   approveDecision,
   careRecordsDecision,
   getCareRecordsSseUrl,
-  getDraftDetail,
+  getDraftPreview,
   getDrafts,
   updateDraftText,
   uploadCareRecords,
@@ -1816,12 +1816,29 @@ export function AdminWorkflowPage() {
     );
 
     // notable 편집 시 백엔드 PATCH 디바운스 (800ms)
+    // 백엔드의 mergeObjectPatch는 JSON 패치를 기대하므로 sections.{...}.specialNote 형태로 감싼다.
+    // health(건강·간호)는 백엔드가 healthNursing + cognitiveCommunication 두 sub-section의 specialNote를 합쳐 반환하므로,
+    // 사용자가 편집한 단일 텍스트가 그대로 다음 미리보기에 반영되도록 한쪽에 저장하고 다른 쪽은 빈 문자열로 클리어한다.
     if (field === "notable") {
       const row = rows.find((r) => r.id === residentId);
       if (row?.draftId) {
         window.clearTimeout(draftSaveTimers.current[residentId]);
         draftSaveTimers.current[residentId] = window.setTimeout(() => {
-          void updateDraftText(row.draftId, value);
+          const patch =
+            key === "health"
+              ? {
+                  sections: {
+                    healthNursing: { specialNote: value },
+                    cognitiveCommunication: { specialNote: "" },
+                  },
+                }
+              : {
+                  sections: {
+                    physicalSupport: { specialNote: value },
+                    functionalRecovery: { specialNote: "" },
+                  },
+                };
+          void updateDraftText(row.draftId, JSON.stringify(patch));
         }, 800);
       }
     }
@@ -1869,28 +1886,39 @@ export function AdminWorkflowPage() {
 
   const selectRow = (id: string) => {
     setSelectedId(id);
-    // 이미 한 번 상세 로드한 row는 다시 호출하지 않음 (refinedText가 비어 있어도 재호출 방지)
+    // 이미 한 번 미리보기 로드한 row는 다시 호출하지 않음
     const row = rows.find((r) => r.id === id);
     if (!row?.draftId) return;
     if (loadedDraftIds.current.has(id)) return;
     loadedDraftIds.current.add(id);
-    void getDraftDetail(row.draftId)
-      .then((detail) => {
+    // preview API: 백엔드의 buildTemplateVariables 결과를 그대로 받음
+    // health.summary ← healthSummary (건강·간호 요약)
+    // health.notable ← healthSpecial (건강·간호 특이사항)
+    // activity.summary ← mealSummary (식사·신체활동 요약)
+    // activity.notable ← mealSpecial (식사·신체활동 특이사항)
+    void getDraftPreview(row.draftId)
+      .then((preview) => {
         setRows((current) =>
           current.map((r) => {
             if (r.id !== id) return r;
             return {
               ...r,
               sections: {
-                health: { summary: detail.originalText, notable: detail.refinedText },
-                activity: { summary: "", notable: "" },
+                health: {
+                  summary: preview.healthSummary ?? "",
+                  notable: preview.healthSpecial ?? "",
+                },
+                activity: {
+                  summary: preview.mealSummary ?? "",
+                  notable: preview.mealSpecial ?? "",
+                },
               },
             };
           }),
         );
       })
       .catch(() => {
-        // 상세 조회 실패 시 다음 클릭에서 재시도 가능하도록 캐시에서 제거
+        // 미리보기 조회 실패 시 다음 클릭에서 재시도 가능하도록 캐시에서 제거
         loadedDraftIds.current.delete(id);
       });
   };

@@ -24,6 +24,8 @@ import {
   getGuardianDetail,
   getResidentDetail,
   listResidents,
+  updateGuardianConsent,
+  type ConsentStatus,
   type GuardianDetail as ApiGuardianDetail,
   type ResidentDetail as ApiResidentDetail,
 } from "../lib/management-api";
@@ -362,12 +364,66 @@ function NotFoundDetail() {
   );
 }
 
+const consentLabel: Record<ConsentStatus, string> = {
+  CONSENTED: "수신 승인",
+  REVOKED: "수신 거절",
+  PENDING: "확인 대기",
+  MATCHING_FAILED: "매칭 실패",
+};
+
+const consentClass: Record<ConsentStatus, string> = {
+  CONSENTED: "bg-[#E9F1EC] text-[#2F6B48] border-[#C7DBCC]",
+  REVOKED: "bg-[#FCEEEE] text-[#B23A3A] border-[#E2C5C5]",
+  PENDING: "bg-[#FFF2DA] text-[#9A661F] border-[#F0E1BE]",
+  MATCHING_FAILED: "bg-[#F4F6F9] text-[#4E5866] border-[#DCE3EC]",
+};
+
+function ConsentToggle({
+  status,
+  busy,
+  onChange,
+}: {
+  status: ConsentStatus | undefined;
+  busy: boolean;
+  onChange: (next: ConsentStatus) => void;
+}) {
+  const current = status ?? "PENDING";
+  const next: ConsentStatus = current === "CONSENTED" ? "REVOKED" : "CONSENTED";
+  const nextLabel = next === "CONSENTED" ? "승인으로 변경" : "거절로 변경";
+  return (
+    <div className="flex items-center gap-2">
+      <span
+        className={`inline-flex items-center border px-2 py-0.5 text-[11.5px] ${consentClass[current]}`}
+        style={{ fontWeight: 720 }}
+      >
+        {consentLabel[current]}
+      </span>
+      <button
+        type="button"
+        onClick={() => onChange(next)}
+        disabled={busy}
+        className="inline-flex h-7 items-center gap-1 border border-[#C9D1DC] bg-white px-2 text-[11.5px] text-[#263247] transition hover:bg-[#F4F6F8] disabled:cursor-not-allowed disabled:opacity-50"
+        style={{ fontWeight: 720 }}
+      >
+        {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+        {nextLabel}
+      </button>
+    </div>
+  );
+}
+
 function ResidentDetail({
   resident,
   linkedGuardians,
+  consentByGuardianId,
+  onConsentChange,
+  consentBusyGuardianId,
 }: {
   resident: Resident;
   linkedGuardians: Guardian[];
+  consentByGuardianId: Record<string, ConsentStatus | undefined>;
+  onConsentChange: (guardianId: string, next: ConsentStatus) => void;
+  consentBusyGuardianId: string | null;
 }) {
   const [draft, setDraft] = useState<Resident>(resident);
   const [editing, setEditing] = useState(false);
@@ -457,20 +513,29 @@ function ResidentDetail({
         <SectionShell title="연결 보호자" description="보호자 상세와 알림톡 발송으로 이어집니다.">
           {guardians.length > 0 ? (
             <div className="grid gap-2">
-              {guardians.map((guardian) => (
-                <div key={guardian.id} className="grid gap-3 border border-[#E0E6EE] bg-[#FBFCFE] p-3 md:grid-cols-[minmax(120px,0.8fr)_minmax(80px,0.45fr)_minmax(130px,0.75fr)_auto] md:items-center">
-                  <div>
-                    <p className="text-[15px] text-[#172033]" style={{ fontWeight: 820 }}>{guardian.name}</p>
-                    <p className="mt-0.5 text-[12px] text-[#7A8898]">{guardian.relation}</p>
+              {guardians.map((guardian) => {
+                const consent = consentByGuardianId[guardian.id];
+                const busy = consentBusyGuardianId === guardian.id;
+                return (
+                  <div key={guardian.id} className="grid gap-3 border border-[#E0E6EE] bg-[#FBFCFE] p-3 md:grid-cols-[minmax(120px,0.8fr)_minmax(110px,0.55fr)_minmax(130px,0.75fr)_minmax(160px,0.7fr)_auto] md:items-center">
+                    <div>
+                      <p className="text-[15px] text-[#172033]" style={{ fontWeight: 820 }}>{guardian.name}</p>
+                      <p className="mt-0.5 text-[12px] text-[#7A8898]">{guardian.relation}</p>
+                    </div>
+                    <span className="text-[13px] text-[#4E5866]">{guardian.channel}</span>
+                    <span className="text-[13px] tabular-nums text-[#303A49]">{guardian.phone}</span>
+                    <ConsentToggle
+                      status={consent}
+                      busy={busy}
+                      onChange={(next) => onConsentChange(guardian.id, next)}
+                    />
+                    <div className="flex flex-wrap gap-2 md:justify-end">
+                      <ActionLink href={`/admin/guardians/${guardian.id}`} icon={ArrowRight}>상세</ActionLink>
+                      <ActionLink href={`/admin/workflow?guardian=${guardian.id}`} icon={MessageCircle}>발송</ActionLink>
+                    </div>
                   </div>
-                  <span className="text-[13px] text-[#4E5866]">{guardian.channel}</span>
-                  <span className="text-[13px] tabular-nums text-[#303A49]">{guardian.phone}</span>
-                  <div className="flex flex-wrap gap-2 md:justify-end">
-                    <ActionLink href={`/admin/guardians/${guardian.id}`} icon={ArrowRight}>상세</ActionLink>
-                    <ActionLink href={`/admin/workflow?guardian=${guardian.id}`} icon={MessageCircle}>발송</ActionLink>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <p className="border border-dashed border-[#DCE3EC] bg-[#FBFCFE] px-4 py-8 text-center text-[13px] text-[#7A8898]">
@@ -624,6 +689,8 @@ export function AdminPersonDetailPage() {
 
   const [resident, setResident] = useState<Resident | undefined>();
   const [linkedGuardians, setLinkedGuardians] = useState<Guardian[]>([]);
+  const [consentByGuardianId, setConsentByGuardianId] = useState<Record<string, ConsentStatus | undefined>>({});
+  const [consentBusyGuardianId, setConsentBusyGuardianId] = useState<string | null>(null);
   const [guardian, setGuardian] = useState<Guardian | undefined>();
   const [linkedResident, setLinkedResident] = useState<Resident | undefined>();
   const [allResidents, setAllResidents] = useState<Resident[]>([]);
@@ -686,6 +753,12 @@ export function AdminPersonDetailPage() {
               lastSent: "미발송",
             })),
           );
+          // consentStatus를 별도 맵으로 보관 (UI Guardian 타입 변경을 피함)
+          const consentMap: Record<string, ConsentStatus | undefined> = {};
+          for (const g of detail.guardians) {
+            consentMap[String(g.guardianId)] = g.consentStatus;
+          }
+          setConsentByGuardianId(consentMap);
         }
       } catch {
         if (!cancelled) setNotFound(true);
@@ -697,6 +770,32 @@ export function AdminPersonDetailPage() {
       cancelled = true;
     };
   }, [idNum, isGuardianPage]);
+
+  // 보호자별 수신 상태 토글 (PATCH /api/management/residents/{rid}/guardians/{gid}/consent)
+  const handleConsentChange = async (guardianId: string, next: ConsentStatus) => {
+    if (!resident) return;
+    const ridNum = Number(resident.id);
+    const gidNum = Number(guardianId);
+    if (!Number.isFinite(ridNum) || !Number.isFinite(gidNum)) return;
+    setConsentBusyGuardianId(guardianId);
+    // 낙관적 업데이트
+    const prev = consentByGuardianId[guardianId];
+    setConsentByGuardianId((m) => ({ ...m, [guardianId]: next }));
+    try {
+      const updated = await updateGuardianConsent(ridNum, gidNum, next);
+      // 응답의 guardians[]로 다시 동기화
+      const consentMap: Record<string, ConsentStatus | undefined> = {};
+      for (const g of updated.guardians) {
+        consentMap[String(g.guardianId)] = g.consentStatus;
+      }
+      setConsentByGuardianId(consentMap);
+    } catch {
+      // 실패 시 롤백
+      setConsentByGuardianId((m) => ({ ...m, [guardianId]: prev }));
+    } finally {
+      setConsentBusyGuardianId(null);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -742,7 +841,13 @@ export function AdminPersonDetailPage() {
             </div>
 
             {resident ? (
-              <ResidentDetail resident={resident} linkedGuardians={linkedGuardians} />
+              <ResidentDetail
+                resident={resident}
+                linkedGuardians={linkedGuardians}
+                consentByGuardianId={consentByGuardianId}
+                onConsentChange={(gid, next) => { void handleConsentChange(gid, next); }}
+                consentBusyGuardianId={consentBusyGuardianId}
+              />
             ) : null}
             {guardian ? (
               <GuardianDetail
