@@ -76,6 +76,8 @@ type UploadRow = {
   status: ReviewStatus;
   updatedAt: string;
   selected: boolean;
+  /** 승인 완료 여부 — true가 되면 "발송" 단계에서 대상 후보에 포함된다. */
+  approved: boolean;
 };
 
 const pageSize = 8;
@@ -219,6 +221,7 @@ function createUploadRows(): UploadRow[] {
       status: overallStatus,
       updatedAt,
       selected: false,
+      approved: false,
     };
   });
 }
@@ -1185,6 +1188,7 @@ function DuplicateUploadWarningModal({
 
 function SendConfirmModal({
   open,
+  action,
   mode,
   totalCount,
   normalCount,
@@ -1197,6 +1201,7 @@ function SendConfirmModal({
   onApprove,
 }: {
   open: boolean;
+  action: "approve" | "send";
   mode: "all" | "selected";
   totalCount: number;
   normalCount: number;
@@ -1220,14 +1225,10 @@ function SendConfirmModal({
   if (!open) return null;
 
   const isSelectedMode = mode === "selected";
+  const isApprove = action === "approve";
   const sendCount = totalCount - errorCount;
-  const headerTitle = isSelectedMode
-    ? scheduleEnabled
-      ? "선택 예약 발송 확인"
-      : "선택 발송 확인"
-    : scheduleEnabled
-      ? "예약 발송 확인"
-      : "알림톡 발송 확인";
+  const subjectLabel = isApprove ? "승인" : scheduleEnabled ? "예약 발송" : "발송";
+  const headerTitle = isSelectedMode ? `선택 ${subjectLabel} 확인` : `${subjectLabel} 확인`;
 
   return (
     <div
@@ -1258,30 +1259,56 @@ function SendConfirmModal({
         </header>
 
         <div className="space-y-4 px-5 py-5">
-          {isSelectedMode ? (
-            <p className="text-[13.5px] leading-relaxed text-[#4E5866]">
-              선택한{" "}
-              <span className="text-[#172033]" style={{ fontWeight: 800 }}>
-                {sendCount}명
-              </span>
-              의 보호자에게만 알림톡이 발송됩니다.
-            </p>
+          {isApprove ? (
+            isSelectedMode ? (
+              <p className="text-[13.5px] leading-relaxed text-[#4E5866]">
+                선택한{" "}
+                <span className="text-[#172033]" style={{ fontWeight: 800 }}>{sendCount}명</span>
+                을 승인합니다. 승인 후 <span className="text-[#172033]" style={{ fontWeight: 720 }}>"발송"</span> 버튼을 누르면 보호자에게 알림톡이 발송됩니다.
+              </p>
+            ) : (
+              <p className="text-[13.5px] leading-relaxed text-[#4E5866]">
+                총{" "}
+                <span className="text-[#172033]" style={{ fontWeight: 760 }}>{totalCount}명</span>
+                의 입소자 중 오류{" "}
+                <span className="text-[#DC2626]" style={{ fontWeight: 720 }}>{errorCount}명</span>
+                을 제외한{" "}
+                <span className="text-[#172033]" style={{ fontWeight: 800 }}>{sendCount}명</span>
+                을 승인합니다. 승인 후 <span className="text-[#172033]" style={{ fontWeight: 720 }}>"발송"</span> 버튼을 눌러야 알림톡이 발송됩니다.
+              </p>
+            )
+          ) : isSelectedMode ? (
+            <>
+              <p className="text-[13.5px] leading-relaxed text-[#4E5866]">
+                선택한{" "}
+                <span className="text-[#172033]" style={{ fontWeight: 800 }}>{sendCount}명</span>
+                의 보호자에게 알림톡이 발송됩니다.
+              </p>
+              <div className="border border-[#F0E1BE] bg-[#FFFBF1] px-3 py-2.5 text-[12.5px] text-[#7A5C00]">
+                <p style={{ fontWeight: 720 }}>중복 발송 주의</p>
+                <p className="mt-1 leading-relaxed">
+                  같은 날짜에 이미 알림톡을 받은 보호자가 포함되어 있으면 같은 내용이 다시 발송될 수 있습니다. 발송 전에 한 번 더 확인해 주세요.
+                </p>
+              </div>
+            </>
           ) : (
-            <p className="text-[13.5px] leading-relaxed text-[#4E5866]">
-              총{" "}
-              <span className="text-[#172033]" style={{ fontWeight: 760 }}>
-                {totalCount}명
-              </span>
-              의 입소자 중 오류{" "}
-              <span className="text-[#DC2626]" style={{ fontWeight: 720 }}>
-                {errorCount}명
-              </span>
-              을 제외한{" "}
-              <span className="text-[#172033]" style={{ fontWeight: 800 }}>
-                {sendCount}명
-              </span>
-              의 보호자에게 알림톡이 발송됩니다.
-            </p>
+            <>
+              <p className="text-[13.5px] leading-relaxed text-[#4E5866]">
+                총{" "}
+                <span className="text-[#172033]" style={{ fontWeight: 760 }}>{totalCount}명</span>
+                의 입소자 중 오류{" "}
+                <span className="text-[#DC2626]" style={{ fontWeight: 720 }}>{errorCount}명</span>
+                을 제외한{" "}
+                <span className="text-[#172033]" style={{ fontWeight: 800 }}>{sendCount}명</span>
+                의 보호자에게 알림톡이 발송됩니다.
+              </p>
+              <div className="border border-[#F0E1BE] bg-[#FFFBF1] px-3 py-2.5 text-[12.5px] text-[#7A5C00]">
+                <p style={{ fontWeight: 720 }}>중복 발송 주의</p>
+                <p className="mt-1 leading-relaxed">
+                  같은 날짜에 이미 알림톡을 받은 보호자가 포함되어 있으면 같은 내용이 다시 발송될 수 있습니다. 발송 전에 한 번 더 확인해 주세요.
+                </p>
+              </div>
+            </>
           )}
 
           <div className="grid grid-cols-3 gap-2">
@@ -1326,60 +1353,62 @@ function SendConfirmModal({
             )}
           </div>
 
-          <div className="border border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[13px] text-[#172033]" style={{ fontWeight: 720 }}>
-                  예약 발송
-                </p>
-                <p className="mt-0.5 text-[11.5px] text-[#677180]">
-                  켜두면 매일 정해진 시각에 자동 발송됩니다.
-                </p>
-              </div>
-              <label className="inline-flex items-center gap-2 shrink-0">
-                <span className="text-[12px] text-[#4E5866]">
-                  {scheduleEnabled ? "사용" : "사용 안 함"}
-                </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={scheduleEnabled}
-                  onClick={() =>
-                    onScheduleChange({ enabled: !scheduleEnabled, sendTime: scheduleSendTime })
-                  }
-                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247] ${
-                    scheduleEnabled ? "bg-[#263247]" : "bg-[#C4CCD8]"
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform duration-200 ${
-                      scheduleEnabled ? "translate-x-[22px]" : "translate-x-[2px]"
+          {!isApprove ? (
+            <div className="border border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] text-[#172033]" style={{ fontWeight: 720 }}>
+                    예약 발송
+                  </p>
+                  <p className="mt-0.5 text-[11.5px] text-[#677180]">
+                    켜두면 매일 정해진 시각에 자동 발송됩니다.
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2 shrink-0">
+                  <span className="text-[12px] text-[#4E5866]">
+                    {scheduleEnabled ? "사용" : "사용 안 함"}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={scheduleEnabled}
+                    onClick={() =>
+                      onScheduleChange({ enabled: !scheduleEnabled, sendTime: scheduleSendTime })
+                    }
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247] ${
+                      scheduleEnabled ? "bg-[#263247]" : "bg-[#C4CCD8]"
                     }`}
-                  />
-                </button>
-              </label>
-            </div>
-
-            {scheduleEnabled ? (
-              <div className="mt-3 flex items-center gap-2.5">
-                <span className="text-[12px] text-[#677180]" style={{ fontWeight: 720 }}>
-                  발송 시각
-                </span>
-                <input
-                  type="time"
-                  value={scheduleSendTime}
-                  onChange={(event) =>
-                    onScheduleChange({ enabled: true, sendTime: event.target.value })
-                  }
-                  className="h-9 border border-[#CAD3DF] bg-white px-3 text-[13px] text-[#172033] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
-                />
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform duration-200 ${
+                        scheduleEnabled ? "translate-x-[22px]" : "translate-x-[2px]"
+                      }`}
+                    />
+                  </button>
+                </label>
               </div>
-            ) : (
-              <p className="mt-2 text-[11.5px] text-[#7A8898]">
-                사용 안 함 상태에서 승인하면 즉시 알림톡이 보호자에게 발송됩니다.
-              </p>
-            )}
-          </div>
+
+              {scheduleEnabled ? (
+                <div className="mt-3 flex items-center gap-2.5">
+                  <span className="text-[12px] text-[#677180]" style={{ fontWeight: 720 }}>
+                    발송 시각
+                  </span>
+                  <input
+                    type="time"
+                    value={scheduleSendTime}
+                    onChange={(event) =>
+                      onScheduleChange({ enabled: true, sendTime: event.target.value })
+                    }
+                    className="h-9 border border-[#CAD3DF] bg-white px-3 text-[13px] text-[#172033] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
+                  />
+                </div>
+              ) : (
+                <p className="mt-2 text-[11.5px] text-[#7A8898]">
+                  사용 안 함 상태에서 발송하면 즉시 알림톡이 보호자에게 발송됩니다.
+                </p>
+              )}
+            </div>
+          ) : null}
         </div>
 
         <footer className="flex justify-end gap-2 border-t border-[#D8DEE8] bg-[#FAFBFC] px-5 py-4">
@@ -1397,7 +1426,12 @@ function SendConfirmModal({
             className="inline-flex h-10 items-center gap-1.5 bg-[#263247] px-5 text-[13px] text-white transition hover:bg-[#172033]"
             style={{ fontWeight: 760 }}
           >
-            {scheduleEnabled ? (
+            {isApprove ? (
+              <>
+                <CheckCircle2 className="h-4 w-4" />
+                승인
+              </>
+            ) : scheduleEnabled ? (
               <>
                 <CalendarClock className="h-4 w-4" />
                 예약 등록
@@ -1405,7 +1439,7 @@ function SendConfirmModal({
             ) : (
               <>
                 <Send className="h-4 w-4" />
-                승인 후 발송
+                발송
               </>
             )}
           </button>
@@ -1420,6 +1454,10 @@ function ActionBar({
   scheduleSendTime,
   selectedCount,
   sendableCount,
+  approvedCount,
+  selectedApprovedCount,
+  onApproveAll,
+  onApproveSelected,
   onSendAll,
   onSendSelected,
   onClearSelection,
@@ -1428,21 +1466,29 @@ function ActionBar({
   scheduleSendTime: string;
   selectedCount: number;
   sendableCount: number;
+  approvedCount: number;
+  selectedApprovedCount: number;
+  onApproveAll: () => void;
+  onApproveSelected: () => void;
   onSendAll: () => void;
   onSendSelected: () => void;
   onClearSelection: () => void;
 }) {
   const hasSelection = selectedCount > 0;
+  const sendAllDisabled = approvedCount === 0;
+  const sendSelectedDisabled = !hasSelection || selectedApprovedCount === 0;
 
   return (
-    <div className="flex flex-col items-stretch gap-2 px-1 pt-3 lg:flex-row lg:items-center lg:justify-between">
-      <div className="min-w-0 lg:flex-1">
+    <div className="flex flex-col items-stretch gap-2 px-1 pt-3">
+      <div className="flex min-w-0 items-center justify-between gap-2">
         {hasSelection ? (
-          <div className="flex flex-wrap items-center gap-2 border border-[#CAD3DF] bg-[#F4F6F8] px-3 py-2 text-[12.5px] text-[#172033]">
+          <div className="flex flex-1 flex-wrap items-center gap-2 border border-[#CAD3DF] bg-[#F4F6F8] px-3 py-2 text-[12.5px] text-[#172033]">
             <span style={{ fontWeight: 760 }}>
               <span className="text-[#263247]">{selectedCount}명</span> 선택됨
             </span>
-            <span className="text-[#7A8898]">/ 발송 가능 {sendableCount}명</span>
+            <span className="text-[#7A8898]">
+              / 발송 가능 {sendableCount}명 · 승인 완료 {approvedCount}명
+            </span>
             <button
               type="button"
               onClick={onClearSelection}
@@ -1453,7 +1499,7 @@ function ActionBar({
             </button>
           </div>
         ) : scheduleEnabled ? (
-          <div className="flex items-start gap-2 border border-[#D7E5D8] bg-[#F1F7F2] px-3 py-2 text-[12.5px] text-[#3F7251]">
+          <div className="flex flex-1 items-start gap-2 border border-[#D7E5D8] bg-[#F1F7F2] px-3 py-2 text-[12.5px] text-[#3F7251]">
             <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
             <p>
               예약 발송이 켜져 있어{" "}
@@ -1463,24 +1509,57 @@ function ActionBar({
               </a>
             </p>
           </div>
-        ) : null}
+        ) : (
+          <div className="flex flex-1 items-center gap-2 border border-[#D8DEE8] bg-[#FAFBFC] px-3 py-2 text-[12.5px] text-[#4E5866]">
+            <span style={{ fontWeight: 720 }}>승인 완료 {approvedCount}명</span>
+            <span className="text-[#7A8898]">/ 발송 가능 {sendableCount}명</span>
+          </div>
+        )}
       </div>
+
+      {/* 승인 단계: 선택 승인 / 전체 승인 */}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={onApproveSelected}
+          disabled={!hasSelection}
+          className="inline-flex h-11 items-center gap-2 border border-[#263247] bg-white px-4 text-[13.5px] text-[#263247] transition hover:bg-[#F4F6F8] disabled:cursor-not-allowed disabled:border-[#C9D1DC] disabled:text-[#9AA5B3]"
+          style={{ fontWeight: 760 }}
+        >
+          <CheckCircle2 className="h-4 w-4" />
+          {hasSelection ? `선택한 ${selectedCount}명 승인` : "선택 승인"}
+        </button>
+        <button
+          type="button"
+          onClick={onApproveAll}
+          className="inline-flex h-11 items-center gap-2 border border-[#263247] bg-[#EEF1F5] px-4 text-[13.5px] text-[#263247] transition hover:bg-[#E2E8EF]"
+          style={{ fontWeight: 760 }}
+        >
+          <CheckCircle2 className="h-4 w-4" />
+          전체 {sendableCount}명 승인
+        </button>
+      </div>
+
+      {/* 발송 단계: 선택 발송 / 전체 발송 — 승인된 row가 있어야 활성 */}
       <div className="flex flex-wrap items-center justify-end gap-2">
         <button
           type="button"
           onClick={onSendSelected}
-          disabled={!hasSelection}
+          disabled={sendSelectedDisabled}
           className="inline-flex h-12 items-center gap-2 border border-[#263247] bg-white px-5 text-[14px] text-[#263247] transition hover:bg-[#F4F6F8] disabled:cursor-not-allowed disabled:border-[#C9D1DC] disabled:text-[#9AA5B3]"
           style={{ fontWeight: 800 }}
+          title={sendSelectedDisabled ? "승인된 행을 선택해야 발송할 수 있어요" : undefined}
         >
           <Send className="h-4 w-4" />
-          {hasSelection ? `선택한 ${selectedCount}명 발송` : "선택 발송"}
+          {hasSelection ? `선택한 ${selectedApprovedCount}명 발송` : "선택 발송"}
         </button>
         <button
           type="button"
           onClick={onSendAll}
-          className="inline-flex h-12 items-center gap-2 bg-[#263247] px-6 text-[14px] text-white shadow-[0_14px_28px_-18px_rgba(20,35,58,0.55)] transition hover:bg-[#172033] hover:shadow-[0_18px_32px_-18px_rgba(20,35,58,0.65)]"
+          disabled={sendAllDisabled}
+          className="inline-flex h-12 items-center gap-2 bg-[#263247] px-6 text-[14px] text-white shadow-[0_14px_28px_-18px_rgba(20,35,58,0.55)] transition hover:bg-[#172033] hover:shadow-[0_18px_32px_-18px_rgba(20,35,58,0.65)] disabled:cursor-not-allowed disabled:bg-[#9AA5B3] disabled:shadow-none"
           style={{ fontWeight: 800 }}
+          title={sendAllDisabled ? "먼저 '승인'을 눌러 주세요" : undefined}
         >
           {scheduleEnabled ? (
             <>
@@ -1490,7 +1569,7 @@ function ActionBar({
           ) : (
             <>
               <Send className="h-4 w-4" />
-              전체 {sendableCount}명 발송
+              승인된 {approvedCount}명 발송
               <ArrowRight className="h-4 w-4" />
             </>
           )}
@@ -1528,6 +1607,8 @@ function mapDraftToRow(draft: DraftSummary): UploadRow {
     status: mapApprovalStatus(draft.approvalStatus),
     updatedAt: draft.updatedAt,
     selected: false,
+    // 백엔드 approvalStatus가 APPROVED/PUBLISHED면 이미 승인된 row로 간주 (다시 승인 불필요)
+    approved: draft.approvalStatus === "APPROVED" || draft.approvalStatus === "PUBLISHED",
   };
 }
 
@@ -1558,6 +1639,7 @@ export function AdminWorkflowPage() {
     saveScheduledSendSettings(next);
   };
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<"approve" | "send">("approve");
   const [sendMode, setSendMode] = useState<"all" | "selected">("all");
   const [sentSummary, setSentSummary] = useState<{ totalSent: number; scheduled: boolean } | null>(null);
   // pendingUploadId: 중복 업로드 결정 대기 중인 ID
@@ -1617,20 +1699,50 @@ export function AdminWorkflowPage() {
       });
   };
 
-  // 업로드 완료 후 초안 목록을 가져와 결과 화면으로 전환
+  // 업로드 완료 후 초안 목록을 가져와 결과 화면으로 전환.
+  // 색상(정상/특이사항) 판정은 각 row의 sections에 들어가는 healthSpecial/mealSpecial 값으로 결정되므로,
+  // 결과 화면 진입 즉시 정확한 색이 보이도록 모든 row의 preview를 병렬로 미리 로드해 한 번에 sections를 채운다.
   const fetchDraftsAndSetRows = async () => {
     try {
       const { drafts } = await getDrafts();
-      const nextRows = drafts.map(mapDraftToRow);
       loadedDraftIds.current.clear();
-      setRows(nextRows);
-      const firstNotable = nextRows.find((row) => row.status === "특이사항");
-      setSelectedId(firstNotable?.id);
+
+      // 1) 빈 sections로 초기 row 생성 (raw JSON 노출 방지를 위해 mapDraftToRow가 빈 문자열로 둠)
+      const initialRows = drafts.map(mapDraftToRow);
+
+      // 2) 모든 draft의 preview를 병렬 fetch — 색상 판정/네비게이션이 정확하려면 모든 row가 채워져 있어야 함
+      const previews = await Promise.all(
+        drafts.map((draft) =>
+          getDraftPreview(draft.draftId).catch(() => null),
+        ),
+      );
+
+      // 3) sections 채워서 한 번에 row 상태 업데이트
+      const populatedRows = initialRows.map((row, idx) => {
+        const preview = previews[idx];
+        if (!preview) return row;
+        loadedDraftIds.current.add(row.id);
+        return {
+          ...row,
+          sections: {
+            health: {
+              summary: preview.healthSummary ?? "",
+              notable: preview.healthSpecial ?? "",
+            },
+            activity: {
+              summary: preview.mealSummary ?? "",
+              notable: preview.mealSpecial ?? "",
+            },
+          },
+        };
+      });
+      setRows(populatedRows);
+
+      // 4) 자동 선택 — 실제 특이사항이 있는 첫 row(없으면 첫 row)
+      const firstReal = populatedRows.find((r) => derivedStatus(r) === "특이사항");
+      const autoSelected = firstReal ?? populatedRows[0];
+      setSelectedId(autoSelected?.id);
       setStage("results");
-      // 첫 번째로 선택된 row의 preview 자동 로드 (raw JSON 노출 방지)
-      if (firstNotable) {
-        loadPreviewForRow(firstNotable.id, firstNotable.draftId);
-      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "초안 목록을 불러오지 못했습니다.";
       setUploadError(msg);
@@ -1812,6 +1924,9 @@ export function AdminWorkflowPage() {
   const sendableCount = rows.filter((row) => row.status !== "오류").length;
   const selectedNormalCount = rows.filter((row) => row.selected && derivedStatus(row) === "정상").length;
   const selectedNotableCount = rows.filter((row) => row.selected && derivedStatus(row) === "특이사항").length;
+  // 발송 가능한(오류 제외) row 중 이미 승인된 수 / 그중 선택된 수
+  const approvedCount = rows.filter((row) => row.approved && row.status !== "오류").length;
+  const selectedApprovedCount = rows.filter((row) => row.selected && row.approved && row.status !== "오류").length;
 
   const toggleRowChecked = (id: string) => {
     setRows((current) =>
@@ -1971,26 +2086,41 @@ export function AdminWorkflowPage() {
     setPage(1);
   };
 
-  const handleOpenSendAll = () => {
+  // ─── Approve flow (승인 단계) ─────────────────────────────────────────────────
+  // 사용자가 "승인" 버튼을 누르면 호출. 백엔드 PATCH /api/records/drafts/approve.
+  // 같은 날짜 발송 이력이 감지되면 백엔드가 requiresDecision=true로 응답 → 중복 승인 결정 모달 노출.
+
+  const handleOpenApproveAll = () => {
+    setConfirmAction("approve");
     setSendMode("all");
     setConfirmOpen(true);
   };
 
-  const handleOpenSendSelected = () => {
+  const handleOpenApproveSelected = () => {
     if (selectedCount === 0) return;
+    setConfirmAction("approve");
     setSendMode("selected");
     setConfirmOpen(true);
   };
 
-  const handleApproveSend = async () => {
+  // 백엔드가 반환한 approvedDraftIds로 row의 approved 플래그를 true로 갱신
+  const markRowsApproved = (draftIds: number[]) => {
+    const idSet = new Set(draftIds);
+    setRows((current) =>
+      current.map((row) => (idSet.has(row.draftId) ? { ...row, approved: true } : row)),
+    );
+  };
+
+  const handleApprove = async () => {
+    // 이미 승인된 row는 다시 승인 요청하지 않음 (중복 호출 방지)
     const targetRows =
       sendMode === "selected"
-        ? rows.filter((r) => r.selected && r.status !== "오류")
-        : rows.filter((r) => r.status !== "오류");
+        ? rows.filter((r) => r.selected && r.status !== "오류" && !r.approved)
+        : rows.filter((r) => r.status !== "오류" && !r.approved);
     const draftIds = targetRows.map((r) => r.draftId).filter((id): id is number => Number.isFinite(id) && id > 0);
 
     if (draftIds.length === 0) {
-      setUploadError("발송할 초안이 없습니다.");
+      setUploadError("승인할 초안이 없습니다.");
       setConfirmOpen(false);
       return;
     }
@@ -2000,6 +2130,7 @@ export function AdminWorkflowPage() {
       const result = await approveDrafts(draftIds);
 
       if (result.requiresDecision && result.pendingApprovalId != null) {
+        // 백엔드가 같은 날짜에 이미 발송 이력이 있는 보호자를 감지 → 중복 승인 결정 모달 노출
         setPendingApprovalId(result.pendingApprovalId);
         setApprovalDuplicateTargets(result.duplicateTargets ?? []);
         setApprovalDuplicateOpen(true);
@@ -2007,28 +2138,10 @@ export function AdminWorkflowPage() {
         return;
       }
 
-      // 승인 성공 후, 예약 발송이 켜져 있지 않으면 곧바로 알림톡 디스패치
-      let dispatchedCount = result.approvedCount;
-      if (!scheduleSettings.enabled && result.approvedDraftIds.length > 0) {
-        try {
-          const notifResult = await sendNotifs(result.approvedDraftIds);
-          dispatchedCount = notifResult.dispatched;
-          if (notifResult.failed > 0) {
-            setUploadError(
-              `발송 ${notifResult.dispatched}건 성공, ${notifResult.failed}건 실패. 실패 건은 발송 내역에서 확인해 주세요.`,
-            );
-          }
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : "알림톡 발송 중 오류가 발생했습니다.";
-          setUploadError(`승인은 완료되었으나 발송에 실패했습니다: ${msg}`);
-        }
-      }
-
+      markRowsApproved(result.approvedDraftIds);
       setConfirmOpen(false);
-      setSentSummary({ totalSent: dispatchedCount, scheduled: scheduleSettings.enabled });
-      setStage("completed");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "발송 처리 중 오류가 발생했습니다.";
+      const msg = err instanceof Error ? err.message : "승인 처리 중 오류가 발생했습니다.";
       setUploadError(msg);
       setConfirmOpen(false);
     }
@@ -2041,30 +2154,71 @@ export function AdminWorkflowPage() {
     try {
       const result = await approveDecision(pendingApprovalId, decision);
       if (decision === "ACCEPT") {
-        let dispatchedCount = result.approvedCount;
-        if (!scheduleSettings.enabled && result.approvedDraftIds.length > 0) {
-          try {
-            const notifResult = await sendNotifs(result.approvedDraftIds);
-            dispatchedCount = notifResult.dispatched;
-            if (notifResult.failed > 0) {
-              setUploadError(
-                `발송 ${notifResult.dispatched}건 성공, ${notifResult.failed}건 실패. 실패 건은 발송 내역에서 확인해 주세요.`,
-              );
-            }
-          } catch (err) {
-            const msg = err instanceof Error ? err.message : "알림톡 발송 중 오류가 발생했습니다.";
-            setUploadError(`승인은 완료되었으나 발송에 실패했습니다: ${msg}`);
-          }
-        }
-        setSentSummary({ totalSent: dispatchedCount, scheduled: scheduleSettings.enabled });
-        setStage("completed");
+        markRowsApproved(result.approvedDraftIds);
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "발송 결정 처리 중 오류가 발생했습니다.";
+      const msg = err instanceof Error ? err.message : "승인 결정 처리 중 오류가 발생했습니다.";
       setUploadError(msg);
     }
     setPendingApprovalId(null);
     setApprovalDuplicateTargets([]);
+  };
+
+  // ─── Send flow (발송 단계) ───────────────────────────────────────────────────
+  // 승인된 row만 발송 대상. 중복 발송 가능성에 대한 경고는 SendConfirmModal 본문에서 안내.
+
+  const handleOpenSendAll = () => {
+    setConfirmAction("send");
+    setSendMode("all");
+    setConfirmOpen(true);
+  };
+
+  const handleOpenSendSelected = () => {
+    if (selectedCount === 0) return;
+    setConfirmAction("send");
+    setSendMode("selected");
+    setConfirmOpen(true);
+  };
+
+  const handleSend = async () => {
+    // 발송 대상은 승인된 row만. 선택 모드면 선택된 row 중 승인된 것만.
+    const targetRows =
+      sendMode === "selected"
+        ? rows.filter((r) => r.selected && r.approved && r.status !== "오류")
+        : rows.filter((r) => r.approved && r.status !== "오류");
+    const draftIds = targetRows.map((r) => r.draftId).filter((id): id is number => Number.isFinite(id) && id > 0);
+
+    if (draftIds.length === 0) {
+      setUploadError("발송할 승인된 초안이 없습니다. 먼저 '승인'을 눌러 주세요.");
+      setConfirmOpen(false);
+      return;
+    }
+
+    setUploadError(null);
+    try {
+      const notifResult = await sendNotifs(draftIds);
+      setConfirmOpen(false);
+      if (notifResult.failed > 0) {
+        setUploadError(
+          `발송 ${notifResult.dispatched}건 성공, ${notifResult.failed}건 실패. 실패 건은 발송 내역에서 확인해 주세요.`,
+        );
+      }
+      setSentSummary({ totalSent: notifResult.dispatched, scheduled: scheduleSettings.enabled });
+      setStage("completed");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "알림톡 발송 중 오류가 발생했습니다.";
+      setUploadError(msg);
+      setConfirmOpen(false);
+    }
+  };
+
+  // confirmAction에 따라 분기
+  const handleConfirmAction = () => {
+    if (confirmAction === "approve") {
+      void handleApprove();
+    } else {
+      void handleSend();
+    }
   };
 
   const handleAddPhoto = (id: string) => {
@@ -2248,6 +2402,10 @@ export function AdminWorkflowPage() {
                   scheduleSendTime={scheduleSettings.sendTime}
                   selectedCount={selectedCount}
                   sendableCount={sendableCount}
+                  approvedCount={approvedCount}
+                  selectedApprovedCount={selectedApprovedCount}
+                  onApproveAll={handleOpenApproveAll}
+                  onApproveSelected={handleOpenApproveSelected}
                   onSendAll={handleOpenSendAll}
                   onSendSelected={handleOpenSendSelected}
                   onClearSelection={clearSelection}
@@ -2287,6 +2445,7 @@ export function AdminWorkflowPage() {
 
           <SendConfirmModal
             open={confirmOpen}
+            action={confirmAction}
             mode={sendMode}
             totalCount={sendMode === "selected" ? selectedCount : rows.length}
             normalCount={sendMode === "selected" ? selectedNormalCount : normalCount}
@@ -2296,7 +2455,7 @@ export function AdminWorkflowPage() {
             scheduleSendTime={scheduleSettings.sendTime}
             onScheduleChange={updateScheduleSettings}
             onCancel={() => setConfirmOpen(false)}
-            onApprove={handleApproveSend}
+            onApprove={handleConfirmAction}
           />
 
           <DuplicateUploadWarningModal
