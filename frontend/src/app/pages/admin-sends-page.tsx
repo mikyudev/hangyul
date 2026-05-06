@@ -622,72 +622,24 @@ function PageToolbar({
 function SendFilters({
   dateFrom,
   dateTo,
-  channelFilter,
-  sortKey,
-  sortDirection,
   visibleCount,
   totalCount,
-  channels,
   onDateFromChange,
   onDateToChange,
-  onChannelChange,
-  onSortKeyChange,
-  onSortDirectionChange,
-  onReset,
 }: {
   dateFrom: string;
   dateTo: string;
-  channelFilter: ChannelFilter;
-  sortKey: SortKey;
-  sortDirection: SortDirection;
   visibleCount: number;
   totalCount: number;
-  channels: ChannelType[];
   onDateFromChange: (value: string) => void;
   onDateToChange: (value: string) => void;
-  onChannelChange: (channel: ChannelFilter) => void;
-  onSortKeyChange: (key: SortKey) => void;
-  onSortDirectionChange: (direction: SortDirection) => void;
-  onReset: () => void;
 }) {
   return (
     <ToolbarShell>
       <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-        <div className="grid gap-3 sm:grid-cols-3 xl:flex xl:items-end">
+        <div className="grid gap-3 sm:grid-cols-2 xl:flex xl:items-end">
           <DateField label="기간 시작" value={dateFrom} onChange={onDateFromChange} />
           <DateField label="기간 종료" value={dateTo} onChange={onDateToChange} />
-          <SelectField
-            label="채널"
-            value={channelFilter}
-            onChange={(value) => onChannelChange(value as ChannelFilter)}
-            options={["전체", ...channels]}
-          />
-          <SelectField
-            label="정렬 기준"
-            value={sortKey}
-            onChange={(value) => onSortKeyChange(value as SortKey)}
-            options={Object.entries(sortLabels).map(([value, label]) => ({
-              value,
-              label,
-            }))}
-          />
-          <SelectField
-            label="정렬 방향"
-            value={sortDirection}
-            onChange={(value) => onSortDirectionChange(value as SortDirection)}
-            options={[
-              { value: "asc", label: "오름차순" },
-              { value: "desc", label: "내림차순" },
-            ]}
-          />
-          <button
-            type="button"
-            onClick={onReset}
-            className="inline-flex h-10 items-center justify-center gap-2 self-end border border-[#C9D1DC] bg-white px-3 text-[13px] text-[#4E5866] transition hover:bg-[#F4F6F8]"
-          >
-            <RotateCcw className="h-4 w-4" />
-            필터 초기화
-          </button>
         </div>
         <p className="text-[13px] text-[#677180]">
           총 {totalCount}건 중{" "}
@@ -836,74 +788,24 @@ function SendSheet({
 function ResidentSendFilters({
   dateFrom,
   dateTo,
-  channelFilter,
-  sortKey,
-  sortDirection,
   visibleCount,
   totalCount,
-  channels,
   onDateFromChange,
   onDateToChange,
-  onChannelChange,
-  onSortKeyChange,
-  onSortDirectionChange,
-  onReset,
 }: {
   dateFrom: string;
   dateTo: string;
-  channelFilter: ChannelFilter;
-  sortKey: ResidentSortKey;
-  sortDirection: SortDirection;
   visibleCount: number;
   totalCount: number;
-  channels: ChannelType[];
   onDateFromChange: (value: string) => void;
   onDateToChange: (value: string) => void;
-  onChannelChange: (channel: ChannelFilter) => void;
-  onSortKeyChange: (key: ResidentSortKey) => void;
-  onSortDirectionChange: (direction: SortDirection) => void;
-  onReset: () => void;
 }) {
   return (
     <ToolbarShell>
       <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-        <div className="grid gap-3 sm:grid-cols-3 xl:flex xl:items-end">
+        <div className="grid gap-3 sm:grid-cols-2 xl:flex xl:items-end">
           <DateField label="기간 시작" value={dateFrom} onChange={onDateFromChange} />
           <DateField label="기간 종료" value={dateTo} onChange={onDateToChange} />
-          <SelectField
-            label="주 채널"
-            value={channelFilter}
-            onChange={(value) => onChannelChange(value as ChannelFilter)}
-            options={["전체", ...channels]}
-          />
-          <SelectField
-            label="정렬 기준"
-            value={sortKey}
-            onChange={(value) => onSortKeyChange(value as ResidentSortKey)}
-            options={Object.entries(residentSortLabels).map(
-              ([value, label]) => ({
-                value,
-                label,
-              }),
-            )}
-          />
-          <SelectField
-            label="정렬 방향"
-            value={sortDirection}
-            onChange={(value) => onSortDirectionChange(value as SortDirection)}
-            options={[
-              { value: "asc", label: "오름차순" },
-              { value: "desc", label: "내림차순" },
-            ]}
-          />
-          <button
-            type="button"
-            onClick={onReset}
-            className="inline-flex h-10 items-center justify-center gap-2 self-end border border-[#C9D1DC] bg-white px-3 text-[13px] text-[#4E5866] transition hover:bg-[#F4F6F8]"
-          >
-            <RotateCcw className="h-4 w-4" />
-            필터 초기화
-          </button>
         </div>
         <p className="text-[13px] text-[#677180]">
           총 {totalCount}명 중{" "}
@@ -1160,13 +1062,10 @@ function SendsView() {
   const [residentRecords] = useState(initialResidentSendRecords);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [channelFilter, setChannelFilter] = useState<ChannelFilter>("전체");
   const [sortKey, setSortKey] = useState<SortKey>("date");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [residentDateFrom, setResidentDateFrom] = useState("");
   const [residentDateTo, setResidentDateTo] = useState("");
-  const [residentChannelFilter, setResidentChannelFilter] =
-    useState<ChannelFilter>("전체");
   const [residentSortKey, setResidentSortKey] =
     useState<ResidentSortKey>("totalSent");
   const [residentSortDirection, setResidentSortDirection] =
@@ -1175,25 +1074,8 @@ function SendsView() {
     null,
   );
 
-  const channels = useMemo(
-    () =>
-      Array.from(
-        new Set(records.map((record) => record.channel)),
-      ) as ChannelType[],
-    [records],
-  );
-
-  const residentChannels = useMemo(
-    () =>
-      Array.from(
-        new Set(residentRecords.map((record) => record.primaryChannel)),
-      ) as ChannelType[],
-    [residentRecords],
-  );
-
   const filteredRecords = useMemo(() => {
     const filtered = records.filter((record) => {
-      if (channelFilter !== "전체" && record.channel !== channelFilter) return false;
       if (!withinDateRange(parseSendDate(record.date), dateFrom, dateTo)) return false;
       return true;
     });
@@ -1208,16 +1090,10 @@ function SendsView() {
       if (sortKey === "total") result = a.total - b.total;
       return result * direction;
     });
-  }, [records, channelFilter, dateFrom, dateTo, sortKey, sortDirection]);
+  }, [records, dateFrom, dateTo, sortKey, sortDirection]);
 
   const filteredResidentRecords = useMemo(() => {
     const filtered = residentRecords.filter((record) => {
-      if (
-        residentChannelFilter !== "전체" &&
-        record.primaryChannel !== residentChannelFilter
-      ) {
-        return false;
-      }
       if (residentDateFrom || residentDateTo) {
         return record.history.some((entry) =>
           withinDateRange(parseSendDate(entry.date), residentDateFrom, residentDateTo),
@@ -1239,7 +1115,6 @@ function SendsView() {
     });
   }, [
     residentRecords,
-    residentChannelFilter,
     residentDateFrom,
     residentDateTo,
     residentSortKey,
@@ -1266,23 +1141,6 @@ function SendsView() {
     setResidentSortDirection(
       key === "totalSent" || key === "lastSent" ? "desc" : "asc",
     );
-  }
-
-  function resetFilters() {
-    setDateFrom("");
-    setDateTo("");
-    setChannelFilter("전체");
-    setSortKey("date");
-    setSortDirection("desc");
-  }
-
-  function resetResidentFilters() {
-    setResidentDateFrom("");
-    setResidentDateTo("");
-    setResidentChannelFilter("전체");
-    setResidentSortKey("totalSent");
-    setResidentSortDirection("desc");
-    setExpandedResidentId(null);
   }
 
   // API 1: 발송 내역 (엑셀 묶음 단위) 리스트 — 마운트 시 + 날짜 필터 변경 시 재호출
@@ -1366,18 +1224,10 @@ function SendsView() {
           <SendFilters
             dateFrom={dateFrom}
             dateTo={dateTo}
-            channelFilter={channelFilter}
-            sortKey={sortKey}
-            sortDirection={sortDirection}
             visibleCount={filteredRecords.length}
             totalCount={records.length}
-            channels={channels}
             onDateFromChange={setDateFrom}
             onDateToChange={setDateTo}
-            onChannelChange={setChannelFilter}
-            onSortKeyChange={setSortKey}
-            onSortDirectionChange={setSortDirection}
-            onReset={resetFilters}
           />
           {loading ? (
             <div className="flex items-center justify-center gap-2 px-5 py-10 text-[13px] text-[#687383]">
@@ -1405,18 +1255,10 @@ function SendsView() {
           <ResidentSendFilters
             dateFrom={residentDateFrom}
             dateTo={residentDateTo}
-            channelFilter={residentChannelFilter}
-            sortKey={residentSortKey}
-            sortDirection={residentSortDirection}
             visibleCount={filteredResidentRecords.length}
             totalCount={residentRecords.length}
-            channels={residentChannels}
             onDateFromChange={setResidentDateFrom}
             onDateToChange={setResidentDateTo}
-            onChannelChange={setResidentChannelFilter}
-            onSortKeyChange={setResidentSortKey}
-            onSortDirectionChange={setResidentSortDirection}
-            onReset={resetResidentFilters}
           />
           <ResidentSendSheet
             records={filteredResidentRecords}

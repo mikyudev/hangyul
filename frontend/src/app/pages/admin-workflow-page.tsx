@@ -25,7 +25,6 @@ import {
   Loader2,
   MessageCircle,
   Send,
-  Sparkles,
   UploadCloud,
   X,
 } from "lucide-react";
@@ -224,11 +223,36 @@ function createUploadRows(): UploadRow[] {
   });
 }
 
-function pickAiNotable(key: SectionKey, residentId: string): string {
-  const messages = sectionNotableMessages[key];
-  const seed = residentId.split("-").pop() ?? "0";
-  const numericSeed = Number.parseInt(seed, 10) || 0;
-  return messages[(numericSeed + key.length) % messages.length];
+// 백엔드(CareRecordPreviewTemplateService)는 특이사항이 비어 있을 때 아래 fallback 문장을 반환한다.
+// 보호자 알림톡 본문에 빈 칸이 가지 않도록 백엔드가 채워 보내지만, 시설 직원 화면(편집/현황)에서는
+// 이 fallback을 "실제 특이사항 없음"으로 인식해 정상/주황 색상과 편집 UI를 결정해야 한다.
+const NO_SPECIAL_NOTE_FALLBACK = "오늘 특이하게 전달드릴 내용은 없었습니다.";
+
+function isFallbackNoNotable(text: string): boolean {
+  return text.trim() === NO_SPECIAL_NOTE_FALLBACK;
+}
+
+/** section.notable이 실제 의미 있는 특이사항을 담고 있는지 (백엔드 fallback 문장은 제외) */
+function hasRealNotable(section: SectionState): boolean {
+  const trimmed = section.notable.trim();
+  if (trimmed.length === 0) return false;
+  if (isFallbackNoNotable(trimmed)) return false;
+  return true;
+}
+
+/** row의 두 영역(건강·간호 / 식사·신체활동) 중 하나라도 실제 특이사항이 있는지 */
+function rowHasRealNotable(row: UploadRow): boolean {
+  return SECTION_KEYS.some((key) => hasRealNotable(row.sections[key]));
+}
+
+/**
+ * row 표시 상태:
+ * - 백엔드 approvalStatus가 "오류"인 row는 그대로 빨강
+ * - 그 외엔 두 영역 중 하나라도 실제 특이사항이 있으면 "특이사항"(주황), 모두 fallback이거나 비어있으면 "정상"(초록)
+ */
+function derivedStatus(row: UploadRow): ReviewStatus {
+  if (row.status === "오류") return "오류";
+  return rowHasRealNotable(row) ? "특이사항" : "정상";
 }
 
 function StatusBadge({ status }: { status: ReviewStatus }) {
@@ -254,7 +278,7 @@ function SectionStateBadge({
   if (disabled) {
     return <span className="text-[12px] text-[#A8B1BF]">—</span>;
   }
-  const hasNotable = section.notable.trim().length > 0;
+  const hasNotable = hasRealNotable(section);
   const label = hasNotable ? "특이사항" : "정상";
   const color = hasNotable ? statusDotColor["특이사항"] : statusDotColor["정상"];
 
@@ -593,8 +617,6 @@ function SectionEditorPanel({
   onPrevNotable,
   onNextNotable,
   onResidentSectionChange,
-  onResidentSectionReset,
-  onResidentSectionAddNotable,
 }: {
   selectedResident?: UploadRow;
   notablePosition: number;
@@ -602,8 +624,6 @@ function SectionEditorPanel({
   onPrevNotable: () => void;
   onNextNotable: () => void;
   onResidentSectionChange: (residentId: string, key: SectionKey, field: "summary" | "notable", value: string) => void;
-  onResidentSectionReset: (residentId: string, key: SectionKey) => void;
-  onResidentSectionAddNotable: (residentId: string, key: SectionKey) => void;
 }) {
   const isError = selectedResident?.status === "오류";
   const hasNav = totalNotable > 0;
@@ -684,22 +704,22 @@ function SectionEditorPanel({
               <div className="mt-2.5 space-y-2">
                 {SECTION_KEYS.map((key) => {
                   const section = selectedResident.sections[key];
-                  const hasNotable = section.notable.trim().length > 0;
+                  // 색상은 실제 특이사항(백엔드 fallback 제외) 유무로 결정.
+                  // 텍스트박스는 항상 표시하며 버튼 없이 직접 수정만 허용.
+                  const hasNotable = hasRealNotable(section);
                   return (
-                    <details
+                    <section
                       key={key}
-                      open={hasNotable}
-                      className={`group border ${
+                      className={`border ${
                         hasNotable ? "border-[#E1B05A] bg-[#FFFAEC]" : "border-[#E3E7EE] bg-white"
                       }`}
                     >
-                      <summary className="flex cursor-pointer items-center justify-between px-4 py-2.5">
-                        <span className="flex items-center gap-2 text-[15px] text-[#172033]" style={{ fontWeight: 720 }}>
-                          <span aria-hidden className="inline-block text-[#263247] transition-transform duration-200 group-open:rotate-90">▶</span>
+                      <header className="flex items-center justify-between px-4 py-2.5">
+                        <span className="text-[15px] text-[#172033]" style={{ fontWeight: 720 }}>
                           {sectionLabels[key]}
                         </span>
                         <SectionStateBadge section={section} disabled={false} withLabel />
-                      </summary>
+                      </header>
                       <div className="space-y-3 border-t border-[#E3E7EE] bg-white p-4">
                         <div>
                           <span className="block text-[12.5px] text-[#7A8898]" style={{ fontWeight: 720 }}>
@@ -709,46 +729,26 @@ function SectionEditorPanel({
                             {section.summary}
                           </p>
                         </div>
-                        {hasNotable ? (
-                          <label className="block">
-                            <span className="mb-1.5 flex items-center justify-between gap-2 text-[12.5px] text-[#334155]" style={{ fontWeight: 800 }}>
-                              <span>특이사항 (직접 수정 가능)</span>
-                              <button
-                                type="button"
-                                onClick={() => onResidentSectionReset(selectedResident.id, key)}
-                                className="text-[12.5px] text-[#172033] transition hover:underline"
-                                style={{ fontWeight: 800 }}
-                              >
-                                AI 다시 정제
-                              </button>
-                            </span>
-                            <textarea
-                              value={section.notable}
-                              onChange={(event) =>
-                                onResidentSectionChange(
-                                  selectedResident.id,
-                                  key,
-                                  "notable",
-                                  event.target.value,
-                                )
-                              }
-                              className="min-h-[96px] w-full resize-none border-2 border-[#475569] bg-white p-2.5 text-[14px] leading-relaxed text-[#182235] outline-none transition focus:border-[#1F2937] focus:ring-2 focus:ring-[#1F2937]/15"
-                              style={{ fontWeight: 700 }}
-                            />
-                          </label>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => onResidentSectionAddNotable(selectedResident.id, key)}
-                            className="inline-flex h-9 items-center gap-1.5 border border-[#C9D1DC] bg-white px-3 text-[13px] text-[#263247] transition hover:bg-[#F4F6F8]"
-                            style={{ fontWeight: 720 }}
-                          >
-                            <Sparkles className="h-4 w-4" />
-                            특이사항 추가
-                          </button>
-                        )}
+                        <label className="block">
+                          <span className="mb-1.5 block text-[12.5px] text-[#334155]" style={{ fontWeight: 800 }}>
+                            특이사항 (직접 수정 가능)
+                          </span>
+                          <textarea
+                            value={section.notable}
+                            onChange={(event) =>
+                              onResidentSectionChange(
+                                selectedResident.id,
+                                key,
+                                "notable",
+                                event.target.value,
+                              )
+                            }
+                            className="min-h-[96px] w-full resize-none border-2 border-[#475569] bg-white p-2.5 text-[14px] leading-relaxed text-[#182235] outline-none transition focus:border-[#1F2937] focus:ring-2 focus:ring-[#1F2937]/15"
+                            style={{ fontWeight: 700 }}
+                          />
+                        </label>
                       </div>
-                    </details>
+                    </section>
                   );
                 })}
               </div>
@@ -988,7 +988,7 @@ function ResultPanel({
                       <SectionCell section={row.sections.activity} disabled={isError} />
                     </td>
                     <td className="border-r border-[#E3E7EE] px-1 py-1.5 text-center">
-                      <StatusBadge status={row.status} />
+                      <StatusBadge status={derivedStatus(row)} />
                     </td>
                     <td className="px-1 py-1.5 text-center" onClick={(event) => event.stopPropagation()}>
                       {!isError ? (
@@ -1078,15 +1078,13 @@ function Pagination({
 
 function DuplicateUploadWarningModal({
   open,
-  sentDate,
-  sentCount,
+  targetPeriod,
   pendingFileName,
   onCancel,
   onConfirm,
 }: {
   open: boolean;
-  sentDate: string;
-  sentCount: number;
+  targetPeriod: string;
   pendingFileName?: string;
   onCancel: () => void;
   onConfirm: () => void;
@@ -1102,6 +1100,9 @@ function DuplicateUploadWarningModal({
 
   if (!open) return null;
 
+  // targetPeriod는 백엔드에서 ISO 날짜 문자열(YYYY-MM-DD)로 옴 — 사용자에게는 점 형식으로 표시
+  const displayDate = targetPeriod ? targetPeriod.replaceAll("-", ".") : "-";
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(20,35,58,0.42)] px-4"
@@ -1111,13 +1112,13 @@ function DuplicateUploadWarningModal({
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-[520px] border-2 border-[#F5E94B] bg-white shadow-[0_36px_80px_-32px_rgba(20,35,58,0.55)]"
+        className="w-full max-w-[540px] border-2 border-[#F5E94B] bg-white shadow-[0_36px_80px_-32px_rgba(20,35,58,0.55)]"
       >
         <header className="flex items-center justify-between bg-[#F5E94B] px-5 py-4">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-[#3F3000]" />
             <h2 className="text-[16px] text-[#3F3000]" style={{ fontWeight: 800 }}>
-              이미 오늘 발송한 기록이 있습니다
+              같은 날짜의 돌봄기록이 이미 등록되어 있습니다
             </h2>
           </div>
           <button
@@ -1130,25 +1131,26 @@ function DuplicateUploadWarningModal({
           </button>
         </header>
 
-        <div className="space-y-4 px-5 py-5">
-          <p className="text-[13.5px] leading-relaxed text-[#4E5866]">
-            <span className="text-[#172033]" style={{ fontWeight: 760 }}>
-              {sentDate}
-            </span>
-            에 이미{" "}
-            <span className="text-[#172033]" style={{ fontWeight: 760 }}>
-              {sentCount}명
-            </span>
-            의 보호자에게 알림톡이 발송되었습니다. 같은 날짜의 기록을 다시 업로드하면{" "}
-            <span className="text-[#7A5C00]" style={{ fontWeight: 720 }}>
-              중복 발송될 수 있어요.
-            </span>
+        <div className="space-y-3 px-5 py-5 text-[13.5px] leading-relaxed text-[#4E5866]">
+          <p>
+            <span className="text-[#172033]" style={{ fontWeight: 760 }}>{displayDate}</span> 날짜의 돌봄기록이 이미 등록되어 있습니다.
           </p>
+          <p>
+            그대로 진행하면 해당 날짜의 기존 정제본을 새 파일 내용으로{" "}
+            <span className="text-[#7A5C00]" style={{ fontWeight: 720 }}>덮어쓰고 AI가 다시 정제</span>합니다.
+          </p>
+          <div className="border border-[#F0E1BE] bg-[#FFFBF1] px-3 py-2.5 text-[12.5px] text-[#7A5C00]">
+            <p style={{ fontWeight: 720 }}>주의</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4">
+              <li>같은 날짜에 대해 이미 알림톡을 발송했다면 보호자에게 또 발송될 수 있습니다.</li>
+              <li>덮어쓰기 후엔 이전 정제본/편집 내용은 복구되지 않습니다.</li>
+            </ul>
+          </div>
 
           {pendingFileName ? (
             <div className="border border-[#D8DEE8] bg-[#FAFBFC] px-3 py-2.5">
               <p className="text-[11px] text-[#707A89]" style={{ fontWeight: 720 }}>
-                업로드 시도한 파일
+                업로드한 파일
               </p>
               <p className="mt-1 truncate text-[13px] text-[#172033]" style={{ fontWeight: 720 }}>
                 {pendingFileName}
@@ -1173,7 +1175,7 @@ function DuplicateUploadWarningModal({
             style={{ fontWeight: 800 }}
           >
             <UploadCloud className="h-4 w-4" />
-            다시 업로드
+            그대로 업로드 진행
           </button>
         </footer>
       </div>
@@ -1561,8 +1563,7 @@ export function AdminWorkflowPage() {
   // pendingUploadId: 중복 업로드 결정 대기 중인 ID
   const [duplicateWarning, setDuplicateWarning] = useState<{
     pendingFileName: string;
-    sentDate: string;
-    sentCount: number;
+    targetPeriod: string;
     pendingUploadId: number | null;
   } | null>(null);
   // 업로드/API 오류 메시지
@@ -1637,26 +1638,63 @@ export function AdminWorkflowPage() {
     }
   };
 
-  // SSE 구독: 서버에서 진행 이벤트를 받아 프로그레스 업데이트
+  // SSE 구독: 백엔드(CareRecordUploadSseService)가 실제로 발행하는 이벤트 이름을 기준으로 진행 상태/완료를 처리한다.
+  // 이전 구현은 "progress"/"complete"를 listen 했지만 백엔드는 그런 이름의 이벤트를 보내지 않아서
+  // 정제 결과가 도착해도 프론트가 받지 못해 로딩이 멈추던 병목을 발생시켰다. 이를 다음 이벤트로 교정.
+  // - UPLOAD_ACCEPTED          → 파일 수신 완료 (loadingStep "파일 검증" 통과)
+  // - REFINE_REQUEST_PUBLISHED → 매칭/섹션 분류 끝, Kafka 정제 요청 발행 ("AI 정제" 단계 진입)
+  // - REFINE_ITEM_PROCESSED    → 개별 정제 결과 도착 (processedCount/expectedCount로 비율 계산)
+  // - REFINE_COMPLETED         → 모든 정제 완료 → drafts 다시 받아 결과 화면 전환
+  // - UPLOAD_FAILED            → 업로드 실패 → 에러 표시
   const subscribeToSse = (uploadId: number) => {
     if (sseRef.current) sseRef.current.close();
     const sse = new EventSource(getCareRecordsSseUrl(uploadId), { withCredentials: true });
     sseRef.current = sse;
 
-    sse.addEventListener("progress", (event) => {
+    sse.addEventListener("UPLOAD_ACCEPTED", () => {
+      setProgress((p) => Math.max(p, 22));
+    });
+
+    sse.addEventListener("REFINE_REQUEST_PUBLISHED", (event) => {
       try {
-        const data = JSON.parse(event.data) as { percentage?: number };
-        if (typeof data.percentage === "number") {
-          setProgress(Math.min(data.percentage, 99));
+        const data = JSON.parse(event.data) as { expectedCount?: number };
+        // expectedCount가 0이면 백엔드가 곧바로 REFINE_COMPLETED를 emit하므로 그걸 기다림
+        if (typeof data.expectedCount === "number" && data.expectedCount > 0) {
+          setProgress((p) => Math.max(p, 74));
         }
       } catch { /* non-JSON 이벤트 무시 */ }
     });
 
-    sse.addEventListener("complete", () => {
+    sse.addEventListener("REFINE_ITEM_PROCESSED", (event) => {
+      try {
+        const data = JSON.parse(event.data) as { processedCount?: number; expectedCount?: number };
+        const processed = data.processedCount ?? 0;
+        const expected = data.expectedCount ?? 0;
+        if (expected > 0) {
+          // AI 정제 단계(74%~99%)에 정제 진행률을 비례 매핑. 마지막 1%는 REFINE_COMPLETED에서 100%로 처리.
+          const ratio = Math.min(1, processed / expected);
+          setProgress(Math.min(99, Math.round(74 + ratio * 25)));
+        }
+      } catch { /* non-JSON 이벤트 무시 */ }
+    });
+
+    sse.addEventListener("REFINE_COMPLETED", () => {
       sse.close();
       sseRef.current = null;
       setProgress(100);
       void fetchDraftsAndSetRows();
+    });
+
+    sse.addEventListener("UPLOAD_FAILED", (event) => {
+      sse.close();
+      sseRef.current = null;
+      let detail = "업로드 처리 중 오류가 발생했습니다.";
+      try {
+        const data = JSON.parse(event.data) as { detail?: string };
+        if (data.detail) detail = data.detail;
+      } catch { /* ignore */ }
+      setUploadError(detail);
+      setStage("idle");
     });
 
     // SSE 연결 오류 시 폴링 대신 일정 시간 후 초안 목록 직접 조회
@@ -1692,8 +1730,7 @@ export function AdminWorkflowPage() {
       if (result.requiresDecision && result.pendingUploadId != null) {
         setDuplicateWarning({
           pendingFileName: file.name,
-          sentDate: result.targetPeriod ?? "",
-          sentCount: result.matchedResidentCount,
+          targetPeriod: result.targetPeriod ?? "",
           pendingUploadId: result.pendingUploadId,
         });
         setStage("idle");
@@ -1767,13 +1804,14 @@ export function AdminWorkflowPage() {
   };
 
   const selectedRow = rows.find((row) => row.id === selectedId);
-  const normalCount = rows.filter((row) => row.status === "정상").length;
-  const notableCount = rows.filter((row) => row.status === "특이사항").length;
+  // derivedStatus 기반 카운트 — 정상/특이사항은 실제 특이사항 유무로 판정 (백엔드 fallback 문장 제외)
+  const normalCount = rows.filter((row) => derivedStatus(row) === "정상").length;
+  const notableCount = rows.filter((row) => derivedStatus(row) === "특이사항").length;
   const errorCount = rows.filter((row) => row.status === "오류").length;
   const selectedCount = rows.filter((row) => row.selected).length;
   const sendableCount = rows.filter((row) => row.status !== "오류").length;
-  const selectedNormalCount = rows.filter((row) => row.selected && row.status === "정상").length;
-  const selectedNotableCount = rows.filter((row) => row.selected && row.status === "특이사항").length;
+  const selectedNormalCount = rows.filter((row) => row.selected && derivedStatus(row) === "정상").length;
+  const selectedNotableCount = rows.filter((row) => row.selected && derivedStatus(row) === "특이사항").length;
 
   const toggleRowChecked = (id: string) => {
     setRows((current) =>
@@ -1814,7 +1852,7 @@ export function AdminWorkflowPage() {
     const statusOrder: Record<ReviewStatus, number> = { 특이사항: 0, 정상: 1, 오류: 2 };
     const getSortValue = (row: UploadRow) => {
       if (sortField === "name") return `${row.name} ${row.room}`;
-      if (sortField === "status") return statusOrder[row.status];
+      if (sortField === "status") return statusOrder[derivedStatus(row)];
       return row.updatedAt;
     };
 
@@ -1882,46 +1920,6 @@ export function AdminWorkflowPage() {
     }
   };
 
-  const resetRowSectionNotable = (residentId: string, key: SectionKey) => {
-    setRows((current) =>
-      current.map((row) => {
-        if (row.id !== residentId) return row;
-        const section = row.sections[key];
-        return {
-          ...row,
-          sections: {
-            ...row.sections,
-            [key]: {
-              ...section,
-              notable: pickAiNotable(key, residentId),
-            },
-          },
-        };
-      }),
-    );
-  };
-
-  const addRowSectionNotable = (residentId: string, key: SectionKey) => {
-    setRows((current) =>
-      current.map((row) => {
-        if (row.id !== residentId) return row;
-        const section = row.sections[key];
-        if (section.notable.trim().length > 0) return row;
-        return {
-          ...row,
-          status: "특이사항",
-          sections: {
-            ...row.sections,
-            [key]: {
-              ...section,
-              notable: pickAiNotable(key, residentId),
-            },
-          },
-        };
-      }),
-    );
-  };
-
   const selectRow = (id: string) => {
     setSelectedId(id);
     // preview API: 백엔드의 buildTemplateVariables 결과를 그대로 받음
@@ -1935,8 +1933,10 @@ export function AdminWorkflowPage() {
     }
   };
 
+  // 알림톡 내용 편집 패널의 이전/다음 navigation은 실제 특이사항이 있는 row만 대상으로 한다.
+  // (백엔드 fallback "오늘 특이하게 전달드릴 내용은 없었습니다."만 들어있는 row는 navigation에서 제외)
   const notableIds = useMemo(
-    () => rows.filter((row) => row.status === "특이사항").map((row) => row.id),
+    () => rows.filter((row) => derivedStatus(row) === "특이사항").map((row) => row.id),
     [rows],
   );
   const totalNotable = notableIds.length;
@@ -2238,8 +2238,6 @@ export function AdminWorkflowPage() {
                     onPrevNotable={goToPrevNotable}
                     onNextNotable={goToNextNotable}
                     onResidentSectionChange={updateRowSection}
-                    onResidentSectionReset={resetRowSectionNotable}
-                    onResidentSectionAddNotable={addRowSectionNotable}
                   />
 
                   <KakaoPreviewPanel resident={selectedRow} />
@@ -2303,8 +2301,7 @@ export function AdminWorkflowPage() {
 
           <DuplicateUploadWarningModal
             open={duplicateWarning !== null}
-            sentDate={duplicateWarning?.sentDate ?? ""}
-            sentCount={duplicateWarning?.sentCount ?? 0}
+            targetPeriod={duplicateWarning?.targetPeriod ?? ""}
             pendingFileName={duplicateWarning?.pendingFileName}
             onCancel={() => setDuplicateWarning(null)}
             onConfirm={() => { void handleDuplicateConfirm(); }}
