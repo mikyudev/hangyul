@@ -89,7 +89,31 @@ public class Service {
                 facilityName
         );
 
-        return PreviewResponse.from(refinedRecord, sendText);
+        // 알림톡 템플릿 변수 맵을 사용해 영역별 요약/특이사항을 구조화 필드로 노출.
+        // 변수값에는 "\n요약 : " / "\n특이사항 : " 라벨이 포함되어 있어 응답 단계에서 라벨을 제거해 본문만 전달한다.
+        Map<String, String> vars = previewTemplateService.buildTemplateVariables(
+                refinedRecord.getCurrentText(),
+                refinedRecord.getResident().getName(),
+                guardianName,
+                facilityName
+        );
+        String healthSummary = stripVarLabel(vars.get("#{건강간호요약}"), "요약 :");
+        String healthSpecial = stripVarLabel(vars.get("#{건강간호특이사항}"), "특이사항 :");
+        String mealSummary = stripVarLabel(vars.get("#{식사신체활동요약}"), "요약 :");
+        String mealSpecial = stripVarLabel(vars.get("#{식사신체활동특이사항}"), "특이사항 :");
+
+        return PreviewResponse.from(refinedRecord, sendText, healthSummary, healthSpecial, mealSummary, mealSpecial);
+    }
+
+    private String stripVarLabel(String value, String label) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        if (trimmed.startsWith(label)) {
+            trimmed = trimmed.substring(label.length()).trim();
+        }
+        return trimmed;
     }
 
     @Transactional
