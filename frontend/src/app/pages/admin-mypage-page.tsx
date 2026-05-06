@@ -1,25 +1,11 @@
-import { LogOut, Volume2, VolumeX } from "lucide-react";
-import { useEffect, useState } from "react";
+import { LogOut } from "lucide-react";
 import { AdminFooter } from "../components/admin-dashboard/admin-footer";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import { FacilityInfoSection } from "../components/admin-mypage/facility-info-section";
-import { FacilityFormSection } from "../components/admin-mypage/facility-form-section";
-import { isBgmPlaying, subscribeBgm, toggleBgm } from "../lib/bgm";
 import { logout as requestLogout } from "../lib/auth-api";
 import kakaoBubble from "../../assets/kakao/kakao-bubble.svg";
 
 export function AdminMypagePage() {
-  const [bgmOn, setBgmOn] = useState(false);
-
-  useEffect(() => {
-    setBgmOn(isBgmPlaying());
-    return subscribeBgm(setBgmOn);
-  }, []);
-
-  const handleToggleBgm = async () => {
-    await toggleBgm();
-  };
-
   const handleLogout = async () => {
     try {
       await requestLogout();
@@ -57,29 +43,6 @@ export function AdminMypagePage() {
           <div className="mt-5 grid gap-5">
             <FacilityInfoSection />
             <FacilityFormSection />
-
-            <section className="border border-[#D8DEE8] bg-white px-5 py-4 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-[14px] text-[#172033]" style={{ fontWeight: 720 }}>
-                    배경음악
-                  </p>
-                  <p className="mt-0.5 text-[12.5px] text-[#677180]">
-                    작업 중 잔잔하게 흐르는 사내 BGM을 켜거나 끌 수 있어요.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleToggleBgm}
-                  aria-pressed={bgmOn}
-                  className="inline-flex h-10 items-center justify-center gap-1.5 border border-[#D8DEE8] bg-white px-4 text-[13px] text-[#172033] transition hover:border-[#B8C2D2] hover:bg-[#F5F7FB]"
-                  style={{ fontWeight: 720 }}
-                >
-                  {bgmOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-                  {bgmOn ? "끄기" : "켜기"}
-                </button>
-              </div>
-            </section>
 
             <section className="border border-[#D8DEE8] bg-white px-5 py-4 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

@@ -326,26 +326,6 @@
   animation-delay: 460ms;
 }
 
-.euonymus-annotation-label {
-  opacity: 0;
-  transform: translate(-22px, 14px);
-  animation: euonymus-label-in 400ms ease-out 2300ms forwards;
-}
-
-.euonymus-annotation-arrow {
-  opacity: 0;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: euonymus-arrow-draw 600ms ease-out 1700ms forwards;
-}
-
-.euonymus-annotation-arrow-head {
-  opacity: 0;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: euonymus-arrow-draw 180ms ease-out 2120ms forwards;
-}
-
 .lenis.lenis-smooth {
   scroll-behavior: auto !important;
 }
@@ -491,25 +471,6 @@
   }
 }
 
-@keyframes euonymus-label-in {
-  to {
-    opacity: 0.55;
-    transform: translate(-22px, 4px);
-  }
-}
-
-@keyframes euonymus-arrow-draw {
-  0% {
-    opacity: 0.55;
-    stroke-dashoffset: 1;
-  }
-
-  100% {
-    opacity: 0.55;
-    stroke-dashoffset: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .preview-panel-motion,
   .admin-login-enter,
@@ -518,9 +479,6 @@
   .workflow-control-float,
   .hangyeol-stat-enter,
   .hangyeol-donut-enter,
-  .euonymus-annotation-label,
-  .euonymus-annotation-arrow,
-  .euonymus-annotation-arrow-head,
   .evergreen-logo-mark--grow .evergreen-trunk,
   .evergreen-logo-mark--grow .evergreen-leaf,
   .evergreen-logo-hover:hover .evergreen-trunk,
@@ -535,16 +493,5 @@
   .evergreen-logo-mark--grow .evergreen-leaf {
     opacity: 1;
     transform: none;
-  }
-
-  .euonymus-annotation-label {
-    opacity: 0.55;
-    transform: translate(-22px, 4px);
-  }
-
-  .euonymus-annotation-arrow,
-  .euonymus-annotation-arrow-head {
-    opacity: 0.55;
-    stroke-dashoffset: 0;
   }
 }
