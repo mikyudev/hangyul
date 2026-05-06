@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Any
 
@@ -34,6 +35,26 @@ class RefineService:
             upload_id=self._resolve_upload_id(request),
             items=results,
         )
+
+    async def refine_item_envelopes(
+        self,
+        request: RefineRequestEnvelope,
+    ) -> AsyncIterator[RefineResultEnvelope]:
+        upload_id = self._resolve_upload_id(request)
+        tasks = [asyncio.create_task(self._refine_item(item)) for item in request.items]
+
+        try:
+            for completed in asyncio.as_completed(tasks):
+                result_item = await completed
+                yield RefineResultEnvelope(
+                    request_id=request.request_id,
+                    upload_id=upload_id,
+                    items=[result_item],
+                )
+        finally:
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
 
     async def _refine_item(self, item: RefineRequestItem) -> RefineResultItem:
         processed_at = datetime.now().astimezone()
