@@ -211,46 +211,6 @@ function PreviewMockup({ activeId }: { activeId: keyof typeof previewCopy }) {
   );
 }
 
-function EuonymusAnnotation() {
-  return (
-    <div
-      className="euonymus-annotation pointer-events-none absolute left-[84%] top-[14%] hidden h-[84px] w-[204px] overflow-visible text-black sm:block"
-      aria-hidden="true"
-    >
-      <svg
-        viewBox="0 0 112 70"
-        className="absolute left-0 top-[20px] h-[52px] w-[102px] overflow-visible"
-        fill="none"
-      >
-        <path
-          className="euonymus-annotation-arrow"
-          pathLength={1}
-          d="M96 12C78 17 64 29 53 44C47 52 58 58 64 50C70 41 60 37 49 42C35 48 22 52 9 56"
-          stroke="currentColor"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          className="euonymus-annotation-arrow-head"
-          pathLength={1}
-          d="M9 56L24 44M9 56L28 61"
-          stroke="currentColor"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <span
-        className="euonymus-annotation-label absolute left-[110px] top-[7px] whitespace-nowrap text-[20px] text-black"
-        style={{ fontWeight: 780 }}
-      >
-        사철나무
-      </span>
-    </div>
-  );
-}
-
 export function Hero() {
   const [activeId, setActiveId] = useState<keyof typeof previewCopy>("facility");
   const activeCopy = previewCopy[activeId];
@@ -272,7 +232,6 @@ export function Hero() {
             <div className="relative flex flex-col items-center">
               <div className="relative">
                 <EvergreenLogoMark grow className="h-[clamp(168px,24svh,238px)] w-[clamp(124px,17svh,174px)]" />
-                <EuonymusAnnotation />
               </div>
               <span data-hero-reveal>
                 <LogoText
