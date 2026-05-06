@@ -89,8 +89,8 @@ class RefineWorker:
                 len(request.items),
             )
 
-            result = await self._service.refine_envelope(request)
-            await self._safe_send_result(result)
+            async for result in self._service.refine_item_envelopes(request):
+                await self._safe_send_result(result)
         except Exception:  # noqa: BLE001
             logger.exception("Failed to process request message")
             fallback = self._build_failed_result_from_invalid_payload(payload)

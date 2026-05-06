@@ -1,26 +1,21 @@
 package com.ssafy.k14f207.backend.records;
 
 import com.ssafy.k14f207.backend.records.controller.CareRecordUploadController;
-import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadDetailResponse;
-import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadHistoryItemResponse;
-import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadHistoryListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.CareRecordUploadResponse;
 import com.ssafy.k14f207.backend.records.service.CareRecordUploadService;
-import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.data.jpa.mapping.JpaMetamodelMappingContext;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.BDDMockito.given;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -35,62 +30,8 @@ class CareRecordUploadControllerTest {
     @MockBean
     private CareRecordUploadService careRecordUploadService;
 
-    @Test
-    @DisplayName("upload history detail")
-    void getCareRecordUploadHistoryDetail_success() throws Exception {
-        CareRecordUploadDetailResponse response = CareRecordUploadDetailResponse.builder()
-                .fileName("care-record-2026-04-30.xls")
-                .status("DONE")
-                .targetPeriod("2026-04-30")
-                .residentCount(4)
-                .uploadedAt("2026-04-30T11:00:00+09:00")
-                .build();
-
-        given(careRecordUploadService.getCareRecordUploadHistoryDetail(nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class), eq(801L)))
-                .willReturn(response);
-
-        mockMvc.perform(get("/api/records/uploads/care-records/801"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value(200))
-                .andExpect(jsonPath("$.data.fileName").value("care-record-2026-04-30.xls"))
-                .andExpect(jsonPath("$.data.status").value("DONE"))
-                .andExpect(jsonPath("$.data.targetPeriod").value("2026-04-30"))
-                .andExpect(jsonPath("$.data.residentCount").value(4))
-                .andExpect(jsonPath("$.data.uploadedAt").value("2026-04-30T11:00:00+09:00"));
-    }
-
-    @Test
-    @DisplayName("upload history list")
-    void listCareRecordUploadHistories_success() throws Exception {
-        CareRecordUploadHistoryListResponse response = CareRecordUploadHistoryListResponse.builder()
-                .uploads(List.of(
-                        CareRecordUploadHistoryItemResponse.builder()
-                                .fileName("care-record-2026-04-30.xls")
-                                .status("DONE")
-                                .targetPeriod("2026-04-30")
-                                .residentCount(4)
-                                .uploadedAt("2026-04-30T11:00:00+09:00")
-                                .build()
-                ))
-                .totalCount(1)
-                .build();
-
-        given(careRecordUploadService.listCareRecordUploadHistories(nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class)))
-                .willReturn(response);
-
-        mockMvc.perform(get("/api/records/uploads/care-records"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value(200))
-                .andExpect(jsonPath("$.data.totalCount").value(1))
-                .andExpect(jsonPath("$.data.uploads[0].fileName").value("care-record-2026-04-30.xls"))
-                .andExpect(jsonPath("$.data.uploads[0].status").value("DONE"))
-                .andExpect(jsonPath("$.data.uploads[0].targetPeriod").value("2026-04-30"))
-                .andExpect(jsonPath("$.data.uploads[0].residentCount").value(4))
-                .andExpect(jsonPath("$.data.uploads[0].uploadedAt").value("2026-04-30T11:00:00+09:00"))
-                .andExpect(jsonPath("$.data.uploads[0].uploadId").doesNotExist())
-                .andExpect(jsonPath("$.data.uploads[0].errorMessage").doesNotExist())
-                .andExpect(jsonPath("$.data.uploads[0].completedAt").doesNotExist());
-    }
+    @MockBean
+    private JpaMetamodelMappingContext jpaMetamodelMappingContext;
 
     @Test
     @DisplayName("duplicate warning")
@@ -104,10 +45,13 @@ class CareRecordUploadControllerTest {
 
         CareRecordUploadResponse response = CareRecordUploadResponse.builder()
                 .uploadId(null)
+                .pendingUploadId(201L)
                 .targetPeriod("2026-04-30")
                 .duplicateDetected(true)
-                .approvedDuplicate(false)
                 .processed(false)
+                .requiresDecision(true)
+                .decisionStatus("PENDING")
+                .pendingTtlSeconds(600L)
                 .totalSheets(4)
                 .matchedResidentCount(0)
                 .unmatchedResidentCount(0)
@@ -116,7 +60,7 @@ class CareRecordUploadControllerTest {
                 .publishedItemCount(0)
                 .build();
 
-        given(careRecordUploadService.uploadCareRecords(nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class), any(), eq(false)))
+        given(careRecordUploadService.uploadCareRecords(nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class), any()))
                 .willReturn(response);
 
         mockMvc.perform(multipart("/api/records/uploads/care-records")
@@ -124,7 +68,9 @@ class CareRecordUploadControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(200))
                 .andExpect(jsonPath("$.data.processed").value(false))
-                .andExpect(jsonPath("$.data.duplicateDetected").value(true));
+                .andExpect(jsonPath("$.data.duplicateDetected").value(true))
+                .andExpect(jsonPath("$.data.requiresDecision").value(true))
+                .andExpect(jsonPath("$.data.pendingUploadId").value(201));
     }
 
     @Test
@@ -140,9 +86,10 @@ class CareRecordUploadControllerTest {
         CareRecordUploadResponse response = CareRecordUploadResponse.builder()
                 .uploadId(101L)
                 .targetPeriod("2026-04-30")
-                .duplicateDetected(true)
-                .approvedDuplicate(true)
+                .duplicateDetected(false)
                 .processed(true)
+                .requiresDecision(false)
+                .decisionStatus("NONE")
                 .totalSheets(4)
                 .matchedResidentCount(3)
                 .unmatchedResidentCount(1)
@@ -151,12 +98,11 @@ class CareRecordUploadControllerTest {
                 .publishedItemCount(3)
                 .build();
 
-        given(careRecordUploadService.uploadCareRecords(nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class), any(), eq(true)))
+        given(careRecordUploadService.uploadCareRecords(nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class), any()))
                 .willReturn(response);
 
         mockMvc.perform(multipart("/api/records/uploads/care-records")
-                        .file(file)
-                        .param("approveDuplicate", "true"))
+                        .file(file))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(200))
                 .andExpect(jsonPath("$.data.processed").value(true))
