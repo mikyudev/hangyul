@@ -30,6 +30,14 @@ export type DraftPreview = {
   residentId: number;
   residentName: string;
   sendText: string;
+  /** "건강·간호" 영역의 요약 (백엔드 buildTemplateVariables 결과) */
+  healthSummary: string | null;
+  /** "건강·간호" 영역의 특이사항 */
+  healthSpecial: string | null;
+  /** "식사·신체활동" 영역의 요약 */
+  mealSummary: string | null;
+  /** "식사·신체활동" 영역의 특이사항 */
+  mealSpecial: string | null;
   approvalStatus: string;
   updatedAt: string;
 };
