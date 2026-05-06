@@ -136,7 +136,7 @@ public class ManagementQueryService {
         }
 
         return facilityRepository.findByUserId(userPrincipal.getId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "?쒖꽕 怨꾩젙???꾨떃?덈떎."))
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "시설 계정이 아닙니다."))
                 .getId();
     }
 

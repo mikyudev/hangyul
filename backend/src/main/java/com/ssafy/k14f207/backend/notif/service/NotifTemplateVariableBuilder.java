@@ -28,4 +28,18 @@ public class NotifTemplateVariableBuilder {
                 facility.getName()
         );
     }
+
+    public String buildPreviewMessage(
+            RefinedRecord refinedRecord,
+            Resident resident,
+            Guardian guardian,
+            Facility facility
+    ) {
+        return previewTemplateService.buildPreviewMessage(
+                refinedRecord.getCurrentText(),
+                resident.getName(),
+                guardian.getName(),
+                facility.getName()
+        );
+    }
 }

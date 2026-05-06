@@ -1,6 +1,6 @@
 # API 명세서 (구현 동기화본)
 
-- 기준 시각: 2026-05-05
+- 기준 시각: 2026-05-06
 - 기준 코드: `backend/` + `ai-refiner/`
 - 범위: 구현된 외부 호출 API 전체
   - 포함: Backend 컨트롤러 API, OAuth2 진입/콜백 경로, ai-refiner `/healthz`
@@ -48,6 +48,10 @@
 | GUARDIAN_NOT_FOUND | 404 | 보호자 정보를 찾을 수 없습니다. |
 | DRAFT_NOT_EDITABLE | 409 | 초안 상태에서만 수정할 수 있습니다. |
 | DRAFT_NOT_APPROVABLE | 409 | 초안 상태에서만 승인할 수 있습니다. |
+| REFINED_RECORD_NOT_APPROVED | 409 | 승인된 기록만 발송할 수 있습니다. |
+| UPLOAD_NOT_FOUND | 404 | 업로드를 찾을 수 없습니다. |
+| NOTIFICATION_NOT_FOUND | 404 | 발송 건을 찾을 수 없습니다. |
+| NOTIF_PROVIDER_ERROR | 502 | 알림톡 제공자 호출에 실패했습니다. |
 | INTERNAL_SERVER_ERROR | 500 | 서버 내부 오류가 발생했습니다. |
 
 ---
@@ -90,6 +94,7 @@
 | POST | `/api/management/guardians` | createGuardian |
 | PATCH | `/api/management/guardians/{guardianId}` | updateGuardian |
 | DELETE | `/api/management/guardians/{guardianId}` | deleteGuardian |
+| PATCH | `/api/management/residents/{residentId}/guardians/{guardianId}/consent` | updateGuardianConsent |
 
 ### 2.5 Records - Draft
 
@@ -136,6 +141,9 @@
 | Method | Path | Function |
 | --- | --- | --- |
 | POST | `/api/notif/send` | 카카오 알림톡 발송 (다건) |
+| GET | `/api/notif/uploads` | 발송 업로드 단위 리스트 조회 |
+| GET | `/api/notif/uploads/{uploadId}/items` | 업로드별 발송 건 리스트 조회 |
+| GET | `/api/notif/items/{notificationId}` | 발송 건 상세 조회 |
 
 ---
 
@@ -271,6 +279,20 @@
 
 - Method/Path: `DELETE /api/management/guardians/{guardianId}`
 - 응답: `ApiResponse<Void>`
+
+### 3.4.11 보호자 수신 상태 수정
+
+- Method/Path: `PATCH /api/management/residents/{residentId}/guardians/{guardianId}/consent`
+- 요청 DTO: `GuardianConsentUpdateRequest`
+  - `consentStatus`(필수): `CONSENTED` 또는 `REVOKED`
+- 동작:
+  - 해당 시설의 어르신-보호자 연결(`resident_guardian`) 1건의 수신 상태를 수정
+  - `CONSENTED`면 `consent_given_at=NOW()`, `REVOKED`면 `consent_given_at=NULL`
+- 응답: `ApiResponse<ResidentDetailResponse>`
+- 주요 실패:
+  - `404 RESIDENT_NOT_FOUND`
+  - `404 GUARDIAN_NOT_FOUND`
+  - `400 INVALID_REQUEST` (연결 없음, 허용되지 않은 상태값)
 
 ## 3.5 Records - Draft
 
@@ -438,6 +460,42 @@
   - `409 REFINED_RECORD_NOT_APPROVED` — APPROVED가 아닌 기록 포함
   - `403 FORBIDDEN` — 시설 계정이 아님
   - `502 NOTIF_PROVIDER_ERROR` — 솔라피 호출 실패 (행은 FAILED로 기록됨)
+
+### 3.9.2 발송 업로드 단위 리스트 조회
+
+- Method/Path: `GET /api/notif/uploads`
+- 권한: 시설 직원
+- 응답: `ApiResponse<NotifUploadListResponse>`
+  - `data.uploads[]`: `uploadId`, `fileName`, `targetPeriod`, `uploadedAt`
+  - `data.uploads[]`: `totalCount`, `sentCount`, `failedCount`, `queuedCount`, `lastSentAt`
+  - `data.totalCount`
+- 정렬: `uploadedAt DESC`, `uploadId DESC`
+
+### 3.9.3 업로드별 발송 건 리스트 조회
+
+- Method/Path: `GET /api/notif/uploads/{uploadId}/items`
+- 권한: 시설 직원
+- 응답: `ApiResponse<NotifUploadItemListResponse>`
+  - `data.uploadId`
+  - `data.items[]`: `notificationId`, `refinedRecordId`, `residentId`, `residentName`
+  - `data.items[]`: `guardianId`, `guardianName`, `templateCode`, `targetDate`, `status`
+  - `data.items[]`: `sentAt`, `createdAt`, `failReason`
+  - `data.totalCount`
+- 주요 실패:
+  - `404 UPLOAD_NOT_FOUND` — 시설 범위 내 발송 업로드를 찾을 수 없음
+
+### 3.9.4 발송 건 상세 조회
+
+- Method/Path: `GET /api/notif/items/{notificationId}`
+- 권한: 시설 직원
+- 응답: `ApiResponse<NotifItemDetailResponse>`
+  - `notificationId`, `uploadId`, `uploadFileName`
+  - `refinedRecordId`, `residentId`, `residentName`
+  - `guardianId`, `guardianName`, `templateCode`, `targetDate`
+  - `status`, `sentAt`, `createdAt`, `failReason`
+  - `sentTextSnapshot`
+- 주요 실패:
+  - `404 NOTIFICATION_NOT_FOUND` — 시설 범위 내 발송 건을 찾을 수 없음
 
 ---
 
