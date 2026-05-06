@@ -20,15 +20,20 @@ import com.ssafy.k14f207.backend.records.domain.AppNotification;
 import com.ssafy.k14f207.backend.records.domain.ApprovalStatus;
 import com.ssafy.k14f207.backend.records.domain.AuditActorType;
 import com.ssafy.k14f207.backend.records.domain.AuditLog;
+import com.ssafy.k14f207.backend.records.domain.RawRecord;
 import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
+import com.ssafy.k14f207.backend.records.domain.UploadHistory;
 import com.ssafy.k14f207.backend.records.repository.AppNotificationRepository;
 import com.ssafy.k14f207.backend.records.repository.AuditLogRepository;
+import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
 import com.ssafy.k14f207.backend.records.repository.Repository;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -48,6 +53,7 @@ public class NotifSendService {
     private final ResidentGuardianRepository residentGuardianRepository;
     private final AppNotificationRepository appNotificationRepository;
     private final AuditLogRepository auditLogRepository;
+    private final RawRecordRepository rawRecordRepository;
     private final NotifTemplateVariableBuilder templateVariableBuilder;
     private final SolapiProperties solapiProperties;
 
@@ -74,6 +80,8 @@ public class NotifSendService {
                 );
             }
         }
+
+        Map<Long, UploadHistory> uploadHistoryByRawRecordId = resolveUploadHistoryByRawRecordId(recordsById.values());
 
         Facility facility = facilityRepository.findById(facilityId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "시설을 찾을 수 없습니다."));
@@ -108,12 +116,22 @@ public class NotifSendService {
                     continue;
                 }
 
+                UploadHistory uploadHistory = uploadHistoryByRawRecordId.get(record.getRawRecordId());
+                if (uploadHistory == null) {
+                    throw new BusinessException(
+                            ErrorCode.INVALID_REQUEST,
+                            "원본 업로드 이력을 찾을 수 없습니다. rawRecordId=" + record.getRawRecordId()
+                    );
+                }
+
                 AppNotification notification = AppNotification.createQueued(
                         facility,
                         guardian,
                         record,
+                        uploadHistory,
                         solapiProperties.getTemplateCode(),
-                        record.getRecordDate()
+                        record.getRecordDate(),
+                        templateVariableBuilder.buildPreviewMessage(record, record.getResident(), guardian, facility)
                 );
                 AppNotification saved = appNotificationRepository.save(notification);
 
@@ -258,6 +276,35 @@ public class NotifSendService {
             return null;
         }
         return phone.replaceAll("\\D", "");
+    }
+
+    private Map<Long, UploadHistory> resolveUploadHistoryByRawRecordId(java.util.Collection<RefinedRecord> records) {
+        Set<Long> rawRecordIds = new HashSet<>();
+        for (RefinedRecord record : records) {
+            if (record.getRawRecordId() != null) {
+                rawRecordIds.add(record.getRawRecordId());
+            }
+        }
+
+        if (rawRecordIds.isEmpty()) {
+            return Map.of();
+        }
+
+        List<RawRecord> rawRecords = rawRecordRepository.findWithUploadHistoryByIdIn(rawRecordIds);
+        Map<Long, UploadHistory> uploadHistoryByRawRecordId = new LinkedHashMap<>();
+        for (RawRecord rawRecord : rawRecords) {
+            uploadHistoryByRawRecordId.put(rawRecord.getId(), rawRecord.getUploadHistory());
+        }
+
+        if (uploadHistoryByRawRecordId.size() != rawRecordIds.size()) {
+            Set<Long> missing = new HashSet<>(rawRecordIds);
+            missing.removeAll(uploadHistoryByRawRecordId.keySet());
+            throw new BusinessException(
+                    ErrorCode.INVALID_REQUEST,
+                    "원본 기록을 찾을 수 없습니다. missingRawRecordIds=" + missing
+            );
+        }
+        return uploadHistoryByRawRecordId;
     }
 
     public record DispatchPlan(Long notificationId, Long refinedRecordId, SolapiMessage message) {}

@@ -7,20 +7,15 @@ This directory contains SQL reference documents for local development and AI-ass
 
 ## Current Schema Version
 
-- **v2.11** (2026-05-04)
+- **v2.12** (2026-05-06)
 
-### Key changes in v2.11
+### Key changes in v2.12
 
-- `facility` and `guardian` relationship changed to N:M via `facility_guardian`
-- `program_log` table renamed to `program`
-- `upload_history.kind` value changed from `PROGRAM_LOG` to `PROGRAM`
-- `program` and `personal_photo` relationship changed to 1:N (`personal_photo.program_id` required)
-- `users.nickname` UNIQUE constraint removed (`name`, `nickname` are both non-unique)
-- `guardian.birth_date` is nullable (phone is still required)
-- `notification.refined_record_id` is now required and notification eligibility is validated by DB trigger:
-  - `refined_record.approval_status = 'APPROVED'`
-  - resident-guardian mapping exists with `resident_guardian.consent_status = 'CONSENTED'`
-  - facility consistency check
+- `notification.upload_id` added (`upload_history.id` link) for upload-grouped send history queries
+- `notification.sent_text_snapshot` added for per-item history detail
+- notification history indexes added:
+  - `(facility_id, upload_id, sent_at DESC)`
+  - `(upload_id, status)`
 
 ## Notes
 

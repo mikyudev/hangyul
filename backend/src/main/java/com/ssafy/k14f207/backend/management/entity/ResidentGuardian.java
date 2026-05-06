@@ -74,6 +74,7 @@ public class ResidentGuardian {
     public void updateConsent(ConsentStatus status, OffsetDateTime givenAt) {
         this.consentStatus = status;
         this.consentGivenAt = givenAt;
+        this.updatedAt = OffsetDateTime.now();
     }
 
     public void updateInterestTag(InterestTag interestTag) {

@@ -3,9 +3,12 @@ package com.ssafy.k14f207.backend.management.controller;
 import com.ssafy.k14f207.backend.auth.security.CurrentUser;
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
 import com.ssafy.k14f207.backend.global.response.ApiResponse;
+import com.ssafy.k14f207.backend.management.dto.request.FacilityUpsertRequest;
 import com.ssafy.k14f207.backend.management.dto.request.GuardianCreateRequest;
+import com.ssafy.k14f207.backend.management.dto.request.GuardianConsentUpdateRequest;
 import com.ssafy.k14f207.backend.management.dto.request.GuardianUpdateRequest;
 import com.ssafy.k14f207.backend.management.dto.request.ResidentUpsertRequest;
+import com.ssafy.k14f207.backend.management.dto.response.FacilityDetailResponse;
 import com.ssafy.k14f207.backend.management.dto.response.GuardianDetailResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentDetailResponse;
 import com.ssafy.k14f207.backend.management.service.ManagementCommandService;
@@ -25,6 +28,24 @@ import org.springframework.web.bind.annotation.RestController;
 public class ManagementCommandController {
 
     private final ManagementCommandService managementCommandService;
+
+    @PostMapping("/facility")
+    public ApiResponse<FacilityDetailResponse> createFacility(
+            @CurrentUser UserPrincipal userPrincipal,
+            @Valid @RequestBody FacilityUpsertRequest request
+    ) {
+        FacilityDetailResponse response = managementCommandService.createFacility(userPrincipal, request);
+        return ApiResponse.success("Facility profile created.", response);
+    }
+
+    @PatchMapping("/facility")
+    public ApiResponse<FacilityDetailResponse> updateFacility(
+            @CurrentUser UserPrincipal userPrincipal,
+            @Valid @RequestBody FacilityUpsertRequest request
+    ) {
+        FacilityDetailResponse response = managementCommandService.updateFacility(userPrincipal, request);
+        return ApiResponse.success("Facility profile updated.", response);
+    }
 
     @PostMapping("/residents")
     public ApiResponse<ResidentDetailResponse> createResident(
@@ -71,6 +92,22 @@ public class ManagementCommandController {
     ) {
         GuardianDetailResponse response = managementCommandService.updateGuardian(userPrincipal, guardianId, request);
         return ApiResponse.success("보호자 정보가 수정되었습니다.", response);
+    }
+
+    @PatchMapping("/residents/{residentId}/guardians/{guardianId}/consent")
+    public ApiResponse<ResidentDetailResponse> updateGuardianConsent(
+            @CurrentUser UserPrincipal userPrincipal,
+            @PathVariable Long residentId,
+            @PathVariable Long guardianId,
+            @Valid @RequestBody GuardianConsentUpdateRequest request
+    ) {
+        ResidentDetailResponse response = managementCommandService.updateGuardianConsent(
+                userPrincipal,
+                residentId,
+                guardianId,
+                request.getConsentStatus()
+        );
+        return ApiResponse.success("보호자 수신 상태가 수정되었습니다.", response);
     }
 
     @DeleteMapping("/guardians/{guardianId}")

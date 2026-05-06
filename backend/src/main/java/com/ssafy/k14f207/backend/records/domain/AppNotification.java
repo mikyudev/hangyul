@@ -48,12 +48,19 @@ public class AppNotification {
     @JoinColumn(name = "refined_record_id", nullable = false)
     private RefinedRecord refinedRecord;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "upload_id")
+    private UploadHistory uploadHistory;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private NotificationStatus status;
 
     @Column(name = "fail_reason", length = 50)
     private String failReason;
+
+    @Column(name = "sent_text_snapshot", columnDefinition = "TEXT")
+    private String sentTextSnapshot;
 
     @Column(name = "sent_at")
     private OffsetDateTime sentAt;
@@ -68,7 +75,9 @@ public class AppNotification {
             String templateCode,
             LocalDate targetDate,
             RefinedRecord refinedRecord,
+            UploadHistory uploadHistory,
             NotificationStatus status,
+            String sentTextSnapshot,
             OffsetDateTime createdAt
     ) {
         this.facility = facility;
@@ -76,7 +85,9 @@ public class AppNotification {
         this.templateCode = templateCode;
         this.targetDate = targetDate;
         this.refinedRecord = refinedRecord;
+        this.uploadHistory = uploadHistory;
         this.status = status;
+        this.sentTextSnapshot = sentTextSnapshot;
         this.createdAt = createdAt;
     }
 
@@ -84,16 +95,20 @@ public class AppNotification {
             Facility facility,
             Guardian guardian,
             RefinedRecord refinedRecord,
+            UploadHistory uploadHistory,
             String templateCode,
-            LocalDate targetDate
+            LocalDate targetDate,
+            String sentTextSnapshot
     ) {
         return AppNotification.builder()
                 .facility(facility)
                 .guardian(guardian)
                 .refinedRecord(refinedRecord)
+                .uploadHistory(uploadHistory)
                 .templateCode(templateCode)
                 .targetDate(targetDate)
                 .status(NotificationStatus.QUEUED)
+                .sentTextSnapshot(truncateSnapshot(sentTextSnapshot))
                 .createdAt(OffsetDateTime.now())
                 .build();
     }
@@ -114,5 +129,12 @@ public class AppNotification {
             return null;
         }
         return reason.length() > 50 ? reason.substring(0, 50) : reason;
+    }
+
+    private static String truncateSnapshot(String snapshot) {
+        if (snapshot == null) {
+            return null;
+        }
+        return snapshot.length() > 1000 ? snapshot.substring(0, 1000) : snapshot;
     }
 }

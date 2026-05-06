@@ -68,4 +68,45 @@ public class Facility {
         this.contractEndedAt = contractEndedAt;
         this.sendTime = sendTime;
     }
+
+    public static Facility create(
+            Long userId,
+            String name,
+            String contactPhone,
+            String contactEmail,
+            OffsetDateTime contractStartedAt,
+            OffsetDateTime contractEndedAt,
+            LocalTime sendTime
+    ) {
+        OffsetDateTime now = OffsetDateTime.now();
+        Facility facility = Facility.builder()
+                .userId(userId)
+                .name(name)
+                .contactPhone(contactPhone)
+                .contactEmail(contactEmail)
+                .contractStartedAt(contractStartedAt)
+                .contractEndedAt(contractEndedAt)
+                .sendTime(sendTime)
+                .build();
+        facility.createdAt = now;
+        facility.updatedAt = now;
+        return facility;
+    }
+
+    public void updateProfile(
+            String name,
+            String contactPhone,
+            String contactEmail,
+            OffsetDateTime contractStartedAt,
+            OffsetDateTime contractEndedAt,
+            LocalTime sendTime
+    ) {
+        this.name = name;
+        this.contactPhone = contactPhone;
+        this.contactEmail = contactEmail;
+        this.contractStartedAt = contractStartedAt;
+        this.contractEndedAt = contractEndedAt;
+        this.sendTime = sendTime;
+        this.updatedAt = OffsetDateTime.now();
+    }
 }

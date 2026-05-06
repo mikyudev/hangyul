@@ -4,6 +4,7 @@ import com.ssafy.k14f207.backend.management.entity.ConsentStatus;
 import com.ssafy.k14f207.backend.management.entity.ResidentGuardian;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -19,6 +20,8 @@ public interface ResidentGuardianRepository extends JpaRepository<ResidentGuardi
     List<ResidentGuardian> findByResidentIdIn(Collection<Long> residentIds);
 
     List<ResidentGuardian> findByGuardianIdIn(Collection<Long> guardianIds);
+
+    Optional<ResidentGuardian> findByResidentIdAndGuardianId(Long residentId, Long guardianId);
 
     boolean existsByResidentIdAndGuardianId(Long residentId, Long guardianId);
 
