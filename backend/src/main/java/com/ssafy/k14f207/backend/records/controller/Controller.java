@@ -5,6 +5,7 @@ import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
 import com.ssafy.k14f207.backend.global.response.ApiResponse;
 import com.ssafy.k14f207.backend.records.dto.request.ApproveRequest;
 import com.ssafy.k14f207.backend.records.dto.request.EditTextRequest;
+import com.ssafy.k14f207.backend.records.dto.request.UploadDuplicateDecisionRequest;
 import com.ssafy.k14f207.backend.records.dto.response.ApproveResponse;
 import com.ssafy.k14f207.backend.records.dto.response.DetailResponse;
 import com.ssafy.k14f207.backend.records.dto.response.EditResponse;
@@ -15,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -66,6 +68,26 @@ public class Controller {
             @RequestBody ApproveRequest request
     ) {
         ApproveResponse response = service.approveDrafts(userPrincipal, request.getDraftIds());
-        return ApiResponse.success("초안 승인 성공", response);
+        String message = response.isRequiresDecision()
+                ? "이미 발송된 대상이 포함되어 있어 확인이 필요합니다."
+                : "초안 승인 성공";
+        return ApiResponse.success(message, response);
+    }
+
+    @PostMapping("/approve/{pendingApprovalId}/decision")
+    public ApiResponse<ApproveResponse> decideApproveDraftsDuplicate(
+            @CurrentUser UserPrincipal userPrincipal,
+            @PathVariable Long pendingApprovalId,
+            @RequestBody UploadDuplicateDecisionRequest request
+    ) {
+        ApproveResponse response = service.decideApproveDraftsDuplicate(
+                userPrincipal,
+                pendingApprovalId,
+                request.getDecision()
+        );
+        String message = response.isProcessed()
+                ? "중복 발송 경고를 수락해 승인 처리했습니다."
+                : "중복 발송 경고를 거절해 승인을 취소했습니다.";
+        return ApiResponse.success(message, response);
     }
 }

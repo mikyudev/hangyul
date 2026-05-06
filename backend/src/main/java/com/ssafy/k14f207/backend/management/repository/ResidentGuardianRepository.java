@@ -1,6 +1,8 @@
 package com.ssafy.k14f207.backend.management.repository;
 
+import com.ssafy.k14f207.backend.management.entity.ConsentStatus;
 import com.ssafy.k14f207.backend.management.entity.ResidentGuardian;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -10,15 +12,31 @@ public interface ResidentGuardianRepository extends JpaRepository<ResidentGuardi
 
     List<ResidentGuardian> findByResidentId(Long residentId);
 
+    List<ResidentGuardian> findByResidentIdAndConsentStatus(Long residentId, ConsentStatus consentStatus);
+
     List<ResidentGuardian> findByGuardianId(Long guardianId);
+
+    List<ResidentGuardian> findByResidentIdIn(Collection<Long> residentIds);
+
+    List<ResidentGuardian> findByGuardianIdIn(Collection<Long> guardianIds);
+
+    boolean existsByResidentIdAndGuardianId(Long residentId, Long guardianId);
+
+    void deleteByResidentIdIn(Collection<Long> residentIds);
+
+    void deleteByResidentIdInAndGuardianIdIn(Collection<Long> residentIds, Collection<Long> guardianIds);
+
+    void deleteByResidentIdAndGuardianId(Long residentId, Long guardianId);
+
+    void deleteByGuardianId(Long guardianId);
 
     @Query(value = """
             SELECT EXISTS (
                 SELECT 1
                   FROM resident_guardian rg
-                  JOIN guardian g ON g.id = rg.guardian_id
+                  JOIN facility_guardian fg ON fg.guardian_id = rg.guardian_id
                  WHERE rg.resident_id = :residentId
-                   AND g.facility_id  = :facilityId
+                   AND fg.facility_id = :facilityId
             )
             """, nativeQuery = true)
     boolean existsByResidentIdAndGuardianFacilityId(

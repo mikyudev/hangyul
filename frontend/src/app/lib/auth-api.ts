@@ -1,4 +1,5 @@
 import { apiFetch } from "./api-client";
+import { API_PATHS } from "./api-paths";
 
 export type LoginCredentials = {
   email: string;
@@ -15,7 +16,7 @@ export type CurrentUser = {
 };
 
 export async function login(credentials: LoginCredentials) {
-  await apiFetch("/api/auth/login", {
+  await apiFetch(API_PATHS.auth.login, {
     method: "POST",
     body: credentials,
     retryOnUnauthorized: false,
@@ -23,12 +24,20 @@ export async function login(credentials: LoginCredentials) {
 }
 
 export async function getCurrentUser() {
-  const response = await apiFetch("/api/user/me");
+  const response = await apiFetch(API_PATHS.user.me);
+  return response.json() as Promise<CurrentUser>;
+}
+
+export async function updateMyProfile(nickname: string) {
+  const response = await apiFetch(API_PATHS.user.me, {
+    method: "PATCH",
+    body: { nickname },
+  });
   return response.json() as Promise<CurrentUser>;
 }
 
 export async function logout() {
-  await apiFetch("/api/auth/logout", {
+  await apiFetch(API_PATHS.auth.logout, {
     method: "POST",
     retryOnUnauthorized: false,
   });
