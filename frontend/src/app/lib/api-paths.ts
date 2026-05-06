@@ -23,6 +23,7 @@ export const API_PATHS = {
   management: {
     residents: "/api/management/residents",
     guardians: "/api/management/guardians",
+    facility: "/api/management/facility",
   },
   notif: {
     send: "/api/notif/send",

@@ -42,6 +42,7 @@ export function AdminMypagePage() {
 
           <div className="mt-5 grid gap-5">
             <FacilityInfoSection />
+            <FacilityFormSection />
 
             <section className="border border-[#D8DEE8] bg-white px-5 py-4 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

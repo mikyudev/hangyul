@@ -5,6 +5,26 @@ import { API_PATH_FNS, API_PATHS } from "./api-paths";
 
 export type ConsentStatus = "CONSENTED" | "REVOKED" | "PENDING" | "MATCHING_FAILED";
 
+// 시설(Facility) — 마이페이지 시설 정보 표시/편집용
+export type FacilityDetail = {
+  facilityId: number;
+  name: string;
+  contactPhone: string | null;
+  contactEmail: string | null;
+  contractStartedAt: string; // ISO OffsetDateTime
+  contractEndedAt: string | null;
+  sendTime: string | null; // HH:mm[:ss]
+};
+
+export type FacilityUpsertRequest = {
+  name: string;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
+  contractStartedAt: string; // ISO OffsetDateTime
+  contractEndedAt?: string | null;
+  sendTime?: string | null;
+};
+
 export type ResidentSummary = {
   residentId: number;
   name: string;
@@ -183,6 +203,26 @@ export async function updateGuardianConsent(
   const res = await apiFetch(API_PATH_FNS.guardianConsent(residentId, guardianId), {
     method: "PATCH",
     body: { consentStatus },
+  });
+  return parseData(res);
+}
+
+// ─── Facility (시설 정보) ──────────────────────────────────────────────────────
+
+/** POST /api/management/facility — 시설 등록 */
+export async function createFacility(body: FacilityUpsertRequest): Promise<FacilityDetail> {
+  const res = await apiFetch(API_PATHS.management.facility, {
+    method: "POST",
+    body,
+  });
+  return parseData(res);
+}
+
+/** PATCH /api/management/facility — 시설 수정 */
+export async function updateFacility(body: FacilityUpsertRequest): Promise<FacilityDetail> {
+  const res = await apiFetch(API_PATHS.management.facility, {
+    method: "PATCH",
+    body,
   });
   return parseData(res);
 }
