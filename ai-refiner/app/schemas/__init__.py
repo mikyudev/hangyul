@@ -1,1 +1,1 @@
-﻿"""Message schema models."""
+"""Message schema models."""

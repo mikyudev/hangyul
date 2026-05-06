@@ -1,6 +1,6 @@
 -- =============================================================
--- Yodam Database DDL v2.11
--- Date: 2026-05-04
+-- Yodam Database DDL v2.12
+-- Date: 2026-05-06
 -- Target: PostgreSQL 18
 --
 -- Summary:
@@ -11,6 +11,7 @@
 --   * notification creation restricted to APPROVED refined_record and CONSENTED guardian mapping
 --   * users.nickname UNIQUE constraint removed
 --   * guardian.birth_date is now nullable
+--   * notification includes upload link and sent text snapshot for history queries
 -- =============================================================
 
 BEGIN;
@@ -323,19 +324,25 @@ CREATE TABLE notification (
     template_code       VARCHAR(10)   NOT NULL
                         CHECK (template_code IN ('TPL-A','TPL-B')),
     target_date         DATE,
+    upload_id           BIGINT        REFERENCES upload_history(id) ON DELETE SET NULL,
     refined_record_id   BIGINT        NOT NULL REFERENCES refined_record(id) ON DELETE CASCADE,
     status              VARCHAR(20)   NOT NULL DEFAULT 'QUEUED'
                         CHECK (status IN ('QUEUED','SENT','FAILED')),
     fail_reason         VARCHAR(50),
+    sent_text_snapshot  TEXT,
     sent_at             TIMESTAMPTZ,
     created_at          TIMESTAMPTZ   NOT NULL DEFAULT NOW()
 );
 
 COMMENT ON COLUMN notification.fail_reason IS 'Provider response error code/message.';
+COMMENT ON COLUMN notification.upload_id IS 'Source upload_history.id for upload-grouped send history.';
+COMMENT ON COLUMN notification.sent_text_snapshot IS 'Rendered message text captured at dispatch time.';
 
 CREATE INDEX idx_notification_guardian ON notification(guardian_id, sent_at DESC);
 CREATE INDEX idx_notification_status ON notification(status);
 CREATE INDEX idx_notification_refined_record ON notification(refined_record_id);
+CREATE INDEX idx_notification_facility_upload_sent ON notification(facility_id, upload_id, sent_at DESC);
+CREATE INDEX idx_notification_upload_status ON notification(upload_id, status);
 
 
 -- =============================================================
@@ -454,4 +461,4 @@ CREATE TRIGGER tg_notification_validate
 
 COMMIT;
 
--- END OF SCHEMA v2.11
+-- END OF SCHEMA v2.12

@@ -28,7 +28,7 @@ public class ManagementQueryController {
             @RequestParam(required = false) String keyword
     ) {
         GuardianListResponse response = managementQueryService.listGuardians(userPrincipal, keyword);
-        return ApiResponse.success("蹂댄샇??紐⑸줉 議고쉶 ?깃났", response);
+        return ApiResponse.success("보호자 목록 조회 성공", response);
     }
 
     @GetMapping("/guardians/{guardianId}")
@@ -37,7 +37,7 @@ public class ManagementQueryController {
             @PathVariable Long guardianId
     ) {
         GuardianDetailResponse response = managementQueryService.getGuardianDetail(userPrincipal, guardianId);
-        return ApiResponse.success("蹂댄샇???곸꽭 議고쉶 ?깃났", response);
+        return ApiResponse.success("보호자 상세 조회 성공", response);
     }
 
     @GetMapping("/residents")
@@ -46,7 +46,7 @@ public class ManagementQueryController {
             @RequestParam(required = false) String keyword
     ) {
         ResidentListResponse response = managementQueryService.listResidents(userPrincipal, keyword);
-        return ApiResponse.success("?대Ⅴ??紐⑸줉 議고쉶 ?깃났", response);
+        return ApiResponse.success("어르신 목록 조회 성공", response);
     }
 
     @GetMapping("/residents/{residentId}")
@@ -55,6 +55,6 @@ public class ManagementQueryController {
             @PathVariable Long residentId
     ) {
         ResidentDetailResponse response = managementQueryService.getResidentDetail(userPrincipal, residentId);
-        return ApiResponse.success("?대Ⅴ???곸꽭 議고쉶 ?깃났", response);
+        return ApiResponse.success("어르신 상세 조회 성공", response);
     }
 }

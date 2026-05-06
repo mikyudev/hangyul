@@ -1,1 +1,1 @@
-﻿"""ai-refiner application package."""
+"""ai-refiner application package."""

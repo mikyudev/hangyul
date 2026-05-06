@@ -1,1 +1,1 @@
-﻿"""Worker runtime modules."""
+"""Worker runtime modules."""

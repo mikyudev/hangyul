@@ -3,9 +3,12 @@ package com.ssafy.k14f207.backend.management.service;
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
 import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
+import com.ssafy.k14f207.backend.management.dto.request.FacilityUpsertRequest;
 import com.ssafy.k14f207.backend.management.dto.request.GuardianCreateRequest;
 import com.ssafy.k14f207.backend.management.dto.request.GuardianUpdateRequest;
 import com.ssafy.k14f207.backend.management.dto.request.ResidentUpsertRequest;
+import com.ssafy.k14f207.backend.management.entity.ConsentStatus;
+import com.ssafy.k14f207.backend.management.dto.response.FacilityDetailResponse;
 import com.ssafy.k14f207.backend.management.dto.response.GuardianDetailResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentDetailResponse;
 import com.ssafy.k14f207.backend.management.entity.Facility;
@@ -40,6 +43,42 @@ public class ManagementCommandService {
     private final Repository refinedRecordRepository;
     private final AppNotificationRepository appNotificationRepository;
     private final ManagementQueryService managementQueryService;
+
+    @Transactional
+    public FacilityDetailResponse createFacility(UserPrincipal userPrincipal, FacilityUpsertRequest request) {
+        Long userId = extractUserId(userPrincipal);
+        if (facilityRepository.findByUserId(userId).isPresent()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "Facility profile already exists.");
+        }
+        validateContractPeriod(request.getContractStartedAt(), request.getContractEndedAt());
+
+        Facility facility = facilityRepository.save(Facility.create(
+                userId,
+                request.getName().trim(),
+                normalizeBlankToNull(request.getContactPhone()),
+                normalizeBlankToNull(request.getContactEmail()),
+                request.getContractStartedAt(),
+                request.getContractEndedAt(),
+                request.getSendTime()
+        ));
+        return FacilityDetailResponse.from(facility);
+    }
+
+    @Transactional
+    public FacilityDetailResponse updateFacility(UserPrincipal userPrincipal, FacilityUpsertRequest request) {
+        validateContractPeriod(request.getContractStartedAt(), request.getContractEndedAt());
+
+        Facility facility = resolveFacility(userPrincipal);
+        facility.updateProfile(
+                request.getName().trim(),
+                normalizeBlankToNull(request.getContactPhone()),
+                normalizeBlankToNull(request.getContactEmail()),
+                request.getContractStartedAt(),
+                request.getContractEndedAt(),
+                request.getSendTime()
+        );
+        return FacilityDetailResponse.from(facility);
+    }
 
     @Transactional
     public ResidentDetailResponse createResident(UserPrincipal userPrincipal, ResidentUpsertRequest request) {
@@ -91,7 +130,7 @@ public class ManagementCommandService {
         Facility facility = resolveFacility(userPrincipal);
         guardianRepository.findByFacilityIdAndPhone(facility.getId(), request.getPhone().trim())
                 .ifPresent(existing -> {
-                    throw new BusinessException(ErrorCode.INVALID_REQUEST, "이미 등록된 연락처입니다.");
+                    throw new BusinessException(ErrorCode.INVALID_REQUEST, "?대? ?깅줉???곕씫泥섏엯?덈떎.");
                 });
 
         Guardian guardian = guardianRepository.save(Guardian.createForBaseUpload(
@@ -129,7 +168,7 @@ public class ManagementCommandService {
         guardianRepository.findByFacilityIdAndPhone(facilityId, request.getPhone().trim())
                 .ifPresent(existing -> {
                     if (!existing.getId().equals(guardianId)) {
-                        throw new BusinessException(ErrorCode.INVALID_REQUEST, "이미 등록된 연락처입니다.");
+                        throw new BusinessException(ErrorCode.INVALID_REQUEST, "?대? ?깅줉???곕씫泥섏엯?덈떎.");
                     }
                 });
 
@@ -139,6 +178,44 @@ public class ManagementCommandService {
                 request.getPhone().trim()
         );
         return managementQueryService.getGuardianDetail(userPrincipal, guardianId);
+    }
+
+    @Transactional
+    public ResidentDetailResponse updateGuardianConsent(
+            UserPrincipal userPrincipal,
+            Long residentId,
+            Long guardianId,
+            ConsentStatus consentStatus
+    ) {
+        Long facilityId = resolveFacilityId(userPrincipal);
+        if (consentStatus == null) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "?섏떊 ?곹깭???꾩닔?낅땲??");
+        }
+        if (consentStatus != ConsentStatus.CONSENTED && consentStatus != ConsentStatus.REVOKED) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_REQUEST,
+                    "?섏떊 ?곹깭??CONSENTED ?먮뒗 REVOKED留??ㅼ젙?????덉뒿?덈떎."
+            );
+        }
+
+        residentRepository.findByIdAndFacilityId(residentId, facilityId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESIDENT_NOT_FOUND));
+
+        guardianRepository.findByIdAndFacilityId(guardianId, facilityId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.GUARDIAN_NOT_FOUND));
+
+        ResidentGuardian residentGuardian = residentGuardianRepository.findByResidentIdAndGuardianId(residentId, guardianId)
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.INVALID_REQUEST,
+                        "?대떦 ?대Ⅴ?좉낵 蹂댄샇???곌껐 ?뺣낫瑜?李얠쓣 ???놁뒿?덈떎."
+                ));
+
+        residentGuardian.updateConsent(
+                consentStatus,
+                consentStatus == ConsentStatus.CONSENTED ? java.time.OffsetDateTime.now() : null
+        );
+
+        return managementQueryService.getResidentDetail(userPrincipal, residentId);
     }
 
     @Transactional
@@ -165,7 +242,7 @@ public class ManagementCommandService {
         residentRepository.findByFacilityIdAndNameAndBirthDate(facilityId, name.trim(), birthDate)
                 .ifPresent(existing -> {
                     if (currentResidentId == null || !existing.getId().equals(currentResidentId)) {
-                        throw new BusinessException(ErrorCode.INVALID_REQUEST, "이미 등록된 어르신입니다.");
+                        throw new BusinessException(ErrorCode.INVALID_REQUEST, "?대? ?깅줉???대Ⅴ?좎엯?덈떎.");
                     }
                 });
     }
@@ -199,12 +276,30 @@ public class ManagementCommandService {
         return resolveFacility(userPrincipal).getId();
     }
 
-    private Facility resolveFacility(UserPrincipal userPrincipal) {
+    private Long extractUserId(UserPrincipal userPrincipal) {
         if (userPrincipal == null || userPrincipal.getId() == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
-        return facilityRepository.findByUserId(userPrincipal.getId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "시설 계정만 요청할 수 있습니다."));
+        return userPrincipal.getId();
+    }
+
+    private void validateContractPeriod(java.time.OffsetDateTime startedAt, java.time.OffsetDateTime endedAt) {
+        if (startedAt == null) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "contractStartedAt is required.");
+        }
+        if (endedAt != null && endedAt.isBefore(startedAt)) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_REQUEST,
+                    "contractEndedAt must be greater than or equal to contractStartedAt."
+            );
+        }
+    }
+
+    private Facility resolveFacility(UserPrincipal userPrincipal) {
+        Long userId = extractUserId(userPrincipal);
+        return facilityRepository.findByUserId(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "?쒖꽕 怨꾩젙留??붿껌?????덉뒿?덈떎."));
     }
 }
+
 

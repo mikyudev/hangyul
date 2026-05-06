@@ -1,1 +1,1 @@
-﻿"""Core app modules."""
+"""Core app modules."""
