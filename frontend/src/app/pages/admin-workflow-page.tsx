@@ -1508,6 +1508,9 @@ function mapApprovalStatus(approvalStatus: string): ReviewStatus {
 }
 
 function mapDraftToRow(draft: DraftSummary): UploadRow {
+  // 주의: draft.previewText는 백엔드에서 RefinedRecord.currentText(JSON 문자열)을 그대로 보내주고 있어
+  // 사용자에게 그대로 노출하면 raw JSON이 보인다. 섹션별 요약/특이사항은 row 선택 시
+  // getDraftPreview(draftId) 응답으로 채워지므로 초기값은 모두 빈 문자열로 둔다.
   return {
     draftId: draft.draftId,
     residentId: draft.residentId,
@@ -1517,7 +1520,7 @@ function mapDraftToRow(draft: DraftSummary): UploadRow {
     floor: "",
     activityName: "",
     sections: {
-      health: { summary: draft.previewText ?? "", notable: "" },
+      health: { summary: "", notable: "" },
       activity: { summary: "", notable: "" },
     },
     status: mapApprovalStatus(draft.approvalStatus),
@@ -1582,6 +1585,37 @@ export function AdminWorkflowPage() {
     };
   }, []);
 
+  // 단일 row의 preview를 백엔드에서 받아 sections에 적용 (selectRow와 자동 로드 양쪽에서 공유)
+  const loadPreviewForRow = (id: string, draftId: number) => {
+    if (loadedDraftIds.current.has(id)) return;
+    loadedDraftIds.current.add(id);
+    void getDraftPreview(draftId)
+      .then((preview) => {
+        setRows((current) =>
+          current.map((r) =>
+            r.id === id
+              ? {
+                  ...r,
+                  sections: {
+                    health: {
+                      summary: preview.healthSummary ?? "",
+                      notable: preview.healthSpecial ?? "",
+                    },
+                    activity: {
+                      summary: preview.mealSummary ?? "",
+                      notable: preview.mealSpecial ?? "",
+                    },
+                  },
+                }
+              : r,
+          ),
+        );
+      })
+      .catch(() => {
+        loadedDraftIds.current.delete(id);
+      });
+  };
+
   // 업로드 완료 후 초안 목록을 가져와 결과 화면으로 전환
   const fetchDraftsAndSetRows = async () => {
     try {
@@ -1592,6 +1626,10 @@ export function AdminWorkflowPage() {
       const firstNotable = nextRows.find((row) => row.status === "특이사항");
       setSelectedId(firstNotable?.id);
       setStage("results");
+      // 첫 번째로 선택된 row의 preview 자동 로드 (raw JSON 노출 방지)
+      if (firstNotable) {
+        loadPreviewForRow(firstNotable.id, firstNotable.draftId);
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "초안 목록을 불러오지 못했습니다.";
       setUploadError(msg);
@@ -1886,41 +1924,15 @@ export function AdminWorkflowPage() {
 
   const selectRow = (id: string) => {
     setSelectedId(id);
-    // 이미 한 번 미리보기 로드한 row는 다시 호출하지 않음
-    const row = rows.find((r) => r.id === id);
-    if (!row?.draftId) return;
-    if (loadedDraftIds.current.has(id)) return;
-    loadedDraftIds.current.add(id);
     // preview API: 백엔드의 buildTemplateVariables 결과를 그대로 받음
     // health.summary ← healthSummary (건강·간호 요약)
     // health.notable ← healthSpecial (건강·간호 특이사항)
     // activity.summary ← mealSummary (식사·신체활동 요약)
     // activity.notable ← mealSpecial (식사·신체활동 특이사항)
-    void getDraftPreview(row.draftId)
-      .then((preview) => {
-        setRows((current) =>
-          current.map((r) => {
-            if (r.id !== id) return r;
-            return {
-              ...r,
-              sections: {
-                health: {
-                  summary: preview.healthSummary ?? "",
-                  notable: preview.healthSpecial ?? "",
-                },
-                activity: {
-                  summary: preview.mealSummary ?? "",
-                  notable: preview.mealSpecial ?? "",
-                },
-              },
-            };
-          }),
-        );
-      })
-      .catch(() => {
-        // 미리보기 조회 실패 시 다음 클릭에서 재시도 가능하도록 캐시에서 제거
-        loadedDraftIds.current.delete(id);
-      });
+    const row = rows.find((r) => r.id === id);
+    if (row?.draftId) {
+      loadPreviewForRow(id, row.draftId);
+    }
   };
 
   const notableIds = useMemo(
