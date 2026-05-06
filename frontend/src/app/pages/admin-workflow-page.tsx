@@ -991,7 +991,18 @@ function ResultPanel({
                       <SectionCell section={row.sections.activity} disabled={isError} />
                     </td>
                     <td className="border-r border-[#E3E7EE] px-1 py-1.5 text-center">
-                      <StatusBadge status={derivedStatus(row)} />
+                      <span className="inline-flex items-center gap-1">
+                        <StatusBadge status={derivedStatus(row)} />
+                        {row.approved ? (
+                          <span
+                            title="승인됨"
+                            aria-label="승인됨"
+                            className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#16A34A] text-white"
+                          >
+                            <CheckCircle2 className="h-3 w-3" />
+                          </span>
+                        ) : null}
+                      </span>
                     </td>
                     <td className="px-1 py-1.5 text-center" onClick={(event) => event.stopPropagation()}>
                       {!isError ? (
@@ -1194,6 +1205,8 @@ function SendConfirmModal({
   normalCount,
   notableCount,
   errorCount,
+  /** action="send"일 때 실제 발송 대상 수(승인된+오류 제외). action="approve"일 때 무시. */
+  targetCount,
   scheduleEnabled,
   scheduleSendTime,
   onScheduleChange,
@@ -1207,6 +1220,7 @@ function SendConfirmModal({
   normalCount: number;
   notableCount: number;
   errorCount: number;
+  targetCount: number;
   scheduleEnabled: boolean;
   scheduleSendTime: string;
   onScheduleChange: (next: ScheduledSendSettings) => void;
@@ -1226,7 +1240,9 @@ function SendConfirmModal({
 
   const isSelectedMode = mode === "selected";
   const isApprove = action === "approve";
-  const sendCount = totalCount - errorCount;
+  // 승인 모드: 오류 제외한 모든 row가 대상.
+  // 발송 모드: 부모에서 전달한 targetCount(승인된 row 중 오류 제외)가 실제 대상.
+  const sendCount = isApprove ? totalCount - errorCount : targetCount;
   const subjectLabel = isApprove ? "승인" : scheduleEnabled ? "예약 발송" : "발송";
   const headerTitle = isSelectedMode ? `선택 ${subjectLabel} 확인` : `${subjectLabel} 확인`;
 
@@ -1280,7 +1296,7 @@ function SendConfirmModal({
           ) : isSelectedMode ? (
             <>
               <p className="text-[13.5px] leading-relaxed text-[#4E5866]">
-                선택한{" "}
+                선택한 행 중 <span className="text-[#172033]" style={{ fontWeight: 720 }}>승인된</span>{" "}
                 <span className="text-[#172033]" style={{ fontWeight: 800 }}>{sendCount}명</span>
                 의 보호자에게 알림톡이 발송됩니다.
               </p>
@@ -1294,13 +1310,9 @@ function SendConfirmModal({
           ) : (
             <>
               <p className="text-[13.5px] leading-relaxed text-[#4E5866]">
-                총{" "}
-                <span className="text-[#172033]" style={{ fontWeight: 760 }}>{totalCount}명</span>
-                의 입소자 중 오류{" "}
-                <span className="text-[#DC2626]" style={{ fontWeight: 720 }}>{errorCount}명</span>
-                을 제외한{" "}
+                <span className="text-[#172033]" style={{ fontWeight: 720 }}>승인된</span>{" "}
                 <span className="text-[#172033]" style={{ fontWeight: 800 }}>{sendCount}명</span>
-                의 보호자에게 알림톡이 발송됩니다.
+                의 보호자에게 알림톡이 발송됩니다. (전체 {totalCount}명 중 미승인·오류 제외)
               </p>
               <div className="border border-[#F0E1BE] bg-[#FFFBF1] px-3 py-2.5 text-[12.5px] text-[#7A5C00]">
                 <p style={{ fontWeight: 720 }}>중복 발송 주의</p>
@@ -1641,7 +1653,12 @@ export function AdminWorkflowPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<"approve" | "send">("approve");
   const [sendMode, setSendMode] = useState<"all" | "selected">("all");
-  const [sentSummary, setSentSummary] = useState<{ totalSent: number; scheduled: boolean } | null>(null);
+  const [sentSummary, setSentSummary] = useState<{
+    totalSent: number;
+    skipped: number;
+    failed: number;
+    scheduled: boolean;
+  } | null>(null);
   // pendingUploadId: 중복 업로드 결정 대기 중인 ID
   const [duplicateWarning, setDuplicateWarning] = useState<{
     pendingFileName: string;
@@ -2104,7 +2121,12 @@ export function AdminWorkflowPage() {
   };
 
   // 백엔드가 반환한 approvedDraftIds로 row의 approved 플래그를 true로 갱신
-  const markRowsApproved = (draftIds: number[]) => {
+  const markRowsApproved = (draftIds: number[] | null | undefined) => {
+    if (!draftIds || draftIds.length === 0) {
+      // 백엔드가 빈 배열을 돌려준 경우 — 발송 버튼이 활성화되지 않으니 사용자에게 명확히 안내
+      setUploadError("승인된 초안이 없습니다. 백엔드가 처리한 결과가 비어 있어요. 다시 시도해 주세요.");
+      return;
+    }
     const idSet = new Set(draftIds);
     setRows((current) =>
       current.map((row) => (idSet.has(row.draftId) ? { ...row, approved: true } : row)),
@@ -2198,12 +2220,45 @@ export function AdminWorkflowPage() {
     try {
       const notifResult = await sendNotifs(draftIds);
       setConfirmOpen(false);
-      if (notifResult.failed > 0) {
+
+      // 백엔드는 dispatched/skipped/failed 3개 카운트를 모두 반환한다.
+      // - dispatched: 실제 보호자에게 전송된 건수
+      // - skipped: 보호자 수신 동의(ConsentStatus.CONSENTED)가 없어 건너뛴 record 수
+      // - failed: SOLAPI 호출 후 실패 처리된 건수
+      // dispatched=0이면 사용자가 "왜 발송 안 됐지" 정확히 알 수 있도록 원인을 분기 안내.
+      if (notifResult.dispatched === 0) {
+        if (notifResult.skipped > 0 && notifResult.failed === 0) {
+          setUploadError(
+            `${draftIds.length}명을 발송 시도했지만 모두 보호자 수신 동의가 없어 발송되지 않았습니다. ` +
+              `[입소자 관리]에서 각 입소자의 보호자 수신 상태를 "수신 승인"으로 변경한 뒤 다시 시도해 주세요.`,
+          );
+        } else if (notifResult.failed > 0 && notifResult.skipped === 0) {
+          setUploadError(
+            `발송 ${notifResult.failed}건 모두 실패했습니다. 보호자 연락처 형식 또는 알림톡 발송 설정을 확인해 주세요.`,
+          );
+        } else if (notifResult.skipped > 0 && notifResult.failed > 0) {
+          setUploadError(
+            `발송 0건. 미동의 ${notifResult.skipped}건, 실패 ${notifResult.failed}건. 보호자 수신 동의 및 발송 설정을 확인해 주세요.`,
+          );
+        } else {
+          setUploadError("발송 대상이 없습니다. 입소자/보호자 등록 상태를 확인해 주세요.");
+        }
+      } else if (notifResult.failed > 0 || notifResult.skipped > 0) {
+        // 부분 성공 시 어떤 건이 빠졌는지 요약 안내
+        const parts: string[] = [];
+        if (notifResult.skipped > 0) parts.push(`미동의로 건너뜀 ${notifResult.skipped}건`);
+        if (notifResult.failed > 0) parts.push(`실패 ${notifResult.failed}건`);
         setUploadError(
-          `발송 ${notifResult.dispatched}건 성공, ${notifResult.failed}건 실패. 실패 건은 발송 내역에서 확인해 주세요.`,
+          `발송 ${notifResult.dispatched}건 성공 / ${parts.join(", ")}. 자세한 내역은 [발송 내역]에서 확인해 주세요.`,
         );
       }
-      setSentSummary({ totalSent: notifResult.dispatched, scheduled: scheduleSettings.enabled });
+
+      setSentSummary({
+        totalSent: notifResult.dispatched,
+        skipped: notifResult.skipped,
+        failed: notifResult.failed,
+        scheduled: scheduleSettings.enabled,
+      });
       setStage("completed");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "알림톡 발송 중 오류가 발생했습니다.";
@@ -2416,18 +2471,69 @@ export function AdminWorkflowPage() {
             {stage === "completed" && sentSummary ? (
               <div className="flex flex-1 items-center justify-center min-h-[480px] py-8">
                 <div className="w-full max-w-[520px] border border-[#D8DEE8] bg-white p-10 text-center">
-                  <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#E9F1EC] text-[#2F6B48]">
-                    <CheckCircle2 className="h-9 w-9" />
+                  <span
+                    className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full ${
+                      sentSummary.totalSent > 0
+                        ? "bg-[#E9F1EC] text-[#2F6B48]"
+                        : "bg-[#FFF2DA] text-[#9A661F]"
+                    }`}
+                  >
+                    {sentSummary.totalSent > 0 ? (
+                      <CheckCircle2 className="h-9 w-9" />
+                    ) : (
+                      <AlertTriangle className="h-9 w-9" />
+                    )}
                   </span>
                   <h2 className="mt-4 text-[22px] text-[#172033]" style={{ fontWeight: 800 }}>
-                    {sentSummary.scheduled ? "예약이 등록되었습니다" : "발송이 완료되었습니다"}
+                    {sentSummary.scheduled
+                      ? "예약이 등록되었습니다"
+                      : sentSummary.totalSent > 0
+                        ? "발송이 완료되었습니다"
+                        : "발송된 건이 없습니다"}
                   </h2>
                   <p className="mt-2 text-[13.5px] leading-relaxed text-[#4E5866]">
                     <span className="text-[#172033]" style={{ fontWeight: 760 }}>{sentSummary.totalSent}명</span>
                     {sentSummary.scheduled
                       ? `의 보호자에게 매일 ${scheduleSettings.sendTime}에 자동 발송되도록 예약되었습니다.`
-                      : "의 보호자에게 알림톡이 정상적으로 발송되었습니다."}
+                      : sentSummary.totalSent > 0
+                        ? "의 보호자에게 알림톡이 정상적으로 발송되었습니다."
+                        : "의 보호자에게 알림톡이 발송되었습니다. 미동의/실패 사유를 아래에서 확인해 주세요."}
                   </p>
+
+                  {/* 백엔드 NotifSendResponse의 dispatched/skipped/failed 카운트를 모두 표시 */}
+                  {!sentSummary.scheduled ? (
+                    <div className="mt-5 grid grid-cols-3 gap-2">
+                      <div className="border border-[#D8E8DD] bg-[#F4FAF6] px-3 py-2">
+                        <p className="text-[11px] text-[#3F7251]" style={{ fontWeight: 720 }}>발송 성공</p>
+                        <p className="mt-0.5 text-[18px] text-[#2F6B48]" style={{ fontWeight: 800 }}>
+                          {sentSummary.totalSent}
+                        </p>
+                      </div>
+                      <div className="border border-[#F0E1BE] bg-[#FFFBF1] px-3 py-2">
+                        <p className="text-[11px] text-[#9A661F]" style={{ fontWeight: 720 }}>미동의 건너뜀</p>
+                        <p className="mt-0.5 text-[18px] text-[#9A661F]" style={{ fontWeight: 800 }}>
+                          {sentSummary.skipped}
+                        </p>
+                      </div>
+                      <div className="border border-[#E8C8C6] bg-[#FCEEEE] px-3 py-2">
+                        <p className="text-[11px] text-[#B23A3A]" style={{ fontWeight: 720 }}>실패</p>
+                        <p className="mt-0.5 text-[18px] text-[#B23A3A]" style={{ fontWeight: 800 }}>
+                          {sentSummary.failed}
+                        </p>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {/* 보호자 수신 동의가 없어 미발송이 발생한 경우, 입소자 관리 화면으로 이동하는 단축 링크 안내 */}
+                  {!sentSummary.scheduled && sentSummary.skipped > 0 ? (
+                    <p className="mt-3 text-[12px] leading-relaxed text-[#7A5C00]">
+                      미동의 건은{" "}
+                      <a href="/admin/residents" className="underline hover:text-[#5A4400]">
+                        입소자 관리
+                      </a>
+                      에서 각 보호자의 수신 상태를 "수신 승인"으로 변경한 뒤 재발송하세요.
+                    </p>
+                  ) : null}
                   <button
                     type="button"
                     onClick={handleReupload}
@@ -2451,6 +2557,7 @@ export function AdminWorkflowPage() {
             normalCount={sendMode === "selected" ? selectedNormalCount : normalCount}
             notableCount={sendMode === "selected" ? selectedNotableCount : notableCount}
             errorCount={sendMode === "selected" ? 0 : errorCount}
+            targetCount={sendMode === "selected" ? selectedApprovedCount : approvedCount}
             scheduleEnabled={scheduleSettings.enabled}
             scheduleSendTime={scheduleSettings.sendTime}
             onScheduleChange={updateScheduleSettings}
@@ -2482,7 +2589,7 @@ export function AdminWorkflowPage() {
                   <div className="flex items-center gap-2">
                     <AlertTriangle className="h-4 w-4 text-[#F59E0B]" />
                     <h2 className="text-[15px] text-[#172033]" style={{ fontWeight: 780 }}>
-                      중복 발송 확인
+                      중복 발송 이력 확인
                     </h2>
                   </div>
                   <button type="button" onClick={() => setApprovalDuplicateOpen(false)} aria-label="닫기"
@@ -2492,7 +2599,7 @@ export function AdminWorkflowPage() {
                 </header>
                 <div className="px-5 py-5 space-y-3">
                   <p className="text-[13.5px] leading-relaxed text-[#4E5866]">
-                    아래 보호자에게 최근 발송 이력이 있습니다. 그래도 발송하시겠습니까?
+                    아래 보호자에게 최근 알림톡 발송 이력이 있습니다. 그래도 승인하시겠습니까? 승인 후 "발송" 버튼을 눌러야 알림톡이 실제로 발송됩니다.
                   </p>
                   {approvalDuplicateTargets.length > 0 ? (
                     <ul className="max-h-[160px] overflow-y-auto divide-y divide-[#E3E7EE] border border-[#D8DEE8] text-[12.5px]">
@@ -2514,8 +2621,8 @@ export function AdminWorkflowPage() {
                   <button type="button" onClick={() => { void handleApprovalDecision("ACCEPT"); }}
                     className="inline-flex h-10 items-center gap-1.5 bg-[#263247] px-5 text-[13px] text-white hover:bg-[#172033]"
                     style={{ fontWeight: 760 }}>
-                    <Send className="h-4 w-4" />
-                    그래도 발송
+                    <CheckCircle2 className="h-4 w-4" />
+                    그래도 승인
                   </button>
                 </footer>
               </div>

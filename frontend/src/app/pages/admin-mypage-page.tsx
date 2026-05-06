@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { AdminFooter } from "../components/admin-dashboard/admin-footer";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import { FacilityInfoSection } from "../components/admin-mypage/facility-info-section";
+import { FacilityFormSection } from "../components/admin-mypage/facility-form-section";
 import { isBgmPlaying, subscribeBgm, toggleBgm } from "../lib/bgm";
 import { logout as requestLogout } from "../lib/auth-api";
 import kakaoBubble from "../../assets/kakao/kakao-bubble.svg";
@@ -55,6 +56,7 @@ export function AdminMypagePage() {
 
           <div className="mt-5 grid gap-5">
             <FacilityInfoSection />
+            <FacilityFormSection />
 
             <section className="border border-[#D8DEE8] bg-white px-5 py-4 shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
