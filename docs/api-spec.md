@@ -118,25 +118,35 @@
 | POST | `/api/records/uploads/care-records` | uploadCareRecords |
 | POST | `/api/records/uploads/care-records/{pendingUploadId}/decision` | decideCareRecordDuplicate |
 | GET | `/api/records/uploads/care-records/{uploadId}/events` | subscribeCareRecordUploadEvents (SSE) |
+| POST | `/api/records/uploads/monthly-programs` | uploadMonthlyProgram |
+| POST | `/api/records/uploads/monthly-programs/{pendingUploadId}/decision` | decideMonthlyProgramDuplicate |
 
 > 참고: 아래 2개는 현재 구현에서 제거됨 (문서에서 삭제 반영)
 > - `GET /api/records/uploads/care-records`
 > - `GET /api/records/uploads/care-records/{uploadId}`
 
-### 2.7 OAuth2 (Spring Security)
+### 2.7 Programs - Monthly
+
+| Method | Path | Function |
+| --- | --- | --- |
+| GET | `/api/programs/monthly` | getMonthlyProgram |
+| PATCH | `/api/programs/monthly/{monthlyProgramId}` | updateMonthlyProgram |
+| DELETE | `/api/programs/monthly/{monthlyProgramId}` | deleteMonthlyProgram |
+
+### 2.8 OAuth2 (Spring Security)
 
 | Method | Path | Function |
 | --- | --- | --- |
 | GET | `/api/oauth2/authorization/{registrationId}` | OAuth2 authorization start |
 | GET | `/api/oauth2/callback/{registrationId}` | OAuth2 callback handling |
 
-### 2.8 AI Refiner
+### 2.9 AI Refiner
 
 | Method | Path | Function |
 | --- | --- | --- |
 | GET | `/healthz` | healthz |
 
-### 2.9 Notification
+### 2.10 Notification
 
 | Method | Path | Function |
 | --- | --- | --- |
@@ -396,24 +406,64 @@
 - 성공: `200`
 - 특이사항: 구독 대상 없으면 `404`(본문 없음), 클라이언트 중단 시 `204`
 
-## 3.7 OAuth2
+## 3.7 Programs - Monthly
 
-### 3.7.1 OAuth2 로그인 시작
+### 3.7.1 월간 프로그램 일정 업로드
+
+- Method/Path: `POST /api/records/uploads/monthly-programs`
+- Content-Type: `multipart/form-data`
+- 요청 파트: `file`(xls/xlsx)
+- 응답: `ApiResponse<MonthlyProgramUploadResponse>`
+  - `uploadId`, `pendingUploadId`, `targetPeriod`, `monthStartDate`
+  - `duplicateDetected`, `processed`, `requiresDecision`, `decisionStatus`, `pendingTtlSeconds`
+  - `totalDays`, `parsedProgramCount`, `emptyDayCount`, `monthlyProgramId`
+- 동작:
+  - `upload_history.kind=MONTHLY_PROGRAM`, `target_period=YYYY-MM` 기준 중복 감지
+  - 중복 시 pending 업로드 생성 후 결재 API 대기
+  - 수락 또는 신규 업로드 시 `monthly_program(facility_id, month_start_date)`를 upsert
+  - `monthly_program.raw_data`에는 프론트 달력 렌더링 가능한 정규화 JSON 저장
+
+### 3.7.2 월간 프로그램 업로드 중복 의사결정
+
+- Method/Path: `POST /api/records/uploads/monthly-programs/{pendingUploadId}/decision`
+- 요청: `UploadDuplicateDecisionRequest.decision` (`ACCEPT`/`REJECT`)
+- 응답: `ApiResponse<MonthlyProgramUploadResponse>`
+
+### 3.7.3 월간 프로그램 일정 조회
+
+- Method/Path: `GET /api/programs/monthly?month=YYYY-MM`
+- 응답: `ApiResponse<MonthlyProgramDetailResponse>`
+  - `monthlyProgramId`, `monthStartDate`, `rawData`, `updatedAt`
+
+### 3.7.4 월간 프로그램 일정 수정
+
+- Method/Path: `PATCH /api/programs/monthly/{monthlyProgramId}`
+- 요청 바디: `MonthlyProgramUpdateRequest.rawData` (JSON)
+- 응답: `ApiResponse<MonthlyProgramDetailResponse>`
+
+### 3.7.5 월간 프로그램 일정 삭제
+
+- Method/Path: `DELETE /api/programs/monthly/{monthlyProgramId}`
+- 응답: `ApiResponse<Void>`
+
+## 3.8 OAuth2
+
+### 3.8.1 OAuth2 로그인 시작
 
 - Method/Path: `GET /api/oauth2/authorization/{registrationId}`
 - 지원 `registrationId`: `kakao`
 - Query(선택): `redirect_uri`
 - 동작: OAuth2 인가 페이지로 302 리다이렉트, 내부적으로 인증 요청/redirect URI 쿠키 저장
 
-### 3.7.2 OAuth2 콜백
+### 3.8.2 OAuth2 콜백
 
 - Method/Path: `GET /api/oauth2/callback/{registrationId}`
 - 동작(성공): access/refresh 쿠키 발급 후 프런트 redirect URI로 302
 - 동작(실패): redirect URI에 `error` 쿼리 파라미터를 붙여 302
 
-## 3.8 AI Refiner
+## 3.9 AI Refiner
 
-### 3.8.1 헬스체크
+### 3.9.1 헬스체크
 
 - Method/Path: `GET /healthz`
 - 응답 예시:
@@ -427,9 +477,9 @@
 }
 ```
 
-## 3.9 Notification
+## 3.10 Notification
 
-### 3.9.1 알림톡 발송
+### 3.10.1 알림톡 발송
 
 - Method/Path: `POST /api/notif/send`
 - 권한: 시설 직원 (JWT 쿠키 인증, `FacilityRepository.findByUserId`로 격리)
@@ -461,7 +511,7 @@
   - `403 FORBIDDEN` — 시설 계정이 아님
   - `502 NOTIF_PROVIDER_ERROR` — 솔라피 호출 실패 (행은 FAILED로 기록됨)
 
-### 3.9.2 발송 업로드 단위 리스트 조회
+### 3.10.2 발송 업로드 단위 리스트 조회
 
 - Method/Path: `GET /api/notif/uploads`
 - 권한: 시설 직원
@@ -471,7 +521,7 @@
   - `data.totalCount`
 - 정렬: `uploadedAt DESC`, `uploadId DESC`
 
-### 3.9.3 업로드별 발송 건 리스트 조회
+### 3.10.3 업로드별 발송 건 리스트 조회
 
 - Method/Path: `GET /api/notif/uploads/{uploadId}/items`
 - 권한: 시설 직원
@@ -484,7 +534,7 @@
 - 주요 실패:
   - `404 UPLOAD_NOT_FOUND` — 시설 범위 내 발송 업로드를 찾을 수 없음
 
-### 3.9.4 발송 건 상세 조회
+### 3.10.4 발송 건 상세 조회
 
 - Method/Path: `GET /api/notif/items/{notificationId}`
 - 권한: 시설 직원
