@@ -1,14 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Nav } from "./components/nav";
 import { Hero } from "./components/hero";
-import { ValueCards } from "./components/value-cards";
-import { FlowSection } from "./components/flow-section";
-import { FeatureGrid } from "./components/feature-grid";
-import { TimeSaving } from "./components/time-saving";
-import { Faq } from "./components/faq";
-import { FinalCta } from "./components/final-cta";
-import { Footer } from "./components/footer";
-import { useLandingMotion } from "./hooks/use-landing-motion";
 import { getCurrentUser } from "./lib/auth-api";
 
 const AdminLoginPage = lazy(() =>
@@ -83,21 +74,11 @@ function AdminRouteFallback() {
 }
 
 function LandingPage() {
-  useLandingMotion();
-
   return (
-    <div className="min-h-[var(--app-vh)] w-full bg-white text-[#1E2A24] antialiased">
-      <Nav />
-      <main>
+    <div className="min-h-[var(--app-vh)] w-full bg-white text-black antialiased">
+      <main className="min-h-[var(--app-vh)]">
         <Hero />
-        <ValueCards />
-        <FlowSection />
-        <FeatureGrid />
-        <TimeSaving />
-        <Faq />
-        <FinalCta />
       </main>
-      <Footer />
     </div>
   );
 }
