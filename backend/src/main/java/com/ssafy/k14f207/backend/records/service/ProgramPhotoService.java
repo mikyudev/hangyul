@@ -9,6 +9,7 @@ import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
 import com.ssafy.k14f207.backend.records.domain.Program;
 import com.ssafy.k14f207.backend.records.domain.ProgramPhoto;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoItemResponse;
+import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoUploadResponse;
 import com.ssafy.k14f207.backend.records.repository.ProgramPhotoRepository;
 import com.ssafy.k14f207.backend.records.repository.ProgramRepository;
@@ -43,8 +44,7 @@ public class ProgramPhotoService {
             MultipartFile file
     ) {
         Facility facility = extractFacility(userPrincipal);
-        Program program = programRepository.findByIdAndFacility_Id(programId, facility.getId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.UPLOAD_NOT_FOUND, "?꾨줈洹몃옩??李얠쓣 ???놁뒿?덈떎."));
+        Program program = resolveProgram(facility.getId(), programId);
 
         List<MultipartFile> uploadFiles = normalizeFiles(files, file);
         validateUploadFiles(uploadFiles);
@@ -64,6 +64,27 @@ public class ProgramPhotoService {
                 .programId(program.getId())
                 .uploadedCount(items.size())
                 .photos(items)
+                .build();
+    }
+
+    @Transactional(readOnly = true)
+    public ProgramPhotoListResponse listProgramPhotos(
+            UserPrincipal userPrincipal,
+            Long programId
+    ) {
+        Facility facility = extractFacility(userPrincipal);
+        Program program = resolveProgram(facility.getId(), programId);
+
+        List<ProgramPhotoItemResponse> photos = programPhotoRepository
+                .findByProgram_IdOrderByUploadedAtDescIdDesc(program.getId())
+                .stream()
+                .map(this::toItem)
+                .toList();
+
+        return ProgramPhotoListResponse.builder()
+                .programId(program.getId())
+                .totalCount(photos.size())
+                .photos(photos)
                 .build();
     }
 
@@ -109,6 +130,11 @@ public class ProgramPhotoService {
                 .photoUrl(photo.getPhotoUrl())
                 .uploadedAt(DATE_TIME_FORMATTER.format(photo.getUploadedAt()))
                 .build();
+    }
+
+    private Program resolveProgram(Long facilityId, Long programId) {
+        return programRepository.findByIdAndFacility_Id(programId, facilityId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UPLOAD_NOT_FOUND, "?꾨줈洹몃옩??李얠쓣 ???놁뒿?덈떎."));
     }
 
     private Facility extractFacility(UserPrincipal userPrincipal) {

@@ -2,6 +2,7 @@ package com.ssafy.k14f207.backend.records;
 
 import com.ssafy.k14f207.backend.records.controller.ProgramPhotoController;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoItemResponse;
+import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoUploadResponse;
 import com.ssafy.k14f207.backend.records.service.ProgramPhotoService;
 import java.util.List;
@@ -18,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -70,5 +72,38 @@ class ProgramPhotoControllerTest {
                 .andExpect(jsonPath("$.data.programId").value(100))
                 .andExpect(jsonPath("$.data.uploadedCount").value(1))
                 .andExpect(jsonPath("$.data.photos[0].photoId").value(3001));
+    }
+
+    @Test
+    @DisplayName("?꾨줈洹몃옩 ?ъ쭊 紐⑸줉 議고쉶 성공")
+    void listProgramPhotos_success() throws Exception {
+        ProgramPhotoListResponse response = ProgramPhotoListResponse.builder()
+                .programId(100L)
+                .totalCount(2)
+                .photos(List.of(
+                        ProgramPhotoItemResponse.builder()
+                                .photoId(3002L)
+                                .photoUrl("http://minio:9000/program-photos/programs/100/b.jpg")
+                                .uploadedAt("2026-05-08T12:01:00+09:00")
+                                .build(),
+                        ProgramPhotoItemResponse.builder()
+                                .photoId(3001L)
+                                .photoUrl("http://minio:9000/program-photos/programs/100/a.jpg")
+                                .uploadedAt("2026-05-08T12:00:00+09:00")
+                                .build()
+                ))
+                .build();
+
+        given(programPhotoService.listProgramPhotos(
+                nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class),
+                nullable(Long.class)
+        )).willReturn(response);
+
+        mockMvc.perform(get("/api/programs/100/photos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.programId").value(100))
+                .andExpect(jsonPath("$.data.totalCount").value(2))
+                .andExpect(jsonPath("$.data.photos[0].photoId").value(3002));
     }
 }

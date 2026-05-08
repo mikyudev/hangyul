@@ -28,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
 
 @ExtendWith(MockitoExtension.class)
 class ProgramPhotoServiceTest {
@@ -114,5 +115,38 @@ class ProgramPhotoServiceTest {
                 List.of(),
                 null
         )).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    @DisplayName("list program photos ordered by uploadedAt desc")
+    void listProgramPhotos_success() {
+        Facility facility = Facility.builder()
+                .userId(10L)
+                .name("test-facility")
+                .contractStartedAt(OffsetDateTime.parse("2026-01-01T00:00:00+09:00"))
+                .build();
+        ReflectionTestUtils.setField(facility, "id", 10L);
+        Program program = Program.createManual(facility, LocalDate.of(2026, 5, 8), "{\"programName\":\"test\"}");
+        ReflectionTestUtils.setField(program, "id", 100L);
+
+        ProgramPhoto newer = ProgramPhoto.create(program, "http://minio:9000/program-photos/programs/100/new.jpg");
+        ReflectionTestUtils.setField(newer, "id", 5002L);
+        ReflectionTestUtils.setField(newer, "uploadedAt", OffsetDateTime.parse("2026-05-08T12:00:00+09:00"));
+        ProgramPhoto older = ProgramPhoto.create(program, "http://minio:9000/program-photos/programs/100/old.jpg");
+        ReflectionTestUtils.setField(older, "id", 5001L);
+        ReflectionTestUtils.setField(older, "uploadedAt", OffsetDateTime.parse("2026-05-08T11:00:00+09:00"));
+
+        given(facilityRepository.findByUserId(10L)).willReturn(Optional.of(facility));
+        given(programRepository.findByIdAndFacility_Id(100L, 10L)).willReturn(Optional.of(program));
+        given(programPhotoRepository.findByProgram_IdOrderByUploadedAtDescIdDesc(100L))
+                .willReturn(List.of(newer, older));
+
+        var response = service.listProgramPhotos(UserPrincipal.create(10L), 100L);
+
+        assertThat(response.getProgramId()).isEqualTo(100L);
+        assertThat(response.getTotalCount()).isEqualTo(2);
+        assertThat(response.getPhotos().get(0).getPhotoId()).isEqualTo(5002L);
+        assertThat(response.getPhotos().get(1).getPhotoId()).isEqualTo(5001L);
+        then(programPhotoRepository).should().findByProgram_IdOrderByUploadedAtDescIdDesc(100L);
     }
 }
