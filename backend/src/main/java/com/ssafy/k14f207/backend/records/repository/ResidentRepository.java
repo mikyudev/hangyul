@@ -12,6 +12,10 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
 
     Optional<Resident> findByFacilityIdAndName(Long facilityId, String name);
 
+    List<Resident> findAllByFacilityIdAndName(Long facilityId, String name);
+
+    List<Resident> findAllByFacilityIdAndNameOrderByIdAsc(Long facilityId, String name);
+
     Optional<Resident> findByFacilityIdAndNameAndBirthDate(Long facilityId, String name, LocalDate birthDate);
 
     boolean existsByFacilityIdAndNameAndBirthDate(Long facilityId, String name, LocalDate birthDate);

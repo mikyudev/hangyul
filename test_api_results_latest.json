@@ -1,0 +1,784 @@
+{
+  "stamp": "20260508105523",
+  "email": "facility.test.20260508105523@example.com",
+  "steps": [
+    {
+      "step": "admin_create_facility_user",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "body": {
+          "userId": 18,
+          "email": "facility.test.20260508105523@example.com",
+          "name": "facility-test-20260508105523",
+          "nickname": "temp-facility",
+          "userType": "FACILITY"
+        }
+      }
+    },
+    {
+      "step": "auth_login_and_token_issue",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "raw": "로그인 성공"
+        },
+        "accessTokenIssued": true
+      }
+    },
+    {
+      "step": "management_create_facility",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "status": 200,
+          "message": "Facility profile created.",
+          "data": {
+            "facilityId": 12,
+            "name": "????-20260508105523",
+            "contactPhone": "010-1234-5678",
+            "contactEmail": "facility.20260508105523@example.com",
+            "contractStartedAt": "2026-04-30T15:00:00Z",
+            "contractEndedAt": null,
+            "sendTime": "09:00:00"
+          }
+        }
+      }
+    },
+    {
+      "step": "program_a_upload_first",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "status": 200,
+          "message": "프로그램 운영기록 업로드 처리가 완료되었습니다.",
+          "data": {
+            "uploadId": 27,
+            "pendingUploadId": null,
+            "targetPeriod": "2026-04-01~2026-04-22",
+            "totalDates": 8,
+            "targetDates": [
+              "2026-04-01",
+              "2026-04-06",
+              "2026-04-07",
+              "2026-04-08",
+              "2026-04-09",
+              "2026-04-10",
+              "2026-04-17",
+              "2026-04-22"
+            ],
+            "overlappingDates": [],
+            "duplicateDetected": false,
+            "processed": true,
+            "requiresDecision": false,
+            "decisionStatus": "NONE",
+            "pendingTtlSeconds": null,
+            "totalSheets": 11,
+            "createdProgramCount": 11,
+            "totalParticipantCount": 202,
+            "matchedParticipantCount": 0,
+            "unmatchedParticipantCount": 202
+          }
+        }
+      }
+    },
+    {
+      "step": "program_a_upload_second_pending",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "status": 200,
+          "message": "중복 업로드가 감지되었습니다. 수락 또는 거절을 선택해 주세요.",
+          "data": {
+            "uploadId": null,
+            "pendingUploadId": 28,
+            "targetPeriod": "2026-04-01~2026-04-22",
+            "totalDates": 8,
+            "targetDates": [
+              "2026-04-01",
+              "2026-04-06",
+              "2026-04-07",
+              "2026-04-08",
+              "2026-04-09",
+              "2026-04-10",
+              "2026-04-17",
+              "2026-04-22"
+            ],
+            "overlappingDates": [
+              "2026-04-01",
+              "2026-04-06",
+              "2026-04-07",
+              "2026-04-08",
+              "2026-04-09",
+              "2026-04-10",
+              "2026-04-17",
+              "2026-04-22"
+            ],
+            "duplicateDetected": true,
+            "processed": false,
+            "requiresDecision": true,
+            "decisionStatus": "PENDING",
+            "pendingTtlSeconds": 600,
+            "totalSheets": 11,
+            "createdProgramCount": 11,
+            "totalParticipantCount": 202,
+            "matchedParticipantCount": 0,
+            "unmatchedParticipantCount": 0
+          }
+        }
+      }
+    },
+    {
+      "step": "program_a_duplicate_accept",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "status": 200,
+          "message": "중복 업로드 수락으로 처리가 완료되었습니다.",
+          "data": {
+            "uploadId": 28,
+            "pendingUploadId": null,
+            "targetPeriod": "2026-04-01~2026-04-22",
+            "totalDates": 8,
+            "targetDates": [
+              "2026-04-01",
+              "2026-04-06",
+              "2026-04-07",
+              "2026-04-08",
+              "2026-04-09",
+              "2026-04-10",
+              "2026-04-17",
+              "2026-04-22"
+            ],
+            "overlappingDates": [
+              "2026-04-01",
+              "2026-04-06",
+              "2026-04-07",
+              "2026-04-08",
+              "2026-04-09",
+              "2026-04-10",
+              "2026-04-17",
+              "2026-04-22"
+            ],
+            "duplicateDetected": true,
+            "processed": true,
+            "requiresDecision": false,
+            "decisionStatus": "ACCEPTED",
+            "pendingTtlSeconds": null,
+            "totalSheets": 11,
+            "createdProgramCount": 11,
+            "totalParticipantCount": 202,
+            "matchedParticipantCount": 0,
+            "unmatchedParticipantCount": 202
+          }
+        }
+      }
+    },
+    {
+      "step": "program_list",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "totalCount": 11,
+        "first": {
+          "programId": 89,
+          "targetDate": "2026-04-22",
+          "programName": "배타고 바다로",
+          "programGroup": "인지B",
+          "participantCount": 55,
+          "matchedParticipantCount": 0,
+          "unmatchedParticipantCount": 55,
+          "createdAt": "2026-05-08T01:55:24.623384Z"
+        }
+      }
+    },
+    {
+      "step": "program_detail",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "participantCount": 55,
+        "firstParticipant": {
+          "participantId": 1562,
+          "residentId": null,
+          "residentName": null,
+          "rawResidentName": "가나다",
+          "attended": false,
+          "matchStatus": "FAILED",
+          "rawData": {
+            "specialNote": "",
+            "performanceLevel": null,
+            "satisfactionLevel": null,
+            "participationLevel": null
+          }
+        }
+      }
+    },
+    {
+      "step": "program_participant_patch",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "status": 200,
+          "message": "프로그램 참여자 정보가 수정되었습니다.",
+          "data": {
+            "participantId": 1562,
+            "residentId": null,
+            "residentName": null,
+            "rawResidentName": "가나다",
+            "attended": true,
+            "matchStatus": "FAILED",
+            "rawData": {
+              "manualTest": true,
+              "ts": "20260508105523"
+            }
+          }
+        }
+      }
+    },
+    {
+      "step": "program_manual_create",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "status": 200,
+          "message": "프로그램이 등록되었습니다.",
+          "data": {
+            "programId": 90,
+            "targetDate": "2026-05-31",
+            "rawData": {
+              "programName": "?????",
+              "programType": "MANUAL",
+              "writer": "tester"
+            },
+            "createdAt": "2026-05-08T10:55:24.939044096+09:00",
+            "participants": []
+          }
+        }
+      }
+    },
+    {
+      "step": "program_manual_update",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "status": 200,
+          "message": "프로그램 정보가 수정되었습니다.",
+          "data": {
+            "programId": 90,
+            "targetDate": "2026-05-31",
+            "rawData": {
+              "programName": "?????",
+              "updated": true
+            },
+            "createdAt": "2026-05-08T01:55:24.939044Z",
+            "participants": []
+          }
+        }
+      }
+    },
+    {
+      "step": "program_manual_delete",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "status": 200,
+          "message": "프로그램이 삭제되었습니다.",
+          "data": null
+        }
+      }
+    },
+    {
+      "step": "program_month_upload_first",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "status": 200,
+          "message": "월간 프로그램 일정 업로드 처리가 완료되었습니다.",
+          "data": {
+            "uploadId": 29,
+            "pendingUploadId": null,
+            "targetPeriod": "2026-04",
+            "monthStartDate": "2026-04-01",
+            "duplicateDetected": false,
+            "processed": true,
+            "requiresDecision": false,
+            "decisionStatus": "NONE",
+            "pendingTtlSeconds": null,
+            "totalDays": 30,
+            "parsedProgramCount": 14,
+            "emptyDayCount": 21,
+            "monthlyProgramId": 3
+          }
+        }
+      }
+    },
+    {
+      "step": "program_month_upload_second_pending",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "status": 200,
+          "message": "중복 업로드가 감지되었습니다. 수락 또는 거절을 선택해 주세요.",
+          "data": {
+            "uploadId": null,
+            "pendingUploadId": 30,
+            "targetPeriod": "2026-04",
+            "monthStartDate": "2026-04-01",
+            "duplicateDetected": true,
+            "processed": false,
+            "requiresDecision": true,
+            "decisionStatus": "PENDING",
+            "pendingTtlSeconds": 600,
+            "totalDays": 30,
+            "parsedProgramCount": 14,
+            "emptyDayCount": 21,
+            "monthlyProgramId": null
+          }
+        }
+      }
+    },
+    {
+      "step": "program_month_duplicate_accept",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "status": 200,
+          "message": "중복 업로드 수락으로 처리가 완료되었습니다.",
+          "data": {
+            "uploadId": 30,
+            "pendingUploadId": null,
+            "targetPeriod": "2026-04",
+            "monthStartDate": "2026-04-01",
+            "duplicateDetected": true,
+            "processed": true,
+            "requiresDecision": false,
+            "decisionStatus": "ACCEPTED",
+            "pendingTtlSeconds": null,
+            "totalDays": 30,
+            "parsedProgramCount": 14,
+            "emptyDayCount": 21,
+            "monthlyProgramId": 3
+          }
+        }
+      }
+    },
+    {
+      "step": "program_month_get",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "month": "2026-04",
+        "body": {
+          "status": 200,
+          "message": "월간 프로그램 일정 조회가 완료되었습니다.",
+          "data": {
+            "monthlyProgramId": 3,
+            "monthStartDate": "2026-04-01",
+            "rawData": {
+              "days": [
+                {
+                  "date": "2026-04-01",
+                  "programs": [
+                    {
+                      "title": "예쁜이",
+                      "endTime": "11:00",
+                      "rawText": "인지(Abc) 예쁜이\n10:00~11:00(60분)",
+                      "category": "인지",
+                      "groupName": "Abc",
+                      "startTime": "10:00",
+                      "volunteer": false,
+                      "durationMinutes": 60,
+                      "externalInstructor": false
+                    },
+                    {
+                      "title": "액자만들기",
+                      "endTime": "15:00",
+                      "rawText": "여가(여가 A그룹) 액자만들기\n14:00~15:00(60분)",
+                      "category": "여가",
+                      "groupName": "여가 A그룹",
+                      "startTime": "14:00",
+                      "volunteer": false,
+                      "durationMinutes": 60,
+                      "externalInstructor": false
+                    }
+                  ],
+                  "dayOfWeek": "WEDNESDAY",
+                  "rawCellText": "1 \n인지(Abc) 예쁜이\n10:00~11:00(60분)\n여가(여가 A그룹) 액자만들기\n14:00~15:00(60분)"
+                },
+                {
+                  "date": "2026-04-02",
+                  "programs": [],
+                  "dayOfWeek": "THURSDAY",
+                  "rawCellText": "2"
+                },
+                {
+                  "date": "2026-04-03",
+                  "programs": [],
+                  "dayOfWeek": "FRIDAY",
+                  "rawCellText": "3"
+                },
+                {
+                  "date": "2026-04-04",
+                  "programs": [],
+                  "dayOfWeek": "SATURDAY",
+                  "rawCellText": "4"
+                },
+                {
+                  "date": "2026-04-05",
+                  "programs": [],
+                  "dayOfWeek": "SUNDAY",
+                  "rawCellText": "5"
+                },
+                {
+                  "date": "2026-04-06",
+                  "programs": [
+                    {
+                      "title": "구슬치기",
+                      "endTime": "03:00",
+                      "rawText": "인지(123) 구슬치기\n02:00~03:00(60분)",
+                      "category": "인지",
+                      "groupName": "123",
+                      "startTime": "02:00",
+                      "volunteer": false,
+                      "durationMinutes": 60,
+                      "externalInstructor": false
+                    },
+                    {
+                      "title": "구슬치기",
+                      "endTime": "18:00",
+                      "rawText": "인지(아이언) 구슬치기\n09:00~18:00(540분)",
+                      "category": "인지",
+                      "groupName": "아이언",
+                      "startTime": "09:00",
+                      "volunteer": false,
+                      "durationMinutes": 540,
+                      "externalInstructor": false
+                    },
+                    {
+                      "title": "실버팔팔뇌체조",
+                      "endTime": "11:00",
+                      "rawText": "신체(전체) 실버팔팔뇌체조\n10:00~11:00(60분)",
+                      "category": "신체",
+                      "groupName": "전체",
+                      "startTime": "10:00",
+                      "volunteer": false,
+                      "durationMinutes": 60,
+                      "externalInstructor": false
+                    }
+                  ],
+                  "dayOfWeek": "MONDAY",
+                  "rawCellText": "6 \n인지(123) 구슬치기\n02:00~03:00(60분)\n인지(아이언) 구슬치기\n09:00~18:00(540분)\n신체(전체) 실버팔팔뇌체조\n10:00~11:00(60분)"
+                },
+                {
+                  "date": "2026-04-07",
+                  "programs": [
+                    {
+                      "title": "가족사진찍어 액자 만들기",
+                      "endTime": "10:00",
+                      "rawText": "가족(전체) 가족사진찍어 액자 만들기\n08:00~10:00(120분)(외)(자)",
+                      "category": "가족",
+                      "groupName": "전체",
+                      "startTime": "08:00",
+                      "volunteer": true,
+                      "durationMinutes": 120,
+                      "externalInstructor": true
+                    }
+                  ],
+                  "dayOfWeek": "TUESDAY",
+                  "rawCellText": "7 \n가족(전체) 가족사진찍어 액자 만들기\n08:00~10:00(120분)(외)(자)"
+                },
+                {
+                  "date": "2026-04-08",
+                  "programs": [
+                    {
+                      "title": "구슬치기",
+                      "endTime": "18:00",
+                      "rawText": "인지(아이언) 구슬치기\n09:00~18:00(540분)",
+                      "category": "인지",
+                      "groupName": "아이언",
+                      "startTime": "09:00",
+                      "volunteer": false,
+                      "durationMinutes": 540,
+                      "externalInstructor": false
+                    },
+                    {
+                      "title": "1000화투놀이",
+                      "endTime": "14:00",
+                      "rawText": "인지(전체) 1000화투놀이\n12:00~14:00(120분)",
+                      "category": "인지",
+                      "groupName": "전체",
+                      "startTime": "12:00",
+                      "volunteer": false,
+                      "durationMinutes": 120,
+                      "externalInstructor": false
+                    },
+                    {
+                      "title": "~~~~~노인건강체조",
+                      "endTime": "15:00",
+                      "rawText": "신체(전체) ~~~~~노인건강체조\n14:00~15:00(60분)",
+                      "category": "신체",
+                      "groupName": "전체",
+                      "startTime": "14:00",
+                      "volunteer": false,
+                      "durationMinutes": 60,
+                      "externalInstructor": false
+                    }
+                  ],
+                  "dayOfWeek": "WEDNESDAY",
+                  "rawCellText": "8 \n인지(아이언) 구슬치기\n09:00~18:00(540분)\n인지(전체) 1000화투놀이\n12:00~14:00(120분)\n신체(전체) ~~~~~노인건강체조\n14:00~15:00(60분)"
+                },
+                {
+                  "date": "2026-04-09",
+                  "programs": [
+                    {
+                      "title": "~~~~~노인건강체조",
+                      "endTime": "11:00",
+                      "rawText": "신체(실버체조 자립) ~~~~~노인건강체조\n10:00~11:00(60분)",
+                      "category": "신체",
+                      "groupName": "실버체조 자립",
+                      "startTime": "10:00",
+                      "volunteer": false,
+                      "durationMinutes": 60,
+                      "externalInstructor": false
+                    }
+                  ],
+                  "dayOfWeek": "THURSDAY",
+                  "rawCellText": "9 \n신체(실버체조 자립) ~~~~~노인건강체조\n10:00~11:00(60분)"
+                },
+                {
+                  "date": "2026-04-10",
+                  "programs": [
+                    {
+                      "title": "종이배로 바다여행",
+                      "endTime": "15:00",
+                      "rawText": "인지(인지 C 그룹) 종이배로 바다여행\n14:00~15:00(60분)",
+                      "category": "인지",
+                      "groupName": "인지 C 그룹",
+                      "startTime": "14:00",
+                      "volunteer": false,
+                      "durationMinutes": 60,
+                      "externalInstructor": false
+                    }
+                  ],
+                  "dayOfWeek": "FRIDAY",
+                  "rawCellText": "10 \n인지(인지 C 그룹) 종이배로 바다여행\n14:00~15:00(60분)"
+                },
+                {
+                  "date": "2026-04-11",
+                  "programs": [],
+                  "dayOfWeek": "SATURDAY",
+                  "rawCellText": "11"
+                },
+                {
+                  "date": "2026-04-12",
+                  "programs": [],
+                  "dayOfWeek": "SUNDAY",
+                  "rawCellText": "12"
+                },
+                {
+                  "date": "2026-04-13",
+                  "programs": [],
+                  "dayOfWeek": "MONDAY",
+                  "rawCellText": "13"
+                },
+                {
+                  "date": "2026-04-14",
+                  "programs": [],
+                  "dayOfWeek": "TUESDAY",
+                  "rawCellText": "14"
+                },
+                {
+                  "date": "2026-04-15",
+                  "programs": [],
+                  "dayOfWeek": "WEDNESDAY",
+                  "rawCellText": "15"
+                },
+                {
+                  "date": "2026-04-16",
+                  "programs": [],
+                  "dayOfWeek": "THURSDAY",
+                  "rawCellText": "16"
+                },
+                {
+                  "date": "2026-04-17",
+                  "programs": [
+                    {
+                      "title": "바다에 종이배 띄우기",
+                      "endTime": "19:00",
+                      "rawText": "인지(인지그룹1-1) 바다에 종이배 띄우기\n18:00~19:00(60분)",
+                      "category": "인지",
+                      "groupName": "인지그룹1-1",
+                      "startTime": "18:00",
+                      "volunteer": false,
+                      "durationMinutes": 60,
+                      "externalInstructor": false
+                    }
+                  ],
+                  "dayOfWeek": "FRIDAY",
+                  "rawCellText": "17 \n인지(인지그룹1-1) 바다에 종이배 띄우기\n18:00~19:00(60분)"
+                },
+                {
+                  "date": "2026-04-18",
+                  "programs": [],
+                  "dayOfWeek": "SATURDAY",
+                  "rawCellText": "18"
+                },
+                {
+                  "date": "2026-04-19",
+                  "programs": [],
+                  "dayOfWeek": "SUNDAY",
+                  "rawCellText": "19"
+                },
+                {
+                  "date": "2026-04-20",
+                  "programs": [],
+                  "dayOfWeek": "MONDAY",
+                  "rawCellText": "20"
+                },
+                {
+                  "date": "2026-04-21",
+                  "programs": [],
+                  "dayOfWeek": "TUESDAY",
+                  "rawCellText": "21"
+                },
+                {
+                  "date": "2026-04-22",
+                  "programs": [
+                    {
+                      "title": "배타고 바다로",
+                      "endTime": "15:00",
+                      "rawText": "인지(인지B) 배타고 바다로\n14:00~15:00(60분)",
+                      "category": "인지",
+                      "groupName": "인지B",
+                      "startTime": "14:00",
+                      "volunteer": false,
+                      "durationMinutes": 60,
+                      "externalInstructor": false
+                    }
+                  ],
+                  "dayOfWeek": "WEDNESDAY",
+                  "rawCellText": "22 \n인지(인지B) 배타고 바다로\n14:00~15:00(60분)"
+                },
+                {
+                  "date": "2026-04-23",
+                  "programs": [],
+                  "dayOfWeek": "THURSDAY",
+                  "rawCellText": "23"
+                },
+                {
+                  "date": "2026-04-24",
+                  "programs": [
+                    {
+                      "title": "종이배표현",
+                      "endTime": "14:00",
+                      "rawText": "인지(ㅇㅅㅇ) 종이배표현\n13:00~14:00(60분)",
+                      "category": "인지",
+                      "groupName": "ㅇㅅㅇ",
+                      "startTime": "13:00",
+                      "volunteer": false,
+                      "durationMinutes": 60,
+                      "externalInstructor": false
+                    }
+                  ],
+                  "dayOfWeek": "FRIDAY",
+                  "rawCellText": "24 \n인지(ㅇㅅㅇ) 종이배표현\n13:00~14:00(60분)"
+                },
+                {
+                  "date": "2026-04-25",
+                  "programs": [],
+                  "dayOfWeek": "SATURDAY",
+                  "rawCellText": "25"
+                },
+                {
+                  "date": "2026-04-26",
+                  "programs": [],
+                  "dayOfWeek": "SUNDAY",
+                  "rawCellText": "26"
+                },
+                {
+                  "date": "2026-04-27",
+                  "programs": [],
+                  "dayOfWeek": "MONDAY",
+                  "rawCellText": "27"
+                },
+                {
+                  "date": "2026-04-28",
+                  "programs": [],
+                  "dayOfWeek": "TUESDAY",
+                  "rawCellText": "28"
+                },
+                {
+                  "date": "2026-04-29",
+                  "programs": [],
+                  "dayOfWeek": "WEDNESDAY",
+                  "rawCellText": "29"
+                },
+                {
+                  "date": "2026-04-30",
+                  "programs": [],
+                  "dayOfWeek": "THURSDAY",
+                  "rawCellText": "30"
+                }
+              ],
+              "year": 2026,
+              "month": 4,
+              "sourceType": "MONTHLY_PROGRAM_EXCEL",
+              "facilityName": "체험시설요양원",
+              "monthStartDate": "2026-04-01"
+            },
+            "updatedAt": "2026-05-08T01:55:25.216354Z"
+          }
+        }
+      }
+    },
+    {
+      "step": "program_month_patch",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "status": 200,
+          "message": "월간 프로그램 일정이 수정되었습니다.",
+          "data": {
+            "monthlyProgramId": 3,
+            "monthStartDate": "2026-04-01",
+            "rawData": {
+              "manualEdit": true,
+              "ts": "20260508105523"
+            },
+            "updatedAt": "2026-05-08T10:55:25.290081781+09:00"
+          }
+        }
+      }
+    },
+    {
+      "step": "program_month_delete",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "status": 200,
+          "message": "월간 프로그램 일정이 삭제되었습니다.",
+          "data": null
+        }
+      }
+    }
+  ],
+  "userId": 18,
+  "facilityId": 12,
+  "passed": 18,
+  "failed": 0
+}
