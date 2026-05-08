@@ -67,6 +67,10 @@ const AdminPersonDetailPage = lazy(() =>
   import("./pages/admin-person-detail-page").then((module) => ({ default: module.AdminPersonDetailPage }))
 );
 
+const PrivacyPolicyPage = lazy(() =>
+  import("./pages/privacy-policy-page").then((module) => ({ default: module.PrivacyPolicyPage }))
+);
+
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
 
 type AdminAuthState = {
@@ -160,6 +164,14 @@ export default function App() {
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <AdminLoginPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/privacy-policy") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <PrivacyPolicyPage />
       </Suspense>
     );
   }
