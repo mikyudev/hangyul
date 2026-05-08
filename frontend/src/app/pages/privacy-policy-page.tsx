@@ -62,9 +62,9 @@ const sections: Section[] = [
 ];
 
 const protectionOfficer = [
-  { label: "담당자명", value: "(담당자명)" },
-  { label: "이메일", value: "(이메일)" },
-  { label: "연락처", value: "(연락처)" },
+  { label: "담당자명", value: "표경보" },
+  { label: "이메일", value: "pyokyungbo@gmail.com" },
+  { label: "연락처", value: "010-4763-9397" },
 ];
 
 export function PrivacyPolicyPage() {
