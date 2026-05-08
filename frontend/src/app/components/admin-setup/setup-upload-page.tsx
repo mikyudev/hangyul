@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, FileSpreadsheet, Loader2, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FileSpreadsheet, Loader2 } from "lucide-react";
 import { UploadDropzone } from "./upload-dropzone";
 import { SetupCard } from "./setup-ui";
+import { DuplicateDecisionModal } from "./duplicate-decision-modal";
 import type { SetupKind } from "./types";
 import {
   guardiansUploadDecision,
@@ -218,6 +219,7 @@ export function SetupUploadPage({ kind, onUploadedChange }: SetupUploadPageProps
 
       {stage === "duplicate" && result ? (
         <DuplicateDecisionModal
+          kind={kind}
           targetPeriod={result.targetPeriod}
           onAccept={() => { void handleDecision("ACCEPT"); }}
           onReject={() => { void handleDecision("REJECT"); }}
@@ -251,65 +253,3 @@ function SummaryStat({
   );
 }
 
-function DuplicateDecisionModal({
-  targetPeriod,
-  onAccept,
-  onReject,
-}: {
-  targetPeriod: string;
-  onAccept: () => void;
-  onReject: () => void;
-}) {
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(20,35,58,0.42)] px-4"
-      role="dialog"
-      aria-modal="true"
-    >
-      <div className="w-full max-w-[520px] border-2 border-[#F5E94B] bg-white shadow-[0_36px_80px_-32px_rgba(20,35,58,0.55)]">
-        <header className="flex items-center justify-between bg-[#F5E94B] px-5 py-4">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-5 w-5 text-[#3F3000]" />
-            <h2 className="text-[16px] text-[#3F3000]" style={{ fontWeight: 800 }}>
-              중복 업로드가 감지되었습니다
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onReject}
-            aria-label="닫기"
-            className="flex h-8 w-8 items-center justify-center text-[#3F3000] hover:bg-[#3F3000]/10"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </header>
-        <div className="px-5 py-5 space-y-3">
-          <p className="text-[13.5px] leading-relaxed text-[#4E5866]">
-            대상 기간 <span className="text-[#172033]" style={{ fontWeight: 760 }}>{targetPeriod || "-"}</span>에 이미 업로드된 데이터가 있습니다.
-          </p>
-          <p className="text-[13.5px] leading-relaxed text-[#4E5866]">
-            그래도 업로드를 진행하시겠습니까? 진행 시 기존 데이터에 덮어쓰기/추가 처리가 적용됩니다.
-          </p>
-        </div>
-        <footer className="flex justify-end gap-2 border-t border-[#D8DEE8] bg-[#FAFBFC] px-5 py-4">
-          <button
-            type="button"
-            onClick={onReject}
-            className="h-10 border border-[#C9D1DC] bg-white px-4 text-[13px] text-[#4E5866] transition hover:bg-[#F4F6F8]"
-            style={{ fontWeight: 760 }}
-          >
-            취소
-          </button>
-          <button
-            type="button"
-            onClick={onAccept}
-            className="inline-flex h-10 items-center gap-1.5 bg-[#F5E94B] px-5 text-[13px] text-[#3F3000] transition hover:bg-[#E8DC30]"
-            style={{ fontWeight: 800 }}
-          >
-            그래도 업로드
-          </button>
-        </footer>
-      </div>
-    </div>
-  );
-}

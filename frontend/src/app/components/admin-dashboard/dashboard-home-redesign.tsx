@@ -22,6 +22,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
+  guardiansUploadDecision,
+  residentsUploadDecision,
   uploadGuardians,
   uploadResidents,
   type GuardianBaseUploadResult,
@@ -29,6 +31,7 @@ import {
 } from "../../lib/records-api";
 import { listGuardians, listResidents } from "../../lib/management-api";
 import { ApiError } from "../../lib/api-client";
+import { DuplicateDecisionModal } from "../admin-setup/duplicate-decision-modal";
 import {
   Bar,
   BarChart,
@@ -504,7 +507,6 @@ function HeroDataCard({
   scheduleEvents,
   animationKey,
   onUpload,
-  onDelete,
   uploading,
   errorMessage,
   totalCount,
@@ -516,7 +518,6 @@ function HeroDataCard({
   scheduleEvents: CalendarEvent[];
   animationKey: number;
   onUpload: (file?: File) => void;
-  onDelete: () => void;
   uploading: boolean;
   errorMessage: string | null;
   totalCount: number;
@@ -538,9 +539,6 @@ function HeroDataCard({
             <div className="rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
               <button type="button" onClick={() => onUpload()} className="block w-full rounded px-2 py-1.5 text-left text-xs text-slate-600 hover:bg-slate-50">
                 재업로드
-              </button>
-              <button type="button" onClick={onDelete} className="block w-full rounded px-2 py-1.5 text-left text-xs text-red-600 hover:bg-red-50">
-                초기화
               </button>
             </div>
           </div>
@@ -576,10 +574,8 @@ function HeroDataCard({
 
 function HeroCards({
   scheduleEvents,
-  onClearSchedule,
 }: {
   scheduleEvents: CalendarEvent[];
-  onClearSchedule: () => void;
 }) {
   const [dataReady, setDataReady] = useState<Record<UploadKey, boolean>>({
     residents: false,
@@ -603,6 +599,13 @@ function HeroCards({
   });
   const [residentResult, setResidentResult] = useState<ResidentBaseUploadResult | null>(null);
   const [guardianResult, setGuardianResult] = useState<GuardianBaseUploadResult | null>(null);
+  // 백엔드가 requiresDecision: true로 응답할 때 보관: ACCEPT/REJECT 결정 모달 띄우기 위함.
+  const [pendingDecision, setPendingDecision] = useState<{
+    kind: "residents" | "guardians";
+    pendingUploadId: number;
+    targetPeriod: string;
+  } | null>(null);
+  const [decisionBusy, setDecisionBusy] = useState(false);
 
   // 마운트 시 백엔드의 현재 카운트 로드 (실패 시 빈 상태로 두고 업로드 프롬프트 노출)
   useEffect(() => {
@@ -670,10 +673,12 @@ function HeroCards({
       if (key === "residents") {
         const result = await uploadResidents(file);
         if (result.requiresDecision && result.pendingUploadId != null) {
-          setUploadErrors((current) => ({
-            ...current,
-            residents: "이미 업로드된 데이터가 있습니다. 입소자 관리 → 재업로드 화면에서 진행해 주세요.",
-          }));
+          // 중복 감지: 같은 화면에서 모달 띄워 ACCEPT/REJECT 결정
+          setPendingDecision({
+            kind: "residents",
+            pendingUploadId: result.pendingUploadId,
+            targetPeriod: result.targetPeriod ?? "",
+          });
           return;
         }
         if (!result.processed) {
@@ -690,10 +695,11 @@ function HeroCards({
       } else if (key === "guardians") {
         const result = await uploadGuardians(file);
         if (result.requiresDecision && result.pendingUploadId != null) {
-          setUploadErrors((current) => ({
-            ...current,
-            guardians: "이미 업로드된 데이터가 있습니다. 입소자 관리 → 재업로드 화면에서 진행해 주세요.",
-          }));
+          setPendingDecision({
+            kind: "guardians",
+            pendingUploadId: result.pendingUploadId,
+            targetPeriod: result.targetPeriod ?? "",
+          });
           return;
         }
         if (!result.processed) {
@@ -721,6 +727,44 @@ function HeroCards({
     }
   };
 
+  // ACCEPT: 백엔드에 전체 명단 교체 진행 요청 / REJECT: 업로드 취소
+  const handleDecision = async (decision: "ACCEPT" | "REJECT") => {
+    if (!pendingDecision) return;
+    setDecisionBusy(true);
+    const { kind, pendingUploadId } = pendingDecision;
+    try {
+      if (kind === "residents") {
+        const finalized = await residentsUploadDecision(pendingUploadId, decision);
+        if (decision === "ACCEPT" && finalized.processed) {
+          setResidentResult(finalized);
+          setDataReady((current) => ({ ...current, residents: true }));
+          setAnimationKeys((current) => ({ ...current, residents: current.residents + 1 }));
+          await refetchCount("residents");
+        }
+      } else {
+        const finalized = await guardiansUploadDecision(pendingUploadId, decision);
+        if (decision === "ACCEPT" && finalized.processed) {
+          setGuardianResult(finalized);
+          setDataReady((current) => ({ ...current, guardians: true }));
+          setAnimationKeys((current) => ({ ...current, guardians: current.guardians + 1 }));
+          await refetchCount("guardians");
+        }
+      }
+      setPendingDecision(null);
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : "결정 처리 중 오류가 발생했습니다.";
+      setUploadErrors((current) => ({ ...current, [kind]: msg }));
+      setPendingDecision(null);
+    } finally {
+      setDecisionBusy(false);
+    }
+  };
+
   return (
     <>
       <div className="grid gap-5 xl:grid-cols-3">
@@ -732,15 +776,6 @@ function HeroCards({
             scheduleEvents={scheduleEvents}
             animationKey={animationKeys[card.id]}
             onUpload={(file) => { void handleUpload(card.id, file); }}
-            onDelete={() => {
-              setDataReady((current) => ({ ...current, [card.id]: false }));
-              setUploadErrors((current) => ({ ...current, [card.id]: null }));
-              if (card.id === "residents") setResidentResult(null);
-              if (card.id === "guardians") setGuardianResult(null);
-              if (card.id === "schedule") {
-                onClearSchedule();
-              }
-            }}
             uploading={uploadingKey === card.id}
             errorMessage={uploadErrors[card.id]}
             totalCount={card.id === "residents" ? counts.residents : card.id === "guardians" ? counts.guardians : 0}
@@ -756,6 +791,16 @@ function HeroCards({
         전체 입소자/보호자 목록
         <ArrowRight className="h-4 w-4" />
       </a>
+
+      {pendingDecision ? (
+        <DuplicateDecisionModal
+          kind={pendingDecision.kind}
+          targetPeriod={pendingDecision.targetPeriod}
+          busy={decisionBusy}
+          onAccept={() => { void handleDecision("ACCEPT"); }}
+          onReject={() => { void handleDecision("REJECT"); }}
+        />
+      ) : null}
     </>
   );
 }
@@ -1600,7 +1645,7 @@ export function DashboardHomeRedesign() {
 
   return (
     <div className="space-y-6">
-      <HeroCards scheduleEvents={scheduleEvents} onClearSchedule={() => setScheduleEvents([])} />
+      <HeroCards scheduleEvents={scheduleEvents} />
       <MonthlyCalendar
         events={scheduleEvents}
         onAddEvent={(event) => setScheduleEvents((current) => [...current, event])}

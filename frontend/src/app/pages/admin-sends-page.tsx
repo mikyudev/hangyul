@@ -1,5 +1,6 @@
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   ChevronDown,
@@ -8,12 +9,18 @@ import {
   Download,
   Eye,
   Inbox,
+  Loader2,
   RotateCcw,
   UserRound,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { AdminFooter } from "../components/admin-dashboard/admin-footer";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
+import { NotifBatchItemsModal } from "../components/admin-sends/notif-batch-items-modal";
+import { NotifItemDetailModal } from "../components/admin-sends/notif-item-detail-modal";
+import { listNotifUploads, type NotifUploadSummary } from "../lib/notif-history-api";
+import { ApiError } from "../lib/api-client";
 
 type InnerTab = "batch" | "by-resident";
 type ChannelType = "카카오 알림톡" | "카카오 알림톡 + SMS" | "SMS";
@@ -615,72 +622,24 @@ function PageToolbar({
 function SendFilters({
   dateFrom,
   dateTo,
-  channelFilter,
-  sortKey,
-  sortDirection,
   visibleCount,
   totalCount,
-  channels,
   onDateFromChange,
   onDateToChange,
-  onChannelChange,
-  onSortKeyChange,
-  onSortDirectionChange,
-  onReset,
 }: {
   dateFrom: string;
   dateTo: string;
-  channelFilter: ChannelFilter;
-  sortKey: SortKey;
-  sortDirection: SortDirection;
   visibleCount: number;
   totalCount: number;
-  channels: ChannelType[];
   onDateFromChange: (value: string) => void;
   onDateToChange: (value: string) => void;
-  onChannelChange: (channel: ChannelFilter) => void;
-  onSortKeyChange: (key: SortKey) => void;
-  onSortDirectionChange: (direction: SortDirection) => void;
-  onReset: () => void;
 }) {
   return (
     <ToolbarShell>
       <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-        <div className="grid gap-3 sm:grid-cols-3 xl:flex xl:items-end">
+        <div className="grid gap-3 sm:grid-cols-2 xl:flex xl:items-end">
           <DateField label="기간 시작" value={dateFrom} onChange={onDateFromChange} />
           <DateField label="기간 종료" value={dateTo} onChange={onDateToChange} />
-          <SelectField
-            label="채널"
-            value={channelFilter}
-            onChange={(value) => onChannelChange(value as ChannelFilter)}
-            options={["전체", ...channels]}
-          />
-          <SelectField
-            label="정렬 기준"
-            value={sortKey}
-            onChange={(value) => onSortKeyChange(value as SortKey)}
-            options={Object.entries(sortLabels).map(([value, label]) => ({
-              value,
-              label,
-            }))}
-          />
-          <SelectField
-            label="정렬 방향"
-            value={sortDirection}
-            onChange={(value) => onSortDirectionChange(value as SortDirection)}
-            options={[
-              { value: "asc", label: "오름차순" },
-              { value: "desc", label: "내림차순" },
-            ]}
-          />
-          <button
-            type="button"
-            onClick={onReset}
-            className="inline-flex h-10 items-center justify-center gap-2 self-end border border-[#C9D1DC] bg-white px-3 text-[13px] text-[#4E5866] transition hover:bg-[#F4F6F8]"
-          >
-            <RotateCcw className="h-4 w-4" />
-            필터 초기화
-          </button>
         </div>
         <p className="text-[13px] text-[#677180]">
           총 {totalCount}건 중{" "}
@@ -829,74 +788,24 @@ function SendSheet({
 function ResidentSendFilters({
   dateFrom,
   dateTo,
-  channelFilter,
-  sortKey,
-  sortDirection,
   visibleCount,
   totalCount,
-  channels,
   onDateFromChange,
   onDateToChange,
-  onChannelChange,
-  onSortKeyChange,
-  onSortDirectionChange,
-  onReset,
 }: {
   dateFrom: string;
   dateTo: string;
-  channelFilter: ChannelFilter;
-  sortKey: ResidentSortKey;
-  sortDirection: SortDirection;
   visibleCount: number;
   totalCount: number;
-  channels: ChannelType[];
   onDateFromChange: (value: string) => void;
   onDateToChange: (value: string) => void;
-  onChannelChange: (channel: ChannelFilter) => void;
-  onSortKeyChange: (key: ResidentSortKey) => void;
-  onSortDirectionChange: (direction: SortDirection) => void;
-  onReset: () => void;
 }) {
   return (
     <ToolbarShell>
       <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-        <div className="grid gap-3 sm:grid-cols-3 xl:flex xl:items-end">
+        <div className="grid gap-3 sm:grid-cols-2 xl:flex xl:items-end">
           <DateField label="기간 시작" value={dateFrom} onChange={onDateFromChange} />
           <DateField label="기간 종료" value={dateTo} onChange={onDateToChange} />
-          <SelectField
-            label="주 채널"
-            value={channelFilter}
-            onChange={(value) => onChannelChange(value as ChannelFilter)}
-            options={["전체", ...channels]}
-          />
-          <SelectField
-            label="정렬 기준"
-            value={sortKey}
-            onChange={(value) => onSortKeyChange(value as ResidentSortKey)}
-            options={Object.entries(residentSortLabels).map(
-              ([value, label]) => ({
-                value,
-                label,
-              }),
-            )}
-          />
-          <SelectField
-            label="정렬 방향"
-            value={sortDirection}
-            onChange={(value) => onSortDirectionChange(value as SortDirection)}
-            options={[
-              { value: "asc", label: "오름차순" },
-              { value: "desc", label: "내림차순" },
-            ]}
-          />
-          <button
-            type="button"
-            onClick={onReset}
-            className="inline-flex h-10 items-center justify-center gap-2 self-end border border-[#C9D1DC] bg-white px-3 text-[13px] text-[#4E5866] transition hover:bg-[#F4F6F8]"
-          >
-            <RotateCcw className="h-4 w-4" />
-            필터 초기화
-          </button>
         </div>
         <p className="text-[13px] text-[#677180]">
           총 {totalCount}명 중{" "}
@@ -1125,19 +1034,38 @@ function ResidentSendSheet({
   );
 }
 
+function mapUploadToSendRecord(upload: NotifUploadSummary): SendRecord {
+  const date = new Date(upload.uploadedAt);
+  const dateStr = Number.isNaN(date.getTime())
+    ? upload.uploadedAt
+    : `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  const preview =
+    `발송 ${upload.sentCount}건 / 실패 ${upload.failedCount}건 / 대기 ${upload.queuedCount}건` +
+    (upload.targetPeriod ? ` · 대상 기간 ${upload.targetPeriod}` : "");
+  return {
+    id: String(upload.uploadId),
+    date: dateStr,
+    template: upload.fileName || `업로드 #${upload.uploadId}`,
+    total: upload.totalCount,
+    channel: "카카오 알림톡",
+    preview,
+  };
+}
+
 function SendsView() {
   const [activeTab, setActiveTab] = useState<InnerTab>("batch");
-  const [records] = useState(initialSendRecords);
+  const [records, setRecords] = useState<SendRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [selectedUploadId, setSelectedUploadId] = useState<number | null>(null);
+  const [selectedNotificationId, setSelectedNotificationId] = useState<number | null>(null);
   const [residentRecords] = useState(initialResidentSendRecords);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [channelFilter, setChannelFilter] = useState<ChannelFilter>("전체");
   const [sortKey, setSortKey] = useState<SortKey>("date");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [residentDateFrom, setResidentDateFrom] = useState("");
   const [residentDateTo, setResidentDateTo] = useState("");
-  const [residentChannelFilter, setResidentChannelFilter] =
-    useState<ChannelFilter>("전체");
   const [residentSortKey, setResidentSortKey] =
     useState<ResidentSortKey>("totalSent");
   const [residentSortDirection, setResidentSortDirection] =
@@ -1146,25 +1074,8 @@ function SendsView() {
     null,
   );
 
-  const channels = useMemo(
-    () =>
-      Array.from(
-        new Set(records.map((record) => record.channel)),
-      ) as ChannelType[],
-    [records],
-  );
-
-  const residentChannels = useMemo(
-    () =>
-      Array.from(
-        new Set(residentRecords.map((record) => record.primaryChannel)),
-      ) as ChannelType[],
-    [residentRecords],
-  );
-
   const filteredRecords = useMemo(() => {
     const filtered = records.filter((record) => {
-      if (channelFilter !== "전체" && record.channel !== channelFilter) return false;
       if (!withinDateRange(parseSendDate(record.date), dateFrom, dateTo)) return false;
       return true;
     });
@@ -1179,16 +1090,10 @@ function SendsView() {
       if (sortKey === "total") result = a.total - b.total;
       return result * direction;
     });
-  }, [records, channelFilter, dateFrom, dateTo, sortKey, sortDirection]);
+  }, [records, dateFrom, dateTo, sortKey, sortDirection]);
 
   const filteredResidentRecords = useMemo(() => {
     const filtered = residentRecords.filter((record) => {
-      if (
-        residentChannelFilter !== "전체" &&
-        record.primaryChannel !== residentChannelFilter
-      ) {
-        return false;
-      }
       if (residentDateFrom || residentDateTo) {
         return record.history.some((entry) =>
           withinDateRange(parseSendDate(entry.date), residentDateFrom, residentDateTo),
@@ -1210,7 +1115,6 @@ function SendsView() {
     });
   }, [
     residentRecords,
-    residentChannelFilter,
     residentDateFrom,
     residentDateTo,
     residentSortKey,
@@ -1239,29 +1143,51 @@ function SendsView() {
     );
   }
 
-  function resetFilters() {
-    setDateFrom("");
-    setDateTo("");
-    setChannelFilter("전체");
-    setSortKey("date");
-    setSortDirection("desc");
-  }
-
-  function resetResidentFilters() {
-    setResidentDateFrom("");
-    setResidentDateTo("");
-    setResidentChannelFilter("전체");
-    setResidentSortKey("totalSent");
-    setResidentSortDirection("desc");
-    setExpandedResidentId(null);
-  }
+  // API 1: 발송 내역 (엑셀 묶음 단위) 리스트 — 마운트 시 + 날짜 필터 변경 시 재호출
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+    void (async () => {
+      try {
+        const result = await listNotifUploads(
+          dateFrom || undefined,
+          dateTo || undefined,
+        );
+        if (!cancelled) setRecords(result.uploads.map(mapUploadToSendRecord));
+      } catch (err) {
+        if (cancelled) return;
+        const msg =
+          err instanceof ApiError
+            ? err.message
+            : err instanceof Error
+              ? err.message
+              : "발송 내역을 불러오지 못했습니다.";
+        setLoadError(msg);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [dateFrom, dateTo]);
 
   function handleExport() {
     // 데모 단계 — 실제 CSV 생성은 백엔드 연결 후 구현
   }
 
-  function handleView(_id: string) {
-    // 데모 단계 — 상세 모달 또는 별도 페이지 연결 예정
+  // API 2 호출 트리거: 발송 단위 row의 Eye 클릭 시 batch items 모달 오픈
+  function handleView(id: string) {
+    const numericId = Number(id);
+    if (Number.isFinite(numericId)) {
+      setSelectedUploadId(numericId);
+    }
+  }
+
+  // batch items 모달 안에서 row 클릭 → 상세 모달 오픈 (API 3)
+  function handleSelectItem(notificationId: number) {
+    setSelectedNotificationId(notificationId);
   }
 
   function handleToggleResident(residentId: string) {
@@ -1278,49 +1204,61 @@ function SendsView() {
         onExport={handleExport}
       />
 
+      {loadError ? (
+        <div className="flex items-start gap-2.5 border-b border-[#F5C6CB] bg-[#FEF2F2] px-5 py-2.5 text-[13px] text-[#B91C1C]">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span className="flex-1 leading-relaxed">{loadError}</span>
+          <button
+            type="button"
+            onClick={() => setLoadError(null)}
+            aria-label="닫기"
+            className="text-[#B91C1C] hover:opacity-70"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      ) : null}
+
       {activeTab === "batch" ? (
         <>
           <SendFilters
             dateFrom={dateFrom}
             dateTo={dateTo}
-            channelFilter={channelFilter}
-            sortKey={sortKey}
-            sortDirection={sortDirection}
             visibleCount={filteredRecords.length}
             totalCount={records.length}
-            channels={channels}
             onDateFromChange={setDateFrom}
             onDateToChange={setDateTo}
-            onChannelChange={setChannelFilter}
-            onSortKeyChange={setSortKey}
-            onSortDirectionChange={setSortDirection}
-            onReset={resetFilters}
           />
-          <SendSheet
-            records={filteredRecords}
-            sortKey={sortKey}
-            sortDirection={sortDirection}
-            onSort={handleSort}
-            onView={handleView}
-          />
+          {loading ? (
+            <div className="flex items-center justify-center gap-2 px-5 py-10 text-[13px] text-[#687383]">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              발송 내역을 불러오는 중입니다.
+            </div>
+          ) : (
+            <SendSheet
+              records={filteredRecords}
+              sortKey={sortKey}
+              sortDirection={sortDirection}
+              onSort={handleSort}
+              onView={handleView}
+            />
+          )}
         </>
       ) : (
         <>
+          <div className="flex items-start gap-2.5 border-b border-[#E3E7EE] bg-[#FFFBEB] px-5 py-2.5 text-[12.5px] text-[#92400E]">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span className="leading-relaxed">
+              어르신별 누적 집계는 백엔드 집계 API가 추가되면 실제 데이터로 갈아끼울 예정입니다. 현재는 샘플 데이터입니다.
+            </span>
+          </div>
           <ResidentSendFilters
             dateFrom={residentDateFrom}
             dateTo={residentDateTo}
-            channelFilter={residentChannelFilter}
-            sortKey={residentSortKey}
-            sortDirection={residentSortDirection}
             visibleCount={filteredResidentRecords.length}
             totalCount={residentRecords.length}
-            channels={residentChannels}
             onDateFromChange={setResidentDateFrom}
             onDateToChange={setResidentDateTo}
-            onChannelChange={setResidentChannelFilter}
-            onSortKeyChange={setResidentSortKey}
-            onSortDirectionChange={setResidentSortDirection}
-            onReset={resetResidentFilters}
           />
           <ResidentSendSheet
             records={filteredResidentRecords}
@@ -1332,6 +1270,16 @@ function SendsView() {
           />
         </>
       )}
+
+      <NotifBatchItemsModal
+        uploadId={selectedUploadId}
+        onClose={() => setSelectedUploadId(null)}
+        onSelectItem={handleSelectItem}
+      />
+      <NotifItemDetailModal
+        notificationId={selectedNotificationId}
+        onClose={() => setSelectedNotificationId(null)}
+      />
     </section>
   );
 }
