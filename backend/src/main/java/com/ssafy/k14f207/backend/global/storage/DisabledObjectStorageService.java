@@ -14,4 +14,9 @@ public class DisabledObjectStorageService implements ObjectStorageService {
     public String uploadProgramPhoto(Long programId, MultipartFile file) {
         throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "S3 ??μ뿉 ?곌껐?섏? ?딆븯?듬땲??");
     }
+
+    @Override
+    public void deleteProgramPhoto(String photoUrl) {
+        throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "S3 ??μ뿉 ?곌껐?섏? ?딆븯?듬땲??");
+    }
 }

@@ -9,6 +9,7 @@ import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
 import com.ssafy.k14f207.backend.records.domain.Program;
 import com.ssafy.k14f207.backend.records.domain.ProgramPhoto;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoItemResponse;
+import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoDeleteResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoUploadResponse;
 import com.ssafy.k14f207.backend.records.repository.ProgramPhotoRepository;
@@ -85,6 +86,26 @@ public class ProgramPhotoService {
                 .programId(program.getId())
                 .totalCount(photos.size())
                 .photos(photos)
+                .build();
+    }
+
+    @Transactional
+    public ProgramPhotoDeleteResponse deleteProgramPhoto(
+            UserPrincipal userPrincipal,
+            Long programId,
+            Long photoId
+    ) {
+        Facility facility = extractFacility(userPrincipal);
+        Program program = resolveProgram(facility.getId(), programId);
+        ProgramPhoto photo = programPhotoRepository.findByIdAndProgram_Id(photoId, program.getId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REQUEST, "?ъ쭊 ?뺣낫瑜?李얠쓣 ???놁뒿?덈떎."));
+
+        objectStorageService.deleteProgramPhoto(photo.getPhotoUrl());
+        programPhotoRepository.delete(photo);
+
+        return ProgramPhotoDeleteResponse.builder()
+                .programId(program.getId())
+                .photoId(photo.getId())
                 .build();
     }
 

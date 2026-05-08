@@ -1,6 +1,7 @@
 package com.ssafy.k14f207.backend.records;
 
 import com.ssafy.k14f207.backend.records.controller.ProgramPhotoController;
+import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoDeleteResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoItemResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoUploadResponse;
@@ -19,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -105,5 +107,26 @@ class ProgramPhotoControllerTest {
                 .andExpect(jsonPath("$.data.programId").value(100))
                 .andExpect(jsonPath("$.data.totalCount").value(2))
                 .andExpect(jsonPath("$.data.photos[0].photoId").value(3002));
+    }
+
+    @Test
+    @DisplayName("?꾨줈洹몃옩 ?ъ쭊 단건 삭제 성공")
+    void deleteProgramPhoto_success() throws Exception {
+        ProgramPhotoDeleteResponse response = ProgramPhotoDeleteResponse.builder()
+                .programId(100L)
+                .photoId(3001L)
+                .build();
+
+        given(programPhotoService.deleteProgramPhoto(
+                nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class),
+                nullable(Long.class),
+                nullable(Long.class)
+        )).willReturn(response);
+
+        mockMvc.perform(delete("/api/programs/100/photos/3001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.programId").value(100))
+                .andExpect(jsonPath("$.data.photoId").value(3001));
     }
 }

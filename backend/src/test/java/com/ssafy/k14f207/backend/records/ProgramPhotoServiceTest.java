@@ -149,4 +149,31 @@ class ProgramPhotoServiceTest {
         assertThat(response.getPhotos().get(1).getPhotoId()).isEqualTo(5001L);
         then(programPhotoRepository).should().findByProgram_IdOrderByUploadedAtDescIdDesc(100L);
     }
+
+    @Test
+    @DisplayName("delete single program photo")
+    void deleteProgramPhoto_success() {
+        Facility facility = Facility.builder()
+                .userId(10L)
+                .name("test-facility")
+                .contractStartedAt(OffsetDateTime.parse("2026-01-01T00:00:00+09:00"))
+                .build();
+        ReflectionTestUtils.setField(facility, "id", 10L);
+        Program program = Program.createManual(facility, LocalDate.of(2026, 5, 8), "{\"programName\":\"test\"}");
+        ReflectionTestUtils.setField(program, "id", 100L);
+
+        ProgramPhoto photo = ProgramPhoto.create(program, "http://minio:9000/program-photos/programs/100/a.jpg");
+        ReflectionTestUtils.setField(photo, "id", 5001L);
+
+        given(facilityRepository.findByUserId(10L)).willReturn(Optional.of(facility));
+        given(programRepository.findByIdAndFacility_Id(100L, 10L)).willReturn(Optional.of(program));
+        given(programPhotoRepository.findByIdAndProgram_Id(5001L, 100L)).willReturn(Optional.of(photo));
+
+        var response = service.deleteProgramPhoto(UserPrincipal.create(10L), 100L, 5001L);
+
+        assertThat(response.getProgramId()).isEqualTo(100L);
+        assertThat(response.getPhotoId()).isEqualTo(5001L);
+        then(objectStorageService).should().deleteProgramPhoto("http://minio:9000/program-photos/programs/100/a.jpg");
+        then(programPhotoRepository).should().delete(photo);
+    }
 }
