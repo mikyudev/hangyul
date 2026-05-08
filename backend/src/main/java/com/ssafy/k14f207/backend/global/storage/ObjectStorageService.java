@@ -6,5 +6,7 @@ public interface ObjectStorageService {
 
     String uploadProgramPhoto(Long programId, MultipartFile file);
 
-    void deleteProgramPhoto(String photoUrl);
+    void deleteProgramPhoto(String storedPhotoPath);
+
+    String createProgramPhotoAccessUrl(String storedPhotoPath);
 }

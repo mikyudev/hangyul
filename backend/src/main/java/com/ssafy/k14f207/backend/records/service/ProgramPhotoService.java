@@ -53,8 +53,8 @@ public class ProgramPhotoService {
 
         List<ProgramPhoto> saved = new ArrayList<>();
         for (MultipartFile uploadFile : uploadFiles) {
-            String photoUrl = objectStorageService.uploadProgramPhoto(program.getId(), uploadFile);
-            ProgramPhoto photo = programPhotoRepository.save(ProgramPhoto.create(program, photoUrl));
+            String photoObjectKey = objectStorageService.uploadProgramPhoto(program.getId(), uploadFile);
+            ProgramPhoto photo = programPhotoRepository.save(ProgramPhoto.create(program, photoObjectKey));
             saved.add(photo);
         }
 
@@ -99,7 +99,7 @@ public class ProgramPhotoService {
         Facility facility = extractFacility(userPrincipal);
         Program program = resolveProgram(facility.getId(), programId);
         ProgramPhoto photo = programPhotoRepository.findByIdAndProgram_Id(photoId, program.getId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REQUEST, "?ъ쭊 ?뺣낫瑜?李얠쓣 ???놁뒿?덈떎."));
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REQUEST, "사진 정보를 찾을 수 없습니다."));
 
         objectStorageService.deleteProgramPhoto(photo.getPhotoUrl());
         programPhotoRepository.delete(photo);
@@ -147,23 +147,26 @@ public class ProgramPhotoService {
 
     private void validateUploadFiles(List<MultipartFile> files) {
         if (files.isEmpty()) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "?낅줈???뚯씪??鍮꾩뼱 ?덉뒿?덈떎.");
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "업로드 파일이 비어 있습니다.");
         }
         if (files.size() > MAX_FILES_PER_REQUEST) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "?쒖꽌??珥쒕? " + MAX_FILES_PER_REQUEST + "媛쒓퉴吏?뚮쭔 ?낅줈?쒗븷 ???덉뒿?덈떎.");
+            throw new BusinessException(
+                    ErrorCode.INVALID_REQUEST,
+                    "한 번에 최대 " + MAX_FILES_PER_REQUEST + "개까지만 업로드할 수 있습니다."
+            );
         }
         for (MultipartFile file : files) {
             String originalFilename = file.getOriginalFilename();
             if (originalFilename == null || originalFilename.isBlank()) {
-                throw new BusinessException(ErrorCode.INVALID_REQUEST, "?뚯씪紐낆쓣 ?뺤씤?????놁뒿?덈떎.");
+                throw new BusinessException(ErrorCode.INVALID_REQUEST, "파일명을 확인할 수 없습니다.");
             }
             String lowerCaseName = originalFilename.toLowerCase(Locale.ROOT);
             boolean allowed = ALLOWED_EXTENSIONS.stream().anyMatch(lowerCaseName::endsWith);
             if (!allowed) {
-                throw new BusinessException(ErrorCode.INVALID_REQUEST, "?ъ쭊 ?뚯씪???뺤옣?먮뒗 jpg, jpeg, png, webp留??덉슜?⑸땲??");
+                throw new BusinessException(ErrorCode.INVALID_REQUEST, "사진 파일 확장자는 jpg, jpeg, png, webp만 허용됩니다.");
             }
             if (file.getSize() > MAX_FILE_SIZE_BYTES) {
-                throw new BusinessException(ErrorCode.INVALID_REQUEST, "?ъ쭊 1媛쒕떦 理쒕? 10MB源뚯? ?낅줈?쒗븷 ???덉뒿?덈떎.");
+                throw new BusinessException(ErrorCode.INVALID_REQUEST, "사진 1개당 최대 10MB까지 업로드할 수 있습니다.");
             }
         }
     }
@@ -171,21 +174,21 @@ public class ProgramPhotoService {
     private ProgramPhotoItemResponse toItem(ProgramPhoto photo) {
         return ProgramPhotoItemResponse.builder()
                 .photoId(photo.getId())
-                .photoUrl(photo.getPhotoUrl())
+                .photoUrl(objectStorageService.createProgramPhotoAccessUrl(photo.getPhotoUrl()))
                 .uploadedAt(DATE_TIME_FORMATTER.format(photo.getUploadedAt()))
                 .build();
     }
 
     private Program resolveProgram(Long facilityId, Long programId) {
         return programRepository.findByIdAndFacility_Id(programId, facilityId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.UPLOAD_NOT_FOUND, "?꾨줈洹몃옩??李얠쓣 ???놁뒿?덈떎."));
+                .orElseThrow(() -> new BusinessException(ErrorCode.UPLOAD_NOT_FOUND, "프로그램을 찾을 수 없습니다."));
     }
 
     private Facility extractFacility(UserPrincipal userPrincipal) {
         if (userPrincipal == null || userPrincipal.getId() == null) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED, "?쒖꽕 怨꾩젙 ?뺣낫瑜??뺤씤?????놁뒿?덈떎.");
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "시설 계정 정보를 확인할 수 없습니다.");
         }
         return facilityRepository.findByUserId(userPrincipal.getId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "?쒖꽕 怨꾩젙留??붿껌?????덉뒿?덈떎."));
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "시설 계정만 요청할 수 있습니다."));
     }
 }

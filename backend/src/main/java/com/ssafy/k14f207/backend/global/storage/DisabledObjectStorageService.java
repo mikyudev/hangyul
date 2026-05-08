@@ -7,16 +7,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 @Service
-@ConditionalOnProperty(prefix = "app.s3", name = "enabled", havingValue = "false", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "app.s3", name = "enabled", havingValue = "false")
 public class DisabledObjectStorageService implements ObjectStorageService {
 
     @Override
     public String uploadProgramPhoto(Long programId, MultipartFile file) {
-        throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "S3 ??μ뿉 ?곌껐?섏? ?딆븯?듬땲??");
+        throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "S3 storage is disabled.");
     }
 
     @Override
-    public void deleteProgramPhoto(String photoUrl) {
-        throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "S3 ??μ뿉 ?곌껐?섏? ?딆븯?듬땲??");
+    public void deleteProgramPhoto(String storedPhotoPath) {
+        throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "S3 storage is disabled.");
+    }
+
+    @Override
+    public String createProgramPhotoAccessUrl(String storedPhotoPath) {
+        throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "S3 storage is disabled.");
     }
 }

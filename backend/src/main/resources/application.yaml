@@ -70,13 +70,12 @@ app:
     result-topic: ${RESULT_TOPIC:refine-result}
     consumer-group: ${KAFKA_CONSUMER_GROUP:backend-refine-result}
   s3:
-    enabled: ${S3_ENABLED:false}
-    endpoint: ${S3_ENDPOINT:}
-    region: ${S3_REGION:ap-northeast-2}
-    accessKey: ${S3_ACCESS_KEY:}
-    secretKey: ${S3_SECRET_KEY:}
-    bucket: ${S3_BUCKET:program-photos}
-    pathStyleAccess: ${S3_PATH_STYLE_ACCESS:false}
+    enabled: ${S3_ENABLED:true}
+    endpoint: ${AWS_S3_ENDPOINT:}
+    region: ${AWS_REGION:ap-northeast-2}
+    bucket: ${AWS_S3_BUCKET:}
+    prefix: ${AWS_S3_PREFIX:}
+    presignTtlSeconds: ${AWS_S3_PRESIGN_TTL_SECONDS:900}
 
 solapi:
   api-key: ${SOLAPI_API_KEY:}

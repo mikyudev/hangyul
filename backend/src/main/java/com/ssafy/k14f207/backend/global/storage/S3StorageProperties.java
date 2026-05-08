@@ -11,11 +11,10 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "app.s3")
 public class S3StorageProperties {
 
-    private boolean enabled;
+    private boolean enabled = true;
     private String endpoint;
     private String region;
-    private String accessKey;
-    private String secretKey;
     private String bucket;
-    private boolean pathStyleAccess;
+    private String prefix;
+    private long presignTtlSeconds = 900L;
 }

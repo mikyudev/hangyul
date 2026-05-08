@@ -41,7 +41,7 @@ class ProgramPhotoControllerTest {
     private JpaMetamodelMappingContext jpaMetamodelMappingContext;
 
     @Test
-    @DisplayName("?꾨줈洹몃옩 ?ъ쭊 ?낅줈?? 성공")
+    @DisplayName("프로그램 사진 업로드 성공")
     void uploadProgramPhotos_success() throws Exception {
         MockMultipartFile file = new MockMultipartFile(
                 "files",
@@ -78,7 +78,7 @@ class ProgramPhotoControllerTest {
     }
 
     @Test
-    @DisplayName("?꾨줈洹몃옩 ?ъ쭊 紐⑸줉 議고쉶 성공")
+    @DisplayName("프로그램 사진 목록 조회 성공")
     void listProgramPhotos_success() throws Exception {
         ProgramPhotoListResponse response = ProgramPhotoListResponse.builder()
                 .programId(100L)
@@ -111,7 +111,7 @@ class ProgramPhotoControllerTest {
     }
 
     @Test
-    @DisplayName("?꾨줈洹몃옩 ?ъ쭊 단건 삭제 성공")
+    @DisplayName("프로그램 사진 단건 삭제 성공")
     void deleteProgramPhoto_success() throws Exception {
         ProgramPhotoDeleteResponse response = ProgramPhotoDeleteResponse.builder()
                 .programId(100L)
@@ -132,7 +132,7 @@ class ProgramPhotoControllerTest {
     }
 
     @Test
-    @DisplayName("?꾨줈洹몃옩 ?ъ쭊 전체 삭제 성공")
+    @DisplayName("프로그램 사진 전체 삭제 성공")
     void deleteAllProgramPhotos_success() throws Exception {
         ProgramPhotoBulkDeleteResponse response = ProgramPhotoBulkDeleteResponse.builder()
                 .programId(100L)

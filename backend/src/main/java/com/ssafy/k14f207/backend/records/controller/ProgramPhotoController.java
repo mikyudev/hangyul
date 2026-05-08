@@ -40,7 +40,7 @@ public class ProgramPhotoController {
                 files,
                 file
         );
-        return ApiResponse.success("?꾨줈洹몃옩 ?ъ쭊 ?낅줈?쒓? ?꾨즺?섏뿀?듬땲??", response);
+        return ApiResponse.success("프로그램 사진 업로드가 완료되었습니다.", response);
     }
 
     @GetMapping
@@ -49,7 +49,7 @@ public class ProgramPhotoController {
             @PathVariable Long programId
     ) {
         ProgramPhotoListResponse response = programPhotoService.listProgramPhotos(userPrincipal, programId);
-        return ApiResponse.success("?꾨줈洹몃옩 ?ъ쭊 紐⑸줉 議고쉶媛 ?꾨즺?섏뿀?듬땲??", response);
+        return ApiResponse.success("프로그램 사진 목록 조회가 완료되었습니다.", response);
     }
 
     @DeleteMapping("/{photoId}")
@@ -59,7 +59,7 @@ public class ProgramPhotoController {
             @PathVariable Long photoId
     ) {
         ProgramPhotoDeleteResponse response = programPhotoService.deleteProgramPhoto(userPrincipal, programId, photoId);
-        return ApiResponse.success("?꾨줈洹몃옩 ?ъ쭊??삭제?섏뿀?듬땲??", response);
+        return ApiResponse.success("프로그램 사진이 삭제되었습니다.", response);
     }
 
     @DeleteMapping
@@ -68,6 +68,6 @@ public class ProgramPhotoController {
             @PathVariable Long programId
     ) {
         ProgramPhotoBulkDeleteResponse response = programPhotoService.deleteAllProgramPhotos(userPrincipal, programId);
-        return ApiResponse.success("?꾨줈洹몃옩 ?ъ쭊??전체 삭제?섏뿀?듬땲??", response);
+        return ApiResponse.success("프로그램 사진 전체 삭제가 완료되었습니다.", response);
     }
 }
