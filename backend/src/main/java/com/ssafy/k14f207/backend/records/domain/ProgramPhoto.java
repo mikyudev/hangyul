@@ -32,5 +32,16 @@ public class ProgramPhoto {
 
     @Column(name = "uploaded_at", nullable = false)
     private OffsetDateTime uploadedAt;
+
+    public static ProgramPhoto create(
+            Program program,
+            String photoUrl
+    ) {
+        ProgramPhoto photo = new ProgramPhoto();
+        photo.program = program;
+        photo.photoUrl = photoUrl;
+        photo.uploadedAt = OffsetDateTime.now();
+        return photo;
+    }
 }
 
