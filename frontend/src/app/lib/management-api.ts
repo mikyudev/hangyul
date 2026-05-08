@@ -1,0 +1,228 @@
+import { apiFetch } from "./api-client";
+import { API_PATH_FNS, API_PATHS } from "./api-paths";
+
+// ─── Types ───────────────────────────────────────────────────────────────────
+
+export type ConsentStatus = "CONSENTED" | "REVOKED" | "PENDING" | "MATCHING_FAILED";
+
+// 시설(Facility) — 마이페이지 시설 정보 표시/편집용
+export type FacilityDetail = {
+  facilityId: number;
+  name: string;
+  contactPhone: string | null;
+  contactEmail: string | null;
+  contractStartedAt: string; // ISO OffsetDateTime
+  contractEndedAt: string | null;
+  sendTime: string | null; // HH:mm[:ss]
+};
+
+export type FacilityUpsertRequest = {
+  name: string;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
+  contractStartedAt: string; // ISO OffsetDateTime
+  contractEndedAt?: string | null;
+  sendTime?: string | null;
+};
+
+export type ResidentSummary = {
+  residentId: number;
+  name: string;
+  birthDate: string | null; // ISO date (YYYY-MM-DD)
+  room: string | null;
+  admittedAt: string;
+  dischargedAt: string | null;
+  guardianCount: number;
+};
+
+export type ResidentGuardianSummary = {
+  guardianId: number;
+  name: string;
+  phone: string;
+  relationship: string | null;
+  consentStatus?: ConsentStatus;
+};
+
+export type ResidentDetail = {
+  residentId: number;
+  name: string;
+  birthDate: string | null;
+  room: string | null;
+  admittedAt: string;
+  dischargedAt: string | null;
+  guardians: ResidentGuardianSummary[];
+  guardianCount: number;
+};
+
+export type GuardianSummary = {
+  guardianId: number;
+  name: string;
+  birthDate: string | null;
+  phone: string;
+  residentCount: number;
+};
+
+export type GuardianResidentSummary = {
+  residentId: number;
+  name: string;
+  room: string | null;
+  relationship: string | null;
+  consentStatus?: ConsentStatus;
+};
+
+export type GuardianDetail = {
+  guardianId: number;
+  name: string;
+  birthDate: string | null;
+  phone: string;
+  residents: GuardianResidentSummary[];
+  residentCount: number;
+};
+
+// 요청 DTO
+export type ResidentUpsertRequest = {
+  name: string;
+  birthDate?: string | null;
+  room?: string | null;
+  admittedAt: string; // YYYY-MM-DD
+  dischargedAt?: string | null;
+};
+
+export type GuardianCreateRequest = {
+  name: string;
+  birthDate?: string | null;
+  phone: string;
+  residentId?: number | null;
+  relationship?: string | null;
+};
+
+export type GuardianUpdateRequest = {
+  name: string;
+  birthDate?: string | null;
+  phone: string;
+};
+
+// ─── Wrapper parser ──────────────────────────────────────────────────────────
+
+async function parseData<T>(response: Response): Promise<T> {
+  const json = await response.json();
+  if (json && typeof json === "object" && "data" in json) {
+    return json.data as T;
+  }
+  return json as T;
+}
+
+// ─── Residents ───────────────────────────────────────────────────────────────
+
+export async function listResidents(
+  keyword?: string,
+): Promise<{ residents: ResidentSummary[]; totalCount: number }> {
+  const url = keyword
+    ? `${API_PATHS.management.residents}?keyword=${encodeURIComponent(keyword)}`
+    : API_PATHS.management.residents;
+  const res = await apiFetch(url);
+  return parseData(res);
+}
+
+export async function getResidentDetail(residentId: number): Promise<ResidentDetail> {
+  const res = await apiFetch(API_PATH_FNS.resident(residentId));
+  return parseData(res);
+}
+
+export async function createResident(body: ResidentUpsertRequest): Promise<ResidentDetail> {
+  const res = await apiFetch(API_PATHS.management.residents, {
+    method: "POST",
+    body,
+  });
+  return parseData(res);
+}
+
+export async function updateResident(
+  residentId: number,
+  body: ResidentUpsertRequest,
+): Promise<ResidentDetail> {
+  const res = await apiFetch(API_PATH_FNS.resident(residentId), {
+    method: "PATCH",
+    body,
+  });
+  return parseData(res);
+}
+
+export async function deleteResident(residentId: number): Promise<void> {
+  await apiFetch(API_PATH_FNS.resident(residentId), { method: "DELETE" });
+}
+
+// ─── Guardians ───────────────────────────────────────────────────────────────
+
+export async function listGuardians(
+  keyword?: string,
+): Promise<{ guardians: GuardianSummary[]; totalCount: number }> {
+  const url = keyword
+    ? `${API_PATHS.management.guardians}?keyword=${encodeURIComponent(keyword)}`
+    : API_PATHS.management.guardians;
+  const res = await apiFetch(url);
+  return parseData(res);
+}
+
+export async function getGuardianDetail(guardianId: number): Promise<GuardianDetail> {
+  const res = await apiFetch(API_PATH_FNS.guardian(guardianId));
+  return parseData(res);
+}
+
+export async function createGuardian(body: GuardianCreateRequest): Promise<GuardianDetail> {
+  const res = await apiFetch(API_PATHS.management.guardians, {
+    method: "POST",
+    body,
+  });
+  return parseData(res);
+}
+
+export async function updateGuardian(
+  guardianId: number,
+  body: GuardianUpdateRequest,
+): Promise<GuardianDetail> {
+  const res = await apiFetch(API_PATH_FNS.guardian(guardianId), {
+    method: "PATCH",
+    body,
+  });
+  return parseData(res);
+}
+
+export async function deleteGuardian(guardianId: number): Promise<void> {
+  await apiFetch(API_PATH_FNS.guardian(guardianId), { method: "DELETE" });
+}
+
+// ─── Guardian consent ────────────────────────────────────────────────────────
+
+/** PATCH /api/management/residents/{rid}/guardians/{gid}/consent — 보호자별 수신 상태 수정 */
+export async function updateGuardianConsent(
+  residentId: number,
+  guardianId: number,
+  consentStatus: ConsentStatus,
+): Promise<ResidentDetail> {
+  const res = await apiFetch(API_PATH_FNS.guardianConsent(residentId, guardianId), {
+    method: "PATCH",
+    body: { consentStatus },
+  });
+  return parseData(res);
+}
+
+// ─── Facility (시설 정보) ──────────────────────────────────────────────────────
+
+/** POST /api/management/facility — 시설 등록 */
+export async function createFacility(body: FacilityUpsertRequest): Promise<FacilityDetail> {
+  const res = await apiFetch(API_PATHS.management.facility, {
+    method: "POST",
+    body,
+  });
+  return parseData(res);
+}
+
+/** PATCH /api/management/facility — 시설 수정 */
+export async function updateFacility(body: FacilityUpsertRequest): Promise<FacilityDetail> {
+  const res = await apiFetch(API_PATHS.management.facility, {
+    method: "PATCH",
+    body,
+  });
+  return parseData(res);
+}

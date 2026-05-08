@@ -50,6 +50,20 @@ class CareRecordUploadSseServiceTest {
         );
     }
 
+    @Test
+    @DisplayName("active subscriber is completed after refine completion event")
+    void activeSubscriber_completesAfterRefineCompleted() {
+        CompletingSseService service = new CompletingSseService();
+        Long uploadId = 103L;
+
+        service.subscribe(uploadId);
+        service.initializeRefineProgress(uploadId, 2);
+        service.emitRefineItemProcessed(uploadId, 1001L, RefineResultStatus.SUCCEEDED, RefineResultPersistenceOutcome.APPLIED);
+        service.emitRefineItemProcessed(uploadId, 1002L, RefineResultStatus.SUCCEEDED, RefineResultPersistenceOutcome.APPLIED);
+
+        assertThat(service.emitter().isCompleted()).isTrue();
+    }
+
     private static final class CapturingSseService extends CareRecordUploadSseService {
 
         private final List<String> eventNames = new ArrayList<>();
@@ -66,6 +80,44 @@ class CareRecordUploadSseServiceTest {
 
         private List<String> eventNames() {
             return eventNames;
+        }
+    }
+
+    private static final class CompletingSseService extends CareRecordUploadSseService {
+
+        private RecordingSseEmitter emitter;
+
+        @Override
+        protected SseEmitter createEmitter() {
+            emitter = new RecordingSseEmitter();
+            return emitter;
+        }
+
+        @Override
+        protected void send(Long uploadId, SseEmitter emitter, String eventName, Object payload) {
+            // Unit test only needs lifecycle state; no servlet async handler is attached here.
+        }
+
+        private RecordingSseEmitter emitter() {
+            return emitter;
+        }
+    }
+
+    private static final class RecordingSseEmitter extends SseEmitter {
+
+        private boolean completed;
+
+        private RecordingSseEmitter() {
+            super(60_000L);
+        }
+
+        @Override
+        public void complete() {
+            completed = true;
+        }
+
+        private boolean isCompleted() {
+            return completed;
         }
     }
 }

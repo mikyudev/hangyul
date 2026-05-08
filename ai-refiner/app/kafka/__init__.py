@@ -1,1 +1,1 @@
-﻿"""Kafka integration modules."""
+"""Kafka integration modules."""

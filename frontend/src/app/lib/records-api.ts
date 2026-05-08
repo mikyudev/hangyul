@@ -1,0 +1,254 @@
+import { apiFetch } from "./api-client";
+import { API_PATH_FNS, API_PATHS } from "./api-paths";
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+
+// ─── Response types ──────────────────────────────────────────────────────────
+
+export type DraftSummary = {
+  draftId: number;
+  residentId: number;
+  residentName: string;
+  previewText: string;
+  approvalStatus: string;
+  updatedAt: string;
+};
+
+export type DraftDetail = {
+  draftId: number;
+  residentId: number;
+  residentName: string;
+  originalText: string;
+  refinedText: string;
+  approvalStatus: string;
+  recordDate: string;
+  updatedAt: string;
+};
+
+export type DraftPreview = {
+  draftId: number;
+  residentId: number;
+  residentName: string;
+  sendText: string;
+  /** "건강·간호" 영역의 요약 (백엔드 buildTemplateVariables 결과) */
+  healthSummary: string | null;
+  /** "건강·간호" 영역의 특이사항 */
+  healthSpecial: string | null;
+  /** "식사·신체활동" 영역의 요약 */
+  mealSummary: string | null;
+  /** "식사·신체활동" 영역의 특이사항 */
+  mealSpecial: string | null;
+  approvalStatus: string;
+  updatedAt: string;
+};
+
+export type EditResponse = {
+  draftId: number;
+  refinedText: string;
+  approvalStatus: string;
+};
+
+export type ApproveDuplicateTarget = {
+  draftId: number;
+  residentId: number;
+  residentName: string;
+  targetDate: string;
+  guardianId: number;
+  guardianName: string;
+  guardianPhoneMasked: string;
+  lastSentAt: string;
+  sentCount: number;
+};
+
+export type ApproveResult = {
+  approvedDraftIds: number[];
+  approvedCount: number;
+  approvalStatus: string;
+  pendingApprovalId: number | null;
+  duplicateDetected: boolean;
+  processed: boolean;
+  requiresDecision: boolean;
+  decisionStatus: string | null;
+  pendingTtlSeconds: number | null;
+  duplicateTargets: ApproveDuplicateTarget[];
+};
+
+export type CareRecordUploadResult = {
+  uploadId: number;
+  pendingUploadId: number | null;
+  targetPeriod: string;
+  duplicateDetected: boolean;
+  processed: boolean;
+  requiresDecision: boolean;
+  decisionStatus: string | null;
+  pendingTtlSeconds: number | null;
+  totalSheets: number;
+  matchedResidentCount: number;
+  unmatchedResidentCount: number;
+  createdRawRecordCount: number;
+  createdRefinedRecordCount: number;
+  publishedItemCount: number;
+};
+
+export type ResidentBaseUploadResult = {
+  uploadId: number | null;
+  pendingUploadId: number | null;
+  targetPeriod: string;
+  duplicateDetected: boolean;
+  processed: boolean;
+  requiresDecision: boolean;
+  decisionStatus: string | null;
+  pendingTtlSeconds: number | null;
+  totalRows: number;
+  createdResidentCount: number;
+  existingResidentCount: number;
+  skippedRowCount: number;
+};
+
+export type GuardianBaseUploadResult = {
+  uploadId: number | null;
+  pendingUploadId: number | null;
+  targetPeriod: string;
+  duplicateDetected: boolean;
+  processed: boolean;
+  requiresDecision: boolean;
+  decisionStatus: string | null;
+  pendingTtlSeconds: number | null;
+  totalRows: number;
+  totalGuardianSlots: number;
+  createdGuardianCount: number;
+  existingGuardianCount: number;
+  linkedFacilityGuardianCount: number;
+  linkedResidentGuardianCount: number;
+  unmatchedResidentCount: number;
+  skippedGuardianSlotCount: number;
+};
+
+// ─── Wrapper parser ──────────────────────────────────────────────────────────
+
+async function parseData<T>(response: Response): Promise<T> {
+  const json = await response.json();
+  // Backend wraps responses in { status, message, data }
+  if (json && typeof json === "object" && "data" in json) {
+    return json.data as T;
+  }
+  return json as T;
+}
+
+// ─── Draft API ───────────────────────────────────────────────────────────────
+
+export async function getDrafts(): Promise<{ drafts: DraftSummary[]; totalCount: number }> {
+  const res = await apiFetch(API_PATHS.records.drafts);
+  return parseData(res);
+}
+
+export async function getDraftDetail(draftId: number): Promise<DraftDetail> {
+  const res = await apiFetch(API_PATH_FNS.draft(draftId));
+  return parseData(res);
+}
+
+export async function getDraftPreview(draftId: number): Promise<DraftPreview> {
+  const res = await apiFetch(API_PATH_FNS.draftPreview(draftId));
+  return parseData(res);
+}
+
+export async function updateDraftText(draftId: number, refinedText: string): Promise<EditResponse> {
+  const res = await apiFetch(API_PATH_FNS.draftText(draftId), {
+    method: "PATCH",
+    body: { refinedText },
+  });
+  return parseData(res);
+}
+
+export async function approveDrafts(draftIds: number[]): Promise<ApproveResult> {
+  const res = await apiFetch(API_PATHS.records.approveDrafts, {
+    method: "PATCH",
+    body: { draftIds },
+  });
+  return parseData(res);
+}
+
+export async function approveDecision(
+  pendingApprovalId: number,
+  decision: "ACCEPT" | "REJECT",
+): Promise<ApproveResult> {
+  const res = await apiFetch(API_PATH_FNS.approveDecision(pendingApprovalId), {
+    method: "POST",
+    body: { decision },
+  });
+  return parseData(res);
+}
+
+// ─── Upload API ──────────────────────────────────────────────────────────────
+
+export async function uploadCareRecords(file: File): Promise<CareRecordUploadResult> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await apiFetch(API_PATHS.records.careRecordsUpload, {
+    method: "POST",
+    body: form,
+  });
+  return parseData(res);
+}
+
+export async function careRecordsDecision(
+  pendingUploadId: number,
+  decision: "ACCEPT" | "REJECT",
+): Promise<CareRecordUploadResult> {
+  const res = await apiFetch(API_PATH_FNS.careRecordsDecision(pendingUploadId), {
+    method: "POST",
+    body: { decision },
+  });
+  return parseData(res);
+}
+
+/** SSE 구독 URL (EventSource는 credentials 포함 URL이 필요하므로 문자열로 반환) */
+export function getCareRecordsSseUrl(uploadId: number): string {
+  return `${API_BASE_URL}${API_PATH_FNS.careRecordsSse(uploadId)}`;
+}
+
+// ─── Resident base upload ────────────────────────────────────────────────────
+
+export async function uploadResidents(file: File): Promise<ResidentBaseUploadResult> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await apiFetch(API_PATHS.records.residentsUpload, {
+    method: "POST",
+    body: form,
+  });
+  return parseData(res);
+}
+
+export async function residentsUploadDecision(
+  pendingUploadId: number,
+  decision: "ACCEPT" | "REJECT",
+): Promise<ResidentBaseUploadResult> {
+  const res = await apiFetch(API_PATH_FNS.residentsUploadDecision(pendingUploadId), {
+    method: "POST",
+    body: { decision },
+  });
+  return parseData(res);
+}
+
+// ─── Guardian base upload ────────────────────────────────────────────────────
+
+export async function uploadGuardians(file: File): Promise<GuardianBaseUploadResult> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await apiFetch(API_PATHS.records.guardiansUpload, {
+    method: "POST",
+    body: form,
+  });
+  return parseData(res);
+}
+
+export async function guardiansUploadDecision(
+  pendingUploadId: number,
+  decision: "ACCEPT" | "REJECT",
+): Promise<GuardianBaseUploadResult> {
+  const res = await apiFetch(API_PATH_FNS.guardiansUploadDecision(pendingUploadId), {
+    method: "POST",
+    body: { decision },
+  });
+  return parseData(res);
+}

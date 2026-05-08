@@ -24,6 +24,7 @@ import com.ssafy.k14f207.backend.records.service.CareRecordUploadService;
 import com.ssafy.k14f207.backend.records.service.CareRecordWorkbookParser;
 import com.ssafy.k14f207.backend.records.service.RefineRequestEnvelope;
 import com.ssafy.k14f207.backend.records.service.RefineRequestPublisher;
+import com.ssafy.k14f207.backend.records.service.UploadPendingDecisionStore;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
@@ -76,6 +77,9 @@ class CareRecordUploadServiceTest {
 
     @Mock
     private CareRecordUploadSseService careRecordUploadSseService;
+
+    @Mock
+    private UploadPendingDecisionStore uploadPendingDecisionStore;
 
     @Mock
     private MultipartFile multipartFile;
@@ -147,21 +151,32 @@ class CareRecordUploadServiceTest {
         given(workbookParser.parse(multipartFile)).willReturn(parsedSheets);
         given(uploadHistoryRepository.existsByFacilityIdAndKindAndTargetPeriod(10L, UploadKind.CARE_RECORD, "2026-04-30"))
                 .willReturn(true);
+        UploadHistory pendingUpload = UploadHistory.startPendingDuplicateUpload(
+                10L,
+                UploadKind.CARE_RECORD,
+                "sample.xls",
+                "2026-04-30"
+        );
+        ReflectionTestUtils.setField(pendingUpload, "id", 500L);
+        given(uploadHistoryRepository.save(any(UploadHistory.class))).willReturn(pendingUpload);
+        given(uploadPendingDecisionStore.pendingTtlSeconds()).willReturn(600L);
 
         CareRecordUploadService service = createService();
-        CareRecordUploadResponse response = service.uploadCareRecords(userPrincipal, multipartFile, false);
+        CareRecordUploadResponse response = service.uploadCareRecords(userPrincipal, multipartFile);
 
         assertThat(response.isProcessed()).isFalse();
         assertThat(response.isDuplicateDetected()).isTrue();
+        assertThat(response.isRequiresDecision()).isTrue();
+        assertThat(response.getPendingUploadId()).isEqualTo(500L);
         assertThat(response.getCreatedRawRecordCount()).isZero();
         then(uploadHistoryRepository).should().existsByFacilityIdAndKindAndTargetPeriod(10L, UploadKind.CARE_RECORD, "2026-04-30");
-        then(uploadHistoryRepository).shouldHaveNoMoreInteractions();
+        then(uploadPendingDecisionStore).should().save(any(), any());
         then(refineRequestPublisher).shouldHaveNoInteractions();
     }
 
     @Test
-    @DisplayName("duplicate approved saves and publishes")
-    void uploadCareRecords_successWithDuplicateApproval() {
+    @DisplayName("new upload saves and publishes")
+    void uploadCareRecords_successForNewUpload() {
         UserPrincipal userPrincipal = UserPrincipal.create(10L);
         stubBasicFile("sample.xls");
 
@@ -177,7 +192,7 @@ class CareRecordUploadServiceTest {
 
         given(workbookParser.parse(multipartFile)).willReturn(parsedSheets);
         given(uploadHistoryRepository.existsByFacilityIdAndKindAndTargetPeriod(10L, UploadKind.CARE_RECORD, "2026-04-30"))
-                .willReturn(true);
+                .willReturn(false);
 
         UploadHistory uploadHistory = UploadHistory.startCareRecordUpload(10L, "sample.xls", "2026-04-30");
         ReflectionTestUtils.setField(uploadHistory, "id", 500L);
@@ -204,7 +219,7 @@ class CareRecordUploadServiceTest {
         given(refinedRecordRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
 
         CareRecordUploadService service = createService();
-        CareRecordUploadResponse response = service.uploadCareRecords(userPrincipal, multipartFile, true);
+        CareRecordUploadResponse response = service.uploadCareRecords(userPrincipal, multipartFile);
 
         assertThat(response.isProcessed()).isTrue();
         assertThat(response.getUploadId()).isEqualTo(500L);
@@ -225,7 +240,7 @@ class CareRecordUploadServiceTest {
     void uploadCareRecords_unauthorized() {
         CareRecordUploadService service = createService();
 
-        assertThatThrownBy(() -> service.uploadCareRecords(null, multipartFile, false))
+        assertThatThrownBy(() -> service.uploadCareRecords(null, multipartFile))
                 .isInstanceOfSatisfying(BusinessException.class, exception ->
                         assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
     }
@@ -241,7 +256,8 @@ class CareRecordUploadServiceTest {
                 workbookParser,
                 refineRequestPublisher,
                 careRecordUploadSseService,
-                new ObjectMapper()
+                new ObjectMapper(),
+                uploadPendingDecisionStore
         );
     }
 

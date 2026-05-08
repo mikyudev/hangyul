@@ -1,8 +1,6 @@
-const DEFAULT_DEV_API_BASE_URL = "http://localhost:8081";
+import { API_PATHS } from "./api-paths";
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ??
-  (import.meta.env.DEV ? DEFAULT_DEV_API_BASE_URL : "");
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 
 type ApiFetchOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
@@ -41,7 +39,17 @@ function logApiError(method: string, url: string, error: unknown) {
 
 async function parseErrorBody(response: Response) {
   try {
-    return await response.text();
+    const text = await response.text();
+    if (!text) return "";
+    try {
+      const json = JSON.parse(text);
+      if (json && typeof json === "object" && typeof json.message === "string") {
+        return json.message;
+      }
+    } catch {
+      // 평문 응답이거나 JSON 파싱 실패 — 원문 그대로 반환
+    }
+    return text;
   } catch {
     return "";
   }
@@ -74,7 +82,7 @@ export async function apiFetch(path: string, options: ApiFetchOptions = {}) {
   logApiResult(method, url, response.status);
 
   if (response.status === 401 && retryOnUnauthorized) {
-    const reissueUrl = resolveApiUrl("/api/auth/reissue");
+    const reissueUrl = resolveApiUrl(API_PATHS.auth.reissue);
     const reissueResponse = await fetch(reissueUrl, {
       method: "POST",
       credentials: "include",

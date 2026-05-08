@@ -74,9 +74,28 @@ public class ResidentGuardian {
     public void updateConsent(ConsentStatus status, OffsetDateTime givenAt) {
         this.consentStatus = status;
         this.consentGivenAt = givenAt;
+        this.updatedAt = OffsetDateTime.now();
     }
 
     public void updateInterestTag(InterestTag interestTag) {
         this.interestTag = interestTag;
+    }
+
+    public void updateRelationship(String relationship) {
+        this.relationship = relationship;
+        this.updatedAt = OffsetDateTime.now();
+    }
+
+    public static ResidentGuardian createPending(Long residentId, Long guardianId, String relationship) {
+        OffsetDateTime now = OffsetDateTime.now();
+        ResidentGuardian residentGuardian = ResidentGuardian.builder()
+                .residentId(residentId)
+                .guardianId(guardianId)
+                .relationship(relationship)
+                .consentStatus(ConsentStatus.PENDING)
+                .build();
+        residentGuardian.createdAt = now;
+        residentGuardian.updatedAt = now;
+        return residentGuardian;
     }
 }

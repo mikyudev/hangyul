@@ -57,6 +57,17 @@ export function FirstTimeSetupPage() {
     window.location.href = "/admin/dashboard";
   };
 
+  // DB 미연결 등 업로드가 실패하는 환경에서 다음 단계로 이동할 수 있도록 임시 우회
+  const handleSkip = () => {
+    if (isResidentStep) {
+      markResidentSetupComplete();
+      window.location.href = "/admin/setup/guardians";
+      return;
+    }
+    markGuardianSetupComplete();
+    window.location.href = "/admin/dashboard";
+  };
+
   return (
     <div className="min-h-[var(--app-vh)] bg-white text-[#172033]">
       <header className="border-b border-[#D8DEE8] bg-white">
@@ -112,6 +123,7 @@ export function FirstTimeSetupPage() {
         onSave={handleSave}
         onReupload={handleReupload}
         onNext={handleNext}
+        onSkip={handleSkip}
       />
     </div>
   );
