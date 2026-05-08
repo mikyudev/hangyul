@@ -47,5 +47,25 @@ public class MonthlyProgram {
 
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
+
+    public static MonthlyProgram create(
+            Facility facility,
+            LocalDate monthStartDate,
+            String rawData
+    ) {
+        MonthlyProgram monthlyProgram = new MonthlyProgram();
+        monthlyProgram.facility = facility;
+        monthlyProgram.monthStartDate = monthStartDate;
+        monthlyProgram.rawData = rawData;
+        OffsetDateTime now = OffsetDateTime.now();
+        monthlyProgram.createdAt = now;
+        monthlyProgram.updatedAt = now;
+        return monthlyProgram;
+    }
+
+    public void replaceRawData(String rawData) {
+        this.rawData = rawData;
+        this.updatedAt = OffsetDateTime.now();
+    }
 }
 
