@@ -106,6 +106,13 @@ services:
       RESULT_TOPIC: ${RESULT_TOPIC}
       KAFKA_CONSUMER_GROUP: ${KAFKA_CONSUMER_GROUP}
       KAFKA_AUTO_OFFSET_RESET: ${KAFKA_AUTO_OFFSET_RESET}
+
+      # AWS S3
+      AWS_S3_PREFIX: ${AWS_S3_PREFIX}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      AWS_REGION: ${AWS_REGION}
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET}
     depends_on:
       postgres:
         condition: service_healthy

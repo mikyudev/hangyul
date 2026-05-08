@@ -999,6 +999,27 @@ function MonthlyCalendar({
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [draft, setDraft] = useState<CalendarDraft>(emptyCalendarDraft);
   const [viewingEvent, setViewingEvent] = useState<CalendarEvent | null>(null);
+  // 월/년 picker — 달력 헤더의 "YYYY.MM" 클릭 시 popover로 표시
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const handleOutside = (event: MouseEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) {
+        setPickerOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPickerOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [pickerOpen]);
+
   const today = new Date();
   const todayKey = formatDateKey(today);
   const weekLabels = ["일", "월", "화", "수", "목", "금", "토"];
@@ -1044,13 +1065,99 @@ function MonthlyCalendar({
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
-          <button
-            type="button"
-            onClick={() => setViewMonth(new Date(today.getFullYear(), today.getMonth(), 1))}
-            className="h-8 rounded-md border border-slate-200 px-3 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
-          >
-            오늘
-          </button>
+
+          {/* 월/년 표시 + 클릭 시 picker popover */}
+          <div className="relative" ref={pickerRef}>
+            <button
+              type="button"
+              onClick={() => setPickerOpen((current) => !current)}
+              aria-expanded={pickerOpen}
+              aria-haspopup="dialog"
+              className="inline-flex h-8 items-center rounded-md px-3 text-base font-semibold text-slate-900 transition hover:bg-slate-100"
+            >
+              {formatMonthTitle(viewMonth)}
+            </button>
+            {pickerOpen ? (
+              <div
+                role="dialog"
+                aria-label="기간 선택"
+                className="absolute left-1/2 top-full z-30 mt-2 w-64 -translate-x-1/2 rounded-lg border border-slate-200 bg-white p-3 shadow-lg"
+              >
+                {/* 연도 선택 */}
+                <div className="flex items-center justify-between gap-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setViewMonth(
+                        (current) => new Date(current.getFullYear() - 1, current.getMonth(), 1),
+                      )
+                    }
+                    className="flex h-7 w-7 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                    aria-label="이전 해"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                  </button>
+                  <span className="text-sm font-semibold text-slate-900 tabular-nums">
+                    {viewMonth.getFullYear()}년
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setViewMonth(
+                        (current) => new Date(current.getFullYear() + 1, current.getMonth(), 1),
+                      )
+                    }
+                    className="flex h-7 w-7 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                    aria-label="다음 해"
+                  >
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {/* 월 그리드 */}
+                <div className="mt-3 grid grid-cols-3 gap-1.5">
+                  {Array.from({ length: 12 }, (_, monthIndex) => {
+                    const isSelected = viewMonth.getMonth() === monthIndex;
+                    const isCurrent =
+                      today.getFullYear() === viewMonth.getFullYear() &&
+                      today.getMonth() === monthIndex;
+                    return (
+                      <button
+                        key={monthIndex}
+                        type="button"
+                        onClick={() => {
+                          setViewMonth(new Date(viewMonth.getFullYear(), monthIndex, 1));
+                          setPickerOpen(false);
+                        }}
+                        className={`h-8 rounded text-xs font-semibold transition ${
+                          isSelected
+                            ? "bg-slate-900 text-white"
+                            : isCurrent
+                              ? "border border-[#22C55E]/60 bg-[#22C55E]/10 text-[#166534] hover:bg-[#22C55E]/20"
+                              : "text-slate-700 hover:bg-slate-100"
+                        }`}
+                      >
+                        {monthIndex + 1}월
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* 오늘 날짜로 이동 단축 */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMonth(new Date(today.getFullYear(), today.getMonth(), 1));
+                    setPickerOpen(false);
+                  }}
+                  className="mt-3 w-full rounded border border-slate-200 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                >
+                  이번 달로 이동
+                </button>
+              </div>
+            ) : null}
+          </div>
+
           <button
             type="button"
             onClick={() => setViewMonth((current) => addMonths(current, 1))}
@@ -1059,7 +1166,6 @@ function MonthlyCalendar({
           >
             <ArrowRight className="h-4 w-4" />
           </button>
-          <h2 className="ml-1 text-base font-semibold text-slate-900">{formatMonthTitle(viewMonth)}</h2>
         </div>
         <button
           type="button"
@@ -1077,21 +1183,16 @@ function MonthlyCalendar({
         {weekLabels.map((label, index) => {
           const isSunday = index === 0;
           const isSaturday = index === 6;
-          const isTodayWeekday = index === today.getDay();
 
+          // 주말 헤더 배경은 흰색으로 통일하고, 텍스트 색만 빨강/파랑으로 표시한다.
           return (
             <div
               key={label}
-              className={`flex items-center justify-center gap-1 border-r py-2 last:border-r-0 ${
-                isSunday
-                  ? "border-r-red-300 bg-red-100 text-red-600 ring-1 ring-inset ring-red-300"
-                  : isSaturday
-                    ? "border-r-blue-300 bg-blue-100 text-blue-700 ring-1 ring-inset ring-blue-300"
-                    : "border-r-slate-300 bg-slate-100 text-slate-600"
-              } ${isTodayWeekday ? "ring-1 ring-inset ring-[#22C55E]/60" : ""}`}
+              className={`flex items-center justify-center gap-1 border-r border-r-slate-300 bg-white py-2 last:border-r-0 ${
+                isSunday ? "text-red-600" : isSaturday ? "text-blue-700" : "text-slate-600"
+              }`}
             >
               {label}
-              {isTodayWeekday ? <span className="rounded-full bg-[#22C55E]/10 px-1.5 py-0.5 text-[10px] text-[#166534]">오늘</span> : null}
             </div>
           );
         })}
@@ -1101,17 +1202,12 @@ function MonthlyCalendar({
           const isSunday = cell.weekday === 0;
           const isSaturday = cell.weekday === 6;
 
+          // 주말 셀 배경도 흰색으로 통일하고, 날짜 숫자 색깔만 빨강/파랑으로 차이를 둔다.
           return (
             <div
               key={cell.dateKey}
-              className={`group relative min-h-[128px] border-r border-t p-2 text-left transition last:border-r-0 ${
-                isSunday
-                  ? "border-r-red-300 border-t-red-300 bg-red-50/40 hover:bg-red-50"
-                  : isSaturday
-                    ? "border-r-blue-300 border-t-blue-300 bg-blue-50/40 hover:bg-blue-50"
-                    : "border-r-slate-300 border-t-slate-300 hover:bg-slate-50"
-              } ${
-                cell.currentMonth ? (isSunday || isSaturday ? "" : "bg-white") : isSunday || isSaturday ? "" : "bg-slate-50 text-slate-300"
+              className={`group relative min-h-[128px] border-r border-t border-r-slate-300 border-t-slate-300 p-2 text-left transition last:border-r-0 hover:bg-slate-50 ${
+                cell.currentMonth ? "bg-white" : "bg-slate-50 text-slate-300"
               } ${isToday ? "ring-2 ring-inset ring-[#22C55E]" : ""}`}
             >
               <span
