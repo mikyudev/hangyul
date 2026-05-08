@@ -944,7 +944,7 @@ function ResultPanel({
                   식사·활동
                 </th>
                 <SortableHeader label="발송" field="status" activeField={sortField} direction={sortDirection} onSort={onSort} className="w-[56px]" />
-                <th className="w-[56px] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
+                <th className="w-[80px] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
                   사진
                 </th>
               </tr>
@@ -1009,10 +1009,10 @@ function ResultPanel({
                         <button
                           type="button"
                           onClick={() => onAddPhoto(row.id)}
-                          className="mx-auto inline-flex h-7 items-center gap-1 border border-[#C9D1DC] bg-white px-1.5 text-[11.5px] text-[#263247] transition hover:bg-[#F4F6F8]"
+                          className="mx-auto inline-flex h-7 items-center gap-1 whitespace-nowrap border border-[#C7DBCC] bg-[#F4FAF6] px-2 text-[11.5px] text-[#2F6B48] transition hover:border-[#A6C5AE] hover:bg-[#E5F2E8]"
                           style={{ fontWeight: 720 }}
                         >
-                          <Camera className="h-3 w-3" />
+                          <Camera className="h-3 w-3 shrink-0" />
                           {photoCount > 0 ? `${photoCount}장` : "추가"}
                         </button>
                       ) : (
