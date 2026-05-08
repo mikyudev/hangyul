@@ -44,5 +44,32 @@ public class Program {
 
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
+
+    public static Program createUploaded(
+            Facility facility,
+            UploadHistory uploadHistory,
+            LocalDate targetDate,
+            String rawData
+    ) {
+        Program program = new Program();
+        program.facility = facility;
+        program.uploadHistory = uploadHistory;
+        program.targetDate = targetDate;
+        program.rawData = rawData;
+        program.createdAt = OffsetDateTime.now();
+        return program;
+    }
+
+    public static Program createManual(
+            Facility facility,
+            LocalDate targetDate,
+            String rawData
+    ) {
+        return createUploaded(facility, null, targetDate, rawData);
+    }
+
+    public void replaceRawData(String rawData) {
+        this.rawData = rawData;
+    }
 }
 
