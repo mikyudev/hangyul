@@ -1,0 +1,74 @@
+package com.ssafy.k14f207.backend.records;
+
+import com.ssafy.k14f207.backend.records.controller.ProgramPhotoController;
+import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoItemResponse;
+import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoUploadResponse;
+import com.ssafy.k14f207.backend.records.service.ProgramPhotoService;
+import java.util.List;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.data.jpa.mapping.JpaMetamodelMappingContext;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(ProgramPhotoController.class)
+@AutoConfigureMockMvc(addFilters = false)
+class ProgramPhotoControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockBean
+    private ProgramPhotoService programPhotoService;
+
+    @MockBean
+    private JpaMetamodelMappingContext jpaMetamodelMappingContext;
+
+    @Test
+    @DisplayName("?꾨줈洹몃옩 ?ъ쭊 ?낅줈?? 성공")
+    void uploadProgramPhotos_success() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "files",
+                "group-photo.jpg",
+                "image/jpeg",
+                "photo".getBytes()
+        );
+
+        ProgramPhotoUploadResponse response = ProgramPhotoUploadResponse.builder()
+                .programId(100L)
+                .uploadedCount(1)
+                .photos(List.of(
+                        ProgramPhotoItemResponse.builder()
+                                .photoId(3001L)
+                                .photoUrl("http://minio:9000/program-photos/programs/100/abc.jpg")
+                                .uploadedAt("2026-05-08T12:00:00+09:00")
+                                .build()
+                ))
+                .build();
+
+        given(programPhotoService.uploadProgramPhotos(
+                nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class),
+                nullable(Long.class),
+                any(),
+                any()
+        )).willReturn(response);
+
+        mockMvc.perform(multipart("/api/programs/100/photos").file(file))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.programId").value(100))
+                .andExpect(jsonPath("$.data.uploadedCount").value(1))
+                .andExpect(jsonPath("$.data.photos[0].photoId").value(3001));
+    }
+}

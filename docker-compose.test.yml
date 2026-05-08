@@ -70,6 +70,38 @@ services:
     networks:
       - test-network
 
+  minio:
+    image: minio/minio:latest
+    container_name: app-test-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      - TZ=${TZ:-Asia/Seoul}
+      - MINIO_ROOT_USER=${S3_ACCESS_KEY:-minioadmin}
+      - MINIO_ROOT_PASSWORD=${S3_SECRET_KEY:-minioadmin}
+    ports:
+      - "19000:9000"
+      - "19001:9001"
+    volumes:
+      - minio_test_data:/data
+    networks:
+      - test-network
+
+  minio-init:
+    image: minio/mc:latest
+    container_name: app-test-minio-init
+    restart: "no"
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      until (mc alias set local http://minio:9000 ${S3_ACCESS_KEY:-minioadmin} ${S3_SECRET_KEY:-minioadmin} 2>/dev/null);
+      do echo 'waiting for minio...' && sleep 1; done;
+      mc mb --ignore-existing local/${S3_BUCKET:-program-photos};
+      exit 0;"
+    networks:
+      - test-network
+
   backend:
     build:
       context: ./backend
@@ -82,7 +114,7 @@ services:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${POSTGRES_DB:-F207}
       - SPRING_DATASOURCE_USERNAME=${POSTGRES_USER:-postgres}
       - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD:-3532}
-      - SPRING_DATA_DDL_AUTO=${SPRING_DATA_DDL_AUTO:-update}
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=${SPRING_JPA_HIBERNATE_DDL_AUTO:-update}
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
       - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
@@ -90,6 +122,13 @@ services:
       - REQUEST_TOPIC=${REQUEST_TOPIC:-refine-request}
       - RESULT_TOPIC=${RESULT_TOPIC:-refine-result}
       - KAFKA_CONSUMER_GROUP=${KAFKA_CONSUMER_GROUP:-backend-refine-result}
+      - S3_ENABLED=${S3_ENABLED:-true}
+      - S3_ENDPOINT=http://minio:9000
+      - S3_REGION=${S3_REGION:-ap-northeast-2}
+      - S3_ACCESS_KEY=${S3_ACCESS_KEY:-minioadmin}
+      - S3_SECRET_KEY=${S3_SECRET_KEY:-minioadmin}
+      - S3_BUCKET=${S3_BUCKET:-program-photos}
+      - S3_PATH_STYLE_ACCESS=${S3_PATH_STYLE_ACCESS:-true}
       - TOKEN_SECRET=${TOKEN_SECRET}
       - TOKEN_TTL=${TOKEN_TTL}
       - COOKIE_SAME_SITE=${COOKIE_SAME_SITE}
@@ -109,6 +148,10 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+      minio:
+        condition: service_started
+      minio-init:
+        condition: service_completed_successfully
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -157,6 +200,7 @@ volumes:
   postgres_test_data:
   redis_test_data:
   kafka_test_data:
+  minio_test_data:
 
 networks:
   test-network:
