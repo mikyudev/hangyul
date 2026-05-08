@@ -5,15 +5,15 @@ services:
     restart: unless-stopped
     environment:
       - TZ=${TZ:-Asia/Seoul}
-      - POSTGRES_DB=${SPRING_DATASOURCE_DBNAME:-F207}
-      - POSTGRES_USER=${SPRING_DATASOURCE_USERNAME:-postgres}
-      - POSTGRES_PASSWORD=${SPRING_DATASOURCE_PASSWORD:-3532}
+      - POSTGRES_DB=${POSTGRES_DB:-F207}
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-3532}
     ports:
       - "15432:5432"
     volumes:
       - postgres_test_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${SPRING_DATASOURCE_USERNAME:-postgres} -d ${SPRING_DATASOURCE_DBNAME:-F207}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-F207}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -79,9 +79,9 @@ services:
     environment:
       - TZ=${TZ:-Asia/Seoul}
       - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${SPRING_DATASOURCE_DBNAME:-F207}
-      - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME}
-      - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD}
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${POSTGRES_DB:-F207}
+      - SPRING_DATASOURCE_USERNAME=${POSTGRES_USER:-postgres}
+      - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD:-3532}
       - SPRING_DATA_DDL_AUTO=${SPRING_DATA_DDL_AUTO:-update}
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379

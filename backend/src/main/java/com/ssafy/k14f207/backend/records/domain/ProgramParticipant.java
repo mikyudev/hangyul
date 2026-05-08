@@ -51,5 +51,39 @@ public class ProgramParticipant {
 
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
+
+    public static ProgramParticipant create(
+            Program program,
+            Resident resident,
+            String rawResidentName,
+            boolean attended,
+            MatchStatus matchStatus,
+            String rawData
+    ) {
+        ProgramParticipant participant = new ProgramParticipant();
+        participant.program = program;
+        participant.resident = resident;
+        participant.rawResidentName = rawResidentName;
+        participant.attended = attended;
+        participant.matchStatus = matchStatus;
+        participant.rawData = rawData;
+        participant.createdAt = OffsetDateTime.now();
+        return participant;
+    }
+
+    public void updateResolvedResident(Resident resident) {
+        this.resident = resident;
+        this.matchStatus = resident == null ? MatchStatus.FAILED : MatchStatus.MANUAL_RESOLVED;
+    }
+
+    public void updateAttended(Boolean attended) {
+        if (attended != null) {
+            this.attended = attended;
+        }
+    }
+
+    public void replaceRawData(String rawData) {
+        this.rawData = rawData;
+    }
 }
 
