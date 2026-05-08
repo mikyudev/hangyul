@@ -1,6 +1,7 @@
 package com.ssafy.k14f207.backend.records;
 
 import com.ssafy.k14f207.backend.records.controller.ProgramPhotoController;
+import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoBulkDeleteResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoDeleteResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoItemResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoListResponse;
@@ -128,5 +129,25 @@ class ProgramPhotoControllerTest {
                 .andExpect(jsonPath("$.status").value(200))
                 .andExpect(jsonPath("$.data.programId").value(100))
                 .andExpect(jsonPath("$.data.photoId").value(3001));
+    }
+
+    @Test
+    @DisplayName("?꾨줈洹몃옩 ?ъ쭊 전체 삭제 성공")
+    void deleteAllProgramPhotos_success() throws Exception {
+        ProgramPhotoBulkDeleteResponse response = ProgramPhotoBulkDeleteResponse.builder()
+                .programId(100L)
+                .deletedCount(3)
+                .build();
+
+        given(programPhotoService.deleteAllProgramPhotos(
+                nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class),
+                nullable(Long.class)
+        )).willReturn(response);
+
+        mockMvc.perform(delete("/api/programs/100/photos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.programId").value(100))
+                .andExpect(jsonPath("$.data.deletedCount").value(3));
     }
 }

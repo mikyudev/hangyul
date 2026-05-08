@@ -8,8 +8,9 @@ import com.ssafy.k14f207.backend.management.entity.Facility;
 import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
 import com.ssafy.k14f207.backend.records.domain.Program;
 import com.ssafy.k14f207.backend.records.domain.ProgramPhoto;
-import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoItemResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoDeleteResponse;
+import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoBulkDeleteResponse;
+import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoItemResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoUploadResponse;
 import com.ssafy.k14f207.backend.records.repository.ProgramPhotoRepository;
@@ -106,6 +107,28 @@ public class ProgramPhotoService {
         return ProgramPhotoDeleteResponse.builder()
                 .programId(program.getId())
                 .photoId(photo.getId())
+                .build();
+    }
+
+    @Transactional
+    public ProgramPhotoBulkDeleteResponse deleteAllProgramPhotos(
+            UserPrincipal userPrincipal,
+            Long programId
+    ) {
+        Facility facility = extractFacility(userPrincipal);
+        Program program = resolveProgram(facility.getId(), programId);
+
+        List<ProgramPhoto> photos = programPhotoRepository.findByProgram_IdOrderByUploadedAtDescIdDesc(program.getId());
+        for (ProgramPhoto photo : photos) {
+            objectStorageService.deleteProgramPhoto(photo.getPhotoUrl());
+        }
+        if (!photos.isEmpty()) {
+            programPhotoRepository.deleteAllInBatch(photos);
+        }
+
+        return ProgramPhotoBulkDeleteResponse.builder()
+                .programId(program.getId())
+                .deletedCount(photos.size())
                 .build();
     }
 

@@ -176,4 +176,35 @@ class ProgramPhotoServiceTest {
         then(objectStorageService).should().deleteProgramPhoto("http://minio:9000/program-photos/programs/100/a.jpg");
         then(programPhotoRepository).should().delete(photo);
     }
+
+    @Test
+    @DisplayName("delete all program photos")
+    void deleteAllProgramPhotos_success() {
+        Facility facility = Facility.builder()
+                .userId(10L)
+                .name("test-facility")
+                .contractStartedAt(OffsetDateTime.parse("2026-01-01T00:00:00+09:00"))
+                .build();
+        ReflectionTestUtils.setField(facility, "id", 10L);
+        Program program = Program.createManual(facility, LocalDate.of(2026, 5, 8), "{\"programName\":\"test\"}");
+        ReflectionTestUtils.setField(program, "id", 100L);
+
+        ProgramPhoto photo1 = ProgramPhoto.create(program, "http://minio:9000/program-photos/programs/100/a.jpg");
+        ReflectionTestUtils.setField(photo1, "id", 5001L);
+        ProgramPhoto photo2 = ProgramPhoto.create(program, "http://minio:9000/program-photos/programs/100/b.jpg");
+        ReflectionTestUtils.setField(photo2, "id", 5002L);
+
+        given(facilityRepository.findByUserId(10L)).willReturn(Optional.of(facility));
+        given(programRepository.findByIdAndFacility_Id(100L, 10L)).willReturn(Optional.of(program));
+        given(programPhotoRepository.findByProgram_IdOrderByUploadedAtDescIdDesc(100L))
+                .willReturn(List.of(photo1, photo2));
+
+        var response = service.deleteAllProgramPhotos(UserPrincipal.create(10L), 100L);
+
+        assertThat(response.getProgramId()).isEqualTo(100L);
+        assertThat(response.getDeletedCount()).isEqualTo(2);
+        then(objectStorageService).should().deleteProgramPhoto("http://minio:9000/program-photos/programs/100/a.jpg");
+        then(objectStorageService).should().deleteProgramPhoto("http://minio:9000/program-photos/programs/100/b.jpg");
+        then(programPhotoRepository).should().deleteAllInBatch(List.of(photo1, photo2));
+    }
 }

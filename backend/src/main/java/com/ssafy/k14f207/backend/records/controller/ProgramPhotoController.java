@@ -3,6 +3,7 @@ package com.ssafy.k14f207.backend.records.controller;
 import com.ssafy.k14f207.backend.auth.security.CurrentUser;
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
 import com.ssafy.k14f207.backend.global.response.ApiResponse;
+import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoBulkDeleteResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoDeleteResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoUploadResponse;
@@ -59,5 +60,14 @@ public class ProgramPhotoController {
     ) {
         ProgramPhotoDeleteResponse response = programPhotoService.deleteProgramPhoto(userPrincipal, programId, photoId);
         return ApiResponse.success("?꾨줈洹몃옩 ?ъ쭊??삭제?섏뿀?듬땲??", response);
+    }
+
+    @DeleteMapping
+    public ApiResponse<ProgramPhotoBulkDeleteResponse> deleteAllProgramPhotos(
+            @CurrentUser UserPrincipal userPrincipal,
+            @PathVariable Long programId
+    ) {
+        ProgramPhotoBulkDeleteResponse response = programPhotoService.deleteAllProgramPhotos(userPrincipal, programId);
+        return ApiResponse.success("?꾨줈洹몃옩 ?ъ쭊??전체 삭제?섏뿀?듬땲??", response);
     }
 }
