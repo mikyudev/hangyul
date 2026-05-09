@@ -155,6 +155,15 @@
 | GET | `/api/notif/uploads/{uploadId}/items` | 업로드별 발송 건 리스트 조회 |
 | GET | `/api/notif/items/{notificationId}` | 발송 건 상세 조회 |
 
+### 2.11 Guardian Portal
+
+| Method | Path | Function |
+| --- | --- | --- |
+| GET | `/api/guardian/portal/residents` | 로그인 보호자와 연결된 어르신 목록 조회 |
+| GET | `/api/guardian/portal/residents/{residentId}/details` | 어르신 상세(일자별) 목록 조회 |
+| GET | `/api/guardian/portal/residents/{residentId}/details/{detailId}` | 어르신 상세 본문 조회 |
+| GET | `/api/guardian/portal/residents/{residentId}/details/{detailId}/photos` | 상세 연계 프로그램 사진 조회 (페이징) |
+
 ---
 
 ## 3) 상세 스펙
@@ -546,6 +555,64 @@
   - `sentTextSnapshot`
 - 주요 실패:
   - `404 NOTIFICATION_NOT_FOUND` — 시설 범위 내 발송 건을 찾을 수 없음
+
+---
+
+## 3.11 Guardian Portal
+
+### 3.11.1 보호자 연결 어르신 목록 조회
+
+- Method/Path: `GET /api/guardian/portal/residents`
+- 권한: 보호자 계정
+- 응답: `ApiResponse<GuardianPortalResidentListResponse>`
+  - `residents[]`: `residentId`, `residentName`, `room`
+  - `totalCount`
+- 조회 기준:
+  - `guardian.user_id = 로그인 사용자`
+  - `resident_guardian.consent_status = CONSENTED` 인 연결만 노출
+
+### 3.11.2 어르신 상세 목록 조회
+
+- Method/Path: `GET /api/guardian/portal/residents/{residentId}/details?from=YYYY-MM-DD&to=YYYY-MM-DD`
+- 권한: 보호자 계정 + 해당 어르신 연결(`CONSENTED`) 필수
+- 응답: `ApiResponse<GuardianPortalDetailListResponse>`
+  - `details[]`: `detailId`, `residentId`, `residentName`, `recordDate`, `updatedAt`
+  - `totalCount`
+- 조회 기준:
+  - `refined_record.approval_status = APPROVED`
+  - `from`, `to` 미지정 시 전체 기간
+
+### 3.11.3 어르신 상세 본문 조회
+
+- Method/Path: `GET /api/guardian/portal/residents/{residentId}/details/{detailId}`
+- 권한: 보호자 계정 + 해당 어르신 연결(`CONSENTED`) 필수
+- 응답: `ApiResponse<GuardianPortalDetailResponse>`
+  - `detailId`, `residentId`, `residentName`, `recordDate`
+  - `currentText`: 승인된 정제 본문(JSON)
+  - `rawData`: 원본 건강기록 파싱 데이터(JSON)
+  - `programs[]`:
+    - `programId`, `targetDate`, `attended`
+    - `programRawData`, `participantRawData`
+- 상세 기준:
+  - `detailId`는 `refined_record.id`
+  - `detailId`는 `residentId` 소유이면서 `APPROVED` 상태여야 함
+
+### 3.11.4 상세 연계 프로그램 사진 조회 (페이징)
+
+- Method/Path: `GET /api/guardian/portal/residents/{residentId}/details/{detailId}/photos?page=0&size=20`
+- 권한: 보호자 계정 + 해당 어르신 연결(`CONSENTED`) 필수
+- 응답: `ApiResponse<GuardianPortalPhotoPageResponse>`
+  - `detailId`, `page`, `size`, `totalElements`, `totalPages`, `hasNext`
+  - `photos[]`: `photoId`, `programId`, `photoUrl`, `uploadedAt`
+- 조회 기준:
+  - `detailId(recordDate)` 날짜에
+  - 해당 어르신이 `attended=true` 인 프로그램의 `program_photo`만 반환
+  - 정렬: `uploadedAt DESC`, `id DESC`
+- 페이징 제약:
+  - `page >= 0`
+  - `1 <= size <= 50`
+- 현재 정책:
+  - 개인 사진(`personal_photo`)은 조회하지 않음
 
 ---
 
