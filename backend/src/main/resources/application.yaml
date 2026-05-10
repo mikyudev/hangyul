@@ -10,7 +10,7 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: ${SPRING_DATA_DDL_AUTO}
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:validate}
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
@@ -69,6 +69,13 @@ app:
     request-topic: ${REQUEST_TOPIC:refine-request}
     result-topic: ${RESULT_TOPIC:refine-result}
     consumer-group: ${KAFKA_CONSUMER_GROUP:backend-refine-result}
+  s3:
+    enabled: ${S3_ENABLED:true}
+    endpoint: ${AWS_S3_ENDPOINT:}
+    region: ${AWS_REGION:ap-northeast-2}
+    bucket: ${AWS_S3_BUCKET:}
+    prefix: ${AWS_S3_PREFIX:}
+    presignTtlSeconds: ${AWS_S3_PRESIGN_TTL_SECONDS:900}
 
 solapi:
   api-key: ${SOLAPI_API_KEY:}

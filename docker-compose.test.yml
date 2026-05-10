@@ -5,15 +5,15 @@ services:
     restart: unless-stopped
     environment:
       - TZ=${TZ:-Asia/Seoul}
-      - POSTGRES_DB=${SPRING_DATASOURCE_DBNAME:-F207}
-      - POSTGRES_USER=${SPRING_DATASOURCE_USERNAME:-postgres}
-      - POSTGRES_PASSWORD=${SPRING_DATASOURCE_PASSWORD:-3532}
+      - POSTGRES_DB=${POSTGRES_DB:-F207}
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-3532}
     ports:
       - "15432:5432"
     volumes:
       - postgres_test_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${SPRING_DATASOURCE_USERNAME:-postgres} -d ${SPRING_DATASOURCE_DBNAME:-F207}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-F207}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -79,10 +79,10 @@ services:
     environment:
       - TZ=${TZ:-Asia/Seoul}
       - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${SPRING_DATASOURCE_DBNAME:-F207}
-      - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME}
-      - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD}
-      - SPRING_DATA_DDL_AUTO=${SPRING_DATA_DDL_AUTO:-update}
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${POSTGRES_DB:-F207}
+      - SPRING_DATASOURCE_USERNAME=${POSTGRES_USER:-postgres}
+      - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD:-3532}
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=${SPRING_JPA_HIBERNATE_DDL_AUTO:-update}
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
       - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
@@ -90,6 +90,14 @@ services:
       - REQUEST_TOPIC=${REQUEST_TOPIC:-refine-request}
       - RESULT_TOPIC=${RESULT_TOPIC:-refine-result}
       - KAFKA_CONSUMER_GROUP=${KAFKA_CONSUMER_GROUP:-backend-refine-result}
+      - S3_ENABLED=${S3_ENABLED:-true}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - AWS_REGION=${AWS_REGION:-ap-northeast-2}
+      - AWS_S3_BUCKET=${AWS_S3_BUCKET}
+      - AWS_S3_PREFIX=${AWS_S3_PREFIX:-dev/}
+      - AWS_S3_PRESIGN_TTL_SECONDS=${AWS_S3_PRESIGN_TTL_SECONDS:-900}
+      - AWS_S3_ENDPOINT=${AWS_S3_ENDPOINT:-}
       - TOKEN_SECRET=${TOKEN_SECRET}
       - TOKEN_TTL=${TOKEN_TTL}
       - COOKIE_SAME_SITE=${COOKIE_SAME_SITE}

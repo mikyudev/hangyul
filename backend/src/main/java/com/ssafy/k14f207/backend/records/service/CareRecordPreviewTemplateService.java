@@ -36,6 +36,17 @@ public class CareRecordPreviewTemplateService {
             "physicalTherapy"
     );
 
+    private static final List<String> SENSITIVE_DETAIL_KEYWORDS = List.of(
+            "식사",
+            "아침 식사",
+            "점심 식사",
+            "저녁 식사",
+            "대변",
+            "소변",
+            "배변",
+            "화장실"
+    );
+
     private static final Map<String, String> ACTION_LABELS = Map.ofEntries(
             Map.entry("healthManagement", "건강 관리"),
             Map.entry("nursingManagement", "간호 관리"),
@@ -180,6 +191,7 @@ public class CareRecordPreviewTemplateService {
         if (!communicationMemo.isBlank()) {
             observations.add(communicationMemo);
         }
+        observations = filterSensitiveSentences(observations);
 
         List<String> actionLabels = collectActionLabels(healthNursing, HEALTH_ACTION_BOOLEAN_KEYS);
         actionLabels.addAll(collectActionLabels(cognitive, HEALTH_ACTION_BOOLEAN_KEYS));
@@ -204,6 +216,7 @@ public class CareRecordPreviewTemplateService {
                 asMap(sections.get("healthNursing")),
                 asMap(sections.get("cognitiveCommunication"))
         );
+        notes = filterSensitiveSentences(notes);
         if (notes.isEmpty()) {
             return "오늘 특이하게 전달드릴 내용은 없었습니다.";
         }
@@ -243,6 +256,7 @@ public class CareRecordPreviewTemplateService {
         if (!activityNote.isBlank()) {
             observations.add(activityNote);
         }
+        observations = filterSensitiveSentences(observations);
 
         List<String> actionLabels = collectActionLabels(physicalSupport, MEAL_ACTION_BOOLEAN_KEYS);
         actionLabels.addAll(collectActionLabels(functionalRecovery, MEAL_ACTION_BOOLEAN_KEYS));
@@ -267,6 +281,7 @@ public class CareRecordPreviewTemplateService {
                 asMap(sections.get("physicalSupport")),
                 asMap(sections.get("functionalRecovery"))
         );
+        notes = filterSensitiveSentences(notes);
         if (notes.isEmpty()) {
             return "오늘 특이하게 전달드릴 내용은 없었습니다.";
         }
@@ -409,6 +424,30 @@ public class CareRecordPreviewTemplateService {
             normalized = normalized.substring(0, normalized.length() - 1).trim();
         }
         return normalized;
+    }
+
+    private List<String> filterSensitiveSentences(List<String> sentences) {
+        List<String> filtered = new ArrayList<>();
+        for (String sentence : sentences) {
+            if (containsSensitiveDetailKeyword(sentence)) {
+                continue;
+            }
+            filtered.add(sentence);
+        }
+        return filtered;
+    }
+
+    private boolean containsSensitiveDetailKeyword(String sentence) {
+        String normalized = sanitize(sentence);
+        if (normalized.isBlank()) {
+            return false;
+        }
+        for (String keyword : SENSITIVE_DETAIL_KEYWORDS) {
+            if (normalized.contains(keyword)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void addMealPerTimeClause(List<String> clauses, String key, String prefix, Map<String, Object> physicalSupport) {
