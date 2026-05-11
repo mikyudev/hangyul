@@ -1747,7 +1747,6 @@ export function DashboardHomeRedesign() {
         onAddEvent={(event) => setScheduleEvents((current) => [...current, event])}
         onDeleteEvent={(eventId) => setScheduleEvents((current) => current.filter((event) => event.id !== eventId))}
       />
-      <WidgetCatalog />
     </div>
   );
 }

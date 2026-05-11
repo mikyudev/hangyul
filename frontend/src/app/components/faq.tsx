@@ -36,9 +36,6 @@ export function Faq() {
           >
             자주 묻는 질문
           </h2>
-          <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-[#4B5A52]">
-            서비스 도입과 운영에 대해 자주 궁금해 하시는 내용을 정리했습니다.
-          </p>
         </div>
         <div className="divide-y divide-black/10 border-y border-black/10">
           {faqs.map((f, i) => {

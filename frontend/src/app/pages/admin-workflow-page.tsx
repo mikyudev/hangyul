@@ -2306,7 +2306,7 @@ export function AdminWorkflowPage() {
 
   const subtitle =
     stage === "idle"
-      ? "장기요양급여 제공기록지를 업로드하면 AI가 건강·간호 / 식사·신체활동 두 영역으로 나누어 보호자용 문구를 정제합니다."
+      ? ""
       : stage === "loading"
         ? "AI가 업로드된 문서를 분석하고 있습니다. 완료되면 입소자별 결과가 표시됩니다."
         : stage === "completed"
@@ -2326,7 +2326,7 @@ export function AdminWorkflowPage() {
                 <h1 className="text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
                   알림톡 발송
                 </h1>
-                <p className="mt-1 text-[13px] text-[#677180]">{subtitle}</p>
+                {subtitle ? <p className="mt-1 text-[13px] text-[#677180]">{subtitle}</p> : null}
               </div>
               {stage === "results" ? (
                 <div className="flex flex-wrap items-center gap-2">
