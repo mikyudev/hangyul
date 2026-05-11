@@ -62,6 +62,12 @@ const PrivacyPolicyPage = lazy(() =>
   import("./pages/privacy-policy-page").then((module) => ({ default: module.PrivacyPolicyPage }))
 );
 
+const CareReportDetailPage = lazy(() =>
+  import("./pages/care-report-detail-page").then((module) => ({
+    default: module.CareReportDetailPage,
+  })),
+);
+
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
 
 type AdminAuthState = {
@@ -153,6 +159,14 @@ export default function App() {
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <PrivacyPolicyPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/care-report" || pathname.startsWith("/care-report/")) {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <CareReportDetailPage />
       </Suspense>
     );
   }

@@ -182,13 +182,14 @@
 
 :root {
   /**
-   * Global UI density. 0.9 mimics Chrome's 90% zoom level by default.
+   * Global UI density. 0.81 makes the app's default view match Chrome 90%
+   * against the previous 0.9 app baseline.
    * Elements that need to fill the visual viewport must compensate via
-   * `var(--app-vh)` (e.g., `min-h-[var(--app-vh)]`) since CSS `zoom` makes
-   * `100vh` render at 90% of the visual viewport.
+   * `var(--app-vh)` (e.g., `min-h-[var(--app-vh)]`) since CSS `zoom` changes
+   * how `100vh` maps to the visual viewport.
    */
-  --app-zoom: 0.9;
-  --app-vh: calc(100vh / 0.9);
+  --app-zoom: 0.81;
+  --app-vh: calc(100vh / 0.81);
 }
 
 @layer base {
@@ -266,7 +267,7 @@
 .landing-main-line-path {
   stroke-dasharray: 1500;
   stroke-dashoffset: 1500;
-  animation: landing-path-draw 1800ms cubic-bezier(0.22, 1, 0.36, 1) 7200ms forwards;
+  animation: landing-path-draw 1300ms cubic-bezier(0.22, 1, 0.36, 1) 3800ms forwards;
 }
 
 .evergreen-logo-mark {

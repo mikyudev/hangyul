@@ -14,6 +14,7 @@ import logoLine from "../../assets/landing/hangyeol-logo-line.svg";
 import charactersColor from "../../assets/landing/characters-group-color.png";
 import charactersDetail from "../../assets/landing/characters-group-detail.svg";
 import charactersLine from "../../assets/landing/characters-group-line.svg";
+import { EvergreenLogoMark } from "./logo-text";
 
 const LOGO_BOUNDS = { sourceWidth: 3000, sourceHeight: 1800, x: 430, y: 296, width: 2199, height: 1247 };
 const CHARACTER_BOUNDS = { sourceWidth: 3000, sourceHeight: 1800, x: 702, y: 546, width: 991, height: 667 };
@@ -184,18 +185,18 @@ function HeroStage({
       <HeroHeader onNavigate={onNavigate} />
 
       <div
-        className="absolute z-[4] w-[clamp(330px,25vw,470px)]"
-        style={{ left: "23.2%", top: "20.4%", transform: "translate(-39px, 97px)" }}
+        className="absolute z-[4] w-[clamp(264px,20vw,376px)]"
+        style={{ left: "23.2%", top: "20.4%", transform: "translate(-119px, 187px)" }}
       >
         <AnimatedAsset
           colorSrc={logoColor}
           lineSrc={logoLine}
           alt="한결"
           bounds={LOGO_BOUNDS}
-          colorDelayMs={1650}
-          colorDurationMs={1600}
-          lineDelayMs={160}
-          drawDurationMs={1250}
+          colorDelayMs={950}
+          colorDurationMs={1150}
+          lineDelayMs={80}
+          drawDurationMs={900}
           pathDelayStepMs={8}
         />
       </div>
@@ -210,18 +211,18 @@ function HeroStage({
           detailSrc={charactersDetail}
           alt="한결 캐릭터 친구들"
           bounds={CHARACTER_BOUNDS}
-          colorDelayMs={4650}
-          colorDurationMs={2200}
-          lineDelayMs={260}
-          detailDelayMs={3200}
-          drawDurationMs={2200}
-          detailDrawDurationMs={1050}
+          colorDelayMs={2980}
+          colorDurationMs={1300}
+          lineDelayMs={120}
+          detailDelayMs={2250}
+          drawDurationMs={2100}
+          detailDrawDurationMs={650}
           pathDelayStepMs={2}
         />
       </div>
 
       <svg
-        className="pointer-events-none absolute inset-0 z-[7] h-full w-full"
+        className="pointer-events-none absolute inset-0 z-[90] h-full w-full"
         viewBox="0 0 1920 920"
         preserveAspectRatio="none"
         style={{ transform: "translateY(10px)" }}
@@ -264,9 +265,9 @@ function HeroHeader({
         href="#top"
         aria-label="한결 첫 화면으로 이동"
         onClick={(event) => onNavigate(event, 0)}
-        className="block w-[clamp(68px,5.8vw,96px)]"
+        className="evergreen-logo-hover inline-flex items-center"
       >
-        <CroppedImage src={logoColor} alt="한결" bounds={LOGO_BOUNDS} />
+        <EvergreenLogoMark className="h-12 w-10" title="한결 첫 화면" />
       </a>
 
       <nav aria-label="랜딩 페이지 메뉴" className="flex items-center gap-[clamp(24px,3.4vw,54px)] text-[15px] text-[#4A3824]">
@@ -300,33 +301,6 @@ function HeroHeader({
   );
 }
 
-function CroppedImage({
-  src,
-  alt,
-  bounds,
-}: {
-  src: string;
-  alt: string;
-  bounds: typeof LOGO_BOUNDS;
-}) {
-  return (
-    <div className="relative w-full overflow-hidden" style={{ aspectRatio: `${bounds.width} / ${bounds.height}` }}>
-      <img
-        src={src}
-        alt={alt}
-        draggable={false}
-        className="absolute max-w-none select-none"
-        style={{
-          width: `${(bounds.sourceWidth / bounds.width) * 100}%`,
-          height: `${(bounds.sourceHeight / bounds.height) * 100}%`,
-          left: `${-(bounds.x / bounds.width) * 100}%`,
-          top: `${-(bounds.y / bounds.height) * 100}%`,
-        }}
-      />
-    </div>
-  );
-}
-
 function AnimatedAsset({
   colorSrc,
   lineSrc,
@@ -357,13 +331,6 @@ function AnimatedAsset({
   return (
     <div className="relative w-full" style={{ aspectRatio: `${bounds.width} / ${bounds.height}` }}>
       <AnimatedCroppedImage src={colorSrc} alt={alt} bounds={bounds} delayMs={colorDelayMs} durationMs={colorDurationMs} />
-      <AnimatedCroppedSvgLayer
-        src={lineSrc}
-        bounds={bounds}
-        delayMs={lineDelayMs}
-        drawDurationMs={drawDurationMs}
-        pathDelayStepMs={pathDelayStepMs}
-      />
       {detailSrc ? (
         <AnimatedCroppedSvgLayer
           src={detailSrc}
@@ -373,6 +340,13 @@ function AnimatedAsset({
           pathDelayStepMs={pathDelayStepMs}
         />
       ) : null}
+      <AnimatedCroppedSvgLayer
+        src={lineSrc}
+        bounds={bounds}
+        delayMs={lineDelayMs}
+        drawDurationMs={drawDurationMs}
+        pathDelayStepMs={pathDelayStepMs}
+      />
     </div>
   );
 }
