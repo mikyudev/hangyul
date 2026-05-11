@@ -36,6 +36,9 @@ spring:
             client-authentication-method: client_secret_post
             scope:
               - account_email
+              - name
+              - birthday
+              - birthyear
               - profile_nickname
               - profile_image
         provider:
@@ -87,4 +90,5 @@ solapi:
   connect-timeout-ms: ${SOLAPI_CONNECT_TIMEOUT_MS:5000}
   read-timeout-ms: ${SOLAPI_READ_TIMEOUT_MS:10000}
   template-code: ${SOLAPI_TEMPLATE_CODE:TPL-A}
+  guardian-portal-base-url: ${GUARDIAN_PORTAL_BASE_URL:http://localhost:5173}
 

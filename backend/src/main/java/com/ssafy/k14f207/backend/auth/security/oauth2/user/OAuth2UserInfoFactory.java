@@ -37,6 +37,9 @@ public class OAuth2UserInfoFactory {
         LinkedHashMap<String, Object> kakaoAccount = (LinkedHashMap<String, Object>) attributes.get("kakao_account");
         if (kakaoAccount != null) {
             kakaoUserInfo.put("email", kakaoAccount.get("email"));
+            kakaoUserInfo.put("name", kakaoAccount.get("name"));
+            kakaoUserInfo.put("birthday", kakaoAccount.get("birthday"));
+            kakaoUserInfo.put("birthyear", kakaoAccount.get("birthyear"));
         }
 
         return new KakaoOAuth2UserInfo(kakaoUserInfo);
