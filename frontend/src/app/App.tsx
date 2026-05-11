@@ -184,6 +184,14 @@ export default function App() {
     );
   }
 
+  if (pathname === "/guardian/signup") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <GuardianSignupPage />
+      </Suspense>
+    );
+  }
+
   if (
     pathname === "/care-report" ||
     (pathname.startsWith("/guardian/portal/residents/") && pathname.includes("/details/"))
