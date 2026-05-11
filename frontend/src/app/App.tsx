@@ -81,6 +81,12 @@ const GuardianCareDetailPage = lazy(() =>
   })),
 );
 
+const GuardianSignupPage = lazy(() =>
+  import("./pages/guardian-signup-page").then((module) => ({
+    default: module.GuardianSignupPage,
+  })),
+);
+
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
 
 type AdminAuthState = {
