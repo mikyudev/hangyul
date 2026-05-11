@@ -1,9 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Nav } from "./components/nav";
 import { Hero } from "./components/hero";
-import { ValueCards } from "./components/value-cards";
 import { FlowSection } from "./components/flow-section";
-import { FeatureGrid } from "./components/feature-grid";
 import { TimeSaving } from "./components/time-saving";
 import { Faq } from "./components/faq";
 import { FinalCta } from "./components/final-cta";
@@ -43,6 +41,12 @@ const AdminWeeklyPage = lazy(() =>
   import("./pages/admin-weekly-page").then((module) => ({ default: module.AdminWeeklyPage }))
 );
 
+const AdminCareDetailsPage = lazy(() =>
+  import("./pages/admin-care-details-page").then((module) => ({
+    default: module.AdminCareDetailsPage,
+  })),
+);
+
 const AdminMypagePage = lazy(() =>
   import("./pages/admin-mypage-page").then((module) => ({ default: module.AdminMypagePage }))
 );
@@ -71,6 +75,12 @@ const PrivacyPolicyPage = lazy(() =>
   import("./pages/privacy-policy-page").then((module) => ({ default: module.PrivacyPolicyPage }))
 );
 
+const GuardianCareDetailPage = lazy(() =>
+  import("./pages/guardian-care-detail-page").then((module) => ({
+    default: module.GuardianCareDetailPage,
+  })),
+);
+
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
 
 type AdminAuthState = {
@@ -94,10 +104,8 @@ function LandingPage() {
       <Nav />
       <main>
         <Hero />
-        <ValueCards />
-        <FlowSection />
-        <FeatureGrid />
         <TimeSaving />
+        <FlowSection />
         <Faq />
         <FinalCta />
       </main>
@@ -177,6 +185,17 @@ export default function App() {
   }
 
   if (
+    pathname === "/care-report" ||
+    (pathname.startsWith("/guardian/portal/residents/") && pathname.includes("/details/"))
+  ) {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <GuardianCareDetailPage />
+      </Suspense>
+    );
+  }
+
+  if (
     pathname === "/admin/setup/residents" ||
     pathname === "/admin/setup/guardians"
   ) {
@@ -223,6 +242,14 @@ export default function App() {
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <AdminWeeklyPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/admin/care-details") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <AdminCareDetailsPage />
       </Suspense>
     );
   }

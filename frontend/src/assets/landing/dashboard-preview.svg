@@ -1,0 +1,71 @@
+<svg width="1506" height="714" viewBox="0 0 1506 714" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1506" height="714" fill="#F8FAFC"/>
+  <rect x="0.5" y="0.5" width="255" height="713" fill="#F8FAFC" stroke="#D8E0EA"/>
+  <path d="M42 32c-4-9-16-11-24-6 3 16 13 23 24 22 11 1 21-6 24-22-8-5-20-3-24 6Z" fill="#1F2A21"/>
+  <path d="M42 56c-7-11-22-13-33-7 4 21 17 31 33 30 16 1 29-9 33-30-11-6-26-4-33 7Z" fill="#1F2A21"/>
+  <path d="M42 85V22" stroke="#4A3824" stroke-width="5" stroke-linecap="round"/>
+  <text x="76" y="65" fill="#000" font-family="Noto Sans KR, Arial, sans-serif" font-size="37" font-weight="800">한결</text>
+  <rect x="212" y="27" width="44" height="58" fill="white" stroke="#D8E0EA"/>
+  <path d="M238 48l-9 9 9 9" stroke="#66758B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <rect x="28" y="137" width="305" height="57" fill="white" stroke="#D8E0EA"/>
+  <circle cx="51" cy="165" r="9" stroke="#8797AD" stroke-width="3"/>
+  <path d="M58 172l9 9" stroke="#8797AD" stroke-width="3" stroke-linecap="round"/>
+  <text x="84" y="165" fill="#7D899C" font-family="Noto Sans KR, Arial, sans-serif" font-size="20" font-weight="700">입소자, 보호자, 문서명</text>
+  <text x="33" y="236" fill="#8790A1" font-family="Noto Sans KR, Arial, sans-serif" font-size="17" font-weight="700">운영</text>
+  <rect x="23" y="266" width="306" height="58" fill="#EAF4ED"/>
+  <path d="M43 303v-18l13-11 13 11v18" stroke="#4B7657" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M51 303v-14h10v14" stroke="#4B7657" stroke-width="3" stroke-linejoin="round"/>
+  <text x="83" y="302" fill="#356341" font-family="Noto Sans KR, Arial, sans-serif" font-size="22" font-weight="800">업무 홈</text>
+  <path d="M47 384c0-11 8-20 20-20s20 9 20 20" stroke="#6A778A" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="67" cy="350" r="12" stroke="#6A778A" stroke-width="3"/>
+  <text x="83" y="384" fill="#68758A" font-family="Noto Sans KR, Arial, sans-serif" font-size="22" font-weight="800">입소자 관리</text>
+  <line x1="23" y1="430" x2="329" y2="430" stroke="#E1E7EF"/>
+  <text x="33" y="471" fill="#8790A1" font-family="Noto Sans KR, Arial, sans-serif" font-size="17" font-weight="700">발송</text>
+  <path d="M44 518c0-12 10-22 23-22s23 10 23 22c0 14-13 25-31 27l-15 12 4-19c-3-5-4-10-4-20Z" stroke="#6A778A" stroke-width="3" stroke-linejoin="round"/>
+  <text x="83" y="530" fill="#68758A" font-family="Noto Sans KR, Arial, sans-serif" font-size="22" font-weight="800">알림톡 발송</text>
+  <path d="M44 593l48-21-17 47-12-20-19-6Z" stroke="#6A778A" stroke-width="3" stroke-linejoin="round"/>
+  <text x="83" y="604" fill="#68758A" font-family="Noto Sans KR, Arial, sans-serif" font-size="22" font-weight="800">발송 내역</text>
+  <rect x="382" y="51" width="589" height="315" rx="25" fill="white" stroke="#DDE5EF"/>
+  <text x="421" y="106" fill="#0F1D33" font-family="Noto Sans KR, Arial, sans-serif" font-size="28" font-weight="800">입소자</text>
+  <circle cx="920" cy="82" r="3" fill="#64748B"/><circle cx="920" cy="94" r="3" fill="#64748B"/><circle cx="920" cy="106" r="3" fill="#64748B"/>
+  <text x="421" y="153" fill="#64748B" font-family="Noto Sans KR, Arial, sans-serif" font-size="21" font-weight="700">입소자 기본 명단을 등록합니다.</text>
+  <text x="421" y="233" fill="#64748B" font-family="Noto Sans KR, Arial, sans-serif" font-size="22">전체 입소자</text>
+  <text x="421" y="323" fill="#0F172A" font-family="Noto Sans KR, Arial, sans-serif" font-size="64" font-weight="800">61</text>
+  <text x="499" y="320" fill="#64748B" font-family="Noto Sans KR, Arial, sans-serif" font-size="20" font-weight="800">명</text>
+  <text x="421" y="394" fill="#91A0B8" font-family="Noto Sans KR, Arial, sans-serif" font-size="18">엑셀 업로드 시 신규/기존/건너뜀 카운트가 표시됩니다.</text>
+
+  <rect x="1019" y="51" width="589" height="315" rx="25" fill="white" stroke="#DDE5EF"/>
+  <text x="1058" y="106" fill="#0F1D33" font-family="Noto Sans KR, Arial, sans-serif" font-size="28" font-weight="800">보호자</text>
+  <circle cx="1557" cy="82" r="3" fill="#64748B"/><circle cx="1557" cy="94" r="3" fill="#64748B"/><circle cx="1557" cy="106" r="3" fill="#64748B"/>
+  <text x="1058" y="153" fill="#64748B" font-family="Noto Sans KR, Arial, sans-serif" font-size="21" font-weight="700">보호자 연락처와 수신 채널을 연결합니다.</text>
+  <text x="1058" y="233" fill="#64748B" font-family="Noto Sans KR, Arial, sans-serif" font-size="22">전체 보호자</text>
+  <text x="1058" y="323" fill="#0F172A" font-family="Noto Sans KR, Arial, sans-serif" font-size="64" font-weight="800">65</text>
+  <text x="1136" y="320" fill="#64748B" font-family="Noto Sans KR, Arial, sans-serif" font-size="20" font-weight="800">명</text>
+
+  <text x="382" y="451" fill="#8BA0BF" font-family="Noto Sans KR, Arial, sans-serif" font-size="22" font-weight="700">전체 입소자/보호자 목록 →</text>
+  <rect x="398" y="490" width="1180" height="360" rx="22" fill="white" stroke="#DDE5EF"/>
+  <rect x="421" y="523" width="47" height="47" rx="11" fill="white" stroke="#DDE5EF"/>
+  <path d="M450 535l-10 10 10 10" stroke="#71829B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="501" y="553" fill="#0F172A" font-family="Noto Sans KR, Arial, sans-serif" font-size="24" font-weight="800">2026.05</text>
+  <rect x="619" y="523" width="47" height="47" rx="11" fill="white" stroke="#DDE5EF"/>
+  <path d="M637 535l10 10-10 10" stroke="#71829B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <g stroke="#DDE5EF">
+    <line x1="427" y1="610" x2="1578" y2="610"/>
+    <line x1="427" y1="656" x2="1578" y2="656"/>
+    <line x1="427" y1="747" x2="1578" y2="747"/>
+    <line x1="427" y1="610" x2="427" y2="850"/>
+    <line x1="683" y1="610" x2="683" y2="850"/>
+    <line x1="934" y1="610" x2="934" y2="850"/>
+    <line x1="1186" y1="610" x2="1186" y2="850"/>
+    <line x1="1439" y1="610" x2="1439" y2="850"/>
+  </g>
+  <text x="556" y="642" text-anchor="middle" fill="#FF2F48" font-family="Noto Sans KR, Arial, sans-serif" font-size="17" font-weight="800">일</text>
+  <text x="808" y="642" text-anchor="middle" fill="#0F172A" font-family="Noto Sans KR, Arial, sans-serif" font-size="17" font-weight="800">월</text>
+  <text x="1060" y="642" text-anchor="middle" fill="#0F172A" font-family="Noto Sans KR, Arial, sans-serif" font-size="17" font-weight="800">화</text>
+  <text x="1312" y="642" text-anchor="middle" fill="#0F172A" font-family="Noto Sans KR, Arial, sans-serif" font-size="17" font-weight="800">수</text>
+  <text x="447" y="694" fill="#FF2F48" font-family="Noto Sans KR, Arial, sans-serif" font-size="19" font-weight="800">26</text>
+  <text x="699" y="694" fill="#CBD5E1" font-family="Noto Sans KR, Arial, sans-serif" font-size="19" font-weight="800">27</text>
+  <text x="954" y="694" fill="#CBD5E1" font-family="Noto Sans KR, Arial, sans-serif" font-size="19" font-weight="800">28</text>
+  <text x="1205" y="694" fill="#CBD5E1" font-family="Noto Sans KR, Arial, sans-serif" font-size="19" font-weight="800">29</text>
+</svg>
