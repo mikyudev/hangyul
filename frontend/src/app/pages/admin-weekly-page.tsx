@@ -95,10 +95,6 @@ export function AdminWeeklyPage() {
                 <h1 className="mt-4 text-[30px] text-[#172033]" style={{ fontWeight: 820 }}>
                   일주일 알림
                 </h1>
-                <p className="mt-2 max-w-3xl text-[14px] leading-relaxed text-[#596371]">
-                  발송기록을 여러 날짜 선택해 체온 변화, 식사 흐름, 활동 사진을 종합하는 추가 기능입니다.
-                  다음 배포 전까지는 준비중 화면처럼 유지할 수 있게 구성했습니다.
-                </p>
               </div>
               <button
                 type="button"

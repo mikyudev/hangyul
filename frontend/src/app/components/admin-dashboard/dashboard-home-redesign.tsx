@@ -1,44 +1,48 @@
-import { useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  BarChart3,
   Bell,
   CalendarDays,
   CheckCircle2,
-  ClipboardCheck,
+  ChevronDown,
+  ChevronUp,
   Clock,
   FileSpreadsheet,
   HeartPulse,
-  ListChecks,
-  MessageCircle,
-  MessageCircleHeart,
+  Loader2,
   MoreVertical,
   Plus,
   ShieldCheck,
   Sparkles,
-  Stethoscope,
-  UploadCloud,
+  Trash2,
   UserRound,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import {
+  guardiansUploadDecision,
+  residentsUploadDecision,
+  uploadGuardians,
+  uploadResidents,
+  type GuardianBaseUploadResult,
+  type ResidentBaseUploadResult,
+} from "../../lib/records-api";
+import { listGuardians, listResidents } from "../../lib/management-api";
+import { ApiError } from "../../lib/api-client";
+import { DuplicateDecisionModal } from "../admin-setup/duplicate-decision-modal";
+import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Line,
   LineChart,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import { initialInquiries, inquiryStatusStyles } from "../../lib/inquiries";
 import { categoryDotColor, initialNotices } from "../../lib/notices";
 
 type UploadKey = "residents" | "guardians" | "schedule";
@@ -75,16 +79,38 @@ const heroCards: HeroCardConfig[] = [
   },
 ];
 
-const calendarEvents: Record<number, Array<{ label: string; tone: string }>> = {
-  2: [{ label: "장기요양급여 기록 업로드", tone: "bg-[#22C55E]" }],
-  4: [{ label: "가족 상담", tone: "bg-[#8B5CF6]" }],
-  6: [{ label: "알림톡 송신 예정", tone: "bg-[#256FC1]" }],
-  9: [{ label: "외출 동행", tone: "bg-[#D58A42]" }],
-  13: [{ label: "시스템 점검", tone: "bg-[#64748B]" }],
-  17: [{ label: "물리치료 기록 확인", tone: "bg-[#22C55E]" }],
-  21: [{ label: "주간 알림 검토", tone: "bg-[#256FC1]" }],
-  24: [{ label: "기관 공지 배포", tone: "bg-[#64748B]" }],
-  28: [{ label: "보호자 미연결 점검", tone: "bg-[#D58A42]" }],
+type CalendarEvent = {
+  id: string;
+  date: string;
+  title: string;
+  color: string;
+  time?: string;
+  memo?: string;
+};
+
+type CalendarDraft = {
+  title: string;
+  hasTime: boolean;
+  time: string;
+  color: string;
+  memo: string;
+};
+
+const calendarColorOptions = [
+  { label: "돌봄", value: "#22C55E" },
+  { label: "업무", value: "#256FC1" },
+  { label: "가족", value: "#EF4444" },
+  { label: "방문", value: "#8B5CF6" },
+  { label: "운영", value: "#D58A42" },
+  { label: "교육", value: "#14B8A6" },
+];
+
+const emptyCalendarDraft: CalendarDraft = {
+  title: "",
+  hasTime: true,
+  time: "09:00",
+  color: calendarColorOptions[0].value,
+  memo: "",
 };
 
 const ratioData = [
@@ -175,27 +201,130 @@ function DashboardCard({
   );
 }
 
-function MiniDonut({ data }: { data: Array<{ name: string; value: number; color: string }> }) {
+function MiniDonut({
+  data,
+  animationKey = "static",
+}: {
+  data: Array<{ name: string; value: number; color: string }>;
+  animationKey?: string | number;
+}) {
+  const total = data.reduce((sum, item) => sum + item.value, 0) || 1;
+  const cx = 60;
+  const cy = 60;
+  const radius = 43;
+  const strokeWidth = 18;
+  const circumference = 2 * Math.PI * radius;
+  const gapAngle = 4;
+  const gapLength = (gapAngle / 360) * circumference;
+
+  const segments = useMemo(() => {
+    let cumulativeAngle = 0;
+    return data.map((entry) => {
+      const fraction = entry.value / total;
+      const segmentAngle = fraction * 360;
+      const arcLength = Math.max(0, (segmentAngle / 360) * circumference - gapLength);
+      const offset = -((cumulativeAngle / 360) * circumference) - gapLength / 2;
+      cumulativeAngle += segmentAngle;
+      return { entry, arcLength, offset };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, total]);
+
+  const [drawn, setDrawn] = useState(false);
+
+  useEffect(() => {
+    setDrawn(false);
+    const timer = window.setTimeout(() => setDrawn(true), 60);
+    return () => window.clearTimeout(timer);
+  }, [animationKey]);
+
+  const segmentDuration = 520;
+  const segmentStagger = 240;
+
   return (
-    <ResponsiveContainer width="100%" height={120}>
-      <PieChart>
-        <Pie data={data} dataKey="value" innerRadius={34} outerRadius={52} paddingAngle={3} strokeWidth={0}>
-          {data.map((entry) => (
-            <Cell key={entry.name} fill={entry.color} />
+    <div className="flex h-[120px] w-full items-center justify-center">
+      <svg viewBox="0 0 120 120" className="h-[120px] w-[120px]" role="img" aria-label="입소자 등급 비율">
+        <g transform="rotate(-90 60 60)">
+          {segments.map(({ entry, arcLength, offset }, index) => (
+            <circle
+              key={entry.name}
+              cx={cx}
+              cy={cy}
+              r={radius}
+              fill="none"
+              stroke={entry.color}
+              strokeWidth={strokeWidth}
+              style={{
+                strokeDasharray: drawn
+                  ? `${arcLength} ${circumference}`
+                  : `0 ${circumference}`,
+                strokeDashoffset: offset,
+                transition: `stroke-dasharray ${segmentDuration}ms cubic-bezier(0.22, 1, 0.36, 1) ${index * segmentStagger}ms`,
+              }}
+            >
+              <title>{`${entry.name} ${entry.value}`}</title>
+            </circle>
           ))}
-        </Pie>
-        <Tooltip formatter={(value: number, name: string) => [`${value}`, name]} />
-      </PieChart>
-    </ResponsiveContainer>
+        </g>
+      </svg>
+    </div>
   );
+}
+
+function easeOutCubic(progress: number) {
+  return 1 - Math.pow(1 - progress, 3);
+}
+
+function useCountUp(target: number, duration = 1100, trigger: unknown = target) {
+  const [value, setValue] = useState(0);
+  const frameRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      setValue(target);
+      return;
+    }
+
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      setValue(target);
+      return;
+    }
+
+    const start = performance.now();
+    setValue(0);
+
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / duration);
+      setValue(Math.round(target * easeOutCubic(progress)));
+
+      if (progress < 1) {
+        frameRef.current = window.requestAnimationFrame(tick);
+      }
+    };
+
+    frameRef.current = window.requestAnimationFrame(tick);
+
+    return () => {
+      if (frameRef.current) {
+        window.cancelAnimationFrame(frameRef.current);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target, duration, trigger]);
+
+  return value;
 }
 
 function UploadState({
   config,
   onUpload,
+  uploading,
+  errorMessage,
 }: {
   config: HeroCardConfig;
-  onUpload: () => void;
+  onUpload: (file: File) => void;
+  uploading: boolean;
+  errorMessage: string | null;
 }) {
   const [dragging, setDragging] = useState(false);
   const Icon = config.icon;
@@ -203,98 +332,171 @@ function UploadState({
   function handleDrop(event: DragEvent<HTMLLabelElement>) {
     event.preventDefault();
     setDragging(false);
-    onUpload();
+    const file = event.dataTransfer.files?.[0];
+    if (file) onUpload(file);
+  }
+
+  function handleChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (file) onUpload(file);
+    event.target.value = "";
   }
 
   return (
-    <label
-      onDragOver={(event) => {
-        event.preventDefault();
-        setDragging(true);
-      }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={handleDrop}
-      className={`mt-4 flex min-h-[184px] cursor-pointer flex-col items-center justify-center border border-dashed p-5 text-center transition ${
-        dragging ? "border-[#22C55E] bg-[#F0FDF4]" : "border-slate-300 bg-slate-50 hover:border-[#22C55E]"
-      }`}
-    >
-      <Icon className="h-8 w-8 text-[#22C55E]" />
-      <p className="mt-3 text-sm font-semibold text-slate-900">엑셀 파일을 끌어다 놓으세요</p>
-      <p className="mt-1 text-xs leading-relaxed text-slate-500">{config.required}</p>
-      <span className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-semibold text-white">
-        <FileSpreadsheet className="h-3.5 w-3.5" />
-        엑셀 파일 선택
-      </span>
-      <input type="file" accept=".xlsx,.xls,.csv" className="sr-only" onChange={onUpload} />
-    </label>
+    <div>
+      <label
+        onDragOver={(event) => {
+          event.preventDefault();
+          if (!uploading) setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={uploading ? undefined : handleDrop}
+        className={`mt-4 flex min-h-[184px] cursor-pointer flex-col items-center justify-center border border-dashed p-5 text-center transition ${
+          uploading
+            ? "cursor-not-allowed border-slate-300 bg-slate-50"
+            : dragging
+              ? "border-[#22C55E] bg-[#F0FDF4]"
+              : "border-slate-300 bg-slate-50 hover:border-[#22C55E]"
+        }`}
+      >
+        {uploading ? (
+          <>
+            <Loader2 className="h-8 w-8 animate-spin text-[#22C55E]" />
+            <p className="mt-3 text-sm font-semibold text-slate-900">업로드 중입니다</p>
+            <p className="mt-1 text-xs text-slate-500">백엔드가 파일을 파싱하고 있어요.</p>
+          </>
+        ) : (
+          <>
+            <Icon className="h-8 w-8 text-[#22C55E]" />
+            <p className="mt-3 text-sm font-semibold text-slate-900">엑셀 파일을 끌어다 놓으세요</p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-500">{config.required}</p>
+            <span className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-xs font-semibold text-white">
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              엑셀 파일 선택
+            </span>
+          </>
+        )}
+        <input
+          type="file"
+          accept=".xlsx,.xls"
+          className="sr-only"
+          onChange={handleChange}
+          disabled={uploading}
+        />
+      </label>
+      {errorMessage ? (
+        <p className="mt-2 text-xs text-rose-600">{errorMessage}</p>
+      ) : null}
+    </div>
   );
 }
 
-function ResidentMiniState() {
+function ResidentMiniState({
+  animationKey,
+  totalCount,
+  uploadResult,
+}: {
+  animationKey: number;
+  totalCount: number;
+  uploadResult: ResidentBaseUploadResult | null;
+}) {
+  const total = useCountUp(totalCount, 1200, animationKey);
   return (
-    <div className="mt-4 grid grid-cols-[0.8fr_1fr] items-center gap-4">
+    <div key={animationKey} className="hangyeol-stat-enter mt-4">
       <div>
         <p className="text-sm text-slate-500">전체 입소자</p>
         <p className="mt-2 text-3xl font-bold tabular-nums text-slate-900">
-          68<span className="ml-1 text-sm font-semibold text-slate-400">명</span>
+          {total}
+          <span className="ml-1 text-sm font-semibold text-slate-400">명</span>
         </p>
-        <p className="mt-4 text-xs text-slate-400">최근 업로드: 2일 전</p>
       </div>
-      <MiniDonut
-        data={[
-          { name: "1등급", value: 12, color: "#22C55E" },
-          { name: "2등급", value: 21, color: "#256FC1" },
-          { name: "3등급", value: 27, color: "#D58A42" },
-          { name: "기타", value: 8, color: "#94A3B8" },
-        ]}
-      />
+      {uploadResult ? (
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <UploadStat label="신규 등록" value={uploadResult.createdResidentCount} accent />
+          <UploadStat label="기존" value={uploadResult.existingResidentCount} />
+          <UploadStat label="건너뜀" value={uploadResult.skippedRowCount} muted />
+        </div>
+      ) : (
+        <p className="mt-4 text-xs text-slate-400">엑셀 업로드 시 신규/기존/건너뜀 카운트가 표시됩니다.</p>
+      )}
     </div>
   );
 }
 
-function GuardianMiniState() {
+function GuardianMiniState({
+  animationKey,
+  totalCount,
+  uploadResult,
+}: {
+  animationKey: number;
+  totalCount: number;
+  uploadResult: GuardianBaseUploadResult | null;
+}) {
+  const linked = useCountUp(totalCount, 1200, animationKey);
+
   return (
-    <div className="mt-4">
-      <div className="flex items-end justify-between">
-        <div>
-          <p className="text-sm text-slate-500">보호자 연결 수</p>
-          <p className="mt-2 text-3xl font-bold tabular-nums text-slate-900">
-            74<span className="ml-1 text-sm font-semibold text-slate-400">명</span>
-          </p>
-        </div>
-        <span className="rounded-md bg-orange-50 px-2 py-1 text-xs font-semibold text-orange-700">미연결 3명</span>
+    <div key={animationKey} className="hangyeol-stat-enter mt-4">
+      <div>
+        <p className="text-sm text-slate-500">전체 보호자</p>
+        <p className="mt-2 text-3xl font-bold tabular-nums text-slate-900">
+          {linked}
+          <span className="ml-1 text-sm font-semibold text-slate-400">명</span>
+        </p>
       </div>
-      <div className="mt-6">
-        <div className="mb-2 flex justify-between text-xs text-slate-500">
-          <span>입소자 매칭률</span>
-          <span className="font-semibold text-slate-900">96%</span>
+      {uploadResult ? (
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <UploadStat label="신규" value={uploadResult.createdGuardianCount} accent />
+          <UploadStat label="입소자 연결" value={uploadResult.linkedResidentGuardianCount} />
+          <UploadStat label="미매칭 입소자" value={uploadResult.unmatchedResidentCount} muted />
         </div>
-        <div className="h-3 overflow-hidden rounded-full bg-slate-100">
-          <div className="h-full w-[96%] rounded-full bg-[#22C55E]" />
-        </div>
-      </div>
-      <p className="mt-4 text-xs text-slate-400">최근 업로드: 오늘 09:20</p>
+      ) : (
+        <p className="mt-4 text-xs text-slate-400">엑셀 업로드 시 신규/연결/미매칭 카운트가 표시됩니다.</p>
+      )}
     </div>
   );
 }
 
-function ScheduleMiniState() {
+function UploadStat({
+  label,
+  value,
+  accent,
+  muted,
+}: {
+  label: string;
+  value: number;
+  accent?: boolean;
+  muted?: boolean;
+}) {
+  const valueColor = accent ? "text-[#16A34A]" : muted ? "text-slate-400" : "text-slate-900";
   return (
-    <div className="mt-4 space-y-3">
-      {[
-        ["04.13", "시스템 점검", "점검"],
-        ["04.21", "주간 알림 검토", "송신"],
-        ["04.28", "보호자 미연결 점검", "마감"],
-      ].map(([date, title, tag]) => (
-        <div key={title} className="grid grid-cols-[52px_1fr_auto] items-center gap-3 rounded-lg bg-slate-50 px-3 py-2">
-          <span className="text-xs font-semibold tabular-nums text-slate-500">{date}</span>
-          <span className="truncate text-sm font-semibold text-slate-900">{title}</span>
-          <span className="rounded bg-white px-2 py-0.5 text-[11px] text-slate-500">{tag}</span>
+    <div className="border border-slate-200 bg-white px-2 py-1.5">
+      <p className="text-[10px] font-semibold text-slate-500">{label}</p>
+      <p className={`mt-0.5 text-base font-bold tabular-nums ${valueColor}`}>{value}</p>
+    </div>
+  );
+}
+
+function ScheduleMiniState({ events, animationKey }: { events: CalendarEvent[]; animationKey: number }) {
+  const upcomingEvents = [...events].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+
+  return (
+    <div key={animationKey} className="hangyeol-stat-enter mt-4 space-y-3">
+      {upcomingEvents.length ? (
+        upcomingEvents.map((event) => (
+          <div
+            key={event.id}
+            className="grid grid-cols-[58px_1fr_auto] items-center gap-3 rounded-lg bg-slate-50 px-3 py-2"
+          >
+            <span className="text-xs font-semibold tabular-nums text-slate-500">{event.date.slice(5).replace("-", ".")}</span>
+            <span className="truncate text-sm font-semibold text-slate-900">{event.title}</span>
+            <span className="rounded bg-white px-2 py-0.5 text-[11px] text-slate-500">{event.time ?? "종일"}</span>
+          </div>
+        ))
+      ) : (
+        <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-sm text-slate-500">
+          아직 등록된 프로젝트 일정이 없습니다.
         </div>
-      ))}
-      <div className="rounded-lg bg-green-50 px-3 py-2 text-sm font-semibold text-green-700">
-        다가오는 마감 D-3
-      </div>
+      )}
     </div>
   );
 }
@@ -302,13 +504,25 @@ function ScheduleMiniState() {
 function HeroDataCard({
   config,
   hasData,
+  scheduleEvents,
+  animationKey,
   onUpload,
-  onDelete,
+  uploading,
+  errorMessage,
+  totalCount,
+  residentResult,
+  guardianResult,
 }: {
   config: HeroCardConfig;
   hasData: boolean;
-  onUpload: () => void;
-  onDelete: () => void;
+  scheduleEvents: CalendarEvent[];
+  animationKey: number;
+  onUpload: (file?: File) => void;
+  uploading: boolean;
+  errorMessage: string | null;
+  totalCount: number;
+  residentResult: ResidentBaseUploadResult | null;
+  guardianResult: GuardianBaseUploadResult | null;
 }) {
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -321,40 +535,235 @@ function HeroDataCard({
           <button type="button" className="flex h-8 w-8 items-center justify-center rounded-md hover:bg-slate-100" aria-label={`${config.title} 메뉴`}>
             <MoreVertical className="h-4 w-4 text-slate-500" />
           </button>
-          <div className="pointer-events-none absolute right-0 top-full z-20 mt-1 w-32 rounded-lg border border-slate-200 bg-white p-1 opacity-0 shadow-lg transition group-hover:pointer-events-auto group-hover:opacity-100">
-            <button type="button" onClick={onUpload} className="block w-full rounded px-2 py-1.5 text-left text-xs text-slate-600 hover:bg-slate-50">
-              재업로드
-            </button>
-            <button type="button" className="block w-full rounded px-2 py-1.5 text-left text-xs text-slate-600 hover:bg-slate-50">
-              다운로드
-            </button>
-            <button type="button" onClick={onDelete} className="block w-full rounded px-2 py-1.5 text-left text-xs text-red-600 hover:bg-red-50">
-              삭제
-            </button>
+          <div className="pointer-events-none absolute right-0 top-full z-20 w-36 pt-2 opacity-0 transition group-hover:pointer-events-auto group-hover:opacity-100">
+            <div className="rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+              <button type="button" onClick={() => onUpload()} className="block w-full rounded px-2 py-1.5 text-left text-xs text-slate-600 hover:bg-slate-50">
+                재업로드
+              </button>
+            </div>
           </div>
         </div>
       </div>
       {hasData ? (
         config.id === "residents" ? (
-          <ResidentMiniState />
+          <ResidentMiniState
+            animationKey={animationKey}
+            totalCount={totalCount}
+            uploadResult={residentResult}
+          />
         ) : config.id === "guardians" ? (
-          <GuardianMiniState />
+          <GuardianMiniState
+            animationKey={animationKey}
+            totalCount={totalCount}
+            uploadResult={guardianResult}
+          />
         ) : (
-          <ScheduleMiniState />
+          <ScheduleMiniState events={scheduleEvents} animationKey={animationKey} />
         )
       ) : (
-        <UploadState config={config} onUpload={onUpload} />
+        <UploadState
+          config={config}
+          onUpload={(file) => onUpload(file)}
+          uploading={uploading}
+          errorMessage={errorMessage}
+        />
       )}
     </section>
   );
 }
 
-function HeroCards() {
+function HeroCards({
+  scheduleEvents,
+}: {
+  scheduleEvents: CalendarEvent[];
+}) {
   const [dataReady, setDataReady] = useState<Record<UploadKey, boolean>>({
     residents: false,
     guardians: false,
-    schedule: true,
+    schedule: false,
   });
+  const [animationKeys, setAnimationKeys] = useState<Record<UploadKey, number>>({
+    residents: 0,
+    guardians: 0,
+    schedule: 0,
+  });
+  const [counts, setCounts] = useState<{ residents: number; guardians: number }>({
+    residents: 0,
+    guardians: 0,
+  });
+  const [uploadingKey, setUploadingKey] = useState<UploadKey | null>(null);
+  const [uploadErrors, setUploadErrors] = useState<Record<UploadKey, string | null>>({
+    residents: null,
+    guardians: null,
+    schedule: null,
+  });
+  const [residentResult, setResidentResult] = useState<ResidentBaseUploadResult | null>(null);
+  const [guardianResult, setGuardianResult] = useState<GuardianBaseUploadResult | null>(null);
+  // 백엔드가 requiresDecision: true로 응답할 때 보관: ACCEPT/REJECT 결정 모달 띄우기 위함.
+  const [pendingDecision, setPendingDecision] = useState<{
+    kind: "residents" | "guardians";
+    pendingUploadId: number;
+    targetPeriod: string;
+  } | null>(null);
+  const [decisionBusy, setDecisionBusy] = useState(false);
+
+  // 마운트 시 백엔드의 현재 카운트 로드 (실패 시 빈 상태로 두고 업로드 프롬프트 노출)
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [residentsResult, guardiansResult] = await Promise.all([
+          listResidents().catch(() => null),
+          listGuardians().catch(() => null),
+        ]);
+        if (cancelled) return;
+        if (residentsResult) {
+          setCounts((c) => ({ ...c, residents: residentsResult.totalCount }));
+          if (residentsResult.totalCount > 0) {
+            setDataReady((d) => ({ ...d, residents: true }));
+          }
+        }
+        if (guardiansResult) {
+          setCounts((c) => ({ ...c, guardians: guardiansResult.totalCount }));
+          if (guardiansResult.totalCount > 0) {
+            setDataReady((d) => ({ ...d, guardians: true }));
+          }
+        }
+      } catch {
+        // 무시 — 업로드 프롬프트로 진입
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const refetchCount = async (key: "residents" | "guardians") => {
+    try {
+      if (key === "residents") {
+        const res = await listResidents();
+        setCounts((c) => ({ ...c, residents: res.totalCount }));
+      } else {
+        const res = await listGuardians();
+        setCounts((c) => ({ ...c, guardians: res.totalCount }));
+      }
+    } catch {
+      // 무시
+    }
+  };
+
+  const handleUpload = async (key: UploadKey, file?: File) => {
+    // schedule 키는 백엔드 미연결 — 기존 로컬 토글만
+    if (key === "schedule") {
+      setDataReady((current) => ({ ...current, schedule: true }));
+      setAnimationKeys((current) => ({ ...current, schedule: current.schedule + 1 }));
+      return;
+    }
+
+    // file이 없으면 (재업로드 메뉴 클릭 등) 카드 상태만 업로드 프롬프트로 되돌림
+    if (!file) {
+      setDataReady((current) => ({ ...current, [key]: false }));
+      setUploadErrors((current) => ({ ...current, [key]: null }));
+      return;
+    }
+
+    setUploadingKey(key);
+    setUploadErrors((current) => ({ ...current, [key]: null }));
+    try {
+      if (key === "residents") {
+        const result = await uploadResidents(file);
+        if (result.requiresDecision && result.pendingUploadId != null) {
+          // 중복 감지: 같은 화면에서 모달 띄워 ACCEPT/REJECT 결정
+          setPendingDecision({
+            kind: "residents",
+            pendingUploadId: result.pendingUploadId,
+            targetPeriod: result.targetPeriod ?? "",
+          });
+          return;
+        }
+        if (!result.processed) {
+          setUploadErrors((current) => ({
+            ...current,
+            residents: "업로드 처리가 중단되었습니다. 파일을 확인해 주세요.",
+          }));
+          return;
+        }
+        setResidentResult(result);
+        setDataReady((current) => ({ ...current, residents: true }));
+        setAnimationKeys((current) => ({ ...current, residents: current.residents + 1 }));
+        await refetchCount("residents");
+      } else if (key === "guardians") {
+        const result = await uploadGuardians(file);
+        if (result.requiresDecision && result.pendingUploadId != null) {
+          setPendingDecision({
+            kind: "guardians",
+            pendingUploadId: result.pendingUploadId,
+            targetPeriod: result.targetPeriod ?? "",
+          });
+          return;
+        }
+        if (!result.processed) {
+          setUploadErrors((current) => ({
+            ...current,
+            guardians: "업로드 처리가 중단되었습니다. 파일을 확인해 주세요.",
+          }));
+          return;
+        }
+        setGuardianResult(result);
+        setDataReady((current) => ({ ...current, guardians: true }));
+        setAnimationKeys((current) => ({ ...current, guardians: current.guardians + 1 }));
+        await refetchCount("guardians");
+      }
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : "업로드 중 오류가 발생했습니다.";
+      setUploadErrors((current) => ({ ...current, [key]: msg }));
+    } finally {
+      setUploadingKey(null);
+    }
+  };
+
+  // ACCEPT: 백엔드에 전체 명단 교체 진행 요청 / REJECT: 업로드 취소
+  const handleDecision = async (decision: "ACCEPT" | "REJECT") => {
+    if (!pendingDecision) return;
+    setDecisionBusy(true);
+    const { kind, pendingUploadId } = pendingDecision;
+    try {
+      if (kind === "residents") {
+        const finalized = await residentsUploadDecision(pendingUploadId, decision);
+        if (decision === "ACCEPT" && finalized.processed) {
+          setResidentResult(finalized);
+          setDataReady((current) => ({ ...current, residents: true }));
+          setAnimationKeys((current) => ({ ...current, residents: current.residents + 1 }));
+          await refetchCount("residents");
+        }
+      } else {
+        const finalized = await guardiansUploadDecision(pendingUploadId, decision);
+        if (decision === "ACCEPT" && finalized.processed) {
+          setGuardianResult(finalized);
+          setDataReady((current) => ({ ...current, guardians: true }));
+          setAnimationKeys((current) => ({ ...current, guardians: current.guardians + 1 }));
+          await refetchCount("guardians");
+        }
+      }
+      setPendingDecision(null);
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : "결정 처리 중 오류가 발생했습니다.";
+      setUploadErrors((current) => ({ ...current, [kind]: msg }));
+      setPendingDecision(null);
+    } finally {
+      setDecisionBusy(false);
+    }
+  };
 
   return (
     <>
@@ -363,9 +772,15 @@ function HeroCards() {
           <HeroDataCard
             key={card.id}
             config={card}
-            hasData={dataReady[card.id]}
-            onUpload={() => setDataReady((current) => ({ ...current, [card.id]: true }))}
-            onDelete={() => setDataReady((current) => ({ ...current, [card.id]: false }))}
+            hasData={card.id === "schedule" ? dataReady.schedule || scheduleEvents.length > 0 : dataReady[card.id]}
+            scheduleEvents={scheduleEvents}
+            animationKey={animationKeys[card.id]}
+            onUpload={(file) => { void handleUpload(card.id, file); }}
+            uploading={uploadingKey === card.id}
+            errorMessage={uploadErrors[card.id]}
+            totalCount={card.id === "residents" ? counts.residents : card.id === "guardians" ? counts.guardians : 0}
+            residentResult={residentResult}
+            guardianResult={guardianResult}
           />
         ))}
       </div>
@@ -376,66 +791,643 @@ function HeroCards() {
         전체 입소자/보호자 목록
         <ArrowRight className="h-4 w-4" />
       </a>
+
+      {pendingDecision ? (
+        <DuplicateDecisionModal
+          kind={pendingDecision.kind}
+          targetPeriod={pendingDecision.targetPeriod}
+          busy={decisionBusy}
+          onAccept={() => { void handleDecision("ACCEPT"); }}
+          onReject={() => { void handleDecision("REJECT"); }}
+        />
+      ) : null}
     </>
   );
 }
 
-function MonthlyCalendar() {
-  const blanks = Array.from({ length: 3 });
-  const days = Array.from({ length: 30 }, (_, index) => index + 1);
-  const weekLabels = ["일", "월", "화", "수", "목", "금", "토"];
+type CalendarCell = {
+  date: Date;
+  dateKey: string;
+  currentMonth: boolean;
+  weekday: number;
+};
+
+function formatDateKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function formatMonthTitle(date: Date) {
+  return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function formatReadableDate(date: Date) {
+  return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`;
+}
+
+function addMonths(date: Date, amount: number) {
+  return new Date(date.getFullYear(), date.getMonth() + amount, 1);
+}
+
+function isSameMonth(date: Date, month: Date) {
+  return date.getFullYear() === month.getFullYear() && date.getMonth() === month.getMonth();
+}
+
+function getCalendarCells(month: Date): CalendarCell[] {
+  const firstDay = new Date(month.getFullYear(), month.getMonth(), 1);
+  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const leadingDays = firstDay.getDay();
+  const cellCount = Math.ceil((leadingDays + daysInMonth) / 7) * 7;
+
+  return Array.from({ length: cellCount }, (_, index) => {
+    const date = new Date(month.getFullYear(), month.getMonth(), index - leadingDays + 1);
+    return {
+      date,
+      dateKey: formatDateKey(date),
+      currentMonth: isSameMonth(date, month),
+      weekday: date.getDay(),
+    };
+  });
+}
+
+type Meridiem = "오전" | "오후";
+
+function timeToParts(time: string): { meridiem: Meridiem; hour12: number; minute: number } {
+  const [rawHour = 0, rawMinute = 0] = time.split(":").map((v) => Number(v) || 0);
+  const meridiem: Meridiem = rawHour < 12 ? "오전" : "오후";
+  const hour12 = rawHour === 0 ? 12 : rawHour > 12 ? rawHour - 12 : rawHour;
+  return { meridiem, hour12, minute: rawMinute };
+}
+
+function partsToTime(meridiem: Meridiem, hour12: number, minute: number) {
+  const hour24 =
+    meridiem === "오전"
+      ? hour12 === 12
+        ? 0
+        : hour12
+      : hour12 === 12
+        ? 12
+        : hour12 + 12;
+  return `${String(hour24).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+
+function formatTimeLabel(time: string) {
+  const { meridiem, hour12, minute } = timeToParts(time);
+  return `${meridiem} ${hour12}:${String(minute).padStart(2, "0")}`;
+}
+
+function NumberStepper({
+  value,
+  min,
+  max,
+  step = 1,
+  onChange,
+  label,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (next: number) => void;
+  label: string;
+}) {
+  function clamp(next: number) {
+    const span = max - min + step;
+    const wrapped = ((next - min) % span + span) % span + min;
+    return wrapped > max ? min : wrapped;
+  }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <header className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <button type="button" className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-500">
+    <div className="flex flex-col items-center gap-1">
+      <button
+        type="button"
+        aria-label={`${label} 올리기`}
+        onClick={() => onChange(clamp(value + step))}
+        className="flex h-7 w-12 items-center justify-center rounded-full bg-white text-slate-400 shadow-sm transition hover:bg-[#EFF6FF] hover:text-[#256FC1]"
+      >
+        <ChevronUp className="h-4 w-4" />
+      </button>
+      <div className="flex h-14 w-16 items-center justify-center rounded-2xl bg-white text-3xl tabular-nums text-slate-900 shadow-[inset_0_2px_6px_rgba(15,23,42,0.06)]" style={{ fontWeight: 800 }}>
+        {String(value).padStart(2, "0")}
+      </div>
+      <button
+        type="button"
+        aria-label={`${label} 내리기`}
+        onClick={() => onChange(clamp(value - step))}
+        className="flex h-7 w-12 items-center justify-center rounded-full bg-white text-slate-400 shadow-sm transition hover:bg-[#EFF6FF] hover:text-[#256FC1]"
+      >
+        <ChevronDown className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+function SoftTimePicker({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+  const { meridiem, hour12, minute } = timeToParts(value);
+
+  function update(nextMeridiem: Meridiem, nextHour: number, nextMinute: number) {
+    onChange(partsToTime(nextMeridiem, nextHour, nextMinute));
+  }
+
+  return (
+    <div className="rounded-3xl bg-gradient-to-br from-[#F4F8FF] via-white to-[#FAF5FF] p-4 ring-1 ring-inset ring-slate-100">
+      <div className="flex justify-center gap-2">
+        {(["오전", "오후"] as const).map((m) => {
+          const active = m === meridiem;
+          return (
+            <button
+              key={m}
+              type="button"
+              onClick={() => update(m, hour12, minute)}
+              className={`h-9 min-w-[68px] rounded-full px-4 text-sm transition ${
+                active
+                  ? "bg-[#256FC1] text-white shadow-[0_8px_18px_-8px_rgba(37,111,193,0.55)]"
+                  : "bg-white text-slate-500 hover:bg-[#EEF4FF] hover:text-[#256FC1]"
+              }`}
+              style={{ fontWeight: active ? 800 : 660 }}
+            >
+              {m}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-4 flex items-center justify-center gap-4">
+        <NumberStepper
+          label="시"
+          value={hour12}
+          min={1}
+          max={12}
+          onChange={(next) => update(meridiem, next, minute)}
+        />
+        <span className="text-3xl text-slate-300" style={{ fontWeight: 800 }}>
+          :
+        </span>
+        <NumberStepper
+          label="분"
+          value={minute}
+          min={0}
+          max={55}
+          step={5}
+          onChange={(next) => update(meridiem, hour12, next)}
+        />
+      </div>
+
+      <p className="mt-3 text-center text-xs text-slate-400">
+        {formatTimeLabel(value)}
+      </p>
+    </div>
+  );
+}
+
+function MonthlyCalendar({
+  events,
+  onAddEvent,
+  onDeleteEvent,
+}: {
+  events: CalendarEvent[];
+  onAddEvent: (event: CalendarEvent) => void;
+  onDeleteEvent: (eventId: string) => void;
+}) {
+  const [viewMonth, setViewMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+  const [addMode, setAddMode] = useState(false);
+  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  const [draft, setDraft] = useState<CalendarDraft>(emptyCalendarDraft);
+  const [viewingEvent, setViewingEvent] = useState<CalendarEvent | null>(null);
+  // 월/년 picker — 달력 헤더의 "YYYY.MM" 클릭 시 popover로 표시
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const handleOutside = (event: MouseEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) {
+        setPickerOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPickerOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [pickerOpen]);
+
+  const today = new Date();
+  const todayKey = formatDateKey(today);
+  const weekLabels = ["일", "월", "화", "수", "목", "금", "토"];
+  const cells = useMemo(() => getCalendarCells(viewMonth), [viewMonth]);
+  const eventsByDate = useMemo(
+    () =>
+      events.reduce<Record<string, CalendarEvent[]>>((map, event) => {
+        map[event.date] = [...(map[event.date] ?? []), event].sort((a, b) => (a.time ?? "99:99").localeCompare(b.time ?? "99:99"));
+        return map;
+      }, {}),
+    [events],
+  );
+
+  function openEventModal(date: Date) {
+    setSelectedDate(date);
+    setDraft(emptyCalendarDraft);
+  }
+
+  function handleSaveEvent() {
+    if (!selectedDate || !draft.title.trim()) return;
+
+    onAddEvent({
+      id: `schedule-${formatDateKey(selectedDate)}-${Date.now()}`,
+      date: formatDateKey(selectedDate),
+      title: draft.title.trim(),
+      color: draft.color,
+      time: draft.hasTime ? draft.time : undefined,
+      memo: draft.memo.trim() || undefined,
+    });
+    setSelectedDate(null);
+    setDraft(emptyCalendarDraft);
+  }
+
+  return (
+    <section className="relative rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <header className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setViewMonth((current) => addMonths(current, -1))}
+            className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+            aria-label="이전 달"
+          >
             <ArrowLeft className="h-4 w-4" />
           </button>
-          <h2 className="text-base font-semibold text-slate-900">2026.04</h2>
-          <button type="button" className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-500">
+
+          {/* 월/년 표시 + 클릭 시 picker popover */}
+          <div className="relative" ref={pickerRef}>
+            <button
+              type="button"
+              onClick={() => setPickerOpen((current) => !current)}
+              aria-expanded={pickerOpen}
+              aria-haspopup="dialog"
+              className="inline-flex h-8 items-center rounded-md px-3 text-base font-semibold text-slate-900 transition hover:bg-slate-100"
+            >
+              {formatMonthTitle(viewMonth)}
+            </button>
+            {pickerOpen ? (
+              <div
+                role="dialog"
+                aria-label="기간 선택"
+                className="absolute left-1/2 top-full z-30 mt-2 w-64 -translate-x-1/2 rounded-lg border border-slate-200 bg-white p-3 shadow-lg"
+              >
+                {/* 연도 선택 */}
+                <div className="flex items-center justify-between gap-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setViewMonth(
+                        (current) => new Date(current.getFullYear() - 1, current.getMonth(), 1),
+                      )
+                    }
+                    className="flex h-7 w-7 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                    aria-label="이전 해"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                  </button>
+                  <span className="text-sm font-semibold text-slate-900 tabular-nums">
+                    {viewMonth.getFullYear()}년
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setViewMonth(
+                        (current) => new Date(current.getFullYear() + 1, current.getMonth(), 1),
+                      )
+                    }
+                    className="flex h-7 w-7 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                    aria-label="다음 해"
+                  >
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {/* 월 그리드 */}
+                <div className="mt-3 grid grid-cols-3 gap-1.5">
+                  {Array.from({ length: 12 }, (_, monthIndex) => {
+                    const isSelected = viewMonth.getMonth() === monthIndex;
+                    const isCurrent =
+                      today.getFullYear() === viewMonth.getFullYear() &&
+                      today.getMonth() === monthIndex;
+                    return (
+                      <button
+                        key={monthIndex}
+                        type="button"
+                        onClick={() => {
+                          setViewMonth(new Date(viewMonth.getFullYear(), monthIndex, 1));
+                          setPickerOpen(false);
+                        }}
+                        className={`h-8 rounded text-xs font-semibold transition ${
+                          isSelected
+                            ? "bg-slate-900 text-white"
+                            : isCurrent
+                              ? "border border-[#22C55E]/60 bg-[#22C55E]/10 text-[#166534] hover:bg-[#22C55E]/20"
+                              : "text-slate-700 hover:bg-slate-100"
+                        }`}
+                      >
+                        {monthIndex + 1}월
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* 오늘 날짜로 이동 단축 */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMonth(new Date(today.getFullYear(), today.getMonth(), 1));
+                    setPickerOpen(false);
+                  }}
+                  className="mt-3 w-full rounded border border-slate-200 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                >
+                  이번 달로 이동
+                </button>
+              </div>
+            ) : null}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setViewMonth((current) => addMonths(current, 1))}
+            className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+            aria-label="다음 달"
+          >
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
-        <button type="button" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-slate-900 px-3 text-sm font-semibold text-white">
+        <button
+          type="button"
+          onClick={() => setAddMode((current) => !current)}
+          className={`inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-semibold text-white transition ${
+            addMode ? "bg-[#256FC1] shadow-sm ring-2 ring-[#256FC1]/20" : "bg-slate-900 hover:bg-slate-800"
+          }`}
+        >
           <Plus className="h-4 w-4" />
-          일정 추가
+          {addMode ? "날짜 선택 중" : "일정 추가"}
         </button>
       </header>
 
-      <div className="grid grid-cols-7 border border-slate-200 text-center text-xs font-semibold text-slate-500">
-        {weekLabels.map((label) => (
-          <div key={label} className="border-r border-slate-200 bg-slate-50 py-2 last:border-r-0">
-            {label}
-          </div>
-        ))}
-        {blanks.map((_, index) => (
-          <div key={`blank-${index}`} className="min-h-[104px] border-r border-t border-slate-200 bg-slate-50 last:border-r-0" />
-        ))}
-        {days.map((day) => {
-          const events = calendarEvents[day] ?? [];
+      <div className="grid grid-cols-7 overflow-hidden rounded-lg border border-slate-300 text-center text-xs font-semibold text-slate-500">
+        {weekLabels.map((label, index) => {
+          const isSunday = index === 0;
+          const isSaturday = index === 6;
+
+          // 주말 헤더 배경은 흰색으로 통일하고, 텍스트 색만 빨강/파랑으로 표시한다.
           return (
-            <div key={day} className="group relative min-h-[104px] border-r border-t border-slate-200 bg-white p-2 text-left last:border-r-0 hover:bg-slate-50">
-              <span className="text-xs font-semibold tabular-nums text-slate-600">{day}</span>
-              <div className="mt-4 flex flex-wrap gap-1">
-                {events.map((event) => (
-                  <span key={event.label} className={`h-2 w-2 rounded-full ${event.tone}`} />
-                ))}
-              </div>
-              {events.length ? (
-                <div className="pointer-events-none absolute left-2 top-9 z-30 w-48 rounded-lg border border-slate-200 bg-white p-3 text-left opacity-0 shadow-xl transition group-hover:opacity-100">
-                  {events.map((event) => (
-                    <p key={event.label} className="flex items-center gap-2 text-xs text-slate-700">
-                      <span className={`h-2 w-2 rounded-full ${event.tone}`} />
-                      {event.label}
-                    </p>
-                  ))}
-                </div>
+            <div
+              key={label}
+              className={`flex items-center justify-center gap-1 border-r border-r-slate-300 bg-white py-2 last:border-r-0 ${
+                isSunday ? "text-red-600" : isSaturday ? "text-blue-700" : "text-slate-600"
+              }`}
+            >
+              {label}
+            </div>
+          );
+        })}
+        {cells.map((cell) => {
+          const dayEvents = eventsByDate[cell.dateKey] ?? [];
+          const isToday = cell.dateKey === todayKey;
+          const isSunday = cell.weekday === 0;
+          const isSaturday = cell.weekday === 6;
+
+          // 주말 셀 배경도 흰색으로 통일하고, 날짜 숫자 색깔만 빨강/파랑으로 차이를 둔다.
+          return (
+            <div
+              key={cell.dateKey}
+              className={`group relative min-h-[128px] border-r border-t border-r-slate-300 border-t-slate-300 p-2 text-left transition last:border-r-0 hover:bg-slate-50 ${
+                cell.currentMonth ? "bg-white" : "bg-slate-50 text-slate-300"
+              } ${isToday ? "ring-2 ring-inset ring-[#22C55E]" : ""}`}
+            >
+              <span
+                className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs font-semibold tabular-nums ${
+                  isToday
+                    ? "bg-[#22C55E] text-white"
+                    : isSunday
+                      ? "text-red-500"
+                      : isSaturday
+                        ? "text-blue-600"
+                        : cell.currentMonth
+                          ? "text-slate-700"
+                          : "text-slate-300"
+                }`}
+              >
+                {cell.date.getDate()}
+              </span>
+
+              {addMode ? (
+                <button
+                  type="button"
+                  onClick={() => openEventModal(cell.date)}
+                  className="absolute right-2 top-2 flex h-7 w-7 animate-pulse items-center justify-center rounded-full bg-white text-[#256FC1] shadow-md ring-1 ring-[#256FC1]/20 transition hover:scale-105 hover:bg-[#EFF6FF]"
+                  aria-label={`${formatReadableDate(cell.date)} 일정 추가`}
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
               ) : null}
+
+              <div className="mt-3 space-y-1">
+                {dayEvents.slice(0, 3).map((event) => (
+                  <button
+                    key={event.id}
+                    type="button"
+                    onClick={() => setViewingEvent(event)}
+                    className={`flex w-full min-h-5 items-center gap-1.5 rounded px-1.5 py-1 text-left text-[11px] font-semibold leading-none text-white shadow-sm transition hover:-translate-y-0.5 hover:brightness-110 ${
+                      cell.currentMonth ? "" : "opacity-60"
+                    }`}
+                    style={{ backgroundColor: event.color }}
+                    title={event.memo ? `${event.title} - ${event.memo}` : event.title}
+                  >
+                    {event.time ? <span className="shrink-0 tabular-nums opacity-90">{event.time}</span> : null}
+                    <span className="truncate">{event.title}</span>
+                  </button>
+                ))}
+                {dayEvents.length > 3 ? <p className="text-[11px] font-semibold text-slate-400">+{dayEvents.length - 3} more</p> : null}
+              </div>
             </div>
           );
         })}
       </div>
+
+      {selectedDate ? (
+        <div
+          className="absolute inset-0 z-50 flex items-center justify-center rounded-xl bg-slate-900/30 px-4 py-6 backdrop-blur-[1px]"
+          onClick={() => setSelectedDate(null)}
+        >
+          <form
+            className="max-h-[calc(100%-2rem)] w-full max-w-md overflow-y-auto rounded-xl bg-white p-5 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+            onSubmit={(event) => {
+              event.preventDefault();
+              handleSaveEvent();
+            }}
+          >
+            <div className="mb-5">
+              <p className="text-xs font-semibold text-[#256FC1]">{formatReadableDate(selectedDate)}</p>
+              <h3 className="mt-1 text-lg font-semibold text-slate-900">일정 추가</h3>
+            </div>
+
+            <label className="block text-sm font-semibold text-slate-700">
+              일정명
+              <input
+                value={draft.title}
+                onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))}
+                className="mt-2 h-10 w-full rounded-md border border-slate-200 px-3 text-sm font-medium text-slate-900 outline-none transition focus:border-[#256FC1] focus:ring-2 focus:ring-[#256FC1]/15"
+                placeholder="예: 가족 상담"
+              />
+            </label>
+
+            <label className="mt-4 flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700">
+              시간 추가
+              <input
+                type="checkbox"
+                checked={draft.hasTime}
+                onChange={(event) => setDraft((current) => ({ ...current, hasTime: event.target.checked }))}
+                className="h-4 w-4 accent-[#256FC1]"
+              />
+            </label>
+
+            {draft.hasTime ? (
+              <div className="mt-3">
+                <p className="mb-2 text-sm font-semibold text-slate-700">시간</p>
+                <SoftTimePicker
+                  value={draft.time}
+                  onChange={(next) => setDraft((current) => ({ ...current, time: next }))}
+                />
+              </div>
+            ) : (
+              <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-500">종일 일정으로 등록됩니다.</p>
+            )}
+
+            <div className="mt-4">
+              <p className="text-sm font-semibold text-slate-700">색상</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {calendarColorOptions.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setDraft((current) => ({ ...current, color: option.value }))}
+                    className={`inline-flex h-8 items-center gap-2 rounded-md border px-2 text-xs font-semibold transition ${
+                      draft.color === option.value ? "border-slate-900 bg-slate-50 text-slate-900" : "border-slate-200 text-slate-500 hover:bg-slate-50"
+                    }`}
+                  >
+                    <span className="h-3 w-3 rounded-full" style={{ backgroundColor: option.value }} />
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="mt-4 block text-sm font-semibold text-slate-700">
+              메모
+              <textarea
+                value={draft.memo}
+                onChange={(event) => setDraft((current) => ({ ...current, memo: event.target.value }))}
+                className="mt-2 min-h-20 w-full resize-none rounded-md border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#256FC1] focus:ring-2 focus:ring-[#256FC1]/15"
+                placeholder="담당자, 준비물 등"
+              />
+            </label>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedDate(null)}
+                className="h-9 rounded-md border border-slate-200 px-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+              >
+                취소
+              </button>
+              <button
+                type="submit"
+                disabled={!draft.title.trim()}
+                className="h-9 rounded-md bg-slate-900 px-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+              >
+                추가
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+
+      {viewingEvent ? (
+        <div
+          className="absolute inset-0 z-50 flex items-center justify-center rounded-xl bg-slate-900/30 px-4 py-6 backdrop-blur-[1px]"
+          onClick={() => setViewingEvent(null)}
+        >
+          <div
+            className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div
+              className="px-5 py-4 text-white"
+              style={{ backgroundColor: viewingEvent.color }}
+            >
+              <p className="text-xs font-semibold opacity-90">
+                {(() => {
+                  const [year, month, day] = viewingEvent.date.split("-").map(Number);
+                  return formatReadableDate(new Date(year, (month ?? 1) - 1, day ?? 1));
+                })()}
+              </p>
+              <h3 className="mt-1 text-xl leading-tight" style={{ fontWeight: 800 }}>
+                {viewingEvent.title}
+              </h3>
+            </div>
+
+            <div className="space-y-3 px-5 py-4">
+              <div className="flex items-start gap-3">
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                <p className="text-sm font-medium text-slate-700">
+                  {viewingEvent.time ? formatTimeLabel(viewingEvent.time) : "종일 일정"}
+                </p>
+              </div>
+              <div className="flex items-start gap-3">
+                <span
+                  aria-hidden
+                  className="mt-1 h-3 w-3 shrink-0 rounded-full"
+                  style={{ backgroundColor: viewingEvent.color }}
+                />
+                <div className="min-w-0">
+                  <p className="text-xs text-slate-400">메모</p>
+                  <p className="mt-0.5 whitespace-pre-line text-sm leading-relaxed text-slate-700">
+                    {viewingEvent.memo?.trim() || "메모가 없습니다."}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteEvent(viewingEvent.id);
+                  setViewingEvent(null);
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-semibold text-rose-600 transition hover:bg-rose-50"
+              >
+                <Trash2 className="h-4 w-4" />
+                일정 삭제
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewingEvent(null)}
+                className="h-9 rounded-md bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800"
+              >
+                닫기
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -491,11 +1483,6 @@ function StackedStatusBar() {
 }
 
 function WidgetCatalog() {
-  const recentInquiries = useMemo(
-    () => [...initialInquiries].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 2),
-    [],
-  );
-
   return (
     <section>
       <div className="mb-4 flex items-end justify-between gap-3">
@@ -744,31 +1731,22 @@ function WidgetCatalog() {
           </ul>
         </DashboardCard>
 
-        <DashboardCard id="inquiry-widget" title="1:1 문의" span="col-span-6" action={<MessageCircle className="h-4 w-4 text-slate-400" />}>
-          <ul className="space-y-4">
-            {recentInquiries.map((inquiry) => (
-              <li key={inquiry.id} className="rounded-lg bg-slate-50 p-3">
-                <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <span className={`px-2 py-0.5 ${inquiryStatusStyles[inquiry.status]}`}>{inquiry.status}</span>
-                  <span>{inquiry.category}</span>
-                  <span className="ml-auto">{inquiry.createdAt}</span>
-                </div>
-                <p className="mt-2 truncate text-sm font-semibold text-slate-900">{inquiry.title}</p>
-              </li>
-            ))}
-          </ul>
-        </DashboardCard>
       </div>
     </section>
   );
 }
 
 export function DashboardHomeRedesign() {
+  const [scheduleEvents, setScheduleEvents] = useState<CalendarEvent[]>([]);
+
   return (
     <div className="space-y-6">
-      <HeroCards />
-      <MonthlyCalendar />
-      <WidgetCatalog />
+      <HeroCards scheduleEvents={scheduleEvents} />
+      <MonthlyCalendar
+        events={scheduleEvents}
+        onAddEvent={(event) => setScheduleEvents((current) => [...current, event])}
+        onDeleteEvent={(eventId) => setScheduleEvents((current) => current.filter((event) => event.id !== eventId))}
+      />
     </div>
   );
 }

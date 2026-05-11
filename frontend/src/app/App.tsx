@@ -1,9 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Nav } from "./components/nav";
 import { Hero } from "./components/hero";
-import { ValueCards } from "./components/value-cards";
 import { FlowSection } from "./components/flow-section";
-import { FeatureGrid } from "./components/feature-grid";
 import { TimeSaving } from "./components/time-saving";
 import { Faq } from "./components/faq";
 import { FinalCta } from "./components/final-cta";
@@ -43,6 +41,12 @@ const AdminWeeklyPage = lazy(() =>
   import("./pages/admin-weekly-page").then((module) => ({ default: module.AdminWeeklyPage }))
 );
 
+const AdminCareDetailsPage = lazy(() =>
+  import("./pages/admin-care-details-page").then((module) => ({
+    default: module.AdminCareDetailsPage,
+  })),
+);
+
 const AdminMypagePage = lazy(() =>
   import("./pages/admin-mypage-page").then((module) => ({ default: module.AdminMypagePage }))
 );
@@ -53,6 +57,34 @@ const AdminNoticesPage = lazy(() =>
 
 const AdminInquiryPage = lazy(() =>
   import("./pages/admin-inquiry-page").then((module) => ({ default: module.AdminInquiryPage }))
+);
+
+const FirstTimeSetupPage = lazy(() =>
+  import("./pages/first-time-setup-page").then((module) => ({ default: module.FirstTimeSetupPage }))
+);
+
+const AdminSearchPage = lazy(() =>
+  import("./pages/admin-search-page").then((module) => ({ default: module.AdminSearchPage }))
+);
+
+const AdminPersonDetailPage = lazy(() =>
+  import("./pages/admin-person-detail-page").then((module) => ({ default: module.AdminPersonDetailPage }))
+);
+
+const PrivacyPolicyPage = lazy(() =>
+  import("./pages/privacy-policy-page").then((module) => ({ default: module.PrivacyPolicyPage }))
+);
+
+const GuardianCareDetailPage = lazy(() =>
+  import("./pages/guardian-care-detail-page").then((module) => ({
+    default: module.GuardianCareDetailPage,
+  })),
+);
+
+const GuardianSignupPage = lazy(() =>
+  import("./pages/guardian-signup-page").then((module) => ({
+    default: module.GuardianSignupPage,
+  })),
 );
 
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
@@ -70,14 +102,6 @@ function AdminRouteFallback() {
   );
 }
 
-function RedirectTo({ to }: { to: string }) {
-  useEffect(() => {
-    window.location.replace(to);
-  }, [to]);
-
-  return <AdminRouteFallback />;
-}
-
 function LandingPage() {
   useLandingMotion();
 
@@ -86,10 +110,8 @@ function LandingPage() {
       <Nav />
       <main>
         <Hero />
-        <ValueCards />
-        <FlowSection />
-        <FeatureGrid />
         <TimeSaving />
+        <FlowSection />
         <Faq />
         <FinalCta />
       </main>
@@ -160,11 +182,42 @@ export default function App() {
     );
   }
 
+  if (pathname === "/privacy-policy") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <PrivacyPolicyPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/guardian/signup") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <GuardianSignupPage />
+      </Suspense>
+    );
+  }
+
+  if (
+    pathname === "/care-report" ||
+    (pathname.startsWith("/guardian/portal/residents/") && pathname.includes("/details/"))
+  ) {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <GuardianCareDetailPage />
+      </Suspense>
+    );
+  }
+
   if (
     pathname === "/admin/setup/residents" ||
     pathname === "/admin/setup/guardians"
   ) {
-    return <RedirectTo to="/admin/dashboard" />;
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <FirstTimeSetupPage />
+      </Suspense>
+    );
   }
 
   if (pathname === "/admin/dashboard") {
@@ -207,6 +260,14 @@ export default function App() {
     );
   }
 
+  if (pathname === "/admin/care-details") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <AdminCareDetailsPage />
+      </Suspense>
+    );
+  }
+
   if (pathname === "/admin/mypage") {
     return (
       <Suspense fallback={<AdminRouteFallback />}>
@@ -227,6 +288,22 @@ export default function App() {
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <AdminInquiryPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/admin/search") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <AdminSearchPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname.startsWith("/admin/residents/") || pathname.startsWith("/admin/guardians/")) {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <AdminPersonDetailPage />
       </Suspense>
     );
   }

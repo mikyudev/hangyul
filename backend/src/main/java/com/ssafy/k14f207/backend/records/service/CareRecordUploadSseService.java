@@ -113,6 +113,7 @@ public class CareRecordUploadSseService {
         broadcast(uploadId, "REFINE_COMPLETED",
                 UploadSseEvent.of("REFINE_COMPLETED", uploadId, processedCount, expectedCount, null, null, null));
         progressByUploadId.remove(uploadId);
+        completeEmitters(uploadId);
     }
 
     private void broadcast(Long uploadId, String eventName, UploadSseEvent payload) {
@@ -201,6 +202,20 @@ public class CareRecordUploadSseService {
         emitters.remove(emitter);
         if (emitters.isEmpty()) {
             emittersByUploadId.remove(uploadId);
+        }
+    }
+
+    private void completeEmitters(Long uploadId) {
+        Set<SseEmitter> emitters = emittersByUploadId.remove(uploadId);
+        if (emitters == null || emitters.isEmpty()) {
+            return;
+        }
+        for (SseEmitter emitter : emitters) {
+            try {
+                emitter.complete();
+            } catch (Exception e) {
+                log.debug("SSE emitter completion ignored. uploadId={}", uploadId, e);
+            }
         }
     }
 

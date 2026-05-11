@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from functools import lru_cache
 
@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     llm_timeout_seconds: int = 30
     llm_max_retries: int = 2
     llm_retry_backoff_seconds: int = 2
+    llm_concurrency: int = 8
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -48,6 +49,13 @@ class Settings(BaseSettings):
         if normalized not in {"earliest", "latest"}:
             raise ValueError("KAFKA_AUTO_OFFSET_RESET must be earliest or latest")
         return normalized
+
+    @field_validator("llm_concurrency")
+    @classmethod
+    def validate_llm_concurrency(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("LLM_CONCURRENCY must be greater than or equal to 1")
+        return value
 
 
 @lru_cache(maxsize=1)

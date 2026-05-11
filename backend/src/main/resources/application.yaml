@@ -10,7 +10,7 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:validate}
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
@@ -36,6 +36,9 @@ spring:
             client-authentication-method: client_secret_post
             scope:
               - account_email
+              - name
+              - birthday
+              - birthyear
               - profile_nickname
               - profile_image
         provider:
@@ -69,4 +72,23 @@ app:
     request-topic: ${REQUEST_TOPIC:refine-request}
     result-topic: ${RESULT_TOPIC:refine-result}
     consumer-group: ${KAFKA_CONSUMER_GROUP:backend-refine-result}
+  s3:
+    enabled: ${S3_ENABLED:true}
+    endpoint: ${AWS_S3_ENDPOINT:}
+    region: ${AWS_REGION:ap-northeast-2}
+    bucket: ${AWS_S3_BUCKET:}
+    prefix: ${AWS_S3_PREFIX:}
+    presignTtlSeconds: ${AWS_S3_PRESIGN_TTL_SECONDS:900}
+
+solapi:
+  api-key: ${SOLAPI_API_KEY:}
+  api-secret: ${SOLAPI_API_SECRET:}
+  sender-phone: ${SOLAPI_SENDER_PHONE:029302266}
+  pf-id: ${SOLAPI_PF_ID:}
+  template-id: ${SOLAPI_TEMPLATE_ID:}
+  endpoint: ${SOLAPI_ENDPOINT:https://api.solapi.com/messages/v4/send-many/detail}
+  connect-timeout-ms: ${SOLAPI_CONNECT_TIMEOUT_MS:5000}
+  read-timeout-ms: ${SOLAPI_READ_TIMEOUT_MS:10000}
+  template-code: ${SOLAPI_TEMPLATE_CODE:TPL-A}
+  guardian-portal-base-url: ${GUARDIAN_PORTAL_BASE_URL:http://localhost:5173}
 

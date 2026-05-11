@@ -1,10 +1,9 @@
 import { type MouseEvent } from "react";
-import { CircleHelp, ListChecks, Route, Sparkles } from "lucide-react";
+import { CircleHelp, Route, Sparkles } from "lucide-react";
 import { EvergreenLogoMark } from "./logo-text";
 
 const links = [
   { label: "서비스", href: "#service", icon: Sparkles },
-  { label: "기능", href: "#features", icon: ListChecks },
   { label: "이용 흐름", href: "#flow", icon: Route },
   { label: "FAQ", href: "#faq", icon: CircleHelp },
 ];

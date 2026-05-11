@@ -1,260 +1,207 @@
-import { useState } from "react";
-import {
-  Building2,
-  CheckCircle2,
-  HandHeart,
-  HeartPulse,
-  MessageCircleHeart,
-  Search,
-  Send,
-  UploadCloud,
-  UsersRound,
-  type LucideIcon,
-} from "lucide-react";
+import adminRecordScreen from "../../assets/landing/admin-record-screen.png";
+import guardianDetailHealth from "../../assets/landing/guardian-detail-health.png";
+import guardianDetailSummary from "../../assets/landing/guardian-detail-summary.png";
+import notificationComposeScreen from "../../assets/landing/notification-compose-screen.png";
 import { EvergreenLogoMark, LogoText } from "./logo-text";
 
-const previewTabs: Array<{
-  id: "facility" | "family" | "care" | "support" | "message";
-  label: string;
-  icon: LucideIcon;
-}> = [
-  { id: "facility", label: "요양시설", icon: Building2 },
-  { id: "family", label: "가족 안심", icon: HandHeart },
-  { id: "care", label: "케어 기록", icon: HeartPulse },
-  { id: "support", label: "생활지원", icon: UsersRound },
-  { id: "message", label: "알림톡", icon: Send },
-];
-
-const previewCopy = {
-  facility: {
-    title: "요양시설 업무를 한 화면에서",
-    caption: "문서 업로드부터 검토, 보호자 발송까지 한 흐름으로 이어집니다.",
+const serviceCards = [
+  {
+    step: "01",
+    tag: "운영 기록",
+    title: "하루의 케어 기록을 한곳에 모아요",
+    body: "입소자별 건강·간호, 식사, 활동 내용을 같은 흐름 안에서 정리해 담당자가 빠르게 확인할 수 있습니다.",
+    images: [adminRecordScreen],
+    imageAlt: "관리자 기록 화면",
+    tone: "green",
   },
-  family: {
-    title: "보호자가 안심하는 하루 리포트",
-    caption: "식사, 활동, 특이사항을 보기 쉬운 메시지로 전달합니다.",
+  {
+    step: "02",
+    tag: "문구 정리",
+    title: "보호자가 읽기 쉬운 말로 바꿔요",
+    body: "현장 기록의 핵심만 남기고, 보호자에게 전달하기 좋은 알림톡 문장과 상세 화면 구조로 다듬습니다.",
+    images: [notificationComposeScreen],
+    imageAlt: "알림톡 작성 화면",
+    tone: "navy",
   },
-  care: {
-    title: "케어 기록을 검토 가능한 표로",
-    caption: "입소자별 상태와 문서 출처를 빠르게 확인합니다.",
+  {
+    step: "03",
+    tag: "상세 보기",
+    title: "사진과 상세 정보는 필요한 만큼만",
+    body: "알림톡에서는 요약을 보여주고, 날짜별 상세 보기 화면에서 케어 내용과 사진 영역을 차분하게 확인합니다.",
+    images: [guardianDetailSummary, guardianDetailHealth],
+    imageAlt: "보호자 상세 화면",
+    tone: "amber",
   },
-  support: {
-    title: "생활지원 활동을 그룹으로 정리",
-    caption: "층, 프로그램, 상태별로 묶어 사진과 추가 안내문구를 붙입니다.",
+] as const;
+
+const toneClass = {
+  green: {
+    step: "text-[#2B8D67]",
+    tag: "bg-[#E7F4ED] text-[#267252]",
+    line: "bg-[#2B8D67]",
+    border: "border-[#BFD9CB]",
   },
-  message: {
-    title: "발송 전 보호자 화면 미리보기",
-    caption: "보호자가 실제로 받는 톤과 정보를 발송 전에 확인합니다.",
+  navy: {
+    step: "text-[#33425B]",
+    tag: "bg-[#E8EDF5] text-[#33425B]",
+    line: "bg-[#33425B]",
+    border: "border-[#C9D2E0]",
   },
-};
+  amber: {
+    step: "text-[#B7791F]",
+    tag: "bg-[#FFF1DA] text-[#9B6115]",
+    line: "bg-[#D99B2B]",
+    border: "border-[#E5D2AA]",
+  },
+} as const;
 
-function PreviewMockup({ activeId }: { activeId: keyof typeof previewCopy }) {
-  if (activeId === "family") {
-    return (
-      <div className="grid gap-5 lg:grid-cols-[0.82fr_1.18fr]">
-        <div className="rounded-[28px] bg-[#FBEFCF] p-5">
-          <div className="rounded-[24px] bg-white p-6 shadow-[0_28px_52px_-38px_rgba(31,42,33,0.35)]">
-            <div className="flex items-center gap-3">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EAF1ED] text-[#4F7A6A]">
-                <MessageCircleHeart className="h-6 w-6" />
-              </span>
-              <div>
-                <p className="text-[18px] text-[#1F2A21]" style={{ fontWeight: 700 }}>김영숙 어르신</p>
-                <p className="mt-1 text-[13px] text-[#6D746B]">오늘 오후 6:02 도착</p>
-              </div>
-            </div>
-            <p className="mt-7 text-[30px] leading-tight text-[#1F2A21]" style={{ fontWeight: 700 }}>
-              전반적으로 양호해요
-            </p>
-            <p className="mt-4 text-[15px] leading-relaxed text-[#5F685F]">
-              식사와 프로그램 참여가 안정적이었고, 편안한 하루를 보내셨습니다.
-            </p>
-          </div>
-        </div>
-
-        <div className="rounded-[28px] border border-[#E1E8E2] bg-white p-6">
-          <p className="text-[13px] text-[#6D746B]">보호자 상세페이지</p>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            {["식사 3/4 이상", "복약 완료", "수면 7시간", "특이사항 없음"].map((item) => (
-              <div key={item} className="rounded-[20px] bg-[#F7F8F5] p-5 text-[16px] text-[#1F2A21]" style={{ fontWeight: 700 }}>
-                {item}
-              </div>
-            ))}
-          </div>
-          <div className="mt-5 rounded-[22px] bg-[#EEF3ED] p-5">
-            <p className="text-[14px] text-[#4F7A6A]">이번 주 흐름</p>
-            <div className="mt-5 flex h-28 items-end gap-2">
-              {[44, 64, 58, 82, 76, 88, 92].map((height, index) => (
-                <span key={index} className="flex-1 rounded-full bg-[#9FB8A8]" style={{ height }} />
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (activeId === "care") {
-    return (
-      <div className="grid gap-5 lg:grid-cols-[0.74fr_1.26fr]">
-        <div className="rounded-[28px] border border-[#E1E8E2] bg-white p-6">
-          <p className="text-[13px] text-[#6D746B]">업로드 문서</p>
-          <div className="mt-5 space-y-3">
-            {["케어기록_김영숙.xlsx", "상담일지_박정자.xlsx", "프로그램_오전체조.xlsx"].map((file) => (
-              <div key={file} className="flex items-center gap-3 rounded-[18px] bg-[#F7F8F5] p-4">
-                <UploadCloud className="h-5 w-5 text-[#4F7A6A]" />
-                <span className="min-w-0 truncate text-[14px] text-[#1F2A21]" style={{ fontWeight: 700 }}>
-                  {file}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="overflow-hidden rounded-[28px] border border-[#E1E8E2] bg-white">
-          {[
-            ["김영숙", "301호", "식사 양호 / 활력 정상", "정상"],
-            ["박정자", "302호", "점심 1/2 섭취", "확인 필요"],
-            ["이순례", "305호", "혈압 정상 / 수면 7시간", "정상"],
-            ["최말순", "405호", "프로그램 사진 필요", "확인 필요"],
-          ].map(([name, room, care, status]) => (
-            <div key={name} className="grid grid-cols-[0.7fr_0.5fr_1.3fr_0.7fr] items-center border-b border-[#EEF1ED] px-5 py-4 text-[14px] last:border-b-0">
-              <span className="text-[#1F2A21]" style={{ fontWeight: 700 }}>{name}</span>
-              <span className="text-[#6D746B]">{room}</span>
-              <span className="truncate text-[#4B554D]">{care}</span>
-              <span className={`justify-self-start rounded-full px-3 py-1 text-[12px] ${status === "정상" ? "bg-[#EAF5EE] text-[#317657]" : "bg-[#FFF3E1] text-[#996118]"}`}>
-                {status}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (activeId === "support") {
-    return (
-      <div className="grid gap-5 lg:grid-cols-3">
-        {[
-          ["2층", "식사 보조 6명", "64%"],
-          ["3층", "오전 체조 18명", "86%"],
-          ["4층", "산책 동행 9명", "48%"],
-        ].map(([floor, label, width]) => (
-          <div key={floor} className="rounded-[28px] border border-[#E1E8E2] bg-white p-6">
-            <span className="rounded-full bg-[#EAF1ED] px-3 py-1 text-[13px] text-[#4F7A6A]">{floor}</span>
-            <p className="mt-6 text-[22px] text-[#1F2A21]" style={{ fontWeight: 700 }}>{label}</p>
-            <div className="mt-6 h-3 rounded-full bg-[#EEF1ED]">
-              <div className="h-full rounded-full bg-[#9FB8A8]" style={{ width }} />
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  if (activeId === "message") {
-    return (
-      <div className="grid gap-5 lg:grid-cols-[0.82fr_1.18fr]">
-        <div className="rounded-[28px] bg-[#FBEFCF] p-5">
-          <div className="rounded-[24px] bg-white p-6">
-            <p className="text-[14px] text-[#745B26]" style={{ fontWeight: 700 }}>알림톡 미리보기</p>
-            <h3 className="mt-6 text-[28px] text-[#1F2A21]" style={{ fontWeight: 700 }}>
-              [오늘 리포트] 김영숙 어르신
-            </h3>
-            <p className="mt-4 text-[17px] text-[#317657]" style={{ fontWeight: 700 }}>식사 양호 / 활력 정상</p>
-            <button className="mt-7 h-12 w-full rounded-full bg-[#43A875] text-[15px] text-white">자세히 보기</button>
-          </div>
-        </div>
-        <div className="rounded-[28px] border border-[#E1E8E2] bg-white p-6">
-          <p className="text-[13px] text-[#6D746B]">발송 상태</p>
-          <div className="mt-5 space-y-3">
-            {["김영숙 보호자 발송 완료", "박정자 보호자 확인 필요", "이순례 보호자 예약"].map((item) => (
-              <div key={item} className="flex items-center gap-3 rounded-[18px] bg-[#F7F8F5] p-4 text-[15px] text-[#1F2A21]" style={{ fontWeight: 700 }}>
-                <Send className="h-5 w-5 text-[#4F7A6A]" />
-                {item}
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
+function ScreenshotFrame({
+  images,
+  alt,
+  tone,
+}: {
+  images: readonly string[];
+  alt: string;
+  tone: keyof typeof toneClass;
+}) {
+  const classes = toneClass[tone];
+  const isStackedDetail = images.length > 1;
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
-      <div className="rounded-[28px] border border-[#E1E8E2] bg-white p-6">
-        <div className="flex h-[52px] items-center gap-3 rounded-full border border-[#E1E8E2] bg-[#F7F8F5] px-5">
-          <Search className="h-5 w-5 text-[#7A8A81]" />
-          <span className="text-[16px] text-[#7A8A81]">지역 또는 시설명 검색</span>
+    <div
+      className={`relative overflow-hidden rounded-[8px] border ${classes.border} bg-white p-5`}
+      style={{
+        boxShadow: "inset 0 0 30px rgba(31,42,33,0.10), 0 0 30px rgba(31,42,33,0.16)",
+      }}
+    >
+      {isStackedDetail ? (
+        <div className="relative min-h-[390px] sm:min-h-[430px]">
+          <div
+            className="absolute bottom-4 left-2 w-[78%] overflow-hidden rounded-[8px] bg-white p-2"
+            style={{
+              boxShadow: "inset 0 0 30px rgba(31,42,33,0.08), 0 0 30px rgba(31,42,33,0.16)",
+            }}
+          >
+            <img
+              src={images[0]}
+              alt={`${alt} 요약 카드`}
+              className="h-auto w-full rounded-[6px] object-contain"
+            />
+          </div>
+          <div
+            className="absolute right-1 top-0 z-10 w-[64%] overflow-hidden rounded-[8px] bg-white p-2"
+            style={{
+              boxShadow: "inset 0 0 30px rgba(31,42,33,0.08), 0 0 30px rgba(31,42,33,0.22)",
+            }}
+          >
+            <img
+              src={images[1]}
+              alt={`${alt} 건강 상세 카드`}
+              className="h-auto w-full rounded-[6px] object-contain"
+            />
+          </div>
         </div>
-        <div className="relative mt-6 h-[300px] overflow-hidden rounded-[26px] bg-[#E8EFEA]">
-          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(255,255,255,0.46)_1px,transparent_1px),linear-gradient(0deg,rgba(255,255,255,0.46)_1px,transparent_1px)] bg-[length:58px_58px]" />
-          <span className="absolute left-[40%] top-[40%] flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#1F2A21] text-white">
-            <Building2 className="h-6 w-6" />
-          </span>
+      ) : (
+        <div
+          className="flex h-[360px] items-center justify-center overflow-hidden rounded-[8px] bg-white p-2"
+          style={{
+            boxShadow: "inset 0 0 30px rgba(31,42,33,0.08), 0 0 30px rgba(31,42,33,0.14)",
+          }}
+        >
+          <img
+            src={images[0]}
+            alt={alt}
+            className="h-full w-full rounded-[6px] object-contain"
+          />
         </div>
-      </div>
-
-      <div className="rounded-[28px] border border-[#E1E8E2] bg-white p-6">
-        <p className="text-[13px] text-[#6D746B]">오늘 발송 준비 현황</p>
-        <p className="mt-3 text-[40px] text-[#1F2A21]" style={{ fontWeight: 700 }}>42명</p>
-        <div className="mt-7 space-y-3">
-          {["문서 3건 검증 완료", "확인 필요 7건 분리", "보호자 발송 예약 가능"].map((item) => (
-            <div key={item} className="flex items-center gap-3 rounded-[18px] bg-[#F7F8F5] p-4 text-[15px] text-[#1F2A21]" style={{ fontWeight: 700 }}>
-              <CheckCircle2 className="h-5 w-5 text-[#4F7A6A]" />
-              {item}
-            </div>
-          ))}
-        </div>
-      </div>
+      )}
     </div>
   );
 }
 
-function EuonymusAnnotation() {
+function ServiceCard({
+  step,
+  tag,
+  title,
+  body,
+  images,
+  imageAlt,
+  tone,
+  reverse,
+}: {
+  step: string;
+  tag: string;
+  title: string;
+  body: string;
+  images: readonly string[];
+  imageAlt: string;
+  tone: keyof typeof toneClass;
+  reverse?: boolean;
+}) {
+  const classes = toneClass[tone];
+
   return (
-    <div
-      className="euonymus-annotation pointer-events-none absolute left-[84%] top-[14%] hidden h-[84px] w-[204px] overflow-visible text-black sm:block"
-      aria-hidden="true"
-    >
-      <svg
-        viewBox="0 0 112 70"
-        className="absolute left-0 top-[20px] h-[52px] w-[102px] overflow-visible"
-        fill="none"
-      >
-        <path
-          className="euonymus-annotation-arrow"
-          pathLength={1}
-          d="M96 12C78 17 64 29 53 44C47 52 58 58 64 50C70 41 60 37 49 42C35 48 22 52 9 56"
-          stroke="currentColor"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          className="euonymus-annotation-arrow-head"
-          pathLength={1}
-          d="M9 56L24 44M9 56L28 61"
-          stroke="currentColor"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <span
-        className="euonymus-annotation-label absolute left-[110px] top-[7px] whitespace-nowrap text-[20px] text-black"
-        style={{ fontWeight: 780 }}
-      >
-        사철나무
-      </span>
+    <article className="grid items-center gap-7 rounded-[8px] border border-[#E0E6DD] bg-white p-6 shadow-[0_24px_54px_-48px_rgba(28,39,50,0.35)] sm:p-8 lg:grid-cols-[0.88fr_1.12fr] lg:gap-10">
+      <div className={`flex gap-5 ${reverse ? "lg:order-2" : ""}`}>
+        <div className="flex shrink-0 flex-col items-center">
+          <span className={`text-[18px] ${classes.step}`} style={{ fontWeight: 840 }}>
+            {step}
+          </span>
+          <span className={`mt-3 h-full min-h-28 w-0.5 ${classes.line}`} />
+        </div>
+        <div className="min-w-0 pt-1">
+          <span
+            className={`inline-flex rounded-[8px] px-3 py-1.5 text-[13px] ${classes.tag}`}
+            style={{ fontWeight: 800 }}
+          >
+            {tag}
+          </span>
+          <h3 className="mt-4 text-[30px] leading-tight text-[#24303D] sm:text-[36px]" style={{ fontWeight: 850 }}>
+            {title}
+          </h3>
+          <p className="mt-5 max-w-[480px] text-[17px] leading-[1.8] text-[#596674]">
+            {body}
+          </p>
+        </div>
+      </div>
+
+      <ScreenshotFrame images={images} alt={imageAlt} tone={tone} />
+    </article>
+  );
+}
+
+function ServiceImageFeature() {
+  return (
+    <div className="mx-auto max-w-[1160px]">
+      <div data-section-heading className="grid gap-8 border-b border-[#DCE4DE] pb-12 lg:grid-cols-[0.9fr_1.1fr] lg:items-end">
+        <div>
+          <span
+            className="inline-flex rounded-[8px] border border-[#C7D5CC] bg-white px-3 py-1.5 text-[13px] text-[#5E6E63]"
+            style={{ fontWeight: 820 }}
+          >
+            CARE REPORT FLOW
+          </span>
+          <h2 className="mt-5 text-[42px] leading-[1.14] text-[#24303D] sm:text-[58px]" style={{ fontWeight: 880 }}>
+            기록은 가볍게,
+            <br />
+            <span className="text-[#2B8D67]">소식은 선명하게</span>
+          </h2>
+        </div>
+        <p className="max-w-[520px] text-[18px] leading-[1.8] text-[#596674] lg:justify-self-end">
+          현장의 돌봄 기록을 보호자가 이해하기 쉬운 화면과 메시지로 연결합니다. 실제 화면을 그대로 보여주어 서비스 흐름을 더 선명하게 전달합니다.
+        </p>
+      </div>
+
+      <div className="mt-10 grid gap-5">
+        {serviceCards.map((card, index) => (
+          <ServiceCard key={card.title} {...card} reverse={index % 2 === 1} />
+        ))}
+      </div>
     </div>
   );
 }
 
 export function Hero() {
-  const [activeId, setActiveId] = useState<keyof typeof previewCopy>("facility");
-  const activeCopy = previewCopy[activeId];
-
   return (
     <section
       id="top"
@@ -272,12 +219,11 @@ export function Hero() {
             <div className="relative flex flex-col items-center">
               <div className="relative">
                 <EvergreenLogoMark grow className="h-[clamp(168px,24svh,238px)] w-[clamp(124px,17svh,174px)]" />
-                <EuonymusAnnotation />
               </div>
               <span data-hero-reveal>
                 <LogoText
                   className="mt-[-2px] text-[clamp(58px,8.2svh,80px)] leading-none text-black"
-                  textClassName="tracking-[-0.04em]"
+                  textClassName="tracking-normal"
                 />
               </span>
             </div>
@@ -314,70 +260,10 @@ export function Hero() {
         id="service"
         data-preview-shell
         data-section-reveal
-        className="relative mx-auto max-w-[1320px] px-5 pb-28 pt-20 sm:px-8"
+        className="relative bg-white px-5 py-24 sm:px-8 lg:py-[120px]"
+        style={{ fontFamily: '"Wanted Sans", "Pretendard", "Noto Sans KR", sans-serif' }}
       >
-        <div data-section-heading className="mx-auto max-w-3xl text-center">
-          <h2 className="text-[34px] leading-tight text-[#1F2A21] sm:text-[48px]" style={{ fontWeight: 700 }}>
-            한결이 정리하는 업무 화면
-          </h2>
-          <p className="mt-4 text-[18px] leading-relaxed text-[#6D746B]">
-            탭을 눌러 보호자와 실무자가 만나는 핵심 화면을 미리 확인할 수 있습니다.
-          </p>
-        </div>
-
-        <div
-          data-trust-tabs
-          data-reveal-item
-          className="mt-12 flex w-full flex-wrap items-center justify-center gap-x-9 gap-y-4"
-          role="tablist"
-          aria-label="한결 서비스 미리보기"
-        >
-          {previewTabs.map(({ id, label, icon: Icon }) => {
-            const isActive = activeId === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                aria-controls="landing-preview-panel"
-                onClick={() => setActiveId(id)}
-                className={`inline-flex h-[68px] items-center gap-3 rounded-full px-8 text-[24px] transition-all duration-300 ${
-                  isActive
-                    ? "bg-[#1F2A21] text-white shadow-[0_18px_34px_-24px_rgba(31,42,33,0.78)]"
-                    : "text-[#7B8279] hover:bg-white/78 hover:text-[#1F2A21]"
-                }`}
-                style={{ fontWeight: 700 }}
-              >
-                <Icon className="h-7 w-7" strokeWidth={2.2} />
-                {label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div
-          id="landing-preview-panel"
-          key={activeId}
-          data-reveal-item
-          role="tabpanel"
-          className="preview-panel-motion mt-12 overflow-hidden rounded-[36px] border border-white/80 bg-white/86 p-5 shadow-[0_42px_110px_-62px_rgba(31,42,33,0.5)] backdrop-blur"
-        >
-          <div className="flex flex-col gap-4 border-b border-[#EEF1ED] px-3 pb-5 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h3 className="text-[28px] text-[#1F2A21]" style={{ fontWeight: 700 }}>
-                {activeCopy.title}
-              </h3>
-              <p className="mt-2 text-[15px] text-[#6D746B]">{activeCopy.caption}</p>
-            </div>
-            <span className="inline-flex h-11 items-center rounded-full bg-[#EAF1ED] px-4 text-[14px] text-[#4F7A6A]" style={{ fontWeight: 700 }}>
-              {previewTabs.find((tab) => tab.id === activeId)?.label}
-            </span>
-          </div>
-          <div className="p-3 pt-5">
-            <PreviewMockup activeId={activeId} />
-          </div>
-        </div>
+        <ServiceImageFeature />
       </section>
     </section>
   );

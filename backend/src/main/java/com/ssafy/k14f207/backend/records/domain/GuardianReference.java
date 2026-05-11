@@ -14,8 +14,6 @@ import lombok.NoArgsConstructor;
 public class GuardianReference {
 
     @Id
+    @Column(name = "id")
     private Long id;
-
-    @Column(name = "facility_id", nullable = false)
-    private Long facilityId;
 }
