@@ -130,7 +130,7 @@ public class ManagementCommandService {
         Facility facility = resolveFacility(userPrincipal);
         guardianRepository.findByFacilityIdAndPhone(facility.getId(), request.getPhone().trim())
                 .ifPresent(existing -> {
-                    throw new BusinessException(ErrorCode.INVALID_REQUEST, "?대? ?깅줉???곕씫泥섏엯?덈떎.");
+                    throw new BusinessException(ErrorCode.INVALID_REQUEST, "이미 등록된 보호자입니다.");
                 });
 
         Guardian guardian = guardianRepository.save(Guardian.createForBaseUpload(
@@ -168,7 +168,7 @@ public class ManagementCommandService {
         guardianRepository.findByFacilityIdAndPhone(facilityId, request.getPhone().trim())
                 .ifPresent(existing -> {
                     if (!existing.getId().equals(guardianId)) {
-                        throw new BusinessException(ErrorCode.INVALID_REQUEST, "?대? ?깅줉???곕씫泥섏엯?덈떎.");
+                        throw new BusinessException(ErrorCode.INVALID_REQUEST, "이미 등록된 보호자입니다.");
                     }
                 });
 
@@ -189,12 +189,12 @@ public class ManagementCommandService {
     ) {
         Long facilityId = resolveFacilityId(userPrincipal);
         if (consentStatus == null) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "?섏떊 ?곹깭???꾩닔?낅땲??");
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "수신 상태는 필수입니다.");
         }
         if (consentStatus != ConsentStatus.CONSENTED && consentStatus != ConsentStatus.REVOKED) {
             throw new BusinessException(
                     ErrorCode.INVALID_REQUEST,
-                    "?섏떊 ?곹깭??CONSENTED ?먮뒗 REVOKED留??ㅼ젙?????덉뒿?덈떎."
+                    "수신 상태는 CONSENTED 또는 REVOKED만 설정할 수 있습니다."
             );
         }
 
@@ -207,7 +207,7 @@ public class ManagementCommandService {
         ResidentGuardian residentGuardian = residentGuardianRepository.findByResidentIdAndGuardianId(residentId, guardianId)
                 .orElseThrow(() -> new BusinessException(
                         ErrorCode.INVALID_REQUEST,
-                        "?대떦 ?대Ⅴ?좉낵 蹂댄샇???곌껐 ?뺣낫瑜?李얠쓣 ???놁뒿?덈떎."
+                        "해당 어르신과 보호자의 연결 정보를 찾을 수 없습니다."
                 ));
 
         residentGuardian.updateConsent(
@@ -242,7 +242,7 @@ public class ManagementCommandService {
         residentRepository.findByFacilityIdAndNameAndBirthDate(facilityId, name.trim(), birthDate)
                 .ifPresent(existing -> {
                     if (currentResidentId == null || !existing.getId().equals(currentResidentId)) {
-                        throw new BusinessException(ErrorCode.INVALID_REQUEST, "?대? ?깅줉???대Ⅴ?좎엯?덈떎.");
+                        throw new BusinessException(ErrorCode.INVALID_REQUEST, "이미 등록된 어르신입니다.");
                     }
                 });
     }
@@ -298,7 +298,7 @@ public class ManagementCommandService {
     private Facility resolveFacility(UserPrincipal userPrincipal) {
         Long userId = extractUserId(userPrincipal);
         return facilityRepository.findByUserId(userId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "?쒖꽕 怨꾩젙留??붿껌?????덉뒿?덈떎."));
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "시설 계정만 요청할 수 있습니다."));
     }
 }
 
