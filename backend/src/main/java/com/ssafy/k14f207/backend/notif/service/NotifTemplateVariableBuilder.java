@@ -5,6 +5,7 @@ import com.ssafy.k14f207.backend.management.entity.Guardian;
 import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
 import com.ssafy.k14f207.backend.records.domain.Resident;
 import com.ssafy.k14f207.backend.records.service.CareRecordPreviewTemplateService;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -27,6 +28,20 @@ public class NotifTemplateVariableBuilder {
                 guardian.getName(),
                 facility.getName()
         );
+    }
+
+    public Map<String, String> buildWithDetailLink(
+            RefinedRecord refinedRecord,
+            Resident resident,
+            Guardian guardian,
+            Facility facility,
+            String detailLink
+    ) {
+        Map<String, String> variables = new LinkedHashMap<>(build(refinedRecord, resident, guardian, facility));
+        if (detailLink != null && !detailLink.isBlank()) {
+            variables.put("#{상세링크}", detailLink);
+        }
+        return variables;
     }
 
     public String buildPreviewMessage(

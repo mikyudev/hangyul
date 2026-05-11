@@ -38,6 +38,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
     private final RefreshTokenRepository refreshTokenRepository; // Redis Repository 추가
 
     private final TokenCookieManager tokenCookieManager;
+    private final GuardianAutoLinkService guardianAutoLinkService;
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response, Authentication authentication) throws IOException, ServletException {
@@ -57,6 +58,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
         // Redis에 Refresh Token 저장
         // UserPrincipal에서 ID를 꺼내와서 Key로 사용
         UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal(); // Spring Security가 관리하는 현재 로그인한 사용자 정보(Object)를 우리가 만든 커스텀 객체(UserPrincipal)로 변환
+        guardianAutoLinkService.linkIfNeeded(userPrincipal);
         refreshTokenRepository.save(new RefreshToken(Long.toString(userPrincipal.getId()), refreshToken));
 
         // 쿠키 시간 설정
