@@ -110,6 +110,7 @@ services:
       - SOLAPI_PF_ID=${SOLAPI_PF_ID:-}
       - SOLAPI_TEMPLATE_ID=${SOLAPI_TEMPLATE_ID:-}
       - SOLAPI_TEMPLATE_CODE=${SOLAPI_TEMPLATE_CODE:-TPL-A}
+      - SOLAPI_DETAIL_LINK_HOST=${SOLAPI_DETAIL_LINK_HOST:-}
     depends_on:
       postgres:
         condition: service_healthy

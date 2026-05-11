@@ -8,11 +8,14 @@ import com.ssafy.k14f207.backend.management.dto.response.GuardianListResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentDetailResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentListResponse;
 import com.ssafy.k14f207.backend.management.service.ManagementQueryService;
+import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailResponse;
+import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailListResponse;
+import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalPhotoPageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -56,5 +59,53 @@ public class ManagementQueryController {
     ) {
         ResidentDetailResponse response = managementQueryService.getResidentDetail(userPrincipal, residentId);
         return ApiResponse.success("어르신 상세 조회 성공", response);
+    }
+
+    @GetMapping("/residents/{residentId}/details")
+    public ApiResponse<GuardianPortalDetailListResponse> listResidentRecordDetails(
+            @CurrentUser UserPrincipal userPrincipal,
+            @PathVariable Long residentId,
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to
+    ) {
+        GuardianPortalDetailListResponse response = managementQueryService.listResidentRecordDetails(
+                userPrincipal,
+                residentId,
+                from,
+                to
+        );
+        return ApiResponse.success("Facility resident detail list fetched successfully.", response);
+    }
+
+    @GetMapping("/residents/{residentId}/details/{detailId}")
+    public ApiResponse<GuardianPortalDetailResponse> getResidentRecordDetail(
+            @CurrentUser UserPrincipal userPrincipal,
+            @PathVariable Long residentId,
+            @PathVariable Long detailId
+    ) {
+        GuardianPortalDetailResponse response = managementQueryService.getResidentRecordDetail(
+                userPrincipal,
+                residentId,
+                detailId
+        );
+        return ApiResponse.success("Facility resident detail fetched successfully.", response);
+    }
+
+    @GetMapping("/residents/{residentId}/details/{detailId}/photos")
+    public ApiResponse<GuardianPortalPhotoPageResponse> getResidentRecordDetailPhotos(
+            @CurrentUser UserPrincipal userPrincipal,
+            @PathVariable Long residentId,
+            @PathVariable Long detailId,
+            @RequestParam(defaultValue = "0") Integer page,
+            @RequestParam(defaultValue = "20") Integer size
+    ) {
+        GuardianPortalPhotoPageResponse response = managementQueryService.getResidentRecordDetailPhotos(
+                userPrincipal,
+                residentId,
+                detailId,
+                page,
+                size
+        );
+        return ApiResponse.success("Facility resident detail photos fetched successfully.", response);
     }
 }
