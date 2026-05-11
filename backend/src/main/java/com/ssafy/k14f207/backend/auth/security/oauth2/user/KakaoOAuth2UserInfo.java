@@ -15,6 +15,10 @@ public class KakaoOAuth2UserInfo extends OAuth2UserInfo {
 
     @Override
     public String getName() {
+        String name = (String) attributes.get("name");
+        if (name != null && !name.isBlank()) {
+            return name;
+        }
         return (String) attributes.get("nickname");
     }
 

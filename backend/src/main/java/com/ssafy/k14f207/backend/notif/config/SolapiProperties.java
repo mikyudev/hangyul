@@ -19,4 +19,5 @@ public class SolapiProperties {
     private long connectTimeoutMs;
     private long readTimeoutMs;
     private String templateCode;
+    private String guardianPortalBaseUrl;
 }

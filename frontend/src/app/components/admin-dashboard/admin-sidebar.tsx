@@ -149,9 +149,7 @@ function NotificationBell({ compact = false }: { compact?: boolean }) {
 
       {open ? (
         <div
-          className={`absolute z-[120] max-h-[360px] overflow-hidden border border-[#D9E0EA] bg-white shadow-[0_18px_44px_-28px_rgba(20,35,58,0.42)] ${
-            compact ? "bottom-0 left-full ml-3 w-72" : "bottom-full right-0 mb-2 w-[232px]"
-          }`}
+          className="absolute bottom-0 left-full z-[120] ml-3 max-h-[360px] w-72 overflow-hidden border border-[#D9E0EA] bg-white shadow-[0_18px_44px_-28px_rgba(20,35,58,0.42)]"
         >
           <div className="flex items-center justify-between border-b border-[#E1E6ED] px-3 py-2.5">
             <div className="flex items-center gap-2">

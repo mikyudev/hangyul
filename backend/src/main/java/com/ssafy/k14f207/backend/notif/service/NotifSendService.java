@@ -135,7 +135,14 @@ public class NotifSendService {
                 );
                 AppNotification saved = appNotificationRepository.save(notification);
 
-                Map<String, String> variables = templateVariableBuilder.build(record, record.getResident(), guardian, facility);
+                String detailLink = buildGuardianDetailLink(record);
+                Map<String, String> variables = templateVariableBuilder.buildWithDetailLink(
+                        record,
+                        record.getResident(),
+                        guardian,
+                        facility,
+                        detailLink
+                );
 
                 SolapiMessage message = SolapiMessage.builder()
                         .to(normalizePhone(guardian.getPhone()))
@@ -276,6 +283,20 @@ public class NotifSendService {
             return null;
         }
         return phone.replaceAll("\\D", "");
+    }
+
+    private String buildGuardianDetailLink(RefinedRecord record) {
+        String baseUrl = nullSafe(solapiProperties.getGuardianPortalBaseUrl()).trim();
+        if (baseUrl.isBlank()) {
+            return null;
+        }
+        String normalizedBase = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+        normalizedBase = normalizedBase.replaceFirst("^https?://", "");
+        return normalizedBase
+                + "/guardian/detail?residentId="
+                + record.getResident().getId()
+                + "&detailId="
+                + record.getId();
     }
 
     private Map<Long, UploadHistory> resolveUploadHistoryByRawRecordId(java.util.Collection<RefinedRecord> records) {

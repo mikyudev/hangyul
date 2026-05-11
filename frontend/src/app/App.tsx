@@ -67,6 +67,14 @@ const AdminPersonDetailPage = lazy(() =>
   import("./pages/admin-person-detail-page").then((module) => ({ default: module.AdminPersonDetailPage }))
 );
 
+const PrivacyPolicyPage = lazy(() =>
+  import("./pages/privacy-policy-page").then((module) => ({ default: module.PrivacyPolicyPage }))
+);
+
+const GuardianSignupPage = lazy(() =>
+  import("./pages/guardian-signup-page").then((module) => ({ default: module.GuardianSignupPage }))
+);
+
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
 
 type AdminAuthState = {
@@ -160,6 +168,22 @@ export default function App() {
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <AdminLoginPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/privacy-policy") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <PrivacyPolicyPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/guardian/signup") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <GuardianSignupPage />
       </Suspense>
     );
   }
