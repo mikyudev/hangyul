@@ -274,10 +274,6 @@ public class NotifSendService {
         return map;
     }
 
-    private String nullSafe(String value) {
-        return value == null ? "" : value;
-    }
-
     private String normalizePhone(String phone) {
         if (phone == null) {
             return null;
@@ -286,17 +282,27 @@ public class NotifSendService {
     }
 
     private String buildGuardianDetailLink(RefinedRecord record) {
-        String baseUrl = nullSafe(solapiProperties.getGuardianPortalBaseUrl()).trim();
-        if (baseUrl.isBlank()) {
-            return null;
+        String detailLinkHost = normalizeDetailLinkHost(solapiProperties.getDetailLinkHost());
+        if (detailLinkHost.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "SOLAPI_DETAIL_LINK_HOST is required.");
         }
-        String normalizedBase = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
-        normalizedBase = normalizedBase.replaceFirst("^https?://", "");
-        return normalizedBase
+
+        return detailLinkHost
                 + "/guardian/detail?residentId="
                 + record.getResident().getId()
                 + "&detailId="
                 + record.getId();
+    }
+
+    private String normalizeDetailLinkHost(String host) {
+        if (host == null) {
+            return "";
+        }
+        String normalized = host.trim().replaceFirst("^https?://", "");
+        while (normalized.endsWith("/")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        return normalized;
     }
 
     private Map<Long, UploadHistory> resolveUploadHistoryByRawRecordId(java.util.Collection<RefinedRecord> records) {

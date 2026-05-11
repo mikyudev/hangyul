@@ -90,5 +90,5 @@ solapi:
   connect-timeout-ms: ${SOLAPI_CONNECT_TIMEOUT_MS:5000}
   read-timeout-ms: ${SOLAPI_READ_TIMEOUT_MS:10000}
   template-code: ${SOLAPI_TEMPLATE_CODE:TPL-A}
-  guardian-portal-base-url: ${GUARDIAN_PORTAL_BASE_URL:http://localhost:5173}
+  detail-link-host: ${SOLAPI_DETAIL_LINK_HOST:}
 
