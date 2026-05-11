@@ -75,15 +75,11 @@ export function GuardianSignupPage() {
               <ul className="mt-3 space-y-2 text-[14px] text-[#3F4A5B]" style={{ fontWeight: 550 }}>
                 <li className="flex gap-2">
                   <span className="shrink-0 text-[#8CA0B3]">•</span>
-                  <span>연결된 어르신의 돌봄기록 확인</span>
-                </li>
-                <li className="flex gap-2">
-                  <span className="shrink-0 text-[#8CA0B3]">•</span>
                   <span>시설에서 발송한 알림톡 상세 내용 조회</span>
                 </li>
                 <li className="flex gap-2">
                   <span className="shrink-0 text-[#8CA0B3]">•</span>
-                  <span>보호자 본인에게 허용된 기록만 열람</span>
+                  <span>보호자 본인에게만 허용된 기록 열람</span>
                 </li>
               </ul>
             </section>

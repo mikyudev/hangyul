@@ -17,9 +17,10 @@ const sections: Section[] = [
     items: [
       { label: "이름", requirement: "required" },
       { label: "생일", requirement: "required" },
-      { label: "닉네임", requirement: "required" },
-      { label: "프로필 사진", requirement: "required" },
-      { label: "카카오계정(이메일)", requirement: "required" },
+      { label: "출생연도", requirement: "required" },
+      { label: "닉네임", requirement: "optional" },
+      { label: "프로필 사진", requirement: "optional" },
+      { label: "카카오계정(이메일)", requirement: "optional" },
     ],
   },
   {
