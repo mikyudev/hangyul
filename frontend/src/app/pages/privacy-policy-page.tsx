@@ -1,9 +1,13 @@
 import { ArrowLeft } from "lucide-react";
 
+type Requirement = "required" | "optional";
+
+type Item = string | { label: string; requirement: Requirement };
+
 type Section = {
   no: number;
   title: string;
-  items: string[];
+  items: Item[];
 };
 
 const sections: Section[] = [
@@ -11,12 +15,11 @@ const sections: Section[] = [
     no: 1,
     title: "수집하는 개인정보 항목",
     items: [
-      "이름",
-      "생일",
-      "출생연도",
-      "카카오 회원번호",
-      "보호자 연락처",
-      "보호자와 어르신의 연결 정보",
+      { label: "이름", requirement: "required" },
+      { label: "생일", requirement: "required" },
+      { label: "닉네임", requirement: "required" },
+      { label: "프로필 사진", requirement: "required" },
+      { label: "카카오계정(이메일)", requirement: "required" },
     ],
   },
   {
@@ -100,11 +103,28 @@ export function PrivacyPolicyPage() {
                 {section.no}. {section.title}
               </h2>
               <ul className="mt-3 space-y-1.5 border-l border-[#E1E6ED] pl-4 text-[14px] leading-relaxed text-[#303A49]">
-                {section.items.map((item) => (
-                  <li key={item} className="list-disc list-inside marker:text-[#9AA8B8]">
-                    {item}
-                  </li>
-                ))}
+                {section.items.map((item) => {
+                  const isStructured = typeof item !== "string";
+                  const label = isStructured ? item.label : item;
+                  const requirement = isStructured ? item.requirement : null;
+                  return (
+                    <li key={label} className="list-disc list-inside marker:text-[#9AA8B8]">
+                      <span>{label}</span>
+                      {requirement && (
+                        <span
+                          className={`ml-2 inline-flex items-center border px-1.5 py-0.5 text-[11px] ${
+                            requirement === "required"
+                              ? "border-[#D9534F] text-[#C9302C]"
+                              : "border-[#9AA8B8] text-[#677180]"
+                          }`}
+                          style={{ fontWeight: 720 }}
+                        >
+                          {requirement === "required" ? "필수" : "선택"}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </li>
           ))}
