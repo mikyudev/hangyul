@@ -81,6 +81,10 @@ const GuardianCareDetailPage = lazy(() =>
   })),
 );
 
+const GuardianSignupPage = lazy(() =>
+  import("./pages/guardian-signup-page").then((module) => ({ default: module.GuardianSignupPage }))
+);
+
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
 
 type AdminAuthState = {
@@ -180,6 +184,14 @@ export default function App() {
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <PrivacyPolicyPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/guardian/signup") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <GuardianSignupPage />
       </Suspense>
     );
   }
