@@ -94,12 +94,33 @@ type AdminAuthState = {
   pathname: string;
 };
 
+type GuardianAuthState = {
+  status: "idle" | "checking" | "authenticated";
+  pathname: string;
+};
+
 function AdminRouteFallback() {
   return (
     <div className="flex min-h-[var(--app-vh)] items-center justify-center bg-white text-[#5D6B7B]">
       관리자 화면을 불러오는 중입니다.
     </div>
   );
+}
+
+function GuardianRouteFallback() {
+  return (
+    <div className="flex min-h-[var(--app-vh)] items-center justify-center bg-white text-[#5D6B7B]">
+      불러오는 중입니다.
+    </div>
+  );
+}
+
+function isGuardianProtectedPath(pathname: string) {
+  if (pathname === "/guardian/detail") return true;
+  if (pathname.startsWith("/guardian/portal/residents/") && pathname.includes("/details/")) {
+    return true;
+  }
+  return false;
 }
 
 function LandingPage() {
@@ -126,7 +147,12 @@ export default function App() {
     status: "idle",
     pathname: "",
   });
+  const [guardianAuth, setGuardianAuth] = useState<GuardianAuthState>({
+    status: "idle",
+    pathname: "",
+  });
   const requiresAdminAuth = pathname.startsWith("/admin") && pathname !== "/admin/login";
+  const requiresGuardianAuth = isGuardianProtectedPath(pathname);
 
   useEffect(() => {
     const syncPathname = () => setPathname(window.location.pathname);
@@ -167,11 +193,43 @@ export default function App() {
     };
   }, [pathname, requiresAdminAuth]);
 
+  useEffect(() => {
+    if (!requiresGuardianAuth) {
+      setGuardianAuth({ status: "idle", pathname: "" });
+      return;
+    }
+
+    let cancelled = false;
+    const checkingPathname = pathname;
+    setGuardianAuth({ status: "checking", pathname: checkingPathname });
+
+    getCurrentUser()
+      .then(() => {
+        if (!cancelled) {
+          setGuardianAuth({ status: "authenticated", pathname: checkingPathname });
+        }
+      })
+      .catch(() => {
+        // 401 발생 시 api-client 인터셉터가 카카오 OAuth2로 자동 이동하므로 추가 처리 불필요.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, requiresGuardianAuth]);
+
   if (
     requiresAdminAuth &&
     (adminAuth.status !== "authenticated" || adminAuth.pathname !== pathname)
   ) {
     return <AdminRouteFallback />;
+  }
+
+  if (
+    requiresGuardianAuth &&
+    (guardianAuth.status !== "authenticated" || guardianAuth.pathname !== pathname)
+  ) {
+    return <GuardianRouteFallback />;
   }
 
   if (pathname === "/admin/login") {

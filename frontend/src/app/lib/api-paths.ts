@@ -62,4 +62,6 @@ export const API_PATH_FNS = {
   programPhotos: (programId: number) => `/api/programs/${programId}/photos`,
   guardianPortalDetailPhotos: (residentId: number, detailId: number) =>
     `/api/guardian/portal/residents/${residentId}/details/${detailId}/photos`,
+  guardianPortalDetail: (residentId: number, detailId: number) =>
+    `/api/guardian/portal/residents/${residentId}/details/${detailId}`,
 };
