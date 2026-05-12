@@ -90,6 +90,13 @@ export function GuardianSignupPage() {
                     <span className="text-[#4E5866]"> : 보호자 본인 확인 보조</span>
                   </span>
                 </li>
+                <li className="flex gap-2">
+                  <span className="shrink-0 text-[#8CA0B3]">•</span>
+                  <span>
+                    <span style={{ fontWeight: 720 }}>전화번호</span>
+                    <span className="text-[#4E5866]"> : 시설에 등록된 보호자 정보와의 매칭 및 알림톡 발송</span>
+                  </span>
+                </li>
               </ul>
             </section>
 
