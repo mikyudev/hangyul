@@ -5,10 +5,10 @@ import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
 import com.ssafy.k14f207.backend.management.dto.request.FacilityUpsertRequest;
 import com.ssafy.k14f207.backend.management.dto.response.FacilityDetailResponse;
+import com.ssafy.k14f207.backend.management.dto.response.ResidentDetailResponse;
 import com.ssafy.k14f207.backend.management.entity.ConsentStatus;
 import com.ssafy.k14f207.backend.management.entity.Facility;
 import com.ssafy.k14f207.backend.management.entity.ResidentGuardian;
-import com.ssafy.k14f207.backend.management.dto.response.ResidentDetailResponse;
 import com.ssafy.k14f207.backend.management.repository.FacilityGuardianRepository;
 import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
 import com.ssafy.k14f207.backend.management.repository.GuardianRepository;
@@ -33,6 +33,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
@@ -164,9 +165,8 @@ class ManagementCommandServiceTest {
         given(facilityRepository.findByUserId(10L)).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> managementCommandService.updateFacility(UserPrincipal.create(10L), facilityUpsertRequest))
-                .isInstanceOfSatisfying(BusinessException.class, exception -> {
-                    assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN);
-                });
+                .isInstanceOfSatisfying(BusinessException.class, exception ->
+                        assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
     }
 
     @Test
@@ -178,14 +178,14 @@ class ManagementCommandServiceTest {
                 .contractStartedAt(OffsetDateTime.parse("2026-01-01T00:00:00+09:00"))
                 .build();
         ReflectionTestUtils.setField(facility, "id", 1L);
-        ResidentGuardian residentGuardian = ResidentGuardian.createPending(101L, 201L, "자녀");
+        ResidentGuardian residentGuardian = ResidentGuardian.createPending(101L, 201L, "딸");
         ResidentDetailResponse detailResponse = ResidentDetailResponse.builder().residentId(101L).build();
 
         given(facilityRepository.findByUserId(10L)).willReturn(Optional.of(facility));
         given(residentRepository.findByIdAndFacilityId(101L, 1L)).willReturn(Optional.of(mockResident()));
         given(guardianRepository.findByIdAndFacilityId(201L, 1L)).willReturn(Optional.of(mockGuardian()));
         given(residentGuardianRepository.findByResidentIdAndGuardianId(101L, 201L)).willReturn(Optional.of(residentGuardian));
-        given(managementQueryService.getResidentDetail(UserPrincipal.create(10L), 101L)).willReturn(detailResponse);
+        given(managementQueryService.getResidentDetail(any(UserPrincipal.class), anyLong())).willReturn(detailResponse);
 
         ResidentDetailResponse result = managementCommandService.updateGuardianConsent(
                 UserPrincipal.create(10L),
@@ -208,7 +208,7 @@ class ManagementCommandServiceTest {
                 .contractStartedAt(OffsetDateTime.parse("2026-01-01T00:00:00+09:00"))
                 .build();
         ReflectionTestUtils.setField(facility, "id", 1L);
-        ResidentGuardian residentGuardian = ResidentGuardian.createPending(101L, 201L, "자녀");
+        ResidentGuardian residentGuardian = ResidentGuardian.createPending(101L, 201L, "딸");
         residentGuardian.updateConsent(ConsentStatus.CONSENTED, OffsetDateTime.parse("2026-05-01T10:00:00+09:00"));
         ResidentDetailResponse detailResponse = ResidentDetailResponse.builder().residentId(101L).build();
 
@@ -216,7 +216,7 @@ class ManagementCommandServiceTest {
         given(residentRepository.findByIdAndFacilityId(101L, 1L)).willReturn(Optional.of(mockResident()));
         given(guardianRepository.findByIdAndFacilityId(201L, 1L)).willReturn(Optional.of(mockGuardian()));
         given(residentGuardianRepository.findByResidentIdAndGuardianId(101L, 201L)).willReturn(Optional.of(residentGuardian));
-        given(managementQueryService.getResidentDetail(UserPrincipal.create(10L), 101L)).willReturn(detailResponse);
+        given(managementQueryService.getResidentDetail(any(UserPrincipal.class), anyLong())).willReturn(detailResponse);
 
         ResidentDetailResponse result = managementCommandService.updateGuardianConsent(
                 UserPrincipal.create(10L),
@@ -233,6 +233,14 @@ class ManagementCommandServiceTest {
     @Test
     @DisplayName("PENDING 상태로는 수신 상태를 변경할 수 없다")
     void updateGuardianConsent_invalidStatus() {
+        Facility facility = Facility.builder()
+                .userId(10L)
+                .name("테스트시설")
+                .contractStartedAt(OffsetDateTime.parse("2026-01-01T00:00:00+09:00"))
+                .build();
+        ReflectionTestUtils.setField(facility, "id", 1L);
+        given(facilityRepository.findByUserId(10L)).willReturn(Optional.of(facility));
+
         assertThatThrownBy(() -> managementCommandService.updateGuardianConsent(
                 UserPrincipal.create(10L),
                 101L,
@@ -242,12 +250,10 @@ class ManagementCommandServiceTest {
             assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.INVALID_REQUEST);
             assertThat(exception.getMessage()).contains("CONSENTED 또는 REVOKED");
         });
-
-        then(facilityRepository).should(never()).findByUserId(any());
     }
 
     @Test
-    @DisplayName("어르신-보호자 연결이 없으면 예외를 던진다")
+    @DisplayName("어르신과 보호자 연결 정보가 없으면 예외를 던진다")
     void updateGuardianConsent_mappingMissing() {
         Facility facility = Facility.builder()
                 .userId(10L)

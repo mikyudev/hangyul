@@ -28,6 +28,15 @@ export async function getCurrentUser() {
   return response.json() as Promise<CurrentUser>;
 }
 
+export async function getCurrentUserOrNull() {
+  try {
+    const response = await apiFetch(API_PATHS.user.me, { retryOnUnauthorized: false });
+    return (await response.json()) as CurrentUser;
+  } catch {
+    return null;
+  }
+}
+
 export async function updateMyProfile(nickname: string) {
   const response = await apiFetch(API_PATHS.user.me, {
     method: "PATCH",

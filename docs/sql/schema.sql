@@ -30,6 +30,7 @@ CREATE TABLE users (
     provider          VARCHAR(20)   NOT NULL CHECK (provider IN ('local','kakao')),
     provider_id       VARCHAR(100),
     user_type         VARCHAR(20)   NOT NULL CHECK (user_type IN ('FACILITY','GUARDIAN')),
+    birth_date        DATE,
     email_verified    BOOLEAN       NOT NULL DEFAULT FALSE,
     deleted_at        TIMESTAMPTZ,
     created_at        TIMESTAMPTZ   NOT NULL DEFAULT NOW(),

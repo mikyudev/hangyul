@@ -116,7 +116,7 @@ class NotifHistoryQueryServiceTest {
     }
 
     @Test
-    @DisplayName("?낅줈?쒕퀎 諛쒖넚 嫄?由ъ뒪??議고쉶 - ?낅줈???놁쓬")
+    @DisplayName("업로드별 발송 건 리스트 조회 - 업로드 없음")
     void listUploadItems_notFound() {
         given(appNotificationRepository.existsByFacility_IdAndUploadHistory_Id(77L, 801L)).willReturn(false);
 

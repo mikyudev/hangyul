@@ -1,12 +1,40 @@
+import { useEffect, useState } from "react";
 import kakaoCircle from "../../assets/kakao/kakao-circle.svg";
+import { getCurrentUserOrNull } from "../lib/auth-api";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 const KAKAO_LOGIN_URL = `${API_BASE_URL}/api/oauth2/authorization/kakao`;
+const GUARDIAN_POST_LOGIN_DESTINATION = "/care-report";
 
 export function GuardianSignupPage() {
+  const [authChecked, setAuthChecked] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getCurrentUserOrNull().then((user) => {
+      if (cancelled) return;
+      if (user) {
+        window.location.href = GUARDIAN_POST_LOGIN_DESTINATION;
+      } else {
+        setAuthChecked(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const handleKakaoLogin = () => {
     window.location.href = KAKAO_LOGIN_URL;
   };
+
+  if (!authChecked) {
+    return (
+      <div className="flex min-h-svh items-center justify-center bg-white text-[#5D6B7B]">
+        보호자 인증 화면을 불러오는 중입니다.
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-svh bg-white text-[#172033]">
@@ -38,7 +66,7 @@ export function GuardianSignupPage() {
                 className="text-[13px] text-[#303A49]"
                 style={{ fontWeight: 720 }}
               >
-                카카오 계정으로부터 제공받는 정보
+                카카오 계정으로부터 제공받는 정보 (필수)
               </h3>
               <ul className="mt-3 space-y-2 text-[14px] text-[#3F4A5B]" style={{ fontWeight: 550 }}>
                 <li className="flex gap-2">
@@ -65,6 +93,41 @@ export function GuardianSignupPage() {
               </ul>
             </section>
 
+            <section className="mb-4 rounded-[14px] border border-[#E6EBF2] bg-[#F8FAFC] p-4">
+              <h3
+                className="text-[13px] text-[#303A49]"
+                style={{ fontWeight: 720 }}
+              >
+                카카오 계정으로부터 제공받는 정보 (선택)
+              </h3>
+              <p className="mt-2 text-[12px] text-[#7A8696]" style={{ fontWeight: 500 }}>
+                동의하지 않아도 가입할 수 있습니다.
+              </p>
+              <ul className="mt-3 space-y-2 text-[14px] text-[#3F4A5B]" style={{ fontWeight: 550 }}>
+                <li className="flex gap-2">
+                  <span className="shrink-0 text-[#8CA0B3]">•</span>
+                  <span>
+                    <span style={{ fontWeight: 720 }}>닉네임</span>
+                    <span className="text-[#4E5866]"> : 보호자 화면 내 표시</span>
+                  </span>
+                </li>
+                <li className="flex gap-2">
+                  <span className="shrink-0 text-[#8CA0B3]">•</span>
+                  <span>
+                    <span style={{ fontWeight: 720 }}>프로필 사진</span>
+                    <span className="text-[#4E5866]"> : 보호자 화면 내 표시</span>
+                  </span>
+                </li>
+                <li className="flex gap-2">
+                  <span className="shrink-0 text-[#8CA0B3]">•</span>
+                  <span>
+                    <span style={{ fontWeight: 720 }}>카카오계정(이메일)</span>
+                    <span className="text-[#4E5866]"> : 계정 식별 보조</span>
+                  </span>
+                </li>
+              </ul>
+            </section>
+
             <section className="mb-5 rounded-[14px] border border-[#E6EBF2] bg-[#F8FAFC] p-4">
               <h3
                 className="text-[13px] text-[#303A49]"
@@ -75,15 +138,11 @@ export function GuardianSignupPage() {
               <ul className="mt-3 space-y-2 text-[14px] text-[#3F4A5B]" style={{ fontWeight: 550 }}>
                 <li className="flex gap-2">
                   <span className="shrink-0 text-[#8CA0B3]">•</span>
-                  <span>연결된 어르신의 돌봄기록 확인</span>
-                </li>
-                <li className="flex gap-2">
-                  <span className="shrink-0 text-[#8CA0B3]">•</span>
                   <span>시설에서 발송한 알림톡 상세 내용 조회</span>
                 </li>
                 <li className="flex gap-2">
                   <span className="shrink-0 text-[#8CA0B3]">•</span>
-                  <span>보호자 본인에게 허용된 기록만 열람</span>
+                  <span>보호자 본인에게만 허용된 기록 열람</span>
                 </li>
               </ul>
             </section>
