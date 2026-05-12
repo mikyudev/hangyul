@@ -378,6 +378,14 @@ export async function uploadProgramPhotos(
   return parseData(res);
 }
 
+export async function getGuardianPortalDetail(
+  residentId: number,
+  detailId: number,
+): Promise<GuardianPortalDetail> {
+  const res = await apiFetch(API_PATH_FNS.guardianPortalDetail(residentId, detailId));
+  return parseData(res);
+}
+
 export async function listGuardianPortalDetailPhotos(
   residentId: number,
   detailId: number,
@@ -388,14 +396,6 @@ export async function listGuardianPortalDetailPhotos(
   const res = await apiFetch(
     `${API_PATH_FNS.guardianPortalDetailPhotos(residentId, detailId)}?${search.toString()}`,
   );
-  return parseData(res);
-}
-
-export async function getGuardianPortalDetail(
-  residentId: number,
-  detailId: number,
-): Promise<GuardianPortalDetail> {
-  const res = await apiFetch(API_PATH_FNS.guardianPortalDetail(residentId, detailId));
   return parseData(res);
 }
 
