@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, RotateCcw, Save, SkipForward } from "lucide-react";
+import { ArrowLeft, ArrowRight, RotateCcw, Save } from "lucide-react";
 
 type SetupActionBarProps = {
   isFirstStep: boolean;
@@ -8,7 +8,6 @@ type SetupActionBarProps = {
   onSave: () => void;
   onReupload: () => void;
   onNext: () => void;
-  onSkip?: () => void;
 };
 
 export function SetupActionBar({
@@ -19,7 +18,6 @@ export function SetupActionBar({
   onSave,
   onReupload,
   onNext,
-  onSkip,
 }: SetupActionBarProps) {
   return (
     <div className="sticky bottom-0 z-30 border-t border-[#D8DEE8] bg-white/95 backdrop-blur">
@@ -52,17 +50,6 @@ export function SetupActionBar({
             <RotateCcw className="h-4 w-4" />
             다시 업로드
           </button>
-          {onSkip ? (
-            <button
-              type="button"
-              onClick={onSkip}
-              className="inline-flex h-10 items-center gap-2 border border-[#C9D1DC] bg-white px-4 text-[14px] text-[#4E5866] transition hover:bg-[#F4F6F8]"
-              title="DB 미연결 환경에서 업로드 없이 다음 단계로 이동"
-            >
-              <SkipForward className="h-4 w-4" />
-              건너뛰기
-            </button>
-          ) : null}
           <button
             type="button"
             disabled={!canContinue}

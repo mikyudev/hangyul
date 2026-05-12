@@ -86,15 +86,21 @@ const GuardianSignupPage = lazy(() =>
 );
 
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
+const ROUTE_CHANGE_EVENT = "hangyeol:route-change";
+
+type AppLocation = {
+  pathname: string;
+  search: string;
+};
 
 type AdminAuthState = {
   status: "idle" | "checking" | "authenticated";
-  pathname: string;
+  routeKey: string;
 };
 
 type GuardianAuthState = {
-  status: "idle" | "checking" | "authenticated";
-  pathname: string;
+  status: "idle" | "checking" | "authenticated" | "failed";
+  routeKey: string;
 };
 
 function AdminRouteFallback() {
@@ -113,12 +119,36 @@ function GuardianRouteFallback() {
   );
 }
 
+function GuardianAuthFailure() {
+  return (
+    <div className="flex min-h-[var(--app-vh)] flex-col items-center justify-center gap-2 bg-white px-6 text-center">
+      <p className="text-[18px] text-[#111827]" style={{ fontWeight: 760 }}>
+        보호자 인증을 완료하지 못했습니다.
+      </p>
+      <p className="text-[14px] text-[#6B7280]">
+        알림톡으로 받은 상세 링크를 다시 열어 주세요.
+      </p>
+    </div>
+  );
+}
+
 function isGuardianProtectedPath(pathname: string) {
   if (pathname === "/guardian/detail") return true;
   if (pathname.startsWith("/guardian/portal/residents/") && pathname.includes("/details/")) {
     return true;
   }
   return false;
+}
+
+function getCurrentLocation(): AppLocation {
+  return {
+    pathname: window.location.pathname,
+    search: window.location.search,
+  };
+}
+
+function getRouteKey(location: AppLocation) {
+  return `${location.pathname}${location.search}`;
 }
 
 function LandingPage() {
@@ -140,44 +170,62 @@ function LandingPage() {
 }
 
 export default function App() {
-  const [pathname, setPathname] = useState(() => window.location.pathname);
+  const [location, setLocation] = useState(getCurrentLocation);
+  const { pathname } = location;
+  const routeKey = getRouteKey(location);
   const [adminAuth, setAdminAuth] = useState<AdminAuthState>({
     status: "idle",
-    pathname: "",
+    routeKey: "",
   });
   const [guardianAuth, setGuardianAuth] = useState<GuardianAuthState>({
     status: "idle",
-    pathname: "",
+    routeKey: "",
   });
   const requiresAdminAuth = pathname.startsWith("/admin") && pathname !== "/admin/login";
   const requiresGuardianAuth = isGuardianProtectedPath(pathname);
 
   useEffect(() => {
-    const syncPathname = () => setPathname(window.location.pathname);
+    const syncLocation = () => setLocation(getCurrentLocation());
+    const originalPushState = window.history.pushState;
+    const originalReplaceState = window.history.replaceState;
 
-    window.addEventListener("popstate", syncPathname);
-    window.addEventListener(ADMIN_NAVIGATION_EVENT, syncPathname);
+    window.history.pushState = function pushState(...args) {
+      originalPushState.apply(window.history, args);
+      window.dispatchEvent(new Event(ROUTE_CHANGE_EVENT));
+    };
+
+    window.history.replaceState = function replaceState(...args) {
+      originalReplaceState.apply(window.history, args);
+      window.dispatchEvent(new Event(ROUTE_CHANGE_EVENT));
+    };
+
+    window.addEventListener("popstate", syncLocation);
+    window.addEventListener(ADMIN_NAVIGATION_EVENT, syncLocation);
+    window.addEventListener(ROUTE_CHANGE_EVENT, syncLocation);
 
     return () => {
-      window.removeEventListener("popstate", syncPathname);
-      window.removeEventListener(ADMIN_NAVIGATION_EVENT, syncPathname);
+      window.history.pushState = originalPushState;
+      window.history.replaceState = originalReplaceState;
+      window.removeEventListener("popstate", syncLocation);
+      window.removeEventListener(ADMIN_NAVIGATION_EVENT, syncLocation);
+      window.removeEventListener(ROUTE_CHANGE_EVENT, syncLocation);
     };
   }, []);
 
   useEffect(() => {
     if (!requiresAdminAuth) {
-      setAdminAuth({ status: "idle", pathname: "" });
+      setAdminAuth({ status: "idle", routeKey: "" });
       return;
     }
 
     let cancelled = false;
-    const checkingPathname = pathname;
-    setAdminAuth({ status: "checking", pathname: checkingPathname });
+    const checkingRouteKey = routeKey;
+    setAdminAuth({ status: "checking", routeKey: checkingRouteKey });
 
     getCurrentUser()
       .then(() => {
         if (!cancelled) {
-          setAdminAuth({ status: "authenticated", pathname: checkingPathname });
+          setAdminAuth({ status: "authenticated", routeKey: checkingRouteKey });
         }
       })
       .catch(() => {
@@ -189,43 +237,53 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [pathname, requiresAdminAuth]);
+  }, [requiresAdminAuth, routeKey]);
 
   useEffect(() => {
     if (!requiresGuardianAuth) {
-      setGuardianAuth({ status: "idle", pathname: "" });
+      setGuardianAuth({ status: "idle", routeKey: "" });
       return;
     }
 
     let cancelled = false;
-    const checkingPathname = pathname;
-    setGuardianAuth({ status: "checking", pathname: checkingPathname });
+    const checkingRouteKey = routeKey;
+    setGuardianAuth({ status: "checking", routeKey: checkingRouteKey });
 
     getCurrentUser()
       .then(() => {
         if (!cancelled) {
-          setGuardianAuth({ status: "authenticated", pathname: checkingPathname });
+          setGuardianAuth({ status: "authenticated", routeKey: checkingRouteKey });
         }
       })
       .catch(() => {
-        // 401 발생 시 api-client 인터셉터가 카카오 OAuth2로 자동 이동하므로 추가 처리 불필요.
+        if (!cancelled) {
+          setGuardianAuth({ status: "failed", routeKey: checkingRouteKey });
+        }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [pathname, requiresGuardianAuth]);
+  }, [requiresGuardianAuth, routeKey]);
 
   if (
     requiresAdminAuth &&
-    (adminAuth.status !== "authenticated" || adminAuth.pathname !== pathname)
+    (adminAuth.status !== "authenticated" || adminAuth.routeKey !== routeKey)
   ) {
     return <AdminRouteFallback />;
   }
 
   if (
     requiresGuardianAuth &&
-    (guardianAuth.status !== "authenticated" || guardianAuth.pathname !== pathname)
+    guardianAuth.status === "failed" &&
+    guardianAuth.routeKey === routeKey
+  ) {
+    return <GuardianAuthFailure />;
+  }
+
+  if (
+    requiresGuardianAuth &&
+    (guardianAuth.status !== "authenticated" || guardianAuth.routeKey !== routeKey)
   ) {
     return <GuardianRouteFallback />;
   }
@@ -255,13 +313,12 @@ export default function App() {
   }
 
   if (
-    pathname === "/care-report" ||
     pathname === "/guardian/detail" ||
     (pathname.startsWith("/guardian/portal/residents/") && pathname.includes("/details/"))
   ) {
     return (
       <Suspense fallback={<AdminRouteFallback />}>
-        <GuardianCareDetailPage />
+        <GuardianCareDetailPage routeKey={routeKey} />
       </Suspense>
     );
   }

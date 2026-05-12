@@ -1,6 +1,10 @@
 import { apiFetch } from "./api-client";
 import { API_PATH_FNS, API_PATHS } from "./api-paths";
 
+type ApiRequestOptions = {
+  signal?: AbortSignal;
+};
+
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 export type ConsentStatus = "CONSENTED" | "REVOKED" | "PENDING" | "MATCHING_FAILED";
@@ -79,6 +83,49 @@ export type GuardianDetail = {
   residentCount: number;
 };
 
+export type ManagementCareDetailSummary = {
+  detailId: number;
+  residentId: number;
+  residentName: string;
+  recordDate: string;
+  updatedAt: string | null;
+};
+
+export type ManagementCareProgram = {
+  programId: number;
+  targetDate: string;
+  attended: boolean | null;
+  programRawData: unknown;
+  participantRawData: unknown;
+};
+
+export type ManagementCareDetail = {
+  detailId: number;
+  residentId: number;
+  residentName: string;
+  recordDate: string;
+  currentText: unknown;
+  rawData: unknown;
+  programs: ManagementCareProgram[];
+};
+
+export type ManagementCareDetailPhoto = {
+  photoId: number;
+  programId: number;
+  photoUrl: string;
+  uploadedAt: string | null;
+};
+
+export type ManagementCareDetailPhotoPage = {
+  detailId: number;
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  hasNext: boolean;
+  photos: ManagementCareDetailPhoto[];
+};
+
 // 요청 DTO
 export type ResidentUpsertRequest = {
   name: string;
@@ -116,16 +163,66 @@ async function parseData<T>(response: Response): Promise<T> {
 
 export async function listResidents(
   keyword?: string,
+  options: ApiRequestOptions = {},
 ): Promise<{ residents: ResidentSummary[]; totalCount: number }> {
   const url = keyword
     ? `${API_PATHS.management.residents}?keyword=${encodeURIComponent(keyword)}`
     : API_PATHS.management.residents;
-  const res = await apiFetch(url);
+  const res = await apiFetch(url, { signal: options.signal });
   return parseData(res);
 }
 
-export async function getResidentDetail(residentId: number): Promise<ResidentDetail> {
-  const res = await apiFetch(API_PATH_FNS.resident(residentId));
+export async function getResidentDetail(
+  residentId: number,
+  options: ApiRequestOptions = {},
+): Promise<ResidentDetail> {
+  const res = await apiFetch(API_PATH_FNS.resident(residentId), { signal: options.signal });
+  return parseData(res);
+}
+
+export async function listResidentCareDetails(
+  residentId: number,
+  params: { from?: string; to?: string } = {},
+  options: ApiRequestOptions = {},
+): Promise<{ details: ManagementCareDetailSummary[]; totalCount: number }> {
+  const query = new URLSearchParams();
+  if (params.from) query.set("from", params.from);
+  if (params.to) query.set("to", params.to);
+
+  const suffix = query.toString();
+  const url = suffix
+    ? `${API_PATH_FNS.managementResidentDetails(residentId)}?${suffix}`
+    : API_PATH_FNS.managementResidentDetails(residentId);
+  const res = await apiFetch(url, { signal: options.signal });
+  return parseData(res);
+}
+
+export async function getResidentCareDetail(
+  residentId: number,
+  detailId: number,
+  options: ApiRequestOptions = {},
+): Promise<ManagementCareDetail> {
+  const res = await apiFetch(API_PATH_FNS.managementResidentDetail(residentId, detailId), {
+    signal: options.signal,
+  });
+  return parseData(res);
+}
+
+export async function listResidentCareDetailPhotos(
+  residentId: number,
+  detailId: number,
+  page = 0,
+  size = 20,
+  options: ApiRequestOptions = {},
+): Promise<ManagementCareDetailPhotoPage> {
+  const query = new URLSearchParams({
+    page: String(page),
+    size: String(size),
+  });
+  const res = await apiFetch(
+    `${API_PATH_FNS.managementResidentDetailPhotos(residentId, detailId)}?${query.toString()}`,
+    { signal: options.signal },
+  );
   return parseData(res);
 }
 

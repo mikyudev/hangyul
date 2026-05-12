@@ -83,7 +83,7 @@ export function UploadDropzone({
           className="inline-flex h-11 items-center gap-2 border border-[#C9D1DC] bg-white px-4 text-[14px] text-[#4E5866] transition hover:bg-[#F4F6F8]"
         >
           <Download className="h-5 w-5" />
-          샘플 양식 다운로드
+          양식 다운로드
         </a>
       </div>
 

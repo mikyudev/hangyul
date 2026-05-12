@@ -569,7 +569,6 @@ function GuardianDetail({
   const [draft, setDraft] = useState<Guardian>(guardian);
   const [editing, setEditing] = useState(false);
   const resident = linkedResident;
-  const linkedGuardians: Guardian[] = []; // 같은 입소자의 다른 보호자 — 현재 detail API에서 조회하지 않음, placeholder
 
   return (
     <>
@@ -673,9 +672,6 @@ function GuardianDetail({
                 </div>
                 <p className="mt-1 text-[13px] text-[#5F6D7E]">
                   {resident.floor} {resident.room} · {resident.careLevel} · {resident.admissionDate} 입소
-                </p>
-                <p className="mt-2 text-[12.5px] text-[#7A8898]">
-                  같은 입소자에 연결된 보호자 {linkedGuardians.length}명
                 </p>
               </div>
               <div className="flex flex-wrap gap-2 lg:justify-end">

@@ -1,5 +1,4 @@
-import { FileCheck2, FileSpreadsheet, UploadCloud } from "lucide-react";
-import { uploadedFiles } from "./mock-data";
+import { FileSpreadsheet, UploadCloud } from "lucide-react";
 import { WorkflowCard, WorkflowSectionHeader } from "./workflow-ui";
 
 export function UploadPanel() {
@@ -27,25 +26,8 @@ export function UploadPanel() {
           </button>
         </div>
 
-        <div className="space-y-3">
-          {uploadedFiles.map((file) => (
-            <div key={file.id} className="flex items-center gap-4 rounded-[22px] border border-[#E1EAF4] bg-[#FBFDFF] p-4">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#EEF6FF] text-[#256FC1]">
-                <FileCheck2 className="h-6 w-6" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <h4 className="truncate text-[16px] tracking-[-0.02em] text-[#14233A]" style={{ fontWeight: 720 }}>
-                  {file.name}
-                </h4>
-                <p className="mt-1 text-[13px] text-[#7A8898]">
-                  {file.type} · {file.size}
-                </p>
-              </div>
-              <span className="rounded-full bg-[#EDF7F1] px-3 py-1.5 text-[13px] text-[#4E8061]">
-                {file.status}
-              </span>
-            </div>
-          ))}
+        <div className="flex min-h-[220px] items-center justify-center rounded-[22px] border border-[#E1EAF4] bg-[#FBFDFF] p-5 text-center text-[14px] leading-relaxed text-[#7A8898]">
+          업로드된 문서가 없습니다.
         </div>
       </div>
     </WorkflowCard>

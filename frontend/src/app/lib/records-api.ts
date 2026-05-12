@@ -365,6 +365,102 @@ export async function programUploadDecision(
   return parseData(res);
 }
 
+export type MonthlyProgramRawProgram = {
+  category: string | null;
+  groupName: string | null;
+  title: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  durationMinutes: number | null;
+  externalInstructor: boolean;
+  volunteer: boolean;
+  rawText: string | null;
+};
+
+export type MonthlyProgramRawDay = {
+  date: string;
+  dayOfWeek: string;
+  rawCellText: string | null;
+  programs: MonthlyProgramRawProgram[];
+};
+
+export type MonthlyProgramRawData = {
+  year: number;
+  month: number;
+  monthStartDate: string;
+  facilityName: string | null;
+  sourceType: string;
+  days: MonthlyProgramRawDay[];
+};
+
+export type MonthlyProgramDetail = {
+  monthlyProgramId: number;
+  monthStartDate: string;
+  rawData: MonthlyProgramRawData | null;
+  updatedAt: string | null;
+};
+
+export type MonthlyProgramUploadResult = {
+  uploadId: number | null;
+  pendingUploadId: number | null;
+  targetPeriod: string;
+  monthStartDate: string;
+  duplicateDetected: boolean;
+  processed: boolean;
+  requiresDecision: boolean;
+  decisionStatus: string | null;
+  pendingTtlSeconds: number | null;
+  totalDays: number;
+  parsedProgramCount: number;
+  emptyDayCount: number;
+  monthlyProgramId: number | null;
+};
+
+export async function getMonthlyProgram(month: string): Promise<MonthlyProgramDetail> {
+  const search = new URLSearchParams({ month });
+  const res = await apiFetch(`${API_PATHS.monthlyPrograms.base}?${search.toString()}`);
+  return parseData(res);
+}
+
+export async function uploadMonthlyPrograms(file: File): Promise<MonthlyProgramUploadResult> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await apiFetch(API_PATHS.monthlyPrograms.uploads, {
+    method: "POST",
+    body: form,
+  });
+  return parseData(res);
+}
+
+export async function monthlyProgramDecision(
+  pendingUploadId: number,
+  decision: "ACCEPT" | "REJECT",
+): Promise<MonthlyProgramUploadResult> {
+  const res = await apiFetch(API_PATH_FNS.monthlyProgramDecision(pendingUploadId), {
+    method: "POST",
+    body: { decision },
+  });
+  return parseData(res);
+}
+
+export async function updateMonthlyProgram(
+  monthlyProgramId: number,
+  rawData: MonthlyProgramRawData,
+): Promise<MonthlyProgramDetail> {
+  const res = await apiFetch(API_PATH_FNS.monthlyProgram(monthlyProgramId), {
+    method: "PATCH",
+    body: { rawData },
+  });
+  return parseData(res);
+}
+
+export async function deleteMonthlyProgram(monthlyProgramId: number): Promise<void> {
+  const res = await apiFetch(API_PATH_FNS.monthlyProgram(monthlyProgramId), {
+    method: "DELETE",
+  });
+  return parseData(res);
+}
+
 export async function uploadProgramPhotos(
   programId: number,
   files: File[],

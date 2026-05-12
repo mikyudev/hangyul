@@ -4,7 +4,7 @@ import { getCurrentUserOrNull } from "../lib/auth-api";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 const KAKAO_LOGIN_URL = `${API_BASE_URL}/api/oauth2/authorization/kakao`;
-const GUARDIAN_POST_LOGIN_DESTINATION = "/care-report";
+const GUARDIAN_POST_LOGIN_DESTINATION = "/";
 
 export function GuardianSignupPage() {
   const [authChecked, setAuthChecked] = useState(false);

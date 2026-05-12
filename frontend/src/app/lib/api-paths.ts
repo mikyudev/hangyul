@@ -63,6 +63,12 @@ export const API_PATH_FNS = {
   guardian: (guardianId: number) => `/api/management/guardians/${guardianId}`,
   guardianConsent: (residentId: number, guardianId: number) =>
     `/api/management/residents/${residentId}/guardians/${guardianId}/consent`,
+  managementResidentDetails: (residentId: number) =>
+    `/api/management/residents/${residentId}/details`,
+  managementResidentDetail: (residentId: number, detailId: number) =>
+    `/api/management/residents/${residentId}/details/${detailId}`,
+  managementResidentDetailPhotos: (residentId: number, detailId: number) =>
+    `/api/management/residents/${residentId}/details/${detailId}/photos`,
   notifUploadItems: (uploadId: number) => `/api/notif/uploads/${uploadId}/items`,
   notifItemDetail: (notificationId: number) => `/api/notif/items/${notificationId}`,
   programPhotos: (programId: number) => `/api/programs/${programId}/photos`,
