@@ -15,7 +15,11 @@ import {
   Utensils,
   type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  listGuardianPortalDetailPhotos,
+  type GuardianPortalPhotoItem,
+} from "../lib/records-api";
 
 type MealRecord = {
   label: string;
@@ -486,6 +490,32 @@ function StaffRow({ label, value, largeText = false }: { label: string; value: s
   );
 }
 
+function parseNumericIdsFromUrl(): { residentId: number | null; detailId: number | null } {
+  const pathParts = window.location.pathname.split("/").filter(Boolean);
+  const pathResidentRaw =
+    pathParts[0] === "guardian" && pathParts[1] === "portal" && pathParts[2] === "residents"
+      ? pathParts[3]
+      : "";
+  const pathDetailRaw =
+    pathParts[0] === "guardian" &&
+    pathParts[1] === "portal" &&
+    pathParts[2] === "residents" &&
+    pathParts[4] === "details"
+      ? pathParts[5]
+      : "";
+  const search = new URLSearchParams(window.location.search);
+  const queryResidentRaw = search.get("residentId") ?? "";
+  const queryDetailRaw = search.get("detailId") ?? "";
+  const residentRaw = queryResidentRaw || pathResidentRaw;
+  const detailRaw = queryDetailRaw || pathDetailRaw;
+  const residentNum = Number(residentRaw);
+  const detailNum = Number(detailRaw);
+  return {
+    residentId: Number.isFinite(residentNum) && residentNum > 0 ? residentNum : null,
+    detailId: Number.isFinite(detailNum) && detailNum > 0 ? detailNum : null,
+  };
+}
+
 export function GuardianCareDetailPage() {
   const [activeSection, setActiveSection] = useState<DetailSectionKey | null>("activity");
   const [showAllSections, setShowAllSections] = useState(false);
@@ -495,6 +525,21 @@ export function GuardianCareDetailPage() {
   const cognition = detailData.sections.cognition;
   const health = detailData.sections.healthNursing;
   const recovery = detailData.sections.recoveryTraining;
+  const [photos, setPhotos] = useState<GuardianPortalPhotoItem[]>([]);
+  const [photosLoading, setPhotosLoading] = useState(false);
+  const [photosError, setPhotosError] = useState(false);
+
+  useEffect(() => {
+    const { residentId, detailId } = parseNumericIdsFromUrl();
+    if (residentId === null || detailId === null) return;
+    setPhotosLoading(true);
+    setPhotosError(false);
+    listGuardianPortalDetailPhotos(residentId, detailId)
+      .then((page) => setPhotos(page.photos))
+      .catch(() => setPhotosError(true))
+      .finally(() => setPhotosLoading(false));
+  }, []);
+
   const mealRecordCount = physical.meals.filter((meal) => meal.amount !== "기록 없음").length;
   const statusItems = [
     { label: "식사", value: mealRecordCount > 0 ? "식사 기록 있음" : "기록 없음", icon: Utensils },
@@ -688,14 +733,39 @@ export function GuardianCareDetailPage() {
           {shouldShowSection("basic") ? (
             <>
         <section className="overflow-hidden rounded-[8px] border border-[#E5E7EB] bg-white">
-          <div className="flex aspect-[4/3] items-center justify-center bg-[linear-gradient(135deg,#FAFAFA,#F3F4F6)] text-center">
-            <div className="px-5">
-              <Camera className="mx-auto h-8 w-8 text-[#9CA3AF]" />
-              <p className={`mt-3 text-[#374151] ${largeText ? "text-[20px]" : "text-[18px]"}`} style={{ fontWeight: 800 }}>
-                사진이 들어가는 곳
-              </p>
+          {photos.length > 0 ? (
+            <div className="grid grid-cols-2 gap-1 p-1">
+              {photos.map((photo) => (
+                <a
+                  key={photo.photoId}
+                  href={photo.photoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block aspect-square overflow-hidden bg-[#F3F4F6]"
+                >
+                  <img
+                    src={photo.photoUrl}
+                    alt="활동 사진"
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                </a>
+              ))}
             </div>
-          </div>
+          ) : (
+            <div className="flex aspect-[4/3] items-center justify-center bg-[linear-gradient(135deg,#FAFAFA,#F3F4F6)] text-center">
+              <div className="px-5">
+                <Camera className="mx-auto h-8 w-8 text-[#9CA3AF]" />
+                <p className={`mt-3 text-[#374151] ${largeText ? "text-[20px]" : "text-[18px]"}`} style={{ fontWeight: 800 }}>
+                  {photosLoading
+                    ? "사진을 불러오는 중입니다"
+                    : photosError
+                      ? "사진을 불러오지 못했습니다"
+                      : "오늘은 등록된 사진이 없습니다"}
+                </p>
+              </div>
+            </div>
+          )}
         </section>
 
         <section className="rounded-[8px] border border-[#E5E7EB] bg-white p-5">
