@@ -7,12 +7,20 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ProgramPhotoRepository extends JpaRepository<ProgramPhoto, Long> {
 
     List<ProgramPhoto> findByProgram_IdOrderByUploadedAtDescIdDesc(Long programId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            delete from ProgramPhoto ph
+             where ph.program.id in :programIds
+            """)
+    int deleteByProgramIds(@Param("programIds") List<Long> programIds);
 
     @Query(
             value = """
