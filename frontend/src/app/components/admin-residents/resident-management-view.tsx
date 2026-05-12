@@ -768,7 +768,7 @@ function ResidentSheet({
                 최근 수신 채널
               </th>
               <th className="w-[92px] px-3 py-3 text-center text-[12px] text-[#4F5968]">
-                작업
+                수정
               </th>
             </tr>
           </thead>
@@ -1175,7 +1175,7 @@ function GuardianSheet({
               <th className="border-r border-[#D8DEE8] px-3 py-3">채널</th>
               <th className="border-r border-[#D8DEE8] px-3 py-3">최근 송신</th>
               <th className="border-r border-[#D8DEE8] px-3 py-3 text-center">상태</th>
-              <th className="px-3 py-3 text-center">작업</th>
+              <th className="px-3 py-3 text-center">수정</th>
             </tr>
           </thead>
           <tbody>
