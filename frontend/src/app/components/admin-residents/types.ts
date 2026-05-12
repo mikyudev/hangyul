@@ -1,5 +1,6 @@
+import type { ConsentStatus } from "../../lib/management-api";
+
 export type ResidentStatus = "일반" | "특이사항" | "검토 필요";
-export type GuardianStatus = "수신 가능" | "확인 필요";
 export type MessageChannel = "알림톡" | "문자";
 
 export type Resident = {
@@ -21,6 +22,6 @@ export type Guardian = {
   phone: string;
   residentId: string;
   channel: MessageChannel;
-  status: GuardianStatus;
+  consentStatus: ConsentStatus;
   lastSent: string;
 };

@@ -77,7 +77,7 @@ export const initialGuardians: Guardian[] = [
     phone: "010-4821-1954",
     residentId: "resident-001",
     channel: "알림톡",
-    status: "수신 가능",
+    consentStatus: "CONSENTED",
     lastSent: "오늘 14:30",
   },
   {
@@ -87,7 +87,7 @@ export const initialGuardians: Guardian[] = [
     phone: "010-7720-1834",
     residentId: "resident-001",
     channel: "문자",
-    status: "수신 가능",
+    consentStatus: "CONSENTED",
     lastSent: "어제 15:10",
   },
   {
@@ -97,7 +97,7 @@ export const initialGuardians: Guardian[] = [
     phone: "010-2294-6811",
     residentId: "resident-002",
     channel: "알림톡",
-    status: "확인 필요",
+    consentStatus: "PENDING",
     lastSent: "미발송",
   },
   {
@@ -107,7 +107,7 @@ export const initialGuardians: Guardian[] = [
     phone: "010-4413-7392",
     residentId: "resident-003",
     channel: "알림톡",
-    status: "수신 가능",
+    consentStatus: "CONSENTED",
     lastSent: "오늘 10:20",
   },
   {
@@ -117,7 +117,7 @@ export const initialGuardians: Guardian[] = [
     phone: "010-5501-0082",
     residentId: "resident-004",
     channel: "알림톡",
-    status: "수신 가능",
+    consentStatus: "CONSENTED",
     lastSent: "오늘 11:45",
   },
   {
@@ -127,7 +127,7 @@ export const initialGuardians: Guardian[] = [
     phone: "010-9030-1176",
     residentId: "resident-005",
     channel: "문자",
-    status: "수신 가능",
+    consentStatus: "CONSENTED",
     lastSent: "어제 16:00",
   },
   {
@@ -137,7 +137,7 @@ export const initialGuardians: Guardian[] = [
     phone: "010-2785-4458",
     residentId: "resident-006",
     channel: "알림톡",
-    status: "수신 가능",
+    consentStatus: "CONSENTED",
     lastSent: "오늘 09:15",
   },
 ];
