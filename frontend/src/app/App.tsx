@@ -200,6 +200,7 @@ export default function App() {
 
   if (
     pathname === "/care-report" ||
+    pathname === "/guardian/detail" ||
     (pathname.startsWith("/guardian/portal/residents/") && pathname.includes("/details/"))
   ) {
     return (
