@@ -17,9 +17,11 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import {
+  getGuardianPortalDetail,
   listGuardianPortalDetailPhotos,
   type GuardianPortalPhotoItem,
 } from "../lib/records-api";
+import { ApiError } from "../lib/api-client";
 
 type MealRecord = {
   label: string;
@@ -516,10 +518,16 @@ function parseNumericIdsFromUrl(): { residentId: number | null; detailId: number
   };
 }
 
+type AuthzStatus = "loading" | "authorized" | "forbidden" | "error" | "invalid";
+
 export function GuardianCareDetailPage() {
   const [activeSection, setActiveSection] = useState<DetailSectionKey | null>("activity");
   const [showAllSections, setShowAllSections] = useState(false);
   const [largeText, setLargeText] = useState(false);
+  const isReviewSample = window.location.pathname === "/care-report";
+  const [authzStatus, setAuthzStatus] = useState<AuthzStatus>(
+    isReviewSample ? "authorized" : "loading",
+  );
   const detailData = getSelectedDetailData();
   const physical = detailData.sections.physicalSupport;
   const cognition = detailData.sections.cognition;
@@ -530,6 +538,34 @@ export function GuardianCareDetailPage() {
   const [photosError, setPhotosError] = useState(false);
 
   useEffect(() => {
+    if (isReviewSample) return;
+    const { residentId, detailId } = parseNumericIdsFromUrl();
+    if (residentId === null || detailId === null) {
+      setAuthzStatus("invalid");
+      return;
+    }
+    let cancelled = false;
+    getGuardianPortalDetail(residentId, detailId)
+      .then(() => {
+        if (!cancelled) setAuthzStatus("authorized");
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 403) {
+          setAuthzStatus("forbidden");
+        } else if (err instanceof ApiError && err.status === 401) {
+          // api-client가 카카오 로그인으로 리다이렉트하므로 별도 처리 없음.
+        } else {
+          setAuthzStatus("error");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isReviewSample]);
+
+  useEffect(() => {
+    if (authzStatus !== "authorized" || isReviewSample) return;
     const { residentId, detailId } = parseNumericIdsFromUrl();
     if (residentId === null || detailId === null) return;
     setPhotosLoading(true);
@@ -538,7 +574,50 @@ export function GuardianCareDetailPage() {
       .then((page) => setPhotos(page.photos))
       .catch(() => setPhotosError(true))
       .finally(() => setPhotosLoading(false));
-  }, []);
+  }, [authzStatus, isReviewSample]);
+
+  if (authzStatus === "loading") {
+    return (
+      <div className="flex min-h-[var(--app-vh)] items-center justify-center bg-white text-[#5D6B7B]">
+        불러오는 중입니다.
+      </div>
+    );
+  }
+
+  if (authzStatus === "forbidden") {
+    return (
+      <div className="flex min-h-[var(--app-vh)] flex-col items-center justify-center gap-2 bg-white px-6 text-center">
+        <p className="text-[18px] text-[#111827]" style={{ fontWeight: 760 }}>
+          열람 권한이 없습니다.
+        </p>
+        <p className="text-[14px] text-[#6B7280]">
+          해당 어르신의 보호자만 이 페이지를 확인할 수 있습니다.
+        </p>
+      </div>
+    );
+  }
+
+  if (authzStatus === "invalid") {
+    return (
+      <div className="flex min-h-[var(--app-vh)] flex-col items-center justify-center gap-2 bg-white px-6 text-center">
+        <p className="text-[18px] text-[#111827]" style={{ fontWeight: 760 }}>
+          잘못된 링크입니다.
+        </p>
+        <p className="text-[14px] text-[#6B7280]">링크 주소를 다시 확인해 주세요.</p>
+      </div>
+    );
+  }
+
+  if (authzStatus === "error") {
+    return (
+      <div className="flex min-h-[var(--app-vh)] flex-col items-center justify-center gap-2 bg-white px-6 text-center">
+        <p className="text-[18px] text-[#111827]" style={{ fontWeight: 760 }}>
+          상세 정보를 불러오지 못했습니다.
+        </p>
+        <p className="text-[14px] text-[#6B7280]">잠시 후 다시 시도해 주세요.</p>
+      </div>
+    );
+  }
 
   const mealRecordCount = physical.meals.filter((meal) => meal.amount !== "기록 없음").length;
   const statusItems = [

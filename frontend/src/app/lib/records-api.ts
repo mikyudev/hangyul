@@ -349,6 +349,32 @@ export async function uploadProgramPhotos(
   return parseData(res);
 }
 
+export type GuardianPortalProgramItem = {
+  programId: number;
+  programName: string;
+  programGroup: string | null;
+  targetDate: string;
+  attended: boolean;
+};
+
+export type GuardianPortalDetail = {
+  detailId: number;
+  residentId: number;
+  residentName: string;
+  recordDate: string;
+  currentText: unknown;
+  rawData: unknown;
+  programs: GuardianPortalProgramItem[];
+};
+
+export async function getGuardianPortalDetail(
+  residentId: number,
+  detailId: number,
+): Promise<GuardianPortalDetail> {
+  const res = await apiFetch(API_PATH_FNS.guardianPortalDetail(residentId, detailId));
+  return parseData(res);
+}
+
 export async function listGuardianPortalDetailPhotos(
   residentId: number,
   detailId: number,
