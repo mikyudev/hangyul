@@ -1,12 +1,40 @@
+import { useEffect, useState } from "react";
 import kakaoCircle from "../../assets/kakao/kakao-circle.svg";
+import { getCurrentUserOrNull } from "../lib/auth-api";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 const KAKAO_LOGIN_URL = `${API_BASE_URL}/api/oauth2/authorization/kakao`;
+const GUARDIAN_POST_LOGIN_DESTINATION = "/care-report";
 
 export function GuardianSignupPage() {
+  const [authChecked, setAuthChecked] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getCurrentUserOrNull().then((user) => {
+      if (cancelled) return;
+      if (user) {
+        window.location.href = GUARDIAN_POST_LOGIN_DESTINATION;
+      } else {
+        setAuthChecked(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const handleKakaoLogin = () => {
     window.location.href = KAKAO_LOGIN_URL;
   };
+
+  if (!authChecked) {
+    return (
+      <div className="flex min-h-svh items-center justify-center bg-white text-[#5D6B7B]">
+        보호자 인증 화면을 불러오는 중입니다.
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-svh bg-white text-[#172033]">
