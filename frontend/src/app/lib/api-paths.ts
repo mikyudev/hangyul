@@ -27,6 +27,10 @@ export const API_PATHS = {
   guardianPortal: {
     residents: "/api/guardian/portal/residents",
   },
+  monthlyPrograms: {
+    base: "/api/programs/monthly",
+    uploads: "/api/records/uploads/monthly-programs",
+  },
   management: {
     residents: "/api/management/residents",
     guardians: "/api/management/guardians",
@@ -62,8 +66,14 @@ export const API_PATH_FNS = {
   notifUploadItems: (uploadId: number) => `/api/notif/uploads/${uploadId}/items`,
   notifItemDetail: (notificationId: number) => `/api/notif/items/${notificationId}`,
   programPhotos: (programId: number) => `/api/programs/${programId}/photos`,
+  guardianPortalDetails: (residentId: number) =>
+    `/api/guardian/portal/residents/${residentId}/details`,
   guardianPortalDetail: (residentId: number, detailId: number) =>
     `/api/guardian/portal/residents/${residentId}/details/${detailId}`,
   guardianPortalDetailPhotos: (residentId: number, detailId: number) =>
     `/api/guardian/portal/residents/${residentId}/details/${detailId}/photos`,
+  monthlyProgramDecision: (pendingUploadId: number) =>
+    `/api/records/uploads/monthly-programs/${pendingUploadId}/decision`,
+  monthlyProgram: (monthlyProgramId: number) =>
+    `/api/programs/monthly/${monthlyProgramId}`,
 };

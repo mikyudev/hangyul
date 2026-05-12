@@ -7,11 +7,13 @@ import {
   ClipboardList,
   ExternalLink,
   HeartPulse,
+  Loader2,
   Search,
   UsersRound,
 } from "lucide-react";
 import { AdminFooter } from "../components/admin-dashboard/admin-footer";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
+import { getDrafts, type DraftSummary } from "../lib/records-api";
 
 type DetailStatus = "ready" | "review" | "empty";
 
@@ -34,112 +36,48 @@ type ResidentCareDetail = {
   details: CareDetailRecord[];
 };
 
-const residents: ResidentCareDetail[] = [
-  {
-    residentId: "1",
-    name: "김0술",
-    room: "기록지 Page",
-    careGrade: "2등급",
-    guardian: "보호자",
-    latestSent: "2026.04.30",
-    details: [
-      {
-        detailId: "report1",
-        recordDate: "2026.04.30",
-        summary: "세 끼 식사와 산책 동행, 관절운동 기록이 있습니다.",
-        status: "ready",
-        health: "혈압 132/89 · 체온 36.5°C",
-        activity: "산책 및 외출 동행",
-      },
-      {
-        detailId: "report1-0429",
-        recordDate: "2026.04.29",
-        summary: "점심 식사 보조와 실내 이동 도움 기록이 있습니다.",
-        status: "ready",
-        health: "혈압 130/86 · 체온 36.4°C",
-        activity: "실내 이동 도움",
-      },
-      {
-        detailId: "report1-0428",
-        recordDate: "2026.04.28",
-        summary: "휴식 중심으로 케어했고 수분 섭취를 권유했습니다.",
-        status: "review",
-        health: "컨디션 관찰",
-        activity: "휴식 위주",
-      },
-    ],
-  },
-  {
-    residentId: "2",
-    name: "고길동",
-    room: "report2",
-    careGrade: "1등급",
-    guardian: "보호자",
-    latestSent: "2026.04.30",
-    details: [
-      {
-        detailId: "report2",
-        recordDate: "2026.04.30",
-        summary: "체위변경과 혈압 관찰 기록이 있어 보호자 확인이 필요합니다.",
-        status: "review",
-        health: "혈압 146/92 · 체온 36.7°C",
-        activity: "외출 없음",
-      },
-      {
-        detailId: "report2-0429",
-        recordDate: "2026.04.29",
-        summary: "침상 안정과 식사량 관찰 기록이 있습니다.",
-        status: "ready",
-        health: "혈압 138/88 · 체온 36.6°C",
-        activity: "침상 안정",
-      },
-    ],
-  },
-  {
-    residentId: "3",
-    name: "고아라",
-    room: "report3",
-    careGrade: "등급외",
-    guardian: "보호자",
-    latestSent: "2026.04.30",
-    details: [
-      {
-        detailId: "report3",
-        recordDate: "2026.04.30",
-        summary: "아침·점심 식사, 실내 보행 보조, 근력 유지 운동 기록이 있습니다.",
-        status: "ready",
-        health: "전반적으로 안정적",
-        activity: "외출 1시간",
-      },
-      {
-        detailId: "report3-0429",
-        recordDate: "2026.04.29",
-        summary: "오후 프로그램 참여와 간식 섭취 기록이 있습니다.",
-        status: "ready",
-        health: "특이사항 없음",
-        activity: "프로그램 참여",
-      },
-    ],
-  },
-  {
-    residentId: "4",
-    name: "김O철",
-    room: "report4",
-    careGrade: "3등급",
-    guardian: "보호자",
-    latestSent: "작성 대기",
-    details: [
-      {
-        detailId: "report4",
-        recordDate: "2026.04.30",
-        summary: "상세 기록이 아직 작성되지 않았습니다.",
-        status: "empty",
-        health: "기록 없음",
-        activity: "기록 없음",
-      },
-    ],
-  },
-];
+function approvalToStatus(approvalStatus: string): DetailStatus {
+  if (approvalStatus === "APPROVED") return "ready";
+  if (approvalStatus === "DRAFT" || approvalStatus === "PENDING") return "review";
+  return "empty";
+}
+
+function formatDate(iso: string): string {
+  return iso.replaceAll("-", ".");
+}
+
+function groupDraftsByResident(drafts: DraftSummary[]): ResidentCareDetail[] {
+  const map = new Map<number, { name: string; drafts: DraftSummary[] }>();
+  for (const draft of drafts) {
+    const entry = map.get(draft.residentId);
+    if (entry) {
+      entry.drafts.push(draft);
+    } else {
+      map.set(draft.residentId, { name: draft.residentName, drafts: [draft] });
+    }
+  }
+  const result: ResidentCareDetail[] = [];
+  for (const [residentId, { name, drafts: items }] of map) {
+    items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    result.push({
+      residentId: String(residentId),
+      name,
+      room: "",
+      careGrade: "",
+      guardian: "",
+      latestSent: items[0] ? formatDate(items[0].updatedAt.slice(0, 10)) : "",
+      details: items.map((d) => ({
+        detailId: String(d.draftId),
+        recordDate: formatDate(d.updatedAt.slice(0, 10)),
+        summary: d.previewText || "기록 내용 없음",
+        status: approvalToStatus(d.approvalStatus),
+        health: "",
+        activity: "",
+      })),
+    });
+  }
+  return result;
+}
 
 const statusMeta: Record<DetailStatus, { label: string; className: string }> = {
   ready: {
@@ -182,14 +120,37 @@ function getCareReportUrl(residentId: string, detailId: string) {
 }
 
 export function AdminCareDetailsPage() {
-  const [selectedResidentId, setSelectedResidentId] = useState(residents[0].residentId);
-  const [activeDetailId, setActiveDetailId] = useState(residents[0].details[0].detailId);
+  const [residents, setResidents] = useState<ResidentCareDetail[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [selectedResidentId, setSelectedResidentId] = useState("");
+  const [activeDetailId, setActiveDetailId] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const data = await getDrafts();
+        if (cancelled) return;
+        const grouped = groupDraftsByResident(data.drafts);
+        setResidents(grouped);
+        if (grouped.length > 0) {
+          setSelectedResidentId(grouped[0].residentId);
+          setActiveDetailId(grouped[0].details[0]?.detailId ?? "");
+        }
+      } catch {
+        // 실패 시 빈 목록
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilterValue>("all");
   const [gradeFilter, setGradeFilter] = useState<GradeFilterValue>("all");
   const [currentPage, setCurrentPage] = useState(1);
   const selectedResident =
-    residents.find((resident) => resident.residentId === selectedResidentId) ?? residents[0];
+    residents.find((resident) => resident.residentId === selectedResidentId) ?? residents[0] ?? null;
   const filteredResidents = useMemo(() => {
     const normalized = query.trim().toLowerCase();
 
@@ -247,6 +208,23 @@ export function AdminCareDetailsPage() {
     setSelectedResidentId(firstResident.residentId);
     setActiveDetailId(firstResident.details[0]?.detailId ?? "");
   }, [filteredResidents, selectedResidentId]);
+
+  if (isLoading) {
+    return (
+      <div className="bg-slate-50 text-[#172033]">
+        <div className="flex min-h-[var(--app-vh)] items-start">
+          <AdminSidebar />
+          <main className="admin-dashboard-enter min-w-0 flex-1">
+            <div className="flex items-center justify-center gap-2 px-4 py-20 text-[13px] text-[#687383]">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              상세 기록을 불러오는 중입니다.
+            </div>
+          </main>
+        </div>
+        <AdminFooter />
+      </div>
+    );
+  }
 
   return (
     <div className="bg-slate-50 text-[#172033]">
@@ -360,7 +338,7 @@ export function AdminCareDetailsPage() {
 
                 <div className="divide-y divide-[#E1E6ED]">
                   {paginatedResidents.map((resident) => {
-                    const selected = resident.residentId === selectedResident.residentId;
+                    const selected = resident.residentId === selectedResident?.residentId;
                     const latest = resident.details[0];
                     const meta = statusMeta[latest.status];
 
@@ -481,19 +459,19 @@ export function AdminCareDetailsPage() {
                   <div>
                     <p className="text-[13px] text-[#6B7785]">선택 입소자</p>
                     <h2 className="mt-1 text-[26px] text-[#172033]" style={{ fontWeight: 820 }}>
-                      {selectedResident.name}
+                      {selectedResident?.name ?? "선택 없음"}
                     </h2>
                     <p className="mt-1 text-[14px] text-[#6B7785]">
-                      {selectedResident.room} · {selectedResident.careGrade} · 최근 발송 {selectedResident.latestSent}
+                      {selectedResident?.latestSent ? `최근 ${selectedResident.latestSent}` : ""}
                     </p>
                   </div>
                 </div>
 
                 <div className="grid gap-3 p-5">
-                  {selectedResident.details.map((detail) => {
+                  {(selectedResident?.details ?? []).map((detail) => {
                     const expanded = activeDetailId === detail.detailId;
                     const meta = statusMeta[detail.status];
-                    const href = getCareReportUrl(selectedResident.residentId, detail.detailId);
+                    const href = getCareReportUrl(selectedResident?.residentId ?? "", detail.detailId);
 
                     return (
                       <div key={detail.detailId}>
@@ -541,7 +519,7 @@ export function AdminCareDetailsPage() {
                                   className="mt-3 text-[21px] leading-snug text-[#172033]"
                                   style={{ fontWeight: 800 }}
                                 >
-                                  {selectedResident.name} 어르신 상세 정보
+                                  {selectedResident?.name} 어르신 상세 정보
                                 </h3>
                                 <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-[#4E5866]">
                                   {detail.summary}

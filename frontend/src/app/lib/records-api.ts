@@ -378,6 +378,45 @@ export async function uploadProgramPhotos(
   return parseData(res);
 }
 
+// ─── Guardian Portal API ─────────────────────────────────────────────────────
+
+export type GuardianPortalResident = {
+  residentId: number;
+  residentName: string;
+  room: string | null;
+};
+
+export type GuardianPortalDetailSummary = {
+  detailId: number;
+  residentId: number;
+  residentName: string;
+  recordDate: string;
+  updatedAt: string;
+};
+
+export async function listGuardianPortalResidents(): Promise<{
+  residents: GuardianPortalResident[];
+  totalCount: number;
+}> {
+  const res = await apiFetch(API_PATHS.guardianPortal.residents);
+  return parseData(res);
+}
+
+export async function listGuardianPortalDetails(
+  residentId: number,
+  params?: { from?: string; to?: string },
+): Promise<{ details: GuardianPortalDetailSummary[]; totalCount: number }> {
+  const search = new URLSearchParams();
+  if (params?.from) search.set("from", params.from);
+  if (params?.to) search.set("to", params.to);
+  const qs = search.toString();
+  const res = await apiFetch(
+    `${API_PATH_FNS.guardianPortalDetails(residentId)}${qs ? `?${qs}` : ""}`,
+  );
+  return parseData(res);
+}
+
+
 export async function getGuardianPortalDetail(
   residentId: number,
   detailId: number,

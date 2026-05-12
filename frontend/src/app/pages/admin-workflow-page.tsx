@@ -21,6 +21,7 @@ import {
   ChevronsUpDown,
   CircleSlash,
   FileSpreadsheet,
+  Info,
   ListChecks,
   Loader2,
   MessageCircle,
@@ -35,7 +36,7 @@ import {
   saveScheduledSendSettings,
   type ScheduledSendSettings,
 } from "../lib/notification-settings";
-import { isGuardianSetupComplete, isResidentSetupComplete } from "../lib/setup-state";
+import { listGuardians, listResidents } from "../lib/management-api";
 import { sendNotifs } from "../lib/notif-api";
 import {
   approveDecision,
@@ -1470,67 +1471,56 @@ function DuplicateUploadWarningModal({
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-[540px] border-2 border-[#F5E94B] bg-white shadow-[0_36px_80px_-32px_rgba(20,35,58,0.55)]"
+        className="w-full max-w-[480px] overflow-hidden rounded-xl bg-white shadow-[0_24px_60px_-24px_rgba(20,35,58,0.35)]"
       >
-        <header className="flex items-center justify-between bg-[#F5E94B] px-5 py-4">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-5 w-5 text-[#3F3000]" />
-            <h2 className="text-[16px] text-[#3F3000]" style={{ fontWeight: 800 }}>
-              같은 날짜의 돌봄기록이 이미 등록되어 있습니다
+        <header className="flex items-center justify-between bg-[#F4F6F8] px-5 py-4">
+          <div className="flex items-center gap-2 text-[#374151]">
+            <Info className="h-5 w-5" />
+            <h2 className="text-[15px]" style={{ fontWeight: 760 }}>
+              돌봄기록 중복 확인
             </h2>
           </div>
           <button
             type="button"
             onClick={onCancel}
             aria-label="닫기"
-            className="flex h-8 w-8 items-center justify-center text-[#3F3000] transition hover:bg-[#3F3000]/10"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-[#6B7280] hover:bg-[#E5E7EB]"
           >
             <X className="h-4 w-4" />
           </button>
         </header>
 
-        <div className="space-y-3 px-5 py-5 text-[13.5px] leading-relaxed text-[#4E5866]">
+        <div className="space-y-3 px-5 py-5 text-[13.5px] leading-relaxed text-[#4B5563]">
           <p>
-            <span className="text-[#172033]" style={{ fontWeight: 760 }}>{displayDate}</span> 날짜의 돌봄기록이 이미 등록되어 있습니다.
+            <span className="text-[#111827]" style={{ fontWeight: 700 }}>{displayDate}</span> 날짜의 돌봄기록이 이미 등록되어 있습니다.
           </p>
-          <p>
-            그대로 진행하면 해당 날짜의 기존 정제본을 새 파일 내용으로{" "}
-            <span className="text-[#7A5C00]" style={{ fontWeight: 720 }}>덮어쓰고 AI가 다시 정제</span>합니다.
-          </p>
-          <div className="border border-[#F0E1BE] bg-[#FFFBF1] px-3 py-2.5 text-[12.5px] text-[#7A5C00]">
-            <p style={{ fontWeight: 720 }}>주의</p>
-            <ul className="mt-1 list-disc space-y-0.5 pl-4">
-              <li>같은 날짜에 대해 이미 알림톡을 발송했다면 보호자에게 또 발송될 수 있습니다.</li>
-              <li>덮어쓰기 후엔 이전 정제본/편집 내용은 복구되지 않습니다.</li>
-            </ul>
+          <div className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3.5 py-3 text-[13px] text-[#374151]">
+            <p style={{ fontWeight: 680 }}>그대로 진행하면 기존 정제본을 덮어쓰고 AI가 다시 정제합니다.</p>
+            <p className="mt-1 text-[#6B7280]">덮어쓰기 후 이전 정제본/편집 내용은 복구되지 않습니다.</p>
           </div>
 
           {pendingFileName ? (
-            <div className="border border-[#D8DEE8] bg-[#FAFBFC] px-3 py-2.5">
-              <p className="text-[11px] text-[#707A89]" style={{ fontWeight: 720 }}>
-                업로드한 파일
-              </p>
-              <p className="mt-1 truncate text-[13px] text-[#172033]" style={{ fontWeight: 720 }}>
-                {pendingFileName}
-              </p>
+            <div className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3.5 py-2.5">
+              <p className="text-[11px] text-[#6B7280]" style={{ fontWeight: 720 }}>업로드한 파일</p>
+              <p className="mt-1 truncate text-[13px] text-[#111827]" style={{ fontWeight: 700 }}>{pendingFileName}</p>
             </div>
           ) : null}
         </div>
 
-        <footer className="flex justify-end gap-2 border-t border-[#D8DEE8] bg-[#FAFBFC] px-5 py-4">
+        <footer className="flex justify-end gap-2 border-t border-[#E5E7EB] px-5 py-4">
           <button
             type="button"
             onClick={onCancel}
-            className="h-10 border border-[#C9D1DC] bg-white px-4 text-[13px] text-[#4E5866] transition hover:bg-[#F4F6F8]"
-            style={{ fontWeight: 760 }}
+            className="h-10 rounded-lg border border-[#D1D5DB] bg-white px-4 text-[13px] text-[#4B5563] transition hover:bg-[#F4F6F8]"
+            style={{ fontWeight: 700 }}
           >
             취소
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="inline-flex h-10 items-center gap-1.5 bg-[#F5E94B] px-5 text-[13px] text-[#3F3000] transition hover:bg-[#E8DC30]"
-            style={{ fontWeight: 800 }}
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#111827] px-5 text-[13px] text-white transition hover:bg-[#374151]"
+            style={{ fontWeight: 760 }}
           >
             <UploadCloud className="h-4 w-4" />
             {confirmLabel}
@@ -1579,64 +1569,57 @@ function ProgramDuplicateWarningModal({
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-[540px] border-2 border-[#E5B85C] bg-white shadow-[0_36px_80px_-32px_rgba(20,35,58,0.55)]"
+        className="w-full max-w-[480px] overflow-hidden rounded-xl bg-white shadow-[0_24px_60px_-24px_rgba(20,35,58,0.35)]"
       >
-        <header className="flex items-center justify-between bg-[#FFF4D8] px-5 py-4">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-5 w-5 text-[#7A4E00]" />
-            <h2 className="text-[16px] text-[#3F3000]" style={{ fontWeight: 800 }}>
-              같은 기간의 프로그램이 이미 등록되어 있습니다
+        <header className="flex items-center justify-between bg-[#F4F6F8] px-5 py-4">
+          <div className="flex items-center gap-2 text-[#374151]">
+            <Info className="h-5 w-5" />
+            <h2 className="text-[15px]" style={{ fontWeight: 760 }}>
+              프로그램 중복 확인
             </h2>
           </div>
           <button
             type="button"
             onClick={onCancel}
             aria-label="닫기"
-            className="flex h-8 w-8 items-center justify-center text-[#7A4E00] transition hover:bg-[#7A4E00]/10"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-[#6B7280] hover:bg-[#E5E7EB]"
           >
             <X className="h-4 w-4" />
           </button>
         </header>
 
-        <div className="space-y-3 px-5 py-5 text-[13.5px] leading-relaxed text-[#4E5866]">
+        <div className="space-y-3 px-5 py-5 text-[13.5px] leading-relaxed text-[#4B5563]">
           <p>
-            <span className="text-[#172033]" style={{ fontWeight: 760 }}>
-              {displayPeriod}
-            </span>{" "}
-            기간의 프로그램 기록이 이미 있습니다. 그대로 진행하면 새 파일 기준으로 프로그램을 다시 등록합니다.
+            <span className="text-[#111827]" style={{ fontWeight: 700 }}>{displayPeriod}</span> 기간의 프로그램 기록이 이미 있습니다. 그대로 진행하면 새 파일 기준으로 다시 등록합니다.
           </p>
           {displayDates.length > 0 ? (
-            <div className="border border-[#F0E1BE] bg-[#FFFBF1] px-3 py-2.5 text-[12.5px] text-[#7A5C00]">
-              <p style={{ fontWeight: 760 }}>겹치는 날짜</p>
-              <p className="mt-1">{displayDates.join(", ")}</p>
+            <div className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3.5 py-3 text-[13px] text-[#374151]">
+              <p style={{ fontWeight: 680 }}>겹치는 날짜</p>
+              <p className="mt-1 text-[#6B7280]">{displayDates.join(", ")}</p>
             </div>
           ) : null}
           {pendingFileName ? (
-            <div className="border border-[#D8DEE8] bg-[#FAFBFC] px-3 py-2.5">
-              <p className="text-[11px] text-[#707A89]" style={{ fontWeight: 720 }}>
-                업로드한 파일
-              </p>
-              <p className="mt-1 truncate text-[13px] text-[#172033]" style={{ fontWeight: 720 }}>
-                {pendingFileName}
-              </p>
+            <div className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3.5 py-2.5">
+              <p className="text-[11px] text-[#6B7280]" style={{ fontWeight: 720 }}>업로드한 파일</p>
+              <p className="mt-1 truncate text-[13px] text-[#111827]" style={{ fontWeight: 700 }}>{pendingFileName}</p>
             </div>
           ) : null}
         </div>
 
-        <footer className="flex justify-end gap-2 border-t border-[#D8DEE8] bg-[#FAFBFC] px-5 py-4">
+        <footer className="flex justify-end gap-2 border-t border-[#E5E7EB] px-5 py-4">
           <button
             type="button"
             onClick={onCancel}
-            className="h-10 border border-[#C9D1DC] bg-white px-4 text-[13px] text-[#4E5866] transition hover:bg-[#F4F6F8]"
-            style={{ fontWeight: 760 }}
+            className="h-10 rounded-lg border border-[#D1D5DB] bg-white px-4 text-[13px] text-[#4B5563] transition hover:bg-[#F4F6F8]"
+            style={{ fontWeight: 700 }}
           >
             취소
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="inline-flex h-10 items-center gap-1.5 bg-[#263247] px-5 text-[13px] text-white transition hover:bg-[#172033]"
-            style={{ fontWeight: 800 }}
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#111827] px-5 text-[13px] text-white transition hover:bg-[#374151]"
+            style={{ fontWeight: 760 }}
           >
             <UploadCloud className="h-4 w-4" />
             그대로 등록 진행
@@ -1720,10 +1703,10 @@ function SendConfirmModal({
             <span className="text-[#172033]" style={{ fontWeight: 800 }}>{sendCount}명</span>
             의 보호자에게 알림톡이 발송됩니다.
           </p>
-          <div className="border border-[#F0E1BE] bg-[#FFFBF1] px-3 py-2.5 text-[12.5px] text-[#7A5C00]">
-            <p style={{ fontWeight: 720 }}>중복 발송 주의</p>
-            <p className="mt-1 leading-relaxed">
-              같은 날짜에 이미 알림톡을 받은 보호자가 포함되어 있으면 같은 내용이 다시 발송될 수 있습니다. 발송 전에 한 번 더 확인해 주세요.
+          <div className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3.5 py-3 text-[13px] text-[#374151]">
+            <p style={{ fontWeight: 680 }}>중복 발송 주의</p>
+            <p className="mt-1 leading-relaxed text-[#6B7280]">
+              같은 날짜에 이미 알림톡을 받은 보호자가 포함되어 있으면 같은 내용이 다시 발송될 수 있습니다.
             </p>
           </div>
 
@@ -2272,9 +2255,14 @@ export function AdminWorkflowPage() {
 
   const startUpload = async (file: File) => {
     // 입소자/보호자 미등록 시 업로드를 진행하지 않고 경고 모달 표시
-    if (!isResidentSetupComplete() || !isGuardianSetupComplete()) {
-      setSetupRequiredOpen(true);
-      return;
+    try {
+      const [resResult, guaResult] = await Promise.all([listResidents(), listGuardians()]);
+      if (resResult.totalCount === 0 || guaResult.totalCount === 0) {
+        setSetupRequiredOpen(true);
+        return;
+      }
+    } catch {
+      // API 호출 실패 시 체크를 건너뛰고 업로드 진행
     }
 
     if (sseRef.current) sseRef.current.close();
@@ -3097,47 +3085,47 @@ export function AdminWorkflowPage() {
             >
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-[480px] border-2 border-[#F5E94B] bg-white shadow-[0_36px_80px_-32px_rgba(20,35,58,0.55)]"
+                className="w-full max-w-[480px] overflow-hidden rounded-xl bg-white shadow-[0_24px_60px_-24px_rgba(20,35,58,0.35)]"
               >
-                <header className="flex items-center justify-between bg-[#F5E94B] px-5 py-4">
-                  <div className="flex items-center gap-2">
-                    <AlertTriangle className="h-5 w-5 text-[#3F3000]" />
-                    <h2 className="text-[16px] text-[#3F3000]" style={{ fontWeight: 800 }}>
-                      먼저 입소자와 보호자를 등록해 주세요
+                <header className="flex items-center justify-between bg-[#F4F6F8] px-5 py-4">
+                  <div className="flex items-center gap-2 text-[#374151]">
+                    <Info className="h-5 w-5" />
+                    <h2 className="text-[15px]" style={{ fontWeight: 760 }}>
+                      입소자·보호자 등록 필요
                     </h2>
                   </div>
                   <button
                     type="button"
                     onClick={() => setSetupRequiredOpen(false)}
                     aria-label="닫기"
-                    className="flex h-8 w-8 items-center justify-center text-[#3F3000] hover:bg-[#3F3000]/10"
+                    className="flex h-8 w-8 items-center justify-center rounded-md text-[#6B7280] hover:bg-[#E5E7EB]"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 </header>
-                <div className="px-5 py-5 space-y-2 text-[13.5px] leading-relaxed text-[#4E5866]">
+                <div className="px-5 py-5 space-y-3 text-[13.5px] leading-relaxed text-[#4B5563]">
                   <p>
-                    돌봄기록을 업로드하려면 먼저 <span className="text-[#172033]" style={{ fontWeight: 760 }}>입소자</span>와{" "}
-                    <span className="text-[#172033]" style={{ fontWeight: 760 }}>보호자</span>가 등록되어 있어야 합니다.
+                    돌봄기록을 업로드하려면 먼저 <span className="text-[#111827]" style={{ fontWeight: 700 }}>입소자</span>와{" "}
+                    <span className="text-[#111827]" style={{ fontWeight: 700 }}>보호자</span>가 등록되어 있어야 합니다.
                   </p>
-                  <p className="text-[12.5px] text-[#7A8898]">
+                  <div className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3.5 py-3 text-[13px] text-[#6B7280]">
                     1. 입소자 엑셀 등록 → 2. 보호자 엑셀 등록 → 3. 돌봄기록 업로드
-                  </p>
+                  </div>
                 </div>
-                <footer className="flex justify-end gap-2 border-t border-[#D8DEE8] bg-[#FAFBFC] px-5 py-4">
+                <footer className="flex justify-end gap-2 border-t border-[#E5E7EB] px-5 py-4">
                   <button
                     type="button"
                     onClick={() => setSetupRequiredOpen(false)}
-                    className="h-10 border border-[#C9D1DC] bg-white px-4 text-[13px] text-[#4E5866] hover:bg-[#F4F6F8]"
-                    style={{ fontWeight: 760 }}
+                    className="h-10 rounded-lg border border-[#D1D5DB] bg-white px-4 text-[13px] text-[#4B5563] transition hover:bg-[#F4F6F8]"
+                    style={{ fontWeight: 700 }}
                   >
                     닫기
                   </button>
                   <button
                     type="button"
                     onClick={() => { window.location.href = "/admin/setup/residents"; }}
-                    className="inline-flex h-10 items-center gap-1.5 bg-[#F5E94B] px-5 text-[13px] text-[#3F3000] hover:bg-[#E8DC30]"
-                    style={{ fontWeight: 800 }}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#111827] px-5 text-[13px] text-white transition hover:bg-[#374151]"
+                    style={{ fontWeight: 760 }}
                   >
                     <UploadCloud className="h-4 w-4" />
                     등록하러 가기

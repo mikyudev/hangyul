@@ -56,86 +56,6 @@ type ResidentSendRecord = {
   history: ResidentSendHistory[];
 };
 
-const initialSendRecords: SendRecord[] = [
-  {
-    id: "s-001",
-    date: "2026.04.27 18:00",
-    template: "일일 안부 안내 (TPL-B)",
-    total: 42,
-    channel: "카카오 알림톡",
-    preview:
-      "오늘은 식사와 프로그램 참여가 안정적이었고, 전반적으로 편안한 하루를 보내셨습니다.",
-  },
-  {
-    id: "s-002",
-    date: "2026.04.26 18:00",
-    template: "일일 안부 안내 (TPL-B)",
-    total: 42,
-    channel: "카카오 알림톡",
-    preview:
-      "일부 어르신께서 점심 식사량이 적으셨으나, 저녁에는 무리 없이 식사하셨습니다.",
-  },
-  {
-    id: "s-003",
-    date: "2026.04.25 18:00",
-    template: "주간 요약 (TPL-W)",
-    total: 42,
-    channel: "카카오 알림톡 + SMS",
-    preview:
-      "이번 주는 가족사진 액자만들기 프로그램이 진행되었고, 다수의 어르신께서 즐거워하셨습니다.",
-  },
-  {
-    id: "s-004",
-    date: "2026.04.24 18:00",
-    template: "일일 안부 안내 (TPL-B)",
-    total: 41,
-    channel: "카카오 알림톡",
-    preview: "오후 원예 활동에 다수 어르신께서 적극적으로 참여하셨습니다.",
-  },
-  {
-    id: "s-005",
-    date: "2026.04.23 18:00",
-    template: "외래 일정 안내 (TPL-V)",
-    total: 3,
-    channel: "카카오 알림톡",
-    preview:
-      "내일 외래 진료가 예정되어 있습니다. 출발 시간과 동행자를 확인해 주세요.",
-  },
-  {
-    id: "s-006",
-    date: "2026.04.22 18:00",
-    template: "일일 안부 안내 (TPL-B)",
-    total: 42,
-    channel: "카카오 알림톡",
-    preview: "오늘 어르신들의 컨디션은 전반적으로 양호하였습니다.",
-  },
-  {
-    id: "s-007",
-    date: "2026.04.21 09:30",
-    template: "긴급 안내 (TPL-U)",
-    total: 1,
-    channel: "SMS",
-    preview:
-      "보호자님, 어르신 외래 일정이 변경되었습니다. 가능하실 때 연락 부탁드립니다.",
-  },
-  {
-    id: "s-008",
-    date: "2026.04.20 18:00",
-    template: "주간 요약 (TPL-W)",
-    total: 42,
-    channel: "카카오 알림톡 + SMS",
-    preview: "지난 주 한 주간의 어르신 안부와 활동을 정리합니다.",
-  },
-  {
-    id: "s-009",
-    date: "2026.04.19 18:00",
-    template: "일일 안부 안내 (TPL-B)",
-    total: 42,
-    channel: "카카오 알림톡",
-    preview: "오늘은 부활절 행사가 있었고 모두 즐거워하셨습니다.",
-  },
-];
-
 const initialResidentSendRecords: ResidentSendRecord[] = [
   {
     residentId: "r-001",
@@ -410,7 +330,6 @@ function compareSendRecord(a: SendRecord, b: SendRecord, key: SortKey) {
   if (key === "date") return parseSendDate(a.date) - parseSendDate(b.date);
   if (key === "template") return compareText(a.template, b.template);
   if (key === "channel") return compareText(a.channel, b.channel);
-  if (key === "sender") return compareText(a.sender, b.sender);
   return a.total - b.total;
 }
 
