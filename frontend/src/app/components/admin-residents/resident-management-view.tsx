@@ -94,6 +94,7 @@ function toIsoDate(dot: string | null | undefined): string | null {
 type InnerTab = "residents" | "guardians";
 type GuardianStatusFilter = "전체" | ConsentStatus;
 type GuardianCountFilter = "전체" | "0명" | "1명" | "2명 이상";
+type GuardianConsentToggleValue = "CONSENTED" | "REVOKED";
 type SortDirection = "asc" | "desc";
 type ResidentSortKey =
   | "name"
@@ -303,13 +304,14 @@ function ConsentToggleButton({
   residentId: string;
   guardianId: string;
   status: ConsentStatus;
-  onToggle: (residentId: string, guardianId: string, next: "CONSENTED" | "REVOKED") => void;
+  onToggle: (residentId: string, guardianId: string, next: GuardianConsentToggleValue) => void;
 }) {
   const isConsented = status === "CONSENTED";
+  const isRevoked = status === "REVOKED";
   const consentedClass = isConsented
     ? "bg-[#E6F3E9] text-[#1E6F37] border-[#9CCFA9]"
     : "bg-white text-[#6F7C8D] border-[#D8DEE8] hover:bg-[#F4F6F8]";
-  const revokedClass = !isConsented
+  const revokedClass = isRevoked
     ? "bg-[#FFF2DA] text-[#9A661F] border-[#E7BE85]"
     : "bg-white text-[#6F7C8D] border-[#D8DEE8] hover:bg-[#F4F6F8]";
   return (
@@ -332,7 +334,7 @@ function ConsentToggleButton({
         aria-pressed={!isConsented}
         onClick={(event) => {
           event.stopPropagation();
-          if (!isConsented) return;
+          if (isRevoked) return;
           onToggle(residentId, guardianId, "REVOKED");
         }}
         className={`inline-flex min-w-[68px] justify-center rounded border px-2 py-1 text-[11.5px] transition ${revokedClass}`}
@@ -698,7 +700,7 @@ function ResidentSheet({
 
   return (
     <section className="overflow-hidden border border-[#D8DEE8] bg-white">
-      <div className="flex items-center justify-between border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-3">
         <div>
           <h2 className="text-[20px] text-[#172033]" style={{ fontWeight: 780 }}>
             입소자 현황표
@@ -888,11 +890,7 @@ function ResidentSheet({
                                       )}
                                     </div>
                                     <div className="flex items-center">
-                                      {editingGuardian ? (
-                                        <TableInput value={guardian.relation} onChange={(value) => onGuardianChange(guardian.id, { relation: value })} />
-                                      ) : (
-                                        <span className="truncate text-[#687383]">{guardian.relation}</span>
-                                      )}
+                                      <span className="truncate text-[#687383]">{guardian.relation}</span>
                                     </div>
                                     <div className="flex items-center">
                                       {editingGuardian ? (
@@ -1072,6 +1070,8 @@ function GuardianSheet({
   onToggleDeleteMode,
   onEditGuardian,
   onGuardianChange,
+  onToggleGuardianConsent,
+  onBulkGuardianConsent,
   onDelete,
 }: {
   guardians: Guardian[];
@@ -1084,6 +1084,8 @@ function GuardianSheet({
   onToggleDeleteMode: () => void;
   onEditGuardian: (guardianId?: string) => void;
   onGuardianChange: (guardianId: string, patch: Partial<Guardian>) => void;
+  onToggleGuardianConsent: (residentId: string, guardianId: string, next: GuardianConsentToggleValue) => void;
+  onBulkGuardianConsent: (guardians: Guardian[], next: GuardianConsentToggleValue) => void;
   onDelete: (guardianId: string) => void;
 }) {
   const residentMap = useMemo(
@@ -1093,13 +1095,33 @@ function GuardianSheet({
 
   return (
     <section className="overflow-hidden border border-[#D8DEE8] bg-white">
-      <div className="flex items-center justify-between border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-3">
         <div>
           <h2 className="text-[20px] text-[#172033]" style={{ fontWeight: 780 }}>
             보호자 현황표
           </h2>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => onBulkGuardianConsent(guardians, "CONSENTED")}
+            disabled={guardians.length === 0}
+            className="inline-flex h-8 items-center gap-1.5 border border-[#CFE3D5] bg-[#F3FAF5] px-3 text-[12px] text-[#2F6B48] transition hover:bg-[#E9F1EC] disabled:cursor-not-allowed disabled:opacity-45"
+            style={{ fontWeight: 720 }}
+          >
+            <Check className="h-3.5 w-3.5" />
+            현재 페이지 모두 승인
+          </button>
+          <button
+            type="button"
+            onClick={() => onBulkGuardianConsent(guardians, "REVOKED")}
+            disabled={guardians.length === 0}
+            className="inline-flex h-8 items-center gap-1.5 border border-[#E7BE85] bg-[#FFF8EC] px-3 text-[12px] text-[#9A661F] transition hover:bg-[#FFF2DA] disabled:cursor-not-allowed disabled:opacity-45"
+            style={{ fontWeight: 720 }}
+          >
+            <X className="h-3.5 w-3.5" />
+            현재 페이지 모두 미승인
+          </button>
           <span className="border border-[#D8DEE8] bg-white px-3 py-1 text-[12px] text-[#596371]">
             표 보기
           </span>
@@ -1120,13 +1142,14 @@ function GuardianSheet({
       </div>
 
       <div className="overflow-x-auto">
-        <table className="min-w-[960px] w-full border-collapse text-left text-[13px]">
+        <table className="min-w-[1120px] w-full border-collapse text-left text-[13px]">
           <thead className="bg-[#EEF1F5] text-[12px] text-[#4F5968]">
             <tr className="border-b border-[#C9D1DC]">
               <th className="border-r border-[#D8DEE8] px-3 py-3">보호자명</th>
               <th className="border-r border-[#D8DEE8] px-3 py-3">관계</th>
               <th className="border-r border-[#D8DEE8] px-3 py-3">연결 입소자</th>
               <th className="border-r border-[#D8DEE8] px-3 py-3">연락처</th>
+              <th className="border-r border-[#D8DEE8] px-3 py-3 text-center">알림톡 수신</th>
               <th className="px-3 py-3 text-center">수정</th>
             </tr>
           </thead>
@@ -1145,26 +1168,10 @@ function GuardianSheet({
                     )}
                   </td>
                   <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#303A49]">
-                    {editingGuardian ? (
-                      <TableInput value={guardian.relation} onChange={(value) => onGuardianChange(guardian.id, { relation: value })} />
-                    ) : (
-                      guardian.relation
-                    )}
+                    {guardian.relation}
                   </td>
                   <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#303A49]">
-                    {editingGuardian ? (
-                      <select
-                        value={guardian.residentId}
-                        onChange={(event) => onGuardianChange(guardian.id, { residentId: event.target.value })}
-                        className="h-8 w-full min-w-0 border border-[#CAD3DF] bg-white px-2 text-[12.5px] text-[#172033] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
-                      >
-                        {residents.map((resident) => (
-                          <option key={resident.id} value={resident.id}>
-                            {resident.name} · {resident.floor} {resident.room}
-                          </option>
-                        ))}
-                      </select>
-                    ) : linkedResident ? (
+                    {linkedResident ? (
                       `${linkedResident.name} · ${linkedResident.floor} ${linkedResident.room}`
                     ) : (
                       "연결 필요"
@@ -1175,6 +1182,18 @@ function GuardianSheet({
                       <TableInput value={guardian.phone} onChange={(value) => onGuardianChange(guardian.id, { phone: value })} />
                     ) : (
                       guardian.phone
+                    )}
+                  </td>
+                  <td className="border-r border-[#E3E7EE] px-3 py-3 text-center">
+                    {linkedResident ? (
+                      <ConsentToggleButton
+                        residentId={guardian.residentId}
+                        guardianId={guardian.id}
+                        status={guardian.consentStatus}
+                        onToggle={onToggleGuardianConsent}
+                      />
+                    ) : (
+                      <GuardianStatusPill status={guardian.consentStatus} />
                     )}
                   </td>
                   <td className="px-3 py-3">
@@ -1736,7 +1755,7 @@ export function ResidentManagementView() {
   function handleToggleGuardianConsent(
     residentId: string,
     guardianId: string,
-    next: "CONSENTED" | "REVOKED",
+    next: GuardianConsentToggleValue,
   ) {
     const previous = guardians.find((guardian) => guardian.id === guardianId);
     setGuardians((current) =>
@@ -1762,50 +1781,77 @@ export function ResidentManagementView() {
     });
   }
 
-  function handleGuardianChange(guardianId: string, patch: Partial<Guardian>) {
-    const previousGuardian = guardians.find((guardian) => guardian.id === guardianId);
+  function handleBulkGuardianConsent(
+    targetGuardians: Guardian[],
+    next: GuardianConsentToggleValue,
+  ) {
+    const targets = targetGuardians.filter((guardian) => guardian.consentStatus !== next);
+    if (targets.length === 0) return;
 
+    const previousById = new Map(targets.map((guardian) => [guardian.id, guardian.consentStatus]));
+    const targetIds = new Set(targets.map((guardian) => guardian.id));
     setGuardians((current) =>
       current.map((guardian) =>
-        guardian.id === guardianId ? { ...guardian, ...patch } : guardian,
+        targetIds.has(guardian.id) ? { ...guardian, consentStatus: next } : guardian,
       ),
     );
 
-    if (patch.residentId && previousGuardian && patch.residentId !== previousGuardian.residentId) {
-      setResidents((current) =>
-        current.map((resident) => {
-          if (resident.id === previousGuardian.residentId) {
-            return {
-              ...resident,
-              guardianIds: resident.guardianIds.filter((id) => id !== guardianId),
-            };
-          }
-          if (resident.id === patch.residentId) {
-            return {
-              ...resident,
-              guardianIds: resident.guardianIds.includes(guardianId)
-                ? resident.guardianIds
-                : [...resident.guardianIds, guardianId],
-            };
-          }
-          return resident;
+    void Promise.allSettled(
+      targets.map((guardian) => {
+        const residentIdNum = Number(guardian.residentId);
+        const guardianIdNum = Number(guardian.id);
+        if (!Number.isFinite(residentIdNum) || !Number.isFinite(guardianIdNum)) {
+          return Promise.reject(new Error("보호자 연결 정보가 올바르지 않습니다."));
+        }
+        return updateGuardianConsent(residentIdNum, guardianIdNum, next).then(() => guardian.id);
+      }),
+    ).then((results) => {
+      const failedIds = new Set<string>();
+      results.forEach((result, index) => {
+        if (result.status === "rejected") failedIds.add(targets[index].id);
+      });
+      if (failedIds.size === 0) return;
+
+      setGuardians((current) =>
+        current.map((guardian) => {
+          const previous = previousById.get(guardian.id);
+          return previous && failedIds.has(guardian.id)
+            ? { ...guardian, consentStatus: previous }
+            : guardian;
         }),
       );
-    }
+      setLoadError("일부 보호자 수신 상태 변경에 실패했습니다.");
+    });
+  }
 
-    // 백엔드 PATCH 가능한 필드(name/phone)가 patch에 있을 때만 호출
-    const persistableKeys: (keyof Guardian)[] = ["name", "phone"];
-    const hasPersistable = persistableKeys.some((k) => k in patch);
-    if (!hasPersistable) return;
+  function handleGuardianChange(guardianId: string, patch: Partial<Guardian>) {
+    const previousGuardian = guardians.find((guardian) => guardian.id === guardianId);
+    if (!previousGuardian) return;
+
+    const persistablePatch: Partial<Pick<Guardian, "name" | "phone">> = {};
+    if ("name" in patch && patch.name !== undefined) persistablePatch.name = patch.name;
+    if ("phone" in patch && patch.phone !== undefined) persistablePatch.phone = patch.phone;
+    if (!("name" in persistablePatch) && !("phone" in persistablePatch)) return;
 
     const idNum = Number(guardianId);
-    if (!Number.isFinite(idNum) || !previousGuardian) return;
-    const merged = { ...previousGuardian, ...patch } as Guardian;
+    if (!Number.isFinite(idNum)) return;
+
+    const merged = { ...previousGuardian, ...persistablePatch } as Guardian;
+    setGuardians((current) =>
+      current.map((guardian) =>
+        guardian.id === guardianId ? merged : guardian,
+      ),
+    );
 
     void updateGuardian(idNum, {
       name: merged.name.trim(),
       phone: merged.phone.trim(),
     }).catch((err) => {
+      setGuardians((current) =>
+        current.map((guardian) =>
+          guardian.id === guardianId ? previousGuardian : guardian,
+        ),
+      );
       const msg = err instanceof Error ? err.message : "보호자 정보 수정 실패";
       setLoadError(msg);
     });
@@ -1948,6 +1994,8 @@ export function ResidentManagementView() {
             onToggleDeleteMode={() => setGuardianDeleteMode((current) => !current)}
             onEditGuardian={setEditingGuardianId}
             onGuardianChange={handleGuardianChange}
+            onToggleGuardianConsent={handleToggleGuardianConsent}
+            onBulkGuardianConsent={handleBulkGuardianConsent}
             onDelete={handleDeleteGuardian}
           />
         </div>

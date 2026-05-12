@@ -9,30 +9,36 @@ function NoticeBoardCard() {
         title="한결 공지사항"
         action={<Megaphone className="h-5 w-5 text-[#8A98A8]" />}
       />
-      <ul className="mt-4 flex flex-1 flex-col divide-y divide-[#E3E7EE]">
-        {initialNotices.map((notice) => (
-          <li
-            key={notice.id}
-            className="grid flex-1 grid-cols-[60px_1fr_auto] items-center gap-4 px-1 py-3.5"
-          >
-            <span className="text-center text-[13px] tabular-nums text-[#9AA3AE]">
-              {notice.number}
-            </span>
-            <p className="flex min-w-0 items-center gap-2 truncate text-[14px] text-[#172033]">
-              <span className="text-[#687383]">[{notice.category}]</span>
-              <span className="truncate" style={{ fontWeight: 540 }}>
-                {notice.title}
+      {initialNotices.length === 0 ? (
+        <div className="mt-4 flex flex-1 items-center justify-center text-[14px] text-[#9AA3AE]">
+          등록된 공지사항이 없습니다.
+        </div>
+      ) : (
+        <ul className="mt-4 flex flex-1 flex-col divide-y divide-[#E3E7EE]">
+          {initialNotices.map((notice) => (
+            <li
+              key={notice.id}
+              className="grid flex-1 grid-cols-[60px_1fr_auto] items-center gap-4 px-1 py-3.5"
+            >
+              <span className="text-center text-[13px] tabular-nums text-[#9AA3AE]">
+                {notice.number}
               </span>
-              {notice.hasAttachment ? (
-                <Paperclip className="h-3.5 w-3.5 shrink-0 text-[#9AA3AE]" />
-              ) : null}
-            </p>
-            <span className="shrink-0 text-[13px] tabular-nums text-[#9AA3AE]">
-              {notice.date}
-            </span>
-          </li>
-        ))}
-      </ul>
+              <p className="flex min-w-0 items-center gap-2 truncate text-[14px] text-[#172033]">
+                <span className="text-[#687383]">[{notice.category}]</span>
+                <span className="truncate" style={{ fontWeight: 540 }}>
+                  {notice.title}
+                </span>
+                {notice.hasAttachment ? (
+                  <Paperclip className="h-3.5 w-3.5 shrink-0 text-[#9AA3AE]" />
+                ) : null}
+              </p>
+              <span className="shrink-0 text-[13px] tabular-nums text-[#9AA3AE]">
+                {notice.date}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </AdminCard>
   );
 }

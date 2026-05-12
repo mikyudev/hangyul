@@ -1,6 +1,7 @@
 import { API_PATHS } from "./api-paths";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+const GUARDIAN_OAUTH_ATTEMPT_KEY = "hangyeol:guardian-oauth-attempt";
 
 type ApiFetchOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
@@ -28,7 +29,37 @@ function resolveApiUrl(path: string) {
 }
 
 function isGuardianPath(pathname: string) {
-  return pathname.startsWith("/guardian") || pathname === "/care-report";
+  return pathname.startsWith("/guardian");
+}
+
+function getGuardianOAuthAttemptKey() {
+  const { origin, pathname, search } = window.location;
+  return `${GUARDIAN_OAUTH_ATTEMPT_KEY}:${origin}${pathname}${search}`;
+}
+
+function hasGuardianOAuthAttempted() {
+  try {
+    return sessionStorage.getItem(getGuardianOAuthAttemptKey()) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markGuardianOAuthAttempt() {
+  try {
+    sessionStorage.setItem(getGuardianOAuthAttemptKey(), "1");
+  } catch {
+    // sessionStorage가 막힌 브라우저에서는 리다이렉트 자체만 진행한다.
+  }
+}
+
+function clearGuardianOAuthAttempt() {
+  if (!isGuardianPath(window.location.pathname)) return;
+  try {
+    sessionStorage.removeItem(getGuardianOAuthAttemptKey());
+  } catch {
+    // no-op
+  }
 }
 
 function resolveLoginRedirect() {
@@ -106,6 +137,13 @@ export async function apiFetch(path: string, options: ApiFetchOptions = {}) {
       return apiFetch(path, { ...options, retryOnUnauthorized: false });
     }
 
+    if (isGuardianPath(window.location.pathname)) {
+      if (hasGuardianOAuthAttempted()) {
+        throw new ApiError(401, "보호자 인증에 실패했습니다.");
+      }
+      markGuardianOAuthAttempt();
+    }
+
     window.location.href = resolveLoginRedirect();
     throw new ApiError(401, "로그인이 만료되었습니다.");
   }
@@ -114,5 +152,6 @@ export async function apiFetch(path: string, options: ApiFetchOptions = {}) {
     throw new ApiError(response.status, await parseErrorBody(response));
   }
 
+  clearGuardianOAuthAttempt();
   return response;
 }

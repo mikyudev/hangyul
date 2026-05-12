@@ -1,5 +1,4 @@
-import { ClipboardCheck, Heart, MessageCircle, Send } from "lucide-react";
-import { previewMetrics } from "./mock-data";
+import { Heart, MessageCircle, Send } from "lucide-react";
 import { WorkflowCard, WorkflowSectionHeader } from "./workflow-ui";
 
 export function KakaoPreviewPanel() {
@@ -20,62 +19,17 @@ export function KakaoPreviewPanel() {
               <p className="text-[16px] text-[#30445A]" style={{ fontWeight: 760 }}>
                 (알림) 한결
               </p>
-              <p className="text-[12px] text-[#6B7785]">오후 2:30 발송 예정</p>
             </div>
           </div>
 
           <article className="rounded-[28px] bg-white p-5 shadow-[0_24px_70px_-42px_rgba(48,68,90,0.45)]">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h3 className="text-[24px] leading-snug tracking-[-0.04em] text-[#14233A]" style={{ fontWeight: 820 }}>
-                  <span className="text-[#277A55]">[오늘 리포트]</span> 김영숙 어르신
-                  <br />
-                  <span className="text-[#277A55]">전반적으로 양호해요</span>
-                </h3>
-              </div>
-              <div className="hidden h-28 w-28 shrink-0 rounded-[30px] bg-[radial-gradient(circle_at_50%_35%,#F8E3D9_0%,#F8E3D9_18%,transparent_19%),linear-gradient(135deg,#EEF8EC,#DCEBDD)] sm:block" />
-            </div>
-
-            <div className="mt-6 flex items-center gap-2 text-[19px] text-[#14233A]" style={{ fontWeight: 780 }}>
-              <span className="h-0 w-0 border-y-[9px] border-l-[15px] border-y-transparent border-l-[#3BB07A]" />
-              오늘 상태 안내
-            </div>
-
-            <div className="mt-4 divide-y divide-dashed divide-[#DCE6F2]">
-              {previewMetrics.map((metric) => (
-                <div key={metric.label} className="flex items-center gap-4 py-3">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EAF7F0] text-[#3A9B6D]">
-                    <metric.icon className="h-6 w-6" />
-                  </span>
-                  <span className="w-20 text-[17px] text-[#14233A]" style={{ fontWeight: 760 }}>
-                    {metric.label}
-                  </span>
-                  <span className="rounded-2xl bg-[#EAF7F0] px-4 py-2 text-[17px] text-[#277A55]" style={{ fontWeight: 760 }}>
-                    {metric.value}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-5 rounded-[24px] bg-[linear-gradient(135deg,#F3FAF5,#F7FBFD)] p-5 text-[17px] leading-relaxed text-[#4A4F56]">
-              오늘 하루 전반적으로 컨디션이 좋았어요. 산책 시 기분 좋게 웃으셨고,
-              식사도 잘 하셨습니다.
-            </div>
-
-            <button className="mt-5 h-14 w-full rounded-[22px] bg-[#43B77D] text-[20px] text-white shadow-[0_18px_34px_-24px_rgba(67,183,125,0.8)]" style={{ fontWeight: 800 }}>
-              리포트 확인하기
-            </button>
-
-            <div className="mt-5 flex items-center gap-3 rounded-[22px] border border-[#E1EAF4] p-3">
-              <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EAF7F0] text-[#3A9B6D]">
-                <ClipboardCheck className="h-7 w-7" />
-              </span>
-              <div>
-                <p className="text-[14px] text-[#667486]">오늘의 상태 요약</p>
-                <p className="text-[17px] text-[#14233A]" style={{ fontWeight: 780 }}>
-                  양호 / 복약 완료 / 특이사항 없음
-                </p>
-              </div>
+            <div className="rounded-[24px] border border-dashed border-[#DCE6F2] bg-[#FBFDFF] p-8 text-center">
+              <p className="text-[16px] text-[#14233A]" style={{ fontWeight: 760 }}>
+                미리보기할 발송 대상이 없습니다.
+              </p>
+              <p className="mt-2 text-[14px] leading-relaxed text-[#667486]">
+                업로드 결과에서 입소자를 선택하면 백엔드 미리보기 내용이 표시됩니다.
+              </p>
             </div>
           </article>
         </div>

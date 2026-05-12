@@ -15,7 +15,7 @@ import {
   Utensils,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   getGuardianPortalDetail,
   listGuardianPortalDetailPhotos,
@@ -95,270 +95,6 @@ type DetailSectionKey =
   | "health"
   | "cognition"
   | "training";
-
-const defaultDetailData: GuardianCareDetail = {
-  detailId: "report3",
-  residentId: "3",
-  residentName: "고아라",
-  guardianName: "보호자",
-  recordDate: "2026년 04월 30일 목요일",
-  facilityName: "체험시설요양원",
-  resident: {
-    birthDate: "1945.08.15",
-    careGrade: "등급외",
-    careNumber: "L3636••••837",
-    conditionTags: [
-      "준와상",
-      "치매",
-      "고혈압",
-      "당뇨",
-      "수면장애",
-      "골절 후유증",
-    ],
-    assistiveDeviceTags: ["틀니"],
-  },
-  sections: {
-    physicalSupport: {
-      hygieneSupport: true,
-      bathingSupport: false,
-      repositioning: true,
-      mobilitySupport: true,
-      walkOuting: "산책·외출 동행 없음",
-      toilet: "기록 없음",
-      note: "실내 보행 보조를 1회 진행했습니다. 이동 시에도 큰 무리는 없었습니다.",
-      writer: "요양보호사 신○○",
-      meals: [
-        { label: "아침", amount: "밥 1공기 섭취" },
-        { label: "점심", amount: "밥 1공기 섭취" },
-        { label: "저녁", amount: "기록 없음" },
-      ],
-    },
-    cognition: {
-      cognitionSupport: true,
-      communication: false,
-      note: "대화 중 핵심 내용은 이해했지만 세부 안내가 필요했습니다. 응답 속도는 평소보다 다소 느렸습니다.",
-      writer: "요양보호사 안○○",
-    },
-    healthNursing: {
-      vital: "기록 없음",
-      healthCare: false,
-      nursingCare: true,
-      emergency: false,
-      note: "금일 상태는 전반적으로 안정적이었습니다. 특이 불편 호소는 없었습니다.",
-      writer: "간호사 임○○",
-    },
-    recoveryTraining: {
-      program: "근력 유지 운동 10분 참여",
-      dailyTraining: true,
-      cognitiveTraining: false,
-      physicalTherapy: false,
-      note: "기본동작과 일상생활 동작 훈련을 중심으로 무리 없이 진행했습니다.",
-      writer: "담당자 확인 중",
-    },
-  },
-  inOuting: "외출 1시간",
-};
-
-const detailOverrides: Record<string, GuardianCareDetail> = {
-  "1": {
-    ...defaultDetailData,
-    detailId: "report1",
-    residentId: "1",
-    residentName: "김0술",
-    resident: {
-      birthDate: "1922.01.24",
-      careGrade: "2등급",
-      careNumber: "L1012••••521",
-      conditionTags: ["와상", "산책", "외출 없음", "보행 부축"],
-      assistiveDeviceTags: [],
-    },
-    sections: {
-      physicalSupport: {
-        hygieneSupport: true,
-        bathingSupport: true,
-        repositioning: true,
-        mobilitySupport: true,
-        walkOuting: "산책 및 외출 동행",
-        toilet: "대변 1회, 소변 5회",
-        note: "식사 보조를 진행했고 보행 시에는 부축이 필요했습니다. 오후에는 안정적으로 휴식했습니다.",
-        writer: "요양보호사 김○○",
-        meals: [
-          { label: "아침", amount: "죽 2/3공기 섭취" },
-          { label: "점심", amount: "밥 1/2공기 섭취" },
-          { label: "저녁", amount: "밥 2/3공기 섭취" },
-        ],
-      },
-      cognition: {
-        cognitionSupport: true,
-        communication: true,
-        note: "대화는 가능했지만 반복 안내가 필요했습니다. 급격한 기분 변화는 없었습니다.",
-        writer: "요양보호사 박○○",
-      },
-      healthNursing: {
-        vital: "132/89 · 36.5℃",
-        healthCare: true,
-        nursingCare: true,
-        emergency: true,
-        note: "식후 컨디션은 안정적이었고 어지럼 호소는 없었습니다. 수분 섭취를 권유했습니다.",
-        writer: "간호사 최○○",
-      },
-      recoveryTraining: {
-        program: "관절운동 및 근력운동 20분 참여",
-        dailyTraining: true,
-        cognitiveTraining: true,
-        physicalTherapy: true,
-        note: "상지 관절운동을 15분 진행했습니다. 운동 후에는 피로감이 완화되었습니다.",
-        writer: "물리치료사 이○○",
-      },
-    },
-    inOuting: "외출 없음",
-  },
-  "2": {
-    ...defaultDetailData,
-    detailId: "report2",
-    residentId: "2",
-    residentName: "고길동",
-    resident: {
-      birthDate: "1930.01.01",
-      careGrade: "1등급",
-      careNumber: "L1111••••111",
-      conditionTags: ["기저귀", "체위변경", "혈압 관찰"],
-      assistiveDeviceTags: ["기저귀"],
-    },
-    sections: {
-      physicalSupport: {
-        hygieneSupport: true,
-        bathingSupport: false,
-        repositioning: true,
-        mobilitySupport: false,
-        walkOuting: "산책·외출 동행 없음",
-        toilet: "대변 0회, 소변 6회",
-        note: "체위변경을 2시간 간격으로 시행했습니다. 식사 후에는 큰 불편 호소가 없었습니다.",
-        writer: "요양보호사 정○○",
-        meals: [
-          { label: "아침", amount: "미음 1공기 섭취" },
-          { label: "점심", amount: "기록 없음" },
-          { label: "저녁", amount: "저녁식 1/2공기 섭취" },
-        ],
-      },
-      cognition: {
-        cognitionSupport: true,
-        communication: false,
-        note: "인지관리 지원을 진행했습니다.",
-        writer: "담당자 확인 중",
-      },
-      healthNursing: {
-        vital: "146/92 · 36.7℃",
-        healthCare: true,
-        nursingCare: false,
-        emergency: false,
-        note: "오후에는 혈압이 다소 높게 확인되어 간호 관찰을 지속했습니다. 안정을 위해 휴식을 권했습니다.",
-        writer: "간호사 윤○○",
-      },
-      recoveryTraining: {
-        program: "인지기능향상훈련 진행",
-        dailyTraining: false,
-        cognitiveTraining: true,
-        physicalTherapy: false,
-        note: "인지 활동 중심으로 짧게 진행했습니다.",
-        writer: "담당자 확인 중",
-      },
-    },
-    inOuting: "외출 없음",
-  },
-  "3": defaultDetailData,
-  "4": {
-    ...defaultDetailData,
-    detailId: "report4",
-    residentId: "4",
-    residentName: "김O철",
-    resident: {
-      birthDate: "1940.01.11",
-      careGrade: "3등급",
-      careNumber: "L2125••••033",
-      conditionTags: ["기록 대기"],
-      assistiveDeviceTags: [],
-    },
-    sections: {
-      physicalSupport: {
-        hygieneSupport: false,
-        bathingSupport: false,
-        repositioning: false,
-        mobilitySupport: false,
-        walkOuting: "산책·외출 동행 없음",
-        toilet: "기록 없음",
-        note: "금일 상세 케어 기록이 아직 작성되지 않았습니다.",
-        writer: "담당자 확인 중",
-        meals: [
-          { label: "아침", amount: "기록 없음" },
-          { label: "점심", amount: "기록 없음" },
-          { label: "저녁", amount: "기록 없음" },
-        ],
-      },
-      cognition: {
-        cognitionSupport: false,
-        communication: false,
-        note: "인지·의사소통 기록이 아직 없습니다.",
-        writer: "담당자 확인 중",
-      },
-      healthNursing: {
-        vital: "기록 없음",
-        healthCare: false,
-        nursingCare: false,
-        emergency: false,
-        note: "건강·간호 기록이 아직 없습니다.",
-        writer: "담당자 확인 중",
-      },
-      recoveryTraining: {
-        program: "기록 없음",
-        dailyTraining: false,
-        cognitiveTraining: false,
-        physicalTherapy: false,
-        note: "기능회복훈련 기록이 아직 없습니다.",
-        writer: "담당자 확인 중",
-      },
-    },
-    inOuting: "기록 없음",
-  },
-};
-
-const detailRecordDates: Record<string, string> = {
-  "report1-0429": "2026년 04월 29일 수요일",
-  "report1-0428": "2026년 04월 28일 화요일",
-  "report2-0429": "2026년 04월 29일 수요일",
-  "report3-0429": "2026년 04월 29일 수요일",
-};
-
-function getSelectedDetailData() {
-  const search = new URLSearchParams(window.location.search);
-  const queryResidentId = search.get("residentId") ?? "";
-  const queryDetailId = search.get("detailId") ?? "";
-  const pathParts = window.location.pathname.split("/").filter(Boolean);
-  const pathResidentId =
-    pathParts[0] === "guardian" &&
-    pathParts[1] === "portal" &&
-    pathParts[2] === "residents"
-      ? pathParts[3]
-      : "";
-  const pathDetailId =
-    pathParts[0] === "guardian" &&
-    pathParts[1] === "portal" &&
-    pathParts[2] === "residents" &&
-    pathParts[4] === "details"
-      ? pathParts[5]
-      : "";
-  const selectedDetailId = queryDetailId || pathDetailId;
-  const selectedData =
-    detailOverrides[queryResidentId || pathResidentId] ?? defaultDetailData;
-
-  if (!selectedDetailId) return selectedData;
-
-  return {
-    ...selectedData,
-    detailId: selectedDetailId,
-    recordDate: detailRecordDates[selectedDetailId] ?? selectedData.recordDate,
-  };
-}
 
 function TinyIconButton({
   label,
@@ -548,6 +284,12 @@ function StaffRow({
   );
 }
 
+function parsePositiveIntegerParam(value: string): number | null {
+  if (!/^[1-9]\d*$/.test(value)) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
 function parseNumericIdsFromUrl(): {
   residentId: number | null;
   detailId: number | null;
@@ -571,16 +313,22 @@ function parseNumericIdsFromUrl(): {
   const queryDetailRaw = search.get("detailId") ?? "";
   const residentRaw = queryResidentRaw || pathResidentRaw;
   const detailRaw = queryDetailRaw || pathDetailRaw;
-  const residentNum = Number(residentRaw);
-  const detailNum = Number(detailRaw);
+
   return {
-    residentId:
-      Number.isFinite(residentNum) && residentNum > 0 ? residentNum : null,
-    detailId: Number.isFinite(detailNum) && detailNum > 0 ? detailNum : null,
+    residentId: parsePositiveIntegerParam(residentRaw),
+    detailId: parsePositiveIntegerParam(detailRaw),
   };
 }
 
-type AuthzStatus = "loading" | "authorized" | "forbidden" | "error" | "invalid";
+type DetailLoadStatus =
+  | "loading"
+  | "ready"
+  | "forbidden"
+  | "notFound"
+  | "invalid"
+  | "authFailed"
+  | "error";
+const DETAIL_PHOTO_PAGE_SIZE = 20;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
@@ -764,84 +512,87 @@ function mapGuardianPortalDetail(
   };
 }
 
-export function GuardianCareDetailPage() {
+type GuardianCareDetailPageProps = {
+  routeKey: string;
+};
+
+export function GuardianCareDetailPage({ routeKey }: GuardianCareDetailPageProps) {
   const [activeSection, setActiveSection] = useState<DetailSectionKey | null>(
     "activity",
   );
   const [showAllSections, setShowAllSections] = useState(false);
   const [largeText, setLargeText] = useState(false);
-  const isReviewSample = window.location.pathname === "/care-report";
-  const [authzStatus, setAuthzStatus] = useState<AuthzStatus>(
-    isReviewSample ? "authorized" : "loading",
-  );
+  const [detailStatus, setDetailStatus] = useState<DetailLoadStatus>("loading");
   const [detailData, setDetailData] = useState<GuardianCareDetail | null>(null);
-  const [detailLoading, setDetailLoading] = useState(true);
-  const [detailError, setDetailError] = useState(false);
   const [photos, setPhotos] = useState<GuardianPortalPhotoItem[]>([]);
   const [photosLoading, setPhotosLoading] = useState(false);
+  const [photosLoadingMore, setPhotosLoadingMore] = useState(false);
   const [photosError, setPhotosError] = useState(false);
+  const [photoPage, setPhotoPage] = useState(0);
+  const [photoTotalPages, setPhotoTotalPages] = useState(0);
+  const [photoHasNext, setPhotoHasNext] = useState(false);
+  const activeRouteKeyRef = useRef(routeKey);
 
   useEffect(() => {
-    if (isReviewSample) return;
+    activeRouteKeyRef.current = routeKey;
     const { residentId, detailId } = parseNumericIdsFromUrl();
     if (residentId === null || detailId === null) {
-      setAuthzStatus("invalid");
-      return;
-    }
-    let cancelled = false;
-    getGuardianPortalDetail(residentId, detailId)
-      .then(() => {
-        if (!cancelled) setAuthzStatus("authorized");
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        if (err instanceof ApiError && err.status === 403) {
-          setAuthzStatus("forbidden");
-        } else if (err instanceof ApiError && err.status === 401) {
-          // api-client가 카카오 로그인으로 리다이렉트하므로 별도 처리 없음.
-        } else {
-          setAuthzStatus("error");
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isReviewSample]);
-
-  useEffect(() => {
-    if (authzStatus !== "authorized") return;
-    const { residentId, detailId } = parseNumericIdsFromUrl();
-    if (residentId === null || detailId === null) {
-      setDetailLoading(false);
-      setDetailError(true);
+      setDetailStatus("invalid");
+      setDetailData(null);
+      setPhotos([]);
+      setPhotosLoading(false);
+      setPhotosLoadingMore(false);
+      setPhotosError(false);
+      setPhotoPage(0);
+      setPhotoTotalPages(0);
+      setPhotoHasNext(false);
       return;
     }
 
     let cancelled = false;
-    setDetailLoading(true);
-    setDetailError(false);
+    setActiveSection("activity");
+    setShowAllSections(false);
+    setDetailStatus("loading");
+    setDetailData(null);
+    setPhotos([]);
     setPhotosLoading(true);
+    setPhotosLoadingMore(false);
     setPhotosError(false);
+    setPhotoPage(0);
+    setPhotoTotalPages(0);
+    setPhotoHasNext(false);
 
     getGuardianPortalDetail(residentId, detailId)
       .then((detail) => {
         if (!cancelled) {
           setDetailData(mapGuardianPortalDetail(detail));
+          setDetailStatus("ready");
         }
       })
-      .catch(() => {
-        if (!cancelled) {
-          setDetailError(true);
-          setDetailData(null);
+      .catch((err) => {
+        if (cancelled) return;
+        setDetailData(null);
+        if (err instanceof ApiError && err.status === 403) {
+          setDetailStatus("forbidden");
+        } else if (err instanceof ApiError && err.status === 404) {
+          setDetailStatus("notFound");
+        } else if (err instanceof ApiError && err.status === 400) {
+          setDetailStatus("invalid");
+        } else if (err instanceof ApiError && err.status === 401) {
+          setDetailStatus("authFailed");
+        } else {
+          setDetailStatus("error");
         }
-      })
-      .finally(() => {
-        if (!cancelled) setDetailLoading(false);
       });
 
-    listGuardianPortalDetailPhotos(residentId, detailId)
+    listGuardianPortalDetailPhotos(residentId, detailId, 0, DETAIL_PHOTO_PAGE_SIZE)
       .then((page) => {
-        if (!cancelled) setPhotos(page.photos);
+        if (!cancelled) {
+          setPhotos(page.photos);
+          setPhotoPage(page.page);
+          setPhotoTotalPages(page.totalPages);
+          setPhotoHasNext(page.hasNext && page.page + 1 < page.totalPages);
+        }
       })
       .catch(() => {
         if (!cancelled) setPhotosError(true);
@@ -853,9 +604,55 @@ export function GuardianCareDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [authzStatus]);
+  }, [routeKey]);
 
-  if (authzStatus === "loading") {
+  const loadMorePhotos = () => {
+    if (photosLoading || photosLoadingMore || !photoHasNext) return;
+
+    const { residentId, detailId } = parseNumericIdsFromUrl();
+    if (residentId === null || detailId === null) return;
+
+    const nextPage = photoPage + 1;
+    if (photoTotalPages > 0 && nextPage >= photoTotalPages) {
+      setPhotoHasNext(false);
+      return;
+    }
+
+    const requestRouteKey = routeKey;
+    setPhotosLoadingMore(true);
+    setPhotosError(false);
+
+    listGuardianPortalDetailPhotos(
+      residentId,
+      detailId,
+      nextPage,
+      DETAIL_PHOTO_PAGE_SIZE,
+    )
+      .then((page) => {
+        if (activeRouteKeyRef.current !== requestRouteKey) return;
+
+        setPhotos((current) => {
+          const existingPhotoIds = new Set(current.map((photo) => photo.photoId));
+          const nextPhotos = page.photos.filter((photo) => !existingPhotoIds.has(photo.photoId));
+          return [...current, ...nextPhotos];
+        });
+        setPhotoPage(page.page);
+        setPhotoTotalPages(page.totalPages);
+        setPhotoHasNext(page.hasNext && page.page + 1 < page.totalPages);
+      })
+      .catch(() => {
+        if (activeRouteKeyRef.current === requestRouteKey) {
+          setPhotosError(true);
+        }
+      })
+      .finally(() => {
+        if (activeRouteKeyRef.current === requestRouteKey) {
+          setPhotosLoadingMore(false);
+        }
+      });
+  };
+
+  if (detailStatus === "loading") {
     return (
       <div className="flex min-h-[var(--app-vh)] items-center justify-center bg-white text-[#5D6B7B]">
         불러오는 중입니다.
@@ -863,7 +660,7 @@ export function GuardianCareDetailPage() {
     );
   }
 
-  if (authzStatus === "forbidden") {
+  if (detailStatus === "forbidden") {
     return (
       <div className="flex min-h-[var(--app-vh)] flex-col items-center justify-center gap-2 bg-white px-6 text-center">
         <p className="text-[18px] text-[#111827]" style={{ fontWeight: 760 }}>
@@ -876,7 +673,20 @@ export function GuardianCareDetailPage() {
     );
   }
 
-  if (authzStatus === "invalid") {
+  if (detailStatus === "notFound") {
+    return (
+      <div className="flex min-h-[var(--app-vh)] flex-col items-center justify-center gap-2 bg-white px-6 text-center">
+        <p className="text-[18px] text-[#111827]" style={{ fontWeight: 760 }}>
+          상세 기록을 찾을 수 없습니다.
+        </p>
+        <p className="text-[14px] text-[#6B7280]">
+          알림톡으로 받은 최신 링크를 다시 열어 주세요.
+        </p>
+      </div>
+    );
+  }
+
+  if (detailStatus === "invalid") {
     return (
       <div className="flex min-h-[var(--app-vh)] flex-col items-center justify-center gap-2 bg-white px-6 text-center">
         <p className="text-[18px] text-[#111827]" style={{ fontWeight: 760 }}>
@@ -889,7 +699,20 @@ export function GuardianCareDetailPage() {
     );
   }
 
-  if (authzStatus === "error") {
+  if (detailStatus === "authFailed") {
+    return (
+      <div className="flex min-h-[var(--app-vh)] flex-col items-center justify-center gap-2 bg-white px-6 text-center">
+        <p className="text-[18px] text-[#111827]" style={{ fontWeight: 760 }}>
+          보호자 인증을 완료하지 못했습니다.
+        </p>
+        <p className="text-[14px] text-[#6B7280]">
+          알림톡으로 받은 상세 링크를 다시 열어 주세요.
+        </p>
+      </div>
+    );
+  }
+
+  if (detailStatus === "error" || detailData === null) {
     return (
       <div className="flex min-h-[var(--app-vh)] flex-col items-center justify-center gap-2 bg-white px-6 text-center">
         <p className="text-[18px] text-[#111827]" style={{ fontWeight: 760 }}>
@@ -898,62 +721,6 @@ export function GuardianCareDetailPage() {
         <p className="text-[14px] text-[#6B7280]">
           잠시 후 다시 시도해 주세요.
         </p>
-      </div>
-    );
-  }
-
-  if (detailLoading || detailError || detailData === null) {
-    return (
-      <div className="min-h-[var(--app-vh)] bg-[#F7F7F8] text-[#111827]">
-        <header className="sticky top-0 z-20 border-b border-[#E5E7EB] bg-[#F7F7F8]/95 backdrop-blur">
-          <div className="mx-auto flex h-16 w-full max-w-[520px] items-center justify-between px-4">
-            <TinyIconButton label="뒤로가기">
-              <ArrowLeft className="h-5 w-5" />
-            </TinyIconButton>
-            <div className="min-w-0 flex-1 px-2 text-center">
-              <p className="truncate text-[12px] text-[#6B7280]">
-                한결 알림톡 상세 정보
-              </p>
-              <p
-                className="truncate text-[16px] text-[#111827]"
-                style={{ fontWeight: 800 }}
-              >
-                오늘 어르신 소식
-              </p>
-            </div>
-            <span className="h-11 w-11" />
-          </div>
-        </header>
-
-        <main className="mx-auto flex min-h-[calc(var(--app-vh)-64px)] w-full max-w-[520px] items-center px-4 py-10">
-          <section className="w-full rounded-[8px] border border-[#E5E7EB] bg-white p-8 text-center shadow-[0_18px_44px_-38px_rgba(17,24,39,0.22)]">
-            {detailLoading ? (
-              <>
-                <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-[#E5E7EB] border-t-[#111827]" />
-                <h1
-                  className="mt-5 text-[22px] text-[#111827]"
-                  style={{ fontWeight: 820 }}
-                >
-                  상세 기록을 불러오는 중입니다
-                </h1>
-              </>
-            ) : (
-              <>
-                <ShieldCheck className="mx-auto h-10 w-10 text-[#9CA3AF]" />
-                <h1
-                  className="mt-5 text-[22px] text-[#111827]"
-                  style={{ fontWeight: 820 }}
-                >
-                  확인할 상세 기록이 없습니다
-                </h1>
-                <p className="mt-3 break-keep text-[15px] leading-relaxed text-[#6B7280]">
-                  알림톡 발송 후 생성된 상세 링크에서만 보호자용 기록을 확인할
-                  수 있습니다.
-                </p>
-              </>
-            )}
-          </section>
-        </main>
       </div>
     );
   }
@@ -1099,8 +866,7 @@ export function GuardianCareDetailPage() {
             <p
               className={`mt-4 break-keep leading-relaxed text-[#D1D5DB] ${largeText ? "text-[16px]" : "text-[15px]"}`}
             >
-              아침과 점심 식사는 각각 1공기씩 드셨고, 실내 보행 보조와 근력 유지
-              운동을 무리 없이 진행했습니다.
+              {physical.note}
             </p>
           </div>
 
@@ -1206,24 +972,41 @@ export function GuardianCareDetailPage() {
             <>
               <section className="overflow-hidden rounded-[8px] border border-[#E5E7EB] bg-white">
                 {photos.length > 0 ? (
-                  <div className="grid grid-cols-2 gap-1 p-1">
-                    {photos.map((photo) => (
-                      <a
-                        key={photo.photoId}
-                        href={photo.photoUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block aspect-square overflow-hidden bg-[#F3F4F6]"
-                      >
-                        <img
-                          src={photo.photoUrl}
-                          alt="활동 사진"
-                          loading="lazy"
-                          className="h-full w-full object-cover"
-                        />
-                      </a>
-                    ))}
-                  </div>
+                  <>
+                    <div className="grid grid-cols-2 gap-1 p-1">
+                      {photos.map((photo) => (
+                        <a
+                          key={photo.photoId}
+                          href={photo.photoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block aspect-square overflow-hidden bg-[#F3F4F6]"
+                        >
+                          <img
+                            src={photo.photoUrl}
+                            alt="활동 사진"
+                            loading="lazy"
+                            className="h-full w-full object-cover"
+                          />
+                        </a>
+                      ))}
+                    </div>
+                    {photoHasNext ? (
+                      <div className="border-t border-[#E5E7EB] p-3">
+                        <button
+                          type="button"
+                          onClick={loadMorePhotos}
+                          disabled={photosLoadingMore}
+                          className={`flex h-11 w-full items-center justify-center rounded-[8px] border border-[#E5E7EB] bg-white text-[#374151] transition ${
+                            largeText ? "text-[15px]" : "text-[14px]"
+                          } disabled:cursor-not-allowed disabled:opacity-55`}
+                          style={{ fontWeight: 780 }}
+                        >
+                          {photosLoadingMore ? "사진을 불러오는 중입니다" : "사진 더 보기"}
+                        </button>
+                      </div>
+                    ) : null}
+                  </>
                 ) : (
                   <div className="flex aspect-[4/3] items-center justify-center bg-[linear-gradient(135deg,#FAFAFA,#F3F4F6)] text-center">
                     <div className="px-5">

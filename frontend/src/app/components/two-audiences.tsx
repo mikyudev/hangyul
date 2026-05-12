@@ -41,14 +41,14 @@ function Panel({
   const previewRows =
     tone === "warm"
       ? [
-          { icon: MessageCircleHeart, label: "오늘의 안부", value: "식사와 산책 모두 안정적", desc: "김영숙 어르신 · 오후 6:02 도착" },
-          { icon: CheckCircle2, label: "상세 기록", value: "식사 · 활력징후 · 프로그램", desc: "체온 36.5도 · 원예 활동 참여" },
+          { icon: MessageCircleHeart, label: "오늘의 안부", value: "요약 메시지 도착", desc: "보호자에게 연결된 어르신 소식만 표시" },
+          { icon: CheckCircle2, label: "상세 기록", value: "식사 · 활력징후 · 프로그램", desc: "승인된 상세 정보 기준으로 열람" },
           { icon: ShieldCheck, label: "접근 권한", value: "본인 연결 어르신만 표시", desc: "보호자 인증 후 안전하게 열람" },
         ]
       : [
           { icon: UploadCloud, label: "업로드", value: "케어기록 · 운영기록지 · 상담일지", desc: "엑셀 3종 검증 완료" },
-          { icon: CheckCircle2, label: "검토 큐", value: "확인 필요 7건만 분리", desc: "식사량 저하 · 상담 노출 확인" },
-          { icon: MessageCircleHeart, label: "발송", value: "동의 보호자 42명 예약", desc: "오후 6시 알림톡 발송 대기" },
+          { icon: CheckCircle2, label: "검토 큐", value: "확인 필요 항목 분리", desc: "식사량 저하 · 상담 노출 확인" },
+          { icon: MessageCircleHeart, label: "발송", value: "동의 보호자 대상 예약", desc: "설정한 발송 시간 기준 대기" },
         ];
   return (
     <div id={id} data-reveal-item className={`${bg} rounded-[28px] p-10`}>

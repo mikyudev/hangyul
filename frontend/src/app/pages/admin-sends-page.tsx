@@ -19,8 +19,14 @@ import { AdminFooter } from "../components/admin-dashboard/admin-footer";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import { NotifBatchItemsModal } from "../components/admin-sends/notif-batch-items-modal";
 import { NotifItemDetailModal } from "../components/admin-sends/notif-item-detail-modal";
-import { listNotifUploads, type NotifUploadSummary } from "../lib/notif-history-api";
+import {
+  listNotifUploadItems,
+  listNotifUploads,
+  type NotifUploadItem,
+  type NotifUploadSummary,
+} from "../lib/notif-history-api";
 import { ApiError } from "../lib/api-client";
+import { listResidents, type ResidentSummary } from "../lib/management-api";
 
 type InnerTab = "batch" | "by-resident";
 type ChannelType = "카카오 알림톡" | "카카오 알림톡 + SMS" | "SMS";
@@ -56,221 +62,6 @@ type ResidentSendRecord = {
   history: ResidentSendHistory[];
 };
 
-const initialResidentSendRecords: ResidentSendRecord[] = [
-  {
-    residentId: "r-001",
-    residentName: "김순자",
-    room: "203호",
-    totalSent: 28,
-    lastSent: "2026.04.27 18:00",
-    primaryChannel: "카카오 알림톡",
-    history: [
-      {
-        id: "h-001-1",
-        date: "2026.04.27 18:00",
-        template: "일일 안부 안내 (TPL-B)",
-        channel: "카카오 알림톡",
-        preview:
-          "오늘은 식사와 프로그램 참여가 안정적이었고, 편안한 하루를 보내셨습니다.",
-      },
-      {
-        id: "h-001-2",
-        date: "2026.04.26 18:00",
-        template: "일일 안부 안내 (TPL-B)",
-        channel: "카카오 알림톡",
-        preview:
-          "점심 식사량이 평소보다 적으셨으나, 저녁에는 무리 없이 식사하셨습니다.",
-      },
-      {
-        id: "h-001-3",
-        date: "2026.04.25 18:00",
-        template: "주간 요약 (TPL-W)",
-        channel: "카카오 알림톡 + SMS",
-        preview:
-          "이번 주는 가족사진 액자만들기 프로그램에 즐겁게 참여하셨습니다.",
-      },
-      {
-        id: "h-001-4",
-        date: "2026.04.24 18:00",
-        template: "일일 안부 안내 (TPL-B)",
-        channel: "카카오 알림톡",
-        preview: "오후 원예 활동에 적극적으로 참여하셨습니다.",
-      },
-      {
-        id: "h-001-5",
-        date: "2026.04.19 18:00",
-        template: "일일 안부 안내 (TPL-B)",
-        channel: "카카오 알림톡",
-        preview: "부활절 행사에 즐겁게 참여하셨습니다.",
-      },
-    ],
-  },
-  {
-    residentId: "r-002",
-    residentName: "박영자",
-    room: "205호",
-    totalSent: 26,
-    lastSent: "2026.04.27 18:00",
-    primaryChannel: "카카오 알림톡",
-    history: [
-      {
-        id: "h-002-1",
-        date: "2026.04.27 18:00",
-        template: "일일 안부 안내 (TPL-B)",
-        channel: "카카오 알림톡",
-        preview: "오늘은 컨디션이 좋으셨고, 식사도 평소처럼 잘 드셨습니다.",
-      },
-      {
-        id: "h-002-2",
-        date: "2026.04.26 18:00",
-        template: "일일 안부 안내 (TPL-B)",
-        channel: "카카오 알림톡",
-        preview: "오전에 약간의 피로감을 보이셨으나 휴식 후 회복되셨습니다.",
-      },
-      {
-        id: "h-002-3",
-        date: "2026.04.25 18:00",
-        template: "주간 요약 (TPL-W)",
-        channel: "카카오 알림톡 + SMS",
-        preview: "이번 주는 외래 진료와 프로그램 참여가 무난히 진행되었습니다.",
-      },
-      {
-        id: "h-002-4",
-        date: "2026.04.23 18:00",
-        template: "외래 일정 안내 (TPL-V)",
-        channel: "카카오 알림톡",
-        preview:
-          "내일 외래 진료가 예정되어 있습니다. 출발 시간을 확인해 주세요.",
-      },
-    ],
-  },
-  {
-    residentId: "r-003",
-    residentName: "이정희",
-    room: "210호",
-    totalSent: 25,
-    lastSent: "2026.04.27 18:00",
-    primaryChannel: "카카오 알림톡",
-    history: [
-      {
-        id: "h-003-1",
-        date: "2026.04.27 18:00",
-        template: "일일 안부 안내 (TPL-B)",
-        channel: "카카오 알림톡",
-        preview: "오늘은 식사가 안정적이었고 평온한 하루를 보내셨습니다.",
-      },
-      {
-        id: "h-003-2",
-        date: "2026.04.25 18:00",
-        template: "주간 요약 (TPL-W)",
-        channel: "카카오 알림톡 + SMS",
-        preview: "이번 주는 산책과 프로그램에 활발히 참여하셨습니다.",
-      },
-      {
-        id: "h-003-3",
-        date: "2026.04.19 18:00",
-        template: "일일 안부 안내 (TPL-B)",
-        channel: "카카오 알림톡",
-        preview: "부활절 행사에 즐겁게 참여하셨습니다.",
-      },
-    ],
-  },
-  {
-    residentId: "r-004",
-    residentName: "최금자",
-    room: "215호",
-    totalSent: 27,
-    lastSent: "2026.04.27 18:00",
-    primaryChannel: "카카오 알림톡",
-    history: [
-      {
-        id: "h-004-1",
-        date: "2026.04.27 18:00",
-        template: "일일 안부 안내 (TPL-B)",
-        channel: "카카오 알림톡",
-        preview: "오늘은 식사와 산책이 모두 무난히 진행되었습니다.",
-      },
-      {
-        id: "h-004-2",
-        date: "2026.04.21 09:30",
-        template: "긴급 안내 (TPL-U)",
-        channel: "SMS",
-        preview:
-          "보호자님, 어르신 외래 일정이 변경되었습니다. 연락 부탁드립니다.",
-      },
-      {
-        id: "h-004-3",
-        date: "2026.04.20 18:00",
-        template: "주간 요약 (TPL-W)",
-        channel: "카카오 알림톡 + SMS",
-        preview: "지난 주 한 주간의 어르신 안부와 활동을 정리합니다.",
-      },
-    ],
-  },
-  {
-    residentId: "r-005",
-    residentName: "정복순",
-    room: "301호",
-    totalSent: 24,
-    lastSent: "2026.04.27 18:00",
-    primaryChannel: "카카오 알림톡",
-    history: [
-      {
-        id: "h-005-1",
-        date: "2026.04.27 18:00",
-        template: "일일 안부 안내 (TPL-B)",
-        channel: "카카오 알림톡",
-        preview: "오늘은 식사도 잘 드셨고 안정적인 하루를 보내셨습니다.",
-      },
-      {
-        id: "h-005-2",
-        date: "2026.04.23 18:00",
-        template: "외래 일정 안내 (TPL-V)",
-        channel: "카카오 알림톡",
-        preview: "내일 외래 진료가 예정되어 있습니다. 동행자를 확인해 주세요.",
-      },
-      {
-        id: "h-005-3",
-        date: "2026.04.20 18:00",
-        template: "주간 요약 (TPL-W)",
-        channel: "카카오 알림톡 + SMS",
-        preview: "지난 주 한 주간의 어르신 안부와 활동을 정리합니다.",
-      },
-    ],
-  },
-  {
-    residentId: "r-006",
-    residentName: "윤덕순",
-    room: "305호",
-    totalSent: 26,
-    lastSent: "2026.04.27 18:00",
-    primaryChannel: "카카오 알림톡",
-    history: [
-      {
-        id: "h-006-1",
-        date: "2026.04.27 18:00",
-        template: "일일 안부 안내 (TPL-B)",
-        channel: "카카오 알림톡",
-        preview: "오늘은 컨디션이 매우 좋으셨고 활동에 적극적이셨습니다.",
-      },
-      {
-        id: "h-006-2",
-        date: "2026.04.24 18:00",
-        template: "일일 안부 안내 (TPL-B)",
-        channel: "카카오 알림톡",
-        preview: "오후 원예 활동에 적극적으로 참여하셨습니다.",
-      },
-      {
-        id: "h-006-3",
-        date: "2026.04.19 18:00",
-        template: "일일 안부 안내 (TPL-B)",
-        channel: "카카오 알림톡",
-        preview: "부활절 행사에 즐겁게 참여하셨습니다.",
-      },
-    ],
-  },
-];
-
 const sortLabels: Record<SortKey, string> = {
   date: "발송 일시",
   template: "템플릿",
@@ -284,6 +75,19 @@ const residentSortLabels: Record<ResidentSortKey, string> = {
   totalSent: "누적 발송",
   lastSent: "최근 발송",
 };
+
+const notifStatusLabels: Record<NotifUploadItem["status"], string> = {
+  QUEUED: "대기",
+  SENT: "성공",
+  FAILED: "실패",
+};
+
+function formatDateTime(value: string | null | undefined): string {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
 
 function parseSendDate(value: string) {
   const match = value.match(/^(\d{4})\.(\d{2})\.(\d{2}) (\d{2}):(\d{2})/);
@@ -324,6 +128,63 @@ function withinDateRange(timestamp: number, fromInput: string, toInput: string) 
     if (!Number.isNaN(toTs) && timestamp > toTs) return false;
   }
   return true;
+}
+
+function buildResidentHistoryPreview(item: NotifUploadItem): string {
+  if (item.status === "FAILED" && item.failReason) return item.failReason;
+  const status = notifStatusLabels[item.status] ?? item.status;
+  return `${item.guardianName} 보호자 · ${status}`;
+}
+
+function buildResidentSendRecords(
+  items: NotifUploadItem[],
+  residents: ResidentSummary[],
+): ResidentSendRecord[] {
+  const roomByResidentId = new Map(
+    residents.map((resident) => [
+      resident.residentId,
+      resident.room?.trim() || "호실 미정",
+    ]),
+  );
+  const grouped = new Map<string, ResidentSendRecord>();
+
+  for (const item of items) {
+    const residentId = String(item.residentId);
+    const date = formatDateTime(item.sentAt ?? item.createdAt);
+    const entry: ResidentSendHistory = {
+      id: String(item.notificationId),
+      date,
+      template: item.templateCode || "템플릿 미정",
+      channel: "카카오 알림톡",
+      preview: buildResidentHistoryPreview(item),
+    };
+    const previous = grouped.get(residentId);
+    if (previous) {
+      previous.history.push(entry);
+      continue;
+    }
+    grouped.set(residentId, {
+      residentId,
+      residentName: item.residentName,
+      room: roomByResidentId.get(item.residentId) ?? "호실 미정",
+      totalSent: 0,
+      lastSent: date,
+      primaryChannel: "카카오 알림톡",
+      history: [entry],
+    });
+  }
+
+  return Array.from(grouped.values()).map((record) => {
+    const history = [...record.history].sort(
+      (a, b) => parseSendDate(b.date) - parseSendDate(a.date),
+    );
+    return {
+      ...record,
+      totalSent: history.length,
+      lastSent: history[0]?.date ?? "-",
+      history,
+    };
+  });
 }
 
 function compareSendRecord(a: SendRecord, b: SendRecord, key: SortKey) {
@@ -954,16 +815,12 @@ function ResidentSendSheet({
 }
 
 function mapUploadToSendRecord(upload: NotifUploadSummary): SendRecord {
-  const date = new Date(upload.uploadedAt);
-  const dateStr = Number.isNaN(date.getTime())
-    ? upload.uploadedAt
-    : `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
   const preview =
     `발송 ${upload.sentCount}건 / 실패 ${upload.failedCount}건 / 대기 ${upload.queuedCount}건` +
     (upload.targetPeriod ? ` · 대상 기간 ${upload.targetPeriod}` : "");
   return {
     id: String(upload.uploadId),
-    date: dateStr,
+    date: formatDateTime(upload.uploadedAt),
     template: upload.fileName || `업로드 #${upload.uploadId}`,
     total: upload.totalCount,
     channel: "카카오 알림톡",
@@ -978,7 +835,8 @@ function SendsView() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedUploadId, setSelectedUploadId] = useState<number | null>(null);
   const [selectedNotificationId, setSelectedNotificationId] = useState<number | null>(null);
-  const [residentRecords] = useState(initialResidentSendRecords);
+  const [residentRecords, setResidentRecords] = useState<ResidentSendRecord[]>([]);
+  const [residentLoading, setResidentLoading] = useState(false);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("date");
@@ -1092,8 +950,44 @@ function SendsView() {
     };
   }, [dateFrom, dateTo]);
 
+  useEffect(() => {
+    if (activeTab !== "by-resident") return;
+    let cancelled = false;
+    setResidentLoading(true);
+    setLoadError(null);
+    void (async () => {
+      try {
+        const [uploadResult, residentResult] = await Promise.all([
+          listNotifUploads(residentDateFrom || undefined, residentDateTo || undefined),
+          listResidents(),
+        ]);
+        const itemResults = await Promise.all(
+          uploadResult.uploads.map((upload) => listNotifUploadItems(upload.uploadId)),
+        );
+        const items = itemResults.flatMap((result) => result.items);
+        if (!cancelled) {
+          setResidentRecords(buildResidentSendRecords(items, residentResult.residents));
+        }
+      } catch (err) {
+        if (cancelled) return;
+        setResidentRecords([]);
+        const msg =
+          err instanceof ApiError
+            ? err.message
+            : err instanceof Error
+              ? err.message
+              : "어르신별 발송 내역을 불러오지 못했습니다.";
+        setLoadError(msg);
+      } finally {
+        if (!cancelled) setResidentLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, residentDateFrom, residentDateTo]);
+
   function handleExport() {
-    // 데모 단계 — 실제 CSV 생성은 백엔드 연결 후 구현
   }
 
   // API 2 호출 트리거: 발송 단위 row의 Eye 클릭 시 batch items 모달 오픈
@@ -1165,12 +1059,6 @@ function SendsView() {
         </>
       ) : (
         <>
-          <div className="flex items-start gap-2.5 border-b border-[#E3E7EE] bg-[#FFFBEB] px-5 py-2.5 text-[12.5px] text-[#92400E]">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span className="leading-relaxed">
-              어르신별 누적 집계는 백엔드 집계 API가 추가되면 실제 데이터로 갈아끼울 예정입니다. 현재는 샘플 데이터입니다.
-            </span>
-          </div>
           <ResidentSendFilters
             dateFrom={residentDateFrom}
             dateTo={residentDateTo}
@@ -1179,14 +1067,21 @@ function SendsView() {
             onDateFromChange={setResidentDateFrom}
             onDateToChange={setResidentDateTo}
           />
-          <ResidentSendSheet
-            records={filteredResidentRecords}
-            expandedId={expandedResidentId}
-            sortKey={residentSortKey}
-            sortDirection={residentSortDirection}
-            onSort={handleResidentSort}
-            onToggle={handleToggleResident}
-          />
+          {residentLoading ? (
+            <div className="flex items-center justify-center gap-2 px-5 py-10 text-[13px] text-[#687383]">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              어르신별 발송 내역을 불러오는 중입니다.
+            </div>
+          ) : (
+            <ResidentSendSheet
+              records={filteredResidentRecords}
+              expandedId={expandedResidentId}
+              sortKey={residentSortKey}
+              sortDirection={residentSortDirection}
+              onSort={handleResidentSort}
+              onToggle={handleToggleResident}
+            />
+          )}
         </>
       )}
 

@@ -93,74 +93,11 @@ const sectionLabels: Record<SectionKey, string> = {
   activity: "식사·신체활동",
 };
 
-const initialSectionSummaries: Record<SectionKey, string> = {
-  health: "혈압·체온 안정, 활력 양호",
-  activity: "식사 양호, 산책·체조 등 일상 활동 무리 없이 참여",
-};
-
-const sectionNotableMessages: Record<SectionKey, readonly string[]> = {
-  health: [
-    "오전에 가벼운 어지러움을 호소하셨으나 충분한 휴식 후 회복되셨고 오후 활동에는 무리 없이 참여하셨습니다.",
-    "복약 시간 조정이 필요할 수 있어 다음 회진에서 담당 간호사가 다시 확인드릴 예정입니다.",
-    "혈압 수치가 평소보다 약간 높게 측정되어 다음 측정 일정을 잡았습니다. 전반적인 컨디션은 안정적이십니다.",
-    "체온이 평소보다 약간 높아 모니터링 중이며, 식사와 수면은 평소처럼 유지되고 계십니다.",
-    "보호자님께 공유드릴 상담 사항이 있어 직원이 일정 조율 후 별도로 연락드리겠습니다.",
-  ],
-  activity: [
-    "최근 점심 식사량이 평소보다 적으셨으나, 저녁 식사는 안정적으로 드셨고 직원이 컨디션을 가까이에서 살피고 있습니다.",
-    "오후 산책 중 잠시 무릎 통증을 호소하셔서 짧게 휴식을 가졌으며, 현재는 편안하게 지내고 계십니다.",
-    "수면 시간이 평소보다 짧으셔서 낮 시간 졸음을 살피고 있고, 식사 참여에는 큰 영향이 없으셨습니다.",
-    "수분 섭취량이 평소보다 적어 보여 자주 권해드리고 있으며, 다른 컨디션은 안정적이십니다.",
-  ],
-};
-
-const residentSeed = [
-  ["김영숙", "3층", "301호", "정상", "2026.04.28 10:31"],
-  ["김옥자", "2층", "207호", "특이사항", "2026.04.28 10:18"],
-  ["박영수", "3층", "318호", "오류", "2026.04.28 10:02"],
-  ["최말순", "4층", "405호", "특이사항", "2026.04.28 09:46"],
-  ["이순례", "2층", "214호", "정상", "2026.04.28 09:31"],
-  ["정복례", "치매안심", "A-12", "정상", "2026.04.28 09:15"],
-  ["강태순", "2층", "203호", "특이사항", "2026.04.27 17:55"],
-  ["문정호", "2층", "206호", "오류", "2026.04.27 17:21"],
-  ["송미자", "3층", "312호", "특이사항", "2026.04.27 16:48"],
-  ["오길자", "3층", "307호", "정상", "2026.04.27 16:12"],
-  ["서기철", "2층", "201호", "정상", "2026.04.27 15:40"],
-  ["윤말례", "3층", "317호", "특이사항", "2026.04.27 15:06"],
-  ["배순자", "2층", "209호", "정상", "2026.04.27 14:45"],
-  ["정순희", "4층", "402호", "특이사항", "2026.04.27 14:11"],
-  ["고순자", "4층", "405호", "정상", "2026.04.27 13:42"],
-  ["이만복", "4층", "408호", "정상", "2026.04.27 13:08"],
-  ["조명자", "4층", "411호", "오류", "2026.04.26 17:34"],
-  ["허분자", "4층", "416호", "정상", "2026.04.26 16:58"],
-  ["한정희", "2층", "202호", "정상", "2026.04.26 16:22"],
-  ["전말례", "3층", "315호", "특이사항", "2026.04.26 15:50"],
-  ["나금순", "3층", "308호", "정상", "2026.04.26 15:13"],
-  ["유정자", "4층", "418호", "정상", "2026.04.26 14:51"],
-  ["민경자", "3층", "310호", "특이사항", "2026.04.26 14:15"],
-  ["심복순", "2층", "212호", "정상", "2026.04.26 13:48"],
-  ["홍길례", "4층", "420호", "오류", "2026.04.25 17:41"],
-  ["권영자", "3층", "319호", "정상", "2026.04.25 17:08"],
-  ["장춘자", "2층", "215호", "특이사항", "2026.04.25 16:37"],
-  ["남기순", "치매안심", "A-08", "정상", "2026.04.25 16:05"],
-  ["임복례", "4층", "409호", "정상", "2026.04.25 15:34"],
-  ["차경자", "3층", "304호", "특이사항", "2026.04.25 14:58"],
-  ["신말자", "2층", "218호", "정상", "2026.04.25 14:22"],
-  ["백영수", "4층", "414호", "오류", "2026.04.25 13:51"],
-  ["마순옥", "3층", "303호", "정상", "2026.04.24 17:10"],
-  ["노정례", "2층", "220호", "특이사항", "2026.04.24 16:43"],
-  ["곽정자", "3층", "321호", "정상", "2026.04.24 16:08"],
-  ["양귀례", "4층", "417호", "정상", "2026.04.24 15:29"],
-] as const;
-
 const statusDotColor: Record<ReviewStatus, string> = {
   정상: "bg-[#16A34A]",
   특이사항: "bg-[#F59E0B]",
   오류: "bg-[#DC2626]",
 };
-
-const activityNames = ["원예 활동", "미술 프로그램", "음악 감상", "인지 놀이", "오전 체조", "산책"];
-
 
 const loadingSteps = [
   { threshold: 22, label: "파일 검증", desc: "엑셀 형식과 필수 컬럼을 확인합니다." },
@@ -168,69 +105,6 @@ const loadingSteps = [
   { threshold: 74, label: "섹션 분류", desc: "건강·간호 / 식사·신체활동 영역으로 기록을 나눕니다." },
   { threshold: 100, label: "AI 정제", desc: "각 섹션의 특이사항을 보호자용 문구로 다듬습니다." },
 ] as const;
-
-function buildEmptySection(): SectionState {
-  return { summary: "", notable: "" };
-}
-
-function createUploadRows(): UploadRow[] {
-  const sectionMessageIdx: Record<SectionKey, number> = { health: 0, activity: 0 };
-  let sectionCursor = 0;
-
-  return residentSeed.map(([name, floor, room, status, updatedAt], index) => {
-    const overallStatus = status as ReviewStatus;
-    const activityName = activityNames[index % activityNames.length];
-
-    const notableSet = new Set<SectionKey>();
-    if (overallStatus === "특이사항") {
-      const primary = SECTION_KEYS[sectionCursor % SECTION_KEYS.length];
-      sectionCursor += 1;
-      notableSet.add(primary);
-      if (index % 6 === 0) {
-        const secondary = SECTION_KEYS[sectionCursor % SECTION_KEYS.length];
-        sectionCursor += 1;
-        notableSet.add(secondary);
-      }
-    }
-
-    const buildSection = (key: SectionKey): SectionState => {
-      if (overallStatus === "오류") {
-        return buildEmptySection();
-      }
-      if (notableSet.has(key)) {
-        const messages = sectionNotableMessages[key];
-        const idx = sectionMessageIdx[key];
-        sectionMessageIdx[key] = idx + 1;
-        return {
-          summary: initialSectionSummaries[key],
-          notable: messages[idx % messages.length],
-        };
-      }
-      return {
-        summary: initialSectionSummaries[key],
-        notable: "",
-      };
-    };
-
-    return {
-      draftId: index + 1,
-      residentId: index + 1,
-      id: `upload-row-${index + 1}`,
-      name,
-      room,
-      floor,
-      activityName,
-      sections: {
-        health: buildSection("health"),
-        activity: buildSection("activity"),
-      },
-      approvalStatus: "DRAFT",
-      status: overallStatus,
-      updatedAt,
-      selected: false,
-    };
-  });
-}
 
 // 백엔드(CareRecordPreviewTemplateService)는 특이사항이 비어 있을 때 아래 fallback 문장을 반환한다.
 // 보호자 알림톡 본문에 빈 칸이 가지 않도록 백엔드가 채워 보내지만, 시설 직원 화면(편집/현황)에서는
@@ -778,7 +652,7 @@ function KakaoPreview({
   const guardianName = "보호자";
 
   const renderSummary = (key: SectionKey) => {
-    if (!resident) return initialSectionSummaries[key];
+    if (!resident) return "";
     return resident.sections[key].summary;
   };
 
