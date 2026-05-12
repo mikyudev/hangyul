@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type R
 import {
   ArrowRight,
   Bell,
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
@@ -53,7 +52,7 @@ const navGroups: NavGroup[] = [
     items: [
       { label: "알림톡 발송", icon: MessageCircle, href: "/admin/workflow", match: ["/admin/workflow"] },
       { label: "발송 내역", icon: Send, href: "/admin/sends", match: ["/admin/sends"] },
-      { label: "일주일 알림", icon: CalendarDays, href: "/admin/weekly", match: ["/admin/weekly"] },
+
       { label: "상세 보기", icon: ClipboardList, href: "/admin/care-details", match: ["/admin/care-details"] },
     ],
   },

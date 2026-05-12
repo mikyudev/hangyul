@@ -37,9 +37,7 @@ const AdminSendsPage = lazy(() =>
   import("./pages/admin-sends-page").then((module) => ({ default: module.AdminSendsPage }))
 );
 
-const AdminWeeklyPage = lazy(() =>
-  import("./pages/admin-weekly-page").then((module) => ({ default: module.AdminWeeklyPage }))
-);
+
 
 const AdminCareDetailsPage = lazy(() =>
   import("./pages/admin-care-details-page").then((module) => ({
@@ -311,13 +309,6 @@ export default function App() {
     );
   }
 
-  if (pathname === "/admin/weekly") {
-    return (
-      <Suspense fallback={<AdminRouteFallback />}>
-        <AdminWeeklyPage />
-      </Suspense>
-    );
-  }
 
   if (pathname === "/admin/care-details") {
     return (
