@@ -1,6 +1,6 @@
 package com.ssafy.k14f207.backend.auth.security.oauth2.user;
 
-import java.time.LocalDate;
+import com.ssafy.k14f207.backend.global.common.PhoneNumbers;
 import java.util.Map;
 
 public class KakaoOAuth2UserInfo extends OAuth2UserInfo {
@@ -34,26 +34,11 @@ public class KakaoOAuth2UserInfo extends OAuth2UserInfo {
     }
 
     @Override
-    public LocalDate getBirthDate() {
-        String birthyear = digitsOnly(attributes.get("birthyear"));
-        String birthday = digitsOnly(attributes.get("birthday"));
-        if (birthyear.length() != 4 || birthday.length() != 4) {
+    public String getPhoneNumber() {
+        Object raw = attributes.get("phone_number");
+        if (raw == null) {
             return null;
         }
-        try {
-            int year = Integer.parseInt(birthyear);
-            int month = Integer.parseInt(birthday.substring(0, 2));
-            int day = Integer.parseInt(birthday.substring(2, 4));
-            return LocalDate.of(year, month, day);
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private String digitsOnly(Object value) {
-        if (value == null) {
-            return "";
-        }
-        return value.toString().replaceAll("\\D", "");
+        return PhoneNumbers.normalizeKorean(raw.toString());
     }
 }

@@ -57,6 +57,9 @@ public class User extends BaseEntity {
     @Column(name = "birth_date")
     private LocalDate birthDate;
 
+    @Column(name = "phone", length = 20)
+    private String phone;
+
     @Column(nullable = false)
     private Boolean emailVerified = false;
 
@@ -64,7 +67,7 @@ public class User extends BaseEntity {
     private LocalDateTime deletedAt;
 
     @Builder
-    public User(String email, String name, String nickname, AuthProvider provider, String providerId, String profileImageUrl, UserType userType, String password, LocalDate birthDate) {
+    public User(String email, String name, String nickname, AuthProvider provider, String providerId, String profileImageUrl, UserType userType, String password, LocalDate birthDate, String phone) {
         this.email = email;
         this.name = name;
         this.nickname = nickname;
@@ -74,6 +77,7 @@ public class User extends BaseEntity {
         this.userType = userType;
         this.password = password;
         this.birthDate = birthDate;
+        this.phone = phone;
         this.emailVerified = false;
     }
 
@@ -86,11 +90,11 @@ public class User extends BaseEntity {
         this.profileImageUrl = profileImageUrl;
     }
 
-    public void updateOAuth2Profile(String name, String profileImageUrl, LocalDate birthDate) {
+    public void updateOAuth2Profile(String name, String profileImageUrl, String phone) {
         this.name = name;
         this.profileImageUrl = profileImageUrl;
-        if (birthDate != null) {
-            this.birthDate = birthDate;
+        if (phone != null && !phone.isBlank()) {
+            this.phone = phone;
         }
     }
 }
