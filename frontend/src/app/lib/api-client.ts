@@ -34,7 +34,7 @@ function isGuardianPath(pathname: string) {
 function resolveLoginRedirect() {
   const { pathname, search } = window.location;
   if (isGuardianPath(pathname)) {
-    const redirectUri = encodeURIComponent(`${pathname}${search}`);
+    const redirectUri = encodeURIComponent(`${window.location.origin}${pathname}${search}`);
     return `${API_BASE_URL}/api/oauth2/authorization/kakao?redirect_uri=${redirectUri}`;
   }
   return "/admin/login";
