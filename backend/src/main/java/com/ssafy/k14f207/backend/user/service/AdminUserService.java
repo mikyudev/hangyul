@@ -3,10 +3,13 @@ package com.ssafy.k14f207.backend.user.service;
 import com.ssafy.k14f207.backend.global.config.AppProperties;
 import com.ssafy.k14f207.backend.global.exception.DuplicateResourceException;
 import com.ssafy.k14f207.backend.global.exception.UnauthorizedException;
+import com.ssafy.k14f207.backend.management.entity.Facility;
+import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
 import com.ssafy.k14f207.backend.user.dto.AdminCreateFacilityUserRequest;
 import com.ssafy.k14f207.backend.user.dto.AdminCreateFacilityUserResponse;
 import com.ssafy.k14f207.backend.user.entity.User;
 import com.ssafy.k14f207.backend.user.repository.UserRepository;
+import java.time.OffsetDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -19,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AdminUserService {
 
     private final UserRepository userRepository;
+    private final FacilityRepository facilityRepository;
     private final PasswordEncoder passwordEncoder;
     private final AppProperties appProperties;
 
@@ -36,10 +40,25 @@ public class AdminUserService {
         }
 
         String encodedPassword = passwordEncoder.encode(request.getPassword());
-        User saved = userRepository.save(request.toEntity(encodedPassword));
+        User savedUser = userRepository.save(request.toEntity(encodedPassword));
 
-        log.info("[admin] facility user issued. userId={}, email={}", saved.getUserId(), saved.getEmail());
+        Facility savedFacility = facilityRepository.save(Facility.create(
+                savedUser.getUserId(),
+                request.getName(),
+                null,
+                request.getEmail(),
+                OffsetDateTime.now(),
+                null,
+                null
+        ));
 
-        return AdminCreateFacilityUserResponse.from(saved);
+        log.info(
+                "[admin] facility user issued. userId={}, facilityId={}, email={}",
+                savedUser.getUserId(),
+                savedFacility.getId(),
+                savedUser.getEmail()
+        );
+
+        return AdminCreateFacilityUserResponse.from(savedUser, savedFacility);
     }
 }
