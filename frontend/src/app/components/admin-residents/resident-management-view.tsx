@@ -700,7 +700,7 @@ function ResidentSheet({
                 <SortHeader label="보호자" sortKey="guardianCount" activeKey={sortKey} direction={sortDirection} onSort={onSort} align="right" />
               </th>
               <th className="w-[92px] px-3 py-3 text-center text-[12px] text-[#4F5968]">
-                작업
+                수정
               </th>
             </tr>
           </thead>
@@ -1070,7 +1070,7 @@ function GuardianSheet({
               <th className="border-r border-[#D8DEE8] px-3 py-3">연결 입소자</th>
               <th className="border-r border-[#D8DEE8] px-3 py-3">연락처</th>
               <th className="border-r border-[#D8DEE8] px-3 py-3 text-center">상태</th>
-              <th className="px-3 py-3 text-center">작업</th>
+              <th className="px-3 py-3 text-center">수정</th>
             </tr>
           </thead>
           <tbody>
