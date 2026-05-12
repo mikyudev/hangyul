@@ -7,6 +7,7 @@ import com.ssafy.k14f207.backend.auth.service.AuthService;
 import com.ssafy.k14f207.backend.auth.util.CookieUtils;
 import com.ssafy.k14f207.backend.auth.util.TokenCookieManager;
 import com.ssafy.k14f207.backend.global.config.AppProperties;
+import com.ssafy.k14f207.backend.global.exception.UnauthorizedException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -45,8 +46,15 @@ public class AuthController {
                 .map(Cookie::getValue)
                 .orElse(null);
 
-        // 서비스단 예외 발생 시 GlobalHandler 로 처리
-        TokenResponse tokenResponse = authService.reissue(refreshToken);
+        TokenResponse tokenResponse;
+        try {
+            tokenResponse = authService.reissue(refreshToken);
+        } catch (UnauthorizedException ex) {
+            // stale/invalid 토큰으로 인한 재발급 실패 시 access/refresh 쿠키를 모두 만료시킨다.
+            // 다음 요청부터는 깨끗한 상태로 OAuth 재진입이 가능하다.
+            tokenCookieManager.deleteTokenCookies(response);
+            throw ex;
+        }
 
         // 쿠키 시간 설정
         long accessTokenExpiry = appProperties.getAuth().getTokenExpirationMsec() / 1000;
