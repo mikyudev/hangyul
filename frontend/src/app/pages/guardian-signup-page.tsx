@@ -38,7 +38,7 @@ export function GuardianSignupPage() {
                 className="text-[13px] text-[#303A49]"
                 style={{ fontWeight: 720 }}
               >
-                카카오 계정으로부터 제공받는 정보
+                카카오 계정으로부터 제공받는 정보 (필수)
               </h3>
               <ul className="mt-3 space-y-2 text-[14px] text-[#3F4A5B]" style={{ fontWeight: 550 }}>
                 <li className="flex gap-2">
@@ -60,6 +60,41 @@ export function GuardianSignupPage() {
                   <span>
                     <span style={{ fontWeight: 720 }}>출생연도</span>
                     <span className="text-[#4E5866]"> : 보호자 본인 확인 보조</span>
+                  </span>
+                </li>
+              </ul>
+            </section>
+
+            <section className="mb-4 rounded-[14px] border border-[#E6EBF2] bg-[#F8FAFC] p-4">
+              <h3
+                className="text-[13px] text-[#303A49]"
+                style={{ fontWeight: 720 }}
+              >
+                카카오 계정으로부터 제공받는 정보 (선택)
+              </h3>
+              <p className="mt-2 text-[12px] text-[#7A8696]" style={{ fontWeight: 500 }}>
+                동의하지 않아도 가입할 수 있습니다.
+              </p>
+              <ul className="mt-3 space-y-2 text-[14px] text-[#3F4A5B]" style={{ fontWeight: 550 }}>
+                <li className="flex gap-2">
+                  <span className="shrink-0 text-[#8CA0B3]">•</span>
+                  <span>
+                    <span style={{ fontWeight: 720 }}>닉네임</span>
+                    <span className="text-[#4E5866]"> : 보호자 화면 내 표시</span>
+                  </span>
+                </li>
+                <li className="flex gap-2">
+                  <span className="shrink-0 text-[#8CA0B3]">•</span>
+                  <span>
+                    <span style={{ fontWeight: 720 }}>프로필 사진</span>
+                    <span className="text-[#4E5866]"> : 보호자 화면 내 표시</span>
+                  </span>
+                </li>
+                <li className="flex gap-2">
+                  <span className="shrink-0 text-[#8CA0B3]">•</span>
+                  <span>
+                    <span style={{ fontWeight: 720 }}>카카오계정(이메일)</span>
+                    <span className="text-[#4E5866]"> : 계정 식별 보조</span>
                   </span>
                 </li>
               </ul>

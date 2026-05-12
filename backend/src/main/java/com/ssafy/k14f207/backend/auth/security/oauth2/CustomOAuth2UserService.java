@@ -44,30 +44,31 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
     private OAuth2User processOAuth2User(OAuth2UserRequest oAuth2UserRequest, OAuth2User oAuth2User) {
         OAuth2UserInfo oAuth2UserInfo = OAuth2UserInfoFactory.getOAuth2UserInfo(oAuth2UserRequest, oAuth2User.getAttributes());
 
-        if(StringUtils.isEmpty(oAuth2UserInfo.getEmail())) {
-            throw new OAuth2AuthenticationProcessingException("Email not found from OAuth2 provider");
+        if (StringUtils.isEmpty(oAuth2UserInfo.getId())) {
+            throw new OAuth2AuthenticationProcessingException("Provider id not found from OAuth2 provider");
+        }
+        if (StringUtils.isEmpty(oAuth2UserInfo.getName())) {
+            throw new OAuth2AuthenticationProcessingException("Name not found from OAuth2 provider");
         }
 
-        Optional<User> userOptional = userRepository.findByEmail(oAuth2UserInfo.getEmail());
+        AuthProvider provider = AuthProvider.valueOf(oAuth2UserRequest.getClientRegistration().getRegistrationId());
+        String providerId = oAuth2UserInfo.getId();
+
+        Optional<User> userOptional = userRepository.findByProviderAndProviderId(provider, providerId);
         User user;
-        if(userOptional.isPresent()) {
+        if (userOptional.isPresent()) {
             user = userOptional.get();
-            if(!user.getProvider().equals(AuthProvider.valueOf(oAuth2UserRequest.getClientRegistration().getRegistrationId()))) {
-                throw new OAuth2AuthenticationProcessingException("Looks like you're signed up with " +
-                        user.getProvider() + " account. Please use your " + user.getProvider() +
-                        " account to login.");
-            }
             user = updateExistingUser(user, oAuth2UserInfo);
         } else {
             // (추가) 탈퇴한 유저인지 확인
-            user = restoreIfDeleted(oAuth2UserInfo.getEmail());
+            user = restoreIfDeleted(provider, providerId);
 
             if (user != null) {
                 // 탈퇴한 유저 복구 후 업데이트
                 user = updateExistingUser(user, oAuth2UserInfo);
             } else {
                 // 아예 없는 유저 -> 신규 가입
-                user = registerNewUser(oAuth2UserRequest, oAuth2UserInfo);
+                user = registerNewUser(provider, oAuth2UserInfo);
             }
         }
 
@@ -75,22 +76,17 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
     }
 
     // (추가) 탈퇴한 유저 복구 메서드
-    private User restoreIfDeleted(String email) {
-        // 복구 쿼리 실행 (업데이트된 행의 개수 반환)
-        int updatedCount = userRepository.restoreUser(email);
+    private User restoreIfDeleted(AuthProvider provider, String providerId) {
+        int updatedCount = userRepository.restoreUser(provider.name(), providerId);
 
         if (updatedCount > 0) {
-            // 복구됐으면(1건 이상 업데이트) 해당 유저 정보를 조회해서 반환
-            // 이제 deleted_at이 NULL이 되었으므로 findByEmail로 조회가 가능
-            return userRepository.findByEmail(email).orElse(null);
+            return userRepository.findByProviderAndProviderId(provider, providerId).orElse(null);
         }
-        return null; // 복구할 대상이 x-> 신규 가입 필요
+        return null;
     }
 
     // 빌더패턴으로 수정
-    private User registerNewUser(OAuth2UserRequest oAuth2UserRequest, OAuth2UserInfo oAuth2UserInfo) {
-        AuthProvider provider = AuthProvider.valueOf(oAuth2UserRequest.getClientRegistration().getRegistrationId());
-
+    private User registerNewUser(AuthProvider provider, OAuth2UserInfo oAuth2UserInfo) {
         User user = User.builder()
                 .provider(provider)
                 .providerId(oAuth2UserInfo.getId())
@@ -98,13 +94,18 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                 .email(oAuth2UserInfo.getEmail())
                 .profileImageUrl(oAuth2UserInfo.getImageUrl())
                 .userType(UserType.GUARDIAN)
+                .birthDate(oAuth2UserInfo.getBirthDate())
                 .build();
 
         return userRepository.save(user);
     }
 
     private User updateExistingUser(User existingUser, OAuth2UserInfo oAuth2UserInfo) {
-        existingUser.updateOAuth2Profile(oAuth2UserInfo.getName(), oAuth2UserInfo.getImageUrl());
+        existingUser.updateOAuth2Profile(
+                oAuth2UserInfo.getName(),
+                oAuth2UserInfo.getImageUrl(),
+                oAuth2UserInfo.getBirthDate()
+        );
         return userRepository.save(existingUser);
     }
 
