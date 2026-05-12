@@ -12,7 +12,6 @@ import {
   FileSpreadsheet,
   HeartPulse,
   Loader2,
-  MoreVertical,
   Plus,
   ShieldCheck,
   Sparkles,
@@ -401,24 +400,34 @@ function ResidentMiniState({
   uploadResult: ResidentBaseUploadResult | null;
 }) {
   const total = useCountUp(totalCount, 1200, animationKey);
+  const stats = [
+    { label: "신규 등록", value: uploadResult?.createdResidentCount ?? 0, accent: true },
+    { label: "기존", value: uploadResult?.existingResidentCount ?? totalCount },
+    { label: "건너뜀", value: uploadResult?.skippedRowCount ?? 0, muted: true },
+  ];
+
   return (
-    <div key={animationKey} className="hangyeol-stat-enter mt-4">
-      <div>
-        <p className="text-sm text-slate-500">전체 입소자</p>
-        <p className="mt-2 text-3xl font-bold tabular-nums text-slate-900">
-          {total}
-          <span className="ml-1 text-sm font-semibold text-slate-400">명</span>
-        </p>
-      </div>
-      {uploadResult ? (
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <UploadStat label="신규 등록" value={uploadResult.createdResidentCount} accent />
-          <UploadStat label="기존" value={uploadResult.existingResidentCount} />
-          <UploadStat label="건너뜀" value={uploadResult.skippedRowCount} muted />
+    <div key={animationKey} className="hangyeol-stat-enter mt-5 flex flex-1 flex-col">
+      <div className="flex flex-1 items-center">
+        <div className="space-y-2">
+          <p className="text-[15px] leading-none font-medium text-slate-500">전체 입소자</p>
+          <p className="flex items-end gap-1.5 text-[34px] leading-none font-bold tabular-nums text-slate-900">
+            {total}
+            <span className="pb-1 text-[15px] leading-none font-semibold text-slate-400">명</span>
+          </p>
         </div>
-      ) : (
-        <p className="mt-4 text-xs text-slate-400">엑셀 업로드 시 신규/기존/건너뜀 카운트가 표시됩니다.</p>
-      )}
+      </div>
+      <div className="grid grid-cols-3 gap-2.5 pt-5">
+        {stats.map((stat) => (
+          <UploadStat
+            key={stat.label}
+            label={stat.label}
+            value={stat.value}
+            accent={stat.accent}
+            muted={stat.muted}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -433,25 +442,34 @@ function GuardianMiniState({
   uploadResult: GuardianBaseUploadResult | null;
 }) {
   const linked = useCountUp(totalCount, 1200, animationKey);
+  const stats = [
+    { label: "신규", value: uploadResult?.createdGuardianCount ?? 0, accent: true },
+    { label: "연결", value: uploadResult?.linkedResidentGuardianCount ?? totalCount },
+    { label: "미매칭", value: uploadResult?.unmatchedResidentCount ?? 0, muted: true },
+  ];
 
   return (
-    <div key={animationKey} className="hangyeol-stat-enter mt-4">
-      <div>
-        <p className="text-sm text-slate-500">전체 보호자</p>
-        <p className="mt-2 text-3xl font-bold tabular-nums text-slate-900">
-          {linked}
-          <span className="ml-1 text-sm font-semibold text-slate-400">명</span>
-        </p>
-      </div>
-      {uploadResult ? (
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <UploadStat label="신규" value={uploadResult.createdGuardianCount} accent />
-          <UploadStat label="입소자 연결" value={uploadResult.linkedResidentGuardianCount} />
-          <UploadStat label="미매칭 입소자" value={uploadResult.unmatchedResidentCount} muted />
+    <div key={animationKey} className="hangyeol-stat-enter mt-5 flex flex-1 flex-col">
+      <div className="flex flex-1 items-center">
+        <div className="space-y-2">
+          <p className="text-[15px] leading-none font-medium text-slate-500">전체 보호자</p>
+          <p className="flex items-end gap-1.5 text-[34px] leading-none font-bold tabular-nums text-slate-900">
+            {linked}
+            <span className="pb-1 text-[15px] leading-none font-semibold text-slate-400">명</span>
+          </p>
         </div>
-      ) : (
-        <p className="mt-4 text-xs text-slate-400">엑셀 업로드 시 신규/연결/미매칭 카운트가 표시됩니다.</p>
-      )}
+      </div>
+      <div className="grid grid-cols-3 gap-2.5 pt-5">
+        {stats.map((stat) => (
+          <UploadStat
+            key={stat.label}
+            label={stat.label}
+            value={stat.value}
+            accent={stat.accent}
+            muted={stat.muted}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -469,9 +487,9 @@ function UploadStat({
 }) {
   const valueColor = accent ? "text-[#16A34A]" : muted ? "text-slate-400" : "text-slate-900";
   return (
-    <div className="border border-slate-200 bg-white px-2 py-1.5">
-      <p className="text-[10px] font-semibold text-slate-500">{label}</p>
-      <p className={`mt-0.5 text-base font-bold tabular-nums ${valueColor}`}>{value}</p>
+    <div className="min-h-[58px] border border-slate-200 bg-white px-3 py-2.5">
+      <p className="break-keep text-[12px] font-semibold text-slate-500">{label}</p>
+      <p className={`mt-1.5 text-[22px] leading-none font-bold tabular-nums ${valueColor}`}>{value}</p>
     </div>
   );
 }
@@ -524,25 +542,27 @@ function HeroDataCard({
   residentResult: ResidentBaseUploadResult | null;
   guardianResult: GuardianBaseUploadResult | null;
 }) {
+  const showReuploadButton = hasData && config.id !== "schedule";
+
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-slate-900">{config.title}</h2>
-          <p className="mt-1 text-sm text-slate-500">{config.desc}</p>
+    <section className="flex min-h-[308px] rounded-[18px] border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="text-[22px] leading-tight font-bold text-slate-900">{config.title}</h2>
+          <p className="mt-2 break-keep text-[15px] leading-snug text-slate-500">{config.desc}</p>
         </div>
-        <div className="group relative">
-          <button type="button" className="flex h-8 w-8 items-center justify-center rounded-md hover:bg-slate-100" aria-label={`${config.title} 메뉴`}>
-            <MoreVertical className="h-4 w-4 text-slate-500" />
+        {showReuploadButton ? (
+          <button
+            type="button"
+            onClick={() => onUpload()}
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-[12px] font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+            aria-label={`${config.title} 재업로드`}
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            재업로드
           </button>
-          <div className="pointer-events-none absolute right-0 top-full z-20 w-36 pt-2 opacity-0 transition group-hover:pointer-events-auto group-hover:opacity-100">
-            <div className="rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
-              <button type="button" onClick={() => onUpload()} className="block w-full rounded px-2 py-1.5 text-left text-xs text-slate-600 hover:bg-slate-50">
-                재업로드
-              </button>
-            </div>
-          </div>
-        </div>
+        ) : null}
       </div>
       {hasData ? (
         config.id === "residents" ? (
@@ -568,6 +588,7 @@ function HeroDataCard({
           errorMessage={errorMessage}
         />
       )}
+      </div>
     </section>
   );
 }
@@ -767,7 +788,7 @@ function HeroCards({
 
   return (
     <>
-      <div className="grid gap-5 xl:grid-cols-3">
+      <div className="grid items-start gap-5 xl:grid-cols-3">
         {heroCards.map((card) => (
           <HeroDataCard
             key={card.id}
