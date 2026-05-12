@@ -44,10 +44,15 @@ import {
   getCareRecordsSseUrl,
   getDraftPreview,
   getDrafts,
+  getProgramDetail,
+  listPrograms,
   updateDraftText,
   uploadCareRecords,
+  uploadProgramPhotos,
+  uploadPrograms,
   type ApproveDuplicateTarget,
   type DraftSummary,
+  type ProgramListItem,
 } from "../lib/records-api";
 import kakaoSquare from "../../assets/kakao/kakao-square.svg";
 
@@ -800,7 +805,6 @@ function ResultPanel({
   filteredCount,
   pagedRows,
   selectedId,
-  photoCounts,
   sortField,
   sortDirection,
   page,
@@ -817,16 +821,18 @@ function ResultPanel({
   onToggleRowChecked,
   onToggleAllChecked,
   onSort,
-  onAddPhoto,
   onPageChange,
   onBulkPhotoClick,
   onBulkPhotoChange,
   onDismissUploadToast,
+  photoUploadEnabled,
+  photoError,
+  onDismissPhotoError,
+  onOpenProgramUpload,
 }: {
   filteredCount: number;
   pagedRows: UploadRow[];
   selectedId?: string;
-  photoCounts: Record<string, number>;
   sortField: SortField;
   sortDirection: SortDirection;
   page: number;
@@ -843,12 +849,16 @@ function ResultPanel({
   onToggleRowChecked: (id: string) => void;
   onToggleAllChecked: () => void;
   onSort: (field: SortField) => void;
-  onAddPhoto: (id: string) => void;
   onPageChange: (page: number) => void;
   onBulkPhotoClick: () => void;
   onBulkPhotoChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onDismissUploadToast: () => void;
+  photoUploadEnabled: boolean;
+  photoError: string | null;
+  onDismissPhotoError: () => void;
+  onOpenProgramUpload: () => void;
 }) {
+  const bulkButtonDisabled = bulkPhotoTargetCount === 0 || !photoUploadEnabled;
   return (
     <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white">
       <header className="flex min-h-[56px] items-center gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-2">
@@ -861,15 +871,26 @@ function ResultPanel({
         </span>
       </header>
 
-      <div className="flex items-center justify-between gap-2 border-b border-[#E3E7EE] bg-white px-5 py-3">
-        <label className="flex min-w-0 items-center gap-1.5">
-          <span className="text-[11.5px] text-[#707A89]" style={{ fontWeight: 720 }}>
+      <div className="border-b border-[#E3E7EE] bg-white px-5 py-2">
+        <button
+          type="button"
+          onClick={onOpenProgramUpload}
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap border border-[#C9D1DC] bg-white px-2.5 text-[12px] text-[#263247] transition hover:bg-[#F4F6F8]"
+          style={{ fontWeight: 720 }}
+        >
+          <UploadCloud className="h-3.5 w-3.5" />
+          프로그램 등록
+        </button>
+      </div>
+      <div className="flex items-center justify-between gap-3 border-b border-[#E3E7EE] bg-white px-5 py-3">
+        <label className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="shrink-0 whitespace-nowrap text-[11.5px] text-[#707A89]" style={{ fontWeight: 720 }}>
             프로그램
           </span>
           <select
             value={activityFilter}
             onChange={(event) => onActivityChange(event.target.value)}
-            className="h-9 min-w-0 appearance-none border border-[#CAD3DF] bg-white px-2.5 pr-7 text-[12.5px] text-[#182235] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
+            className="h-9 min-w-0 flex-1 appearance-none border border-[#CAD3DF] bg-white px-2.5 pr-7 text-[12.5px] text-[#182235] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
           >
             {activityOptions.map((option) => (
               <option key={option} value={option}>
@@ -881,8 +902,9 @@ function ResultPanel({
         <button
           type="button"
           onClick={onBulkPhotoClick}
-          disabled={bulkPhotoTargetCount === 0}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 bg-[#263247] px-3 text-[12.5px] text-white transition hover:bg-[#172033] disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={bulkButtonDisabled}
+          title={!photoUploadEnabled ? "먼저 프로그램을 선택해 주세요" : undefined}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap bg-[#263247] px-3 text-[12.5px] text-white transition hover:bg-[#172033] disabled:cursor-not-allowed disabled:opacity-50"
           style={{ fontWeight: 720 }}
         >
           <Camera className="h-4 w-4" />
@@ -897,6 +919,20 @@ function ResultPanel({
           className="hidden"
         />
       </div>
+
+      {photoError ? (
+        <div className="flex items-center justify-between gap-2 border-b border-[#F5C6CB] bg-[#FEF2F2] px-3 py-2">
+          <p className="text-[12.5px] text-[#B91C1C]">{photoError}</p>
+          <button
+            type="button"
+            onClick={onDismissPhotoError}
+            aria-label="닫기"
+            className="flex h-5 w-5 items-center justify-center text-[#B91C1C] hover:opacity-70"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      ) : null}
 
       {lastUpload ? (
         <div className="flex items-center justify-between gap-2 border-b border-[#D8DEE8] bg-[#EEF1F5] px-3 py-2">
@@ -944,14 +980,10 @@ function ResultPanel({
                   식사·활동
                 </th>
                 <SortableHeader label="발송" field="status" activeField={sortField} direction={sortDirection} onSort={onSort} className="w-[56px]" />
-                <th className="w-[80px] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
-                  사진
-                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E3E7EE] border-t border-[#E3E7EE]">
               {pagedRows.map((row) => {
-                const photoCount = photoCounts[row.id] ?? 0;
                 const isError = row.status === "오류";
                 return (
                   <tr
@@ -990,7 +1022,7 @@ function ResultPanel({
                     <td className="border-r border-[#E3E7EE] px-1 py-1.5 text-center">
                       <SectionCell section={row.sections.activity} disabled={isError} />
                     </td>
-                    <td className="border-r border-[#E3E7EE] px-1 py-1.5 text-center">
+                    <td className="px-1 py-1.5 text-center">
                       <span className="inline-flex items-center gap-1">
                         <StatusBadge status={derivedStatus(row)} />
                         {row.approved ? (
@@ -1003,21 +1035,6 @@ function ResultPanel({
                           </span>
                         ) : null}
                       </span>
-                    </td>
-                    <td className="px-1 py-1.5 text-center" onClick={(event) => event.stopPropagation()}>
-                      {!isError ? (
-                        <button
-                          type="button"
-                          onClick={() => onAddPhoto(row.id)}
-                          className="mx-auto inline-flex h-7 items-center gap-1 whitespace-nowrap border border-[#C7DBCC] bg-[#F4FAF6] px-2 text-[11.5px] text-[#2F6B48] transition hover:border-[#A6C5AE] hover:bg-[#E5F2E8]"
-                          style={{ fontWeight: 720 }}
-                        >
-                          <Camera className="h-3 w-3 shrink-0" />
-                          {photoCount > 0 ? `${photoCount}장` : "추가"}
-                        </button>
-                      ) : (
-                        <span className="text-[12px] text-[#A8B1BF]">—</span>
-                      )}
                     </td>
                   </tr>
                 );
@@ -1085,6 +1102,122 @@ function Pagination({
         >
           <ChevronRight className="h-4 w-4" />
         </button>
+      </div>
+    </div>
+  );
+}
+
+function ProgramUploadModal({
+  open,
+  uploading,
+  error,
+  result,
+  inputRef,
+  onClose,
+  onFileChange,
+}: {
+  open: boolean;
+  uploading: boolean;
+  error: string | null;
+  result: { createdCount: number; matched: number; unmatched: number } | null;
+  inputRef: RefObject<HTMLInputElement | null>;
+  onClose: () => void;
+  onFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !uploading) onClose();
+    };
+    document.addEventListener("keydown", handleKey);
+    return () => document.removeEventListener("keydown", handleKey);
+  }, [open, uploading, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(20,35,58,0.42)] px-4"
+      onClick={() => {
+        if (!uploading) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        onClick={(event) => event.stopPropagation()}
+        className="w-full max-w-[520px] border border-[#D8DEE8] bg-white shadow-[0_36px_80px_-32px_rgba(20,35,58,0.55)]"
+      >
+        <header className="flex items-center justify-between border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-4">
+          <div className="flex items-center gap-2">
+            <UploadCloud className="h-5 w-5 text-[#263247]" />
+            <h2 className="text-[16px] text-[#172033]" style={{ fontWeight: 800 }}>
+              프로그램 운영기록 업로드
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={uploading}
+            aria-label="닫기"
+            className="flex h-8 w-8 items-center justify-center text-[#4E5866] transition hover:bg-[#EEF1F5] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+
+        <div className="space-y-3 px-5 py-5 text-[13.5px] leading-relaxed text-[#4E5866]">
+          <p>
+            프로그램 운영기록 엑셀 파일을 업로드하면 프로그램과 참여자가 한 번에 등록됩니다.
+            업로드 후 상단 필터 드롭다운에 해당 프로그램이 나타납니다.
+          </p>
+
+          {result ? (
+            <div className="border border-[#D8E8DD] bg-[#F4FAF6] px-3 py-2.5 text-[12.5px] text-[#2F6B48]">
+              <p style={{ fontWeight: 760 }}>업로드가 완료되었습니다.</p>
+              <p className="mt-1">
+                생성된 프로그램 {result.createdCount}건 · 매칭된 참여자 {result.matched}명
+                {result.unmatched > 0 ? ` · 미매칭 ${result.unmatched}명` : ""}
+              </p>
+            </div>
+          ) : null}
+
+          {error ? (
+            <div className="border border-[#F5C6CB] bg-[#FEF2F2] px-3 py-2.5 text-[12.5px] text-[#B91C1C]">
+              {error}
+            </div>
+          ) : null}
+
+          <input
+            ref={inputRef}
+            type="file"
+            accept=".xlsx,.xls"
+            onChange={onFileChange}
+            className="hidden"
+          />
+        </div>
+
+        <footer className="flex justify-end gap-2 border-t border-[#D8DEE8] bg-[#FAFBFC] px-5 py-4">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={uploading}
+            className="h-10 border border-[#C9D1DC] bg-white px-4 text-[13px] text-[#4E5866] transition hover:bg-[#F4F6F8] disabled:cursor-not-allowed disabled:opacity-50"
+            style={{ fontWeight: 760 }}
+          >
+            {result ? "닫기" : "취소"}
+          </button>
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            disabled={uploading}
+            className="inline-flex h-10 items-center gap-1.5 bg-[#263247] px-5 text-[13px] text-white transition hover:bg-[#172033] disabled:cursor-not-allowed disabled:opacity-50"
+            style={{ fontWeight: 800 }}
+          >
+            <UploadCloud className="h-4 w-4" />
+            {uploading ? "업로드 중..." : result ? "다시 업로드" : "엑셀 파일 선택"}
+          </button>
+        </footer>
       </div>
     </div>
   );
@@ -1642,8 +1775,20 @@ export function AdminWorkflowPage() {
   const [activityFilter, setActivityFilter] = useState("전체");
   const [selectedId, setSelectedId] = useState<string>();
   const [page, setPage] = useState(1);
-  const [photoCounts, setPhotoCounts] = useState<Record<string, number>>({});
   const [lastPhotoUpload, setLastPhotoUpload] = useState<{ count: number; total: number } | null>(null);
+  const [programs, setPrograms] = useState<ProgramListItem[]>([]);
+  const [programParticipantIds, setProgramParticipantIds] = useState<Set<number> | null>(null);
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [programUploadModalOpen, setProgramUploadModalOpen] = useState(false);
+  const [programUploading, setProgramUploading] = useState(false);
+  const [programUploadError, setProgramUploadError] = useState<string | null>(null);
+  const [programUploadResult, setProgramUploadResult] = useState<{
+    createdCount: number;
+    matched: number;
+    unmatched: number;
+  } | null>(null);
+  const programUploadInputRef = useRef<HTMLInputElement | null>(null);
   const [scheduleSettings, setScheduleSettings] = useState(() => getScheduledSendSettings());
 
   const updateScheduleSettings = (next: ScheduledSendSettings) => {
@@ -1684,6 +1829,57 @@ export function AdminWorkflowPage() {
       }
     };
   }, []);
+
+  const refreshPrograms = () => {
+    return listPrograms()
+      .then((result) => setPrograms(result.programs))
+      .catch(() => {
+        setPrograms([]);
+      });
+  };
+
+  useEffect(() => {
+    if (stage !== "results") return;
+    void refreshPrograms();
+  }, [stage]);
+
+  const handleProgramFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setProgramUploading(true);
+    setProgramUploadError(null);
+    setProgramUploadResult(null);
+    try {
+      const result = await uploadPrograms(file);
+      if (result.requiresDecision) {
+        setProgramUploadError(
+          "동일 기간 프로그램이 이미 등록되어 있습니다. 관리자에게 중복 처리 결정을 요청해 주세요.",
+        );
+      } else if (!result.processed) {
+        setProgramUploadError("업로드 처리가 완료되지 않았습니다.");
+      } else {
+        setProgramUploadResult({
+          createdCount: result.createdProgramCount,
+          matched: result.matchedParticipantCount,
+          unmatched: result.unmatchedParticipantCount,
+        });
+        await refreshPrograms();
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "프로그램 업로드에 실패했습니다.";
+      setProgramUploadError(msg);
+    } finally {
+      setProgramUploading(false);
+    }
+  };
+
+  const closeProgramUploadModal = () => {
+    if (programUploading) return;
+    setProgramUploadModalOpen(false);
+    setProgramUploadError(null);
+    setProgramUploadResult(null);
+  };
 
   // 단일 row의 preview를 백엔드에서 받아 sections에 적용 (selectRow와 자동 로드 양쪽에서 공유)
   const loadPreviewForRow = (id: string, draftId: number) => {
@@ -1849,7 +2045,6 @@ export function AdminWorkflowPage() {
     setRows([]);
     setSelectedId(undefined);
     setPage(1);
-    setPhotoCounts({});
     setLastPhotoUpload(null);
 
     setUploadError(null);
@@ -1924,7 +2119,6 @@ export function AdminWorkflowPage() {
     setFileName(undefined);
     setRows([]);
     setSelectedId(undefined);
-    setPhotoCounts({});
     setLastPhotoUpload(null);
     setPage(1);
     setSentSummary(null);
@@ -1970,16 +2164,50 @@ export function AdminWorkflowPage() {
   };
 
   const activityOptions = useMemo(
-    () => ["전체", ...Array.from(new Set(rows.map((row) => row.activityName)))],
-    [rows],
+    () => ["전체", ...Array.from(new Set(programs.map((program) => program.programName)))],
+    [programs],
   );
+
+  const selectedProgramId = useMemo(() => {
+    if (activityFilter === "전체") return null;
+    return programs.find((program) => program.programName === activityFilter)?.programId ?? null;
+  }, [activityFilter, programs]);
+
+  // 프로그램 필터 변경 시 해당 프로그램의 참가자 residentId 집합을 가져온다.
+  // "전체"이면 null로 두어 모든 row가 보이게 한다.
+  useEffect(() => {
+    if (selectedProgramId === null) {
+      setProgramParticipantIds(null);
+      return;
+    }
+    let cancelled = false;
+    getProgramDetail(selectedProgramId)
+      .then((detail) => {
+        if (cancelled) return;
+        const ids = new Set<number>();
+        detail.participants.forEach((participant) => {
+          if (participant.attended && participant.residentId != null) {
+            ids.add(participant.residentId);
+          }
+        });
+        setProgramParticipantIds(ids);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setProgramParticipantIds(new Set());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedProgramId]);
 
   const filteredRows = useMemo(() => {
     if (stage !== "results") return [];
 
-    const matched = rows.filter(
-      (row) => activityFilter === "전체" || row.activityName === activityFilter,
-    );
+    const matched = rows.filter((row) => {
+      if (programParticipantIds === null) return true;
+      return programParticipantIds.has(row.residentId);
+    });
 
     const statusOrder: Record<ReviewStatus, number> = { 특이사항: 0, 정상: 1, 오류: 2 };
     const getSortValue = (row: UploadRow) => {
@@ -1997,7 +2225,7 @@ export function AdminWorkflowPage() {
           : String(aValue).localeCompare(String(bValue), "ko");
       return sortDirection === "asc" ? compared : compared * -1;
     });
-  }, [rows, activityFilter, sortDirection, sortField, stage]);
+  }, [rows, programParticipantIds, sortDirection, sortField, stage]);
 
   const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -2276,33 +2504,36 @@ export function AdminWorkflowPage() {
     }
   };
 
-  const handleAddPhoto = (id: string) => {
-    setPhotoCounts((current) => ({ ...current, [id]: (current[id] ?? 0) + 1 }));
-    setLastPhotoUpload({ count: 1, total: 1 });
-  };
-
-  const handleBulkPhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
+  const handleBulkPhotoChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
     if (!files || files.length === 0) return;
-    const fileCount = files.length;
-    const targetIds = filteredRows.filter((row) => row.status !== "오류").map((row) => row.id);
-    if (targetIds.length === 0) {
+    if (selectedProgramId === null) {
+      setPhotoError("먼저 상단 필터에서 프로그램을 선택해 주세요.");
       event.target.value = "";
       return;
     }
-
-    setPhotoCounts((current) => {
-      const next = { ...current };
-      targetIds.forEach((id) => {
-        next[id] = (next[id] ?? 0) + fileCount;
-      });
-      return next;
-    });
-    setLastPhotoUpload({ count: fileCount, total: targetIds.length });
-    event.target.value = "";
+    const targetCount = filteredRows.filter((row) => row.status !== "오류").length;
+    if (targetCount === 0) {
+      event.target.value = "";
+      return;
+    }
+    const fileArray = Array.from(files);
+    setPhotoUploading(true);
+    setPhotoError(null);
+    try {
+      const result = await uploadProgramPhotos(selectedProgramId, fileArray);
+      setLastPhotoUpload({ count: result.uploadedCount, total: targetCount });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "사진 업로드에 실패했습니다.";
+      setPhotoError(msg);
+    } finally {
+      setPhotoUploading(false);
+      event.target.value = "";
+    }
   };
 
   const bulkPhotoTargetCount = filteredRows.filter((row) => row.status !== "오류").length;
+  const photoUploadEnabled = selectedProgramId !== null && !photoUploading;
 
   const subtitle =
     stage === "idle"
@@ -2413,7 +2644,6 @@ export function AdminWorkflowPage() {
                     filteredCount={filteredRows.length}
                     pagedRows={pagedRows}
                     selectedId={selectedId}
-                    photoCounts={photoCounts}
                     sortField={sortField}
                     sortDirection={sortDirection}
                     page={currentPage}
@@ -2433,11 +2663,21 @@ export function AdminWorkflowPage() {
                     onToggleRowChecked={toggleRowChecked}
                     onToggleAllChecked={toggleAllChecked}
                     onSort={updateSort}
-                    onAddPhoto={handleAddPhoto}
                     onPageChange={setPage}
-                    onBulkPhotoClick={() => bulkPhotoInputRef.current?.click()}
+                    onBulkPhotoClick={() => {
+                      if (selectedProgramId === null) {
+                        setPhotoError("먼저 상단 필터에서 프로그램을 선택해 주세요.");
+                        return;
+                      }
+                      setPhotoError(null);
+                      bulkPhotoInputRef.current?.click();
+                    }}
                     onBulkPhotoChange={handleBulkPhotoChange}
                     onDismissUploadToast={() => setLastPhotoUpload(null)}
+                    photoUploadEnabled={photoUploadEnabled}
+                    photoError={photoError}
+                    onDismissPhotoError={() => setPhotoError(null)}
+                    onOpenProgramUpload={() => setProgramUploadModalOpen(true)}
                   />
 
                   <SectionEditorPanel
@@ -2571,6 +2811,16 @@ export function AdminWorkflowPage() {
             pendingFileName={duplicateWarning?.pendingFileName}
             onCancel={() => setDuplicateWarning(null)}
             onConfirm={() => { void handleDuplicateConfirm(); }}
+          />
+
+          <ProgramUploadModal
+            open={programUploadModalOpen}
+            uploading={programUploading}
+            error={programUploadError}
+            result={programUploadResult}
+            inputRef={programUploadInputRef}
+            onClose={closeProgramUploadModal}
+            onFileChange={handleProgramFileChange}
           />
 
           {/* 승인 중복 발송 결정 모달 */}

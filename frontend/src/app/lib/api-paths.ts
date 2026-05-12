@@ -20,6 +20,13 @@ export const API_PATHS = {
     residentsUpload: "/api/records/uploads/residents",
     guardiansUpload: "/api/records/uploads/guardians",
   },
+  programs: {
+    list: "/api/programs",
+    uploads: "/api/records/uploads/programs",
+  },
+  guardianPortal: {
+    residents: "/api/guardian/portal/residents",
+  },
   management: {
     residents: "/api/management/residents",
     guardians: "/api/management/guardians",
@@ -52,4 +59,7 @@ export const API_PATH_FNS = {
     `/api/management/residents/${residentId}/guardians/${guardianId}/consent`,
   notifUploadItems: (uploadId: number) => `/api/notif/uploads/${uploadId}/items`,
   notifItemDetail: (notificationId: number) => `/api/notif/items/${notificationId}`,
+  programPhotos: (programId: number) => `/api/programs/${programId}/photos`,
+  guardianPortalDetailPhotos: (residentId: number, detailId: number) =>
+    `/api/guardian/portal/residents/${residentId}/details/${detailId}/photos`,
 };
