@@ -27,6 +27,19 @@ function resolveApiUrl(path: string) {
   return `${API_BASE_URL}${path}`;
 }
 
+function isGuardianPath(pathname: string) {
+  return pathname.startsWith("/guardian") || pathname === "/care-report";
+}
+
+function resolveLoginRedirect() {
+  const { pathname, search } = window.location;
+  if (isGuardianPath(pathname)) {
+    const redirectUri = encodeURIComponent(`${pathname}${search}`);
+    return `${API_BASE_URL}/api/oauth2/authorization/kakao?redirect_uri=${redirectUri}`;
+  }
+  return "/admin/login";
+}
+
 function logApiResult(method: string, url: string, status: number) {
   if (!import.meta.env.DEV) return;
   console.info(`[api] ${method} ${url} -> ${status}`);
@@ -93,7 +106,7 @@ export async function apiFetch(path: string, options: ApiFetchOptions = {}) {
       return apiFetch(path, { ...options, retryOnUnauthorized: false });
     }
 
-    window.location.href = "/admin/login";
+    window.location.href = resolveLoginRedirect();
     throw new ApiError(401, "로그인이 만료되었습니다.");
   }
 

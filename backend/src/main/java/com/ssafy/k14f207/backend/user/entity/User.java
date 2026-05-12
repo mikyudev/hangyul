@@ -7,6 +7,7 @@ import lombok.*;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.Where;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 
@@ -28,7 +29,7 @@ public class User extends BaseEntity {
     private Long userId;
 
     @Email
-    @Column(nullable = false, unique = true, length = 100)
+    @Column(unique = true, length = 100)
     private String email;
 
     @Column(nullable = false, length = 50)
@@ -53,6 +54,9 @@ public class User extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private UserType userType;
 
+    @Column(name = "birth_date")
+    private LocalDate birthDate;
+
     @Column(nullable = false)
     private Boolean emailVerified = false;
 
@@ -60,7 +64,7 @@ public class User extends BaseEntity {
     private LocalDateTime deletedAt;
 
     @Builder
-    public User(String email, String name, String nickname, AuthProvider provider, String providerId, String profileImageUrl, UserType userType, String password) {
+    public User(String email, String name, String nickname, AuthProvider provider, String providerId, String profileImageUrl, UserType userType, String password, LocalDate birthDate) {
         this.email = email;
         this.name = name;
         this.nickname = nickname;
@@ -69,6 +73,7 @@ public class User extends BaseEntity {
         this.profileImageUrl = profileImageUrl;
         this.userType = userType;
         this.password = password;
+        this.birthDate = birthDate;
         this.emailVerified = false;
     }
 
@@ -79,5 +84,13 @@ public class User extends BaseEntity {
     public void updateOAuth2Profile(String name, String profileImageUrl) {
         this.name = name;
         this.profileImageUrl = profileImageUrl;
+    }
+
+    public void updateOAuth2Profile(String name, String profileImageUrl, LocalDate birthDate) {
+        this.name = name;
+        this.profileImageUrl = profileImageUrl;
+        if (birthDate != null) {
+            this.birthDate = birthDate;
+        }
     }
 }

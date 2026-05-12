@@ -29,6 +29,8 @@ import com.ssafy.k14f207.backend.records.repository.ProgramPhotoRepository;
 import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
 import com.ssafy.k14f207.backend.records.repository.Repository;
 import com.ssafy.k14f207.backend.records.repository.ResidentRepository;
+import com.ssafy.k14f207.backend.user.entity.User;
+import com.ssafy.k14f207.backend.user.repository.UserRepository;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
@@ -56,6 +58,7 @@ public class GuardianPortalService {
 
     private final GuardianRepository guardianRepository;
     private final ResidentGuardianRepository residentGuardianRepository;
+    private final UserRepository userRepository;
     private final ResidentRepository residentRepository;
     private final Repository refinedRecordRepository;
     private final RawRecordRepository rawRecordRepository;
@@ -66,9 +69,10 @@ public class GuardianPortalService {
 
     @Transactional(readOnly = true)
     public GuardianPortalResidentListResponse listMyResidents(UserPrincipal userPrincipal) {
-        Guardian guardian = extractGuardian(userPrincipal);
-        List<ResidentGuardian> links = residentGuardianRepository.findByGuardianIdAndConsentStatus(
-                guardian.getId(),
+        List<Guardian> guardians = resolveGuardiansForUser(userPrincipal);
+        List<Long> guardianIds = guardians.stream().map(Guardian::getId).toList();
+        List<ResidentGuardian> links = residentGuardianRepository.findByGuardianIdInAndConsentStatus(
+                guardianIds,
                 ConsentStatus.CONSENTED
         );
 
@@ -115,8 +119,7 @@ public class GuardianPortalService {
             String from,
             String to
     ) {
-        Guardian guardian = extractGuardian(userPrincipal);
-        validateResidentAccess(guardian.getId(), residentId);
+        validateAccessByNameAndBirth(userPrincipal, residentId);
 
         LocalDate fromDate = parseDateOrDefault(from, DEFAULT_FROM, "from");
         LocalDate toDate = parseDateOrDefault(to, DEFAULT_TO, "to");
@@ -154,8 +157,7 @@ public class GuardianPortalService {
             Long residentId,
             Long detailId
     ) {
-        Guardian guardian = extractGuardian(userPrincipal);
-        validateResidentAccess(guardian.getId(), residentId);
+        validateAccessByNameAndBirth(userPrincipal, residentId);
 
         RefinedRecord detail = resolveApprovedDetail(residentId, detailId);
         JsonNode rawData = rawRecordRepository.findById(detail.getRawRecordId())
@@ -183,8 +185,7 @@ public class GuardianPortalService {
             Integer page,
             Integer size
     ) {
-        Guardian guardian = extractGuardian(userPrincipal);
-        validateResidentAccess(guardian.getId(), residentId);
+        validateAccessByNameAndBirth(userPrincipal, residentId);
         RefinedRecord detail = resolveApprovedDetail(residentId, detailId);
 
         int resolvedPage = page == null ? 0 : page;
@@ -256,20 +257,48 @@ public class GuardianPortalService {
         return items;
     }
 
-    private Guardian extractGuardian(UserPrincipal userPrincipal) {
+    private User loadAuthenticatedUser(UserPrincipal userPrincipal) {
         if (userPrincipal == null || userPrincipal.getId() == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED, "Guardian account information is missing.");
         }
-        return guardianRepository.findByUserId(userPrincipal.getId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "Only guardian accounts can access this API."));
+        User user = userRepository.findById(userPrincipal.getId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED, "User not found."));
+        if (user.getName() == null || user.getName().isBlank() || user.getBirthDate() == null) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Guardian identity is incomplete. Re-login with Kakao required.");
+        }
+        return user;
     }
 
-    private void validateResidentAccess(Long guardianId, Long residentId) {
-        ResidentGuardian link = residentGuardianRepository.findByResidentIdAndGuardianId(residentId, guardianId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "No access to this resident."));
-        if (link.getConsentStatus() != ConsentStatus.CONSENTED) {
+    private List<Guardian> resolveGuardiansForUser(UserPrincipal userPrincipal) {
+        User user = loadAuthenticatedUser(userPrincipal);
+        List<Guardian> matches = guardianRepository.findAllByNameAndBirthDate(user.getName(), user.getBirthDate());
+        if (matches.isEmpty()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "No matching guardian for this account.");
+        }
+        return matches;
+    }
+
+    private Guardian validateAccessByNameAndBirth(UserPrincipal userPrincipal, Long residentId) {
+        User user = loadAuthenticatedUser(userPrincipal);
+        List<ResidentGuardian> links = residentGuardianRepository.findByResidentIdAndConsentStatus(
+                residentId,
+                ConsentStatus.CONSENTED
+        );
+        if (links.isEmpty()) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "No access to this resident.");
         }
+        LinkedHashSet<Long> guardianIds = new LinkedHashSet<>();
+        for (ResidentGuardian link : links) {
+            guardianIds.add(link.getGuardianId());
+        }
+        List<Guardian> matched = guardianRepository.findAllById(guardianIds).stream()
+                .filter(g -> user.getName().equals(g.getName())
+                        && user.getBirthDate().equals(g.getBirthDate()))
+                .toList();
+        if (matched.size() != 1) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "No access to this resident.");
+        }
+        return matched.get(0);
     }
 
     private RefinedRecord resolveApprovedDetail(Long residentId, Long detailId) {

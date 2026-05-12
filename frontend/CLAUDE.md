@@ -64,6 +64,8 @@ frontend/
 | `/admin/workflow`        | 관리자 워크플로우       | 초기 설정 완료 이후만 진입            |
 | `/admin/residents`       | 어르신 관리             | 초기 설정 완료 이후만 진입            |
 | `/guardian/signup`       | 보호자 카카오 OAuth 동의·회원가입 (검수용 정적 예시) | 제한 없음                |
+| `/guardian/portal/residents/{residentId}/details/{detailId}` | 보호자 돌봄 상세보기 | 카카오 OAuth2 인증 완료 후 진입 |
+| `/care-report`           | 보호자 돌봄 상세보기 (검수용 정적 예시) | 제한 없음                             |
 
 초기 설정 상태는 `src/app/lib/setup-state.ts`의 헬퍼를 통해 확인한다.
 보호자 화면 라우팅은 별도로 추가될 때 시설 직원 라우트와 명확히 분리해 둔다.
