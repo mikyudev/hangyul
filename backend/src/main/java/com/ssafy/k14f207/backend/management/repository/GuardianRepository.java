@@ -13,6 +13,8 @@ public interface GuardianRepository extends JpaRepository<Guardian, Long> {
     Optional<Guardian> findByUserId(Long userId);
     List<Guardian> findAllByNameAndBirthDateAndUserIdIsNull(String name, LocalDate birthDate);
     List<Guardian> findAllByNameAndBirthDate(String name, LocalDate birthDate);
+    List<Guardian> findAllByNameAndPhone(String name, String phone);
+    List<Guardian> findAllByNameAndPhoneAndUserIdIsNull(String name, String phone);
 
     @Query(value = """
             SELECT g.*

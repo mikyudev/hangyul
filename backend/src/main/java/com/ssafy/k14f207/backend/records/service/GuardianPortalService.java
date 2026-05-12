@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
 import com.ssafy.k14f207.backend.global.exception.BusinessException;
+import com.ssafy.k14f207.backend.global.common.PhoneNumbers;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
 import com.ssafy.k14f207.backend.global.storage.ObjectStorageService;
 import com.ssafy.k14f207.backend.management.entity.ConsentStatus;
@@ -119,7 +120,7 @@ public class GuardianPortalService {
             String from,
             String to
     ) {
-        validateAccessByNameAndBirth(userPrincipal, residentId);
+        validateAccessByNameAndPhone(userPrincipal, residentId);
 
         LocalDate fromDate = parseDateOrDefault(from, DEFAULT_FROM, "from");
         LocalDate toDate = parseDateOrDefault(to, DEFAULT_TO, "to");
@@ -157,7 +158,7 @@ public class GuardianPortalService {
             Long residentId,
             Long detailId
     ) {
-        validateAccessByNameAndBirth(userPrincipal, residentId);
+        validateAccessByNameAndPhone(userPrincipal, residentId);
 
         RefinedRecord detail = resolveApprovedDetail(residentId, detailId);
         JsonNode rawData = rawRecordRepository.findById(detail.getRawRecordId())
@@ -185,7 +186,7 @@ public class GuardianPortalService {
             Integer page,
             Integer size
     ) {
-        validateAccessByNameAndBirth(userPrincipal, residentId);
+        validateAccessByNameAndPhone(userPrincipal, residentId);
         RefinedRecord detail = resolveApprovedDetail(residentId, detailId);
 
         int resolvedPage = page == null ? 0 : page;
@@ -263,22 +264,24 @@ public class GuardianPortalService {
         }
         User user = userRepository.findById(userPrincipal.getId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED, "User not found."));
-        if (user.getName() == null || user.getName().isBlank() || user.getBirthDate() == null) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, "Guardian identity is incomplete. Re-login with Kakao required.");
+        if (user.getName() == null || user.getName().isBlank()
+                || user.getPhone() == null || user.getPhone().isBlank()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Guardian identity is incomplete. Re-login with Kakao required (phone consent).");
         }
         return user;
     }
 
     private List<Guardian> resolveGuardiansForUser(UserPrincipal userPrincipal) {
         User user = loadAuthenticatedUser(userPrincipal);
-        List<Guardian> matches = guardianRepository.findAllByNameAndBirthDate(user.getName(), user.getBirthDate());
+        String normalizedPhone = PhoneNumbers.normalizeKorean(user.getPhone());
+        List<Guardian> matches = guardianRepository.findAllByNameAndPhone(user.getName(), normalizedPhone);
         if (matches.isEmpty()) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "No matching guardian for this account.");
         }
         return matches;
     }
 
-    private Guardian validateAccessByNameAndBirth(UserPrincipal userPrincipal, Long residentId) {
+    private Guardian validateAccessByNameAndPhone(UserPrincipal userPrincipal, Long residentId) {
         User user = loadAuthenticatedUser(userPrincipal);
         List<ResidentGuardian> links = residentGuardianRepository.findByResidentIdAndConsentStatus(
                 residentId,
@@ -291,9 +294,11 @@ public class GuardianPortalService {
         for (ResidentGuardian link : links) {
             guardianIds.add(link.getGuardianId());
         }
+        String userPhone = PhoneNumbers.normalizeKorean(user.getPhone());
         List<Guardian> matched = guardianRepository.findAllById(guardianIds).stream()
                 .filter(g -> user.getName().equals(g.getName())
-                        && user.getBirthDate().equals(g.getBirthDate()))
+                        && userPhone != null
+                        && userPhone.equals(PhoneNumbers.normalizeKorean(g.getPhone())))
                 .toList();
         if (matched.size() != 1) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "No access to this resident.");

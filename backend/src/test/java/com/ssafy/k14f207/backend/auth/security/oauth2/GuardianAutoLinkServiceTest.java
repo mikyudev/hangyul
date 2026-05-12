@@ -3,7 +3,6 @@ package com.ssafy.k14f207.backend.auth.security.oauth2;
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
 import com.ssafy.k14f207.backend.management.entity.Guardian;
 import com.ssafy.k14f207.backend.management.repository.GuardianRepository;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -35,7 +34,7 @@ class GuardianAutoLinkServiceTest {
     }
 
     @Test
-    @DisplayName("unique guardian candidate is auto-linked by kakao name/birth")
+    @DisplayName("unique guardian candidate is auto-linked by kakao name/phone")
     void linkIfNeeded_linksUniqueCandidate() {
         UserPrincipal principal = new UserPrincipal(
                 101L,
@@ -45,14 +44,13 @@ class GuardianAutoLinkServiceTest {
                 Map.of(
                         "kakao_account", Map.of(
                                 "name", "김보호자",
-                                "birthyear", "1960",
-                                "birthday", "0315"
+                                "phone_number", "+82 10-1234-5678"
                         )
                 )
         );
 
         given(guardianRepository.findByUserId(101L)).willReturn(Optional.empty());
-        given(guardianRepository.findAllByNameAndBirthDateAndUserIdIsNull("김보호자", LocalDate.of(1960, 3, 15)))
+        given(guardianRepository.findAllByNameAndPhoneAndUserIdIsNull("김보호자", "01012345678"))
                 .willReturn(List.of(guardian));
 
         service.linkIfNeeded(principal);
@@ -74,7 +72,7 @@ class GuardianAutoLinkServiceTest {
 
         service.linkIfNeeded(principal);
 
-        verify(guardianRepository, never()).findAllByNameAndBirthDateAndUserIdIsNull(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
+        verify(guardianRepository, never()).findAllByNameAndPhoneAndUserIdIsNull(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
         verify(guardian, never()).linkUser(org.mockito.ArgumentMatchers.anyLong());
     }
 }

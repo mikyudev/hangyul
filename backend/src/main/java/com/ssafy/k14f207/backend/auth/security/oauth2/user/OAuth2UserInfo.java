@@ -1,6 +1,5 @@
 package com.ssafy.k14f207.backend.auth.security.oauth2.user;
 
-import java.time.LocalDate;
 import java.util.Map;
 
 public abstract class OAuth2UserInfo {
@@ -22,7 +21,7 @@ public abstract class OAuth2UserInfo {
 
     public abstract String getImageUrl();
 
-    public LocalDate getBirthDate() {
+    public String getPhoneNumber() {
         return null;
     }
 }

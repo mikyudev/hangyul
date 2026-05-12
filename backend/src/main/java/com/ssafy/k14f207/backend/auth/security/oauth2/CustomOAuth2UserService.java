@@ -94,7 +94,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                 .email(oAuth2UserInfo.getEmail())
                 .profileImageUrl(oAuth2UserInfo.getImageUrl())
                 .userType(UserType.GUARDIAN)
-                .birthDate(oAuth2UserInfo.getBirthDate())
+                .phone(oAuth2UserInfo.getPhoneNumber())
                 .build();
 
         return userRepository.save(user);
@@ -104,7 +104,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         existingUser.updateOAuth2Profile(
                 oAuth2UserInfo.getName(),
                 oAuth2UserInfo.getImageUrl(),
-                oAuth2UserInfo.getBirthDate()
+                oAuth2UserInfo.getPhoneNumber()
         );
         return userRepository.save(existingUser);
     }
