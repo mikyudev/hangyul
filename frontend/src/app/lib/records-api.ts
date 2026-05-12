@@ -74,7 +74,7 @@ export type ApproveResult = {
 };
 
 export type CareRecordUploadResult = {
-  uploadId: number;
+  uploadId: number | null;
   pendingUploadId: number | null;
   targetPeriod: string;
   duplicateDetected: boolean;
@@ -272,6 +272,24 @@ export type GuardianPortalPhotoPage = {
   photos: GuardianPortalPhotoItem[];
 };
 
+export type GuardianPortalProgramItem = {
+  programId: number;
+  targetDate: string;
+  attended: boolean | null;
+  programRawData: unknown;
+  participantRawData: unknown;
+};
+
+export type GuardianPortalDetail = {
+  detailId: number;
+  residentId: number;
+  residentName: string;
+  recordDate: string;
+  currentText: unknown;
+  rawData: unknown;
+  programs: GuardianPortalProgramItem[];
+};
+
 export async function listPrograms(params?: {
   from?: string;
   to?: string;
@@ -336,6 +354,17 @@ export async function uploadPrograms(file: File): Promise<ProgramUploadResult> {
   return parseData(res);
 }
 
+export async function programUploadDecision(
+  pendingUploadId: number,
+  decision: "ACCEPT" | "REJECT",
+): Promise<ProgramUploadResult> {
+  const res = await apiFetch(API_PATH_FNS.programUploadDecision(pendingUploadId), {
+    method: "POST",
+    body: { decision },
+  });
+  return parseData(res);
+}
+
 export async function uploadProgramPhotos(
   programId: number,
   files: File[],
@@ -359,6 +388,14 @@ export async function listGuardianPortalDetailPhotos(
   const res = await apiFetch(
     `${API_PATH_FNS.guardianPortalDetailPhotos(residentId, detailId)}?${search.toString()}`,
   );
+  return parseData(res);
+}
+
+export async function getGuardianPortalDetail(
+  residentId: number,
+  detailId: number,
+): Promise<GuardianPortalDetail> {
+  const res = await apiFetch(API_PATH_FNS.guardianPortalDetail(residentId, detailId));
   return parseData(res);
 }
 

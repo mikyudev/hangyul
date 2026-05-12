@@ -328,6 +328,7 @@ export function AdminSidebar() {
   const pathname = window.location.pathname;
   const navRef = useRef<HTMLElement>(null);
   const [collapsed, setCollapsed] = useState(() => {
+    if (window.location.pathname === "/admin/workflow") return true;
     try {
       return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true";
     } catch {
@@ -384,6 +385,14 @@ export function AdminSidebar() {
 
     event.preventDefault();
     rememberNavScroll();
+    if (href === "/admin/workflow") {
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, "true");
+      } catch {
+        // localStorage can be unavailable in restricted browser modes.
+      }
+      setCollapsed(true);
+    }
     navigateAdmin(href);
   }
 

@@ -17,7 +17,9 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import {
+  getGuardianPortalDetail,
   listGuardianPortalDetailPhotos,
+  type GuardianPortalDetail as GuardianPortalDetailResponse,
   type GuardianPortalPhotoItem,
 } from "../lib/records-api";
 
@@ -516,30 +518,252 @@ function parseNumericIdsFromUrl(): { residentId: number | null; detailId: number
   };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+function child(record: unknown, key: string): unknown {
+  return isRecord(record) ? record[key] : undefined;
+}
+
+function textValue(value: unknown, fallback = "기록 없음"): string {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed || fallback;
+  }
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  return fallback;
+}
+
+function boolValue(value: unknown): boolean {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    return ["true", "y", "yes", "1", "진행", "있음", "완료"].includes(normalized);
+  }
+  return false;
+}
+
+function tagsFrom(...values: unknown[]): string[] {
+  const tags = values.flatMap((value) => {
+    if (Array.isArray(value)) return value.map((item) => textValue(item, "")).filter(Boolean);
+    return textValue(value, "")
+      .split(/[,\s/·]+/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+  });
+  return Array.from(new Set(tags));
+}
+
+function formatRecordDate(dateText: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText);
+  if (!match) return dateText || "기록일 확인 중";
+  const [, year, month, day] = match;
+  const date = new Date(Number(year), Number(month) - 1, Number(day));
+  const weekday = new Intl.DateTimeFormat("ko-KR", { weekday: "long" }).format(date);
+  return `${year}년 ${month}월 ${day}일 ${weekday}`;
+}
+
+function resolveWalkOuting(physicalSupport: unknown, inOuting: string): string {
+  const direct = textValue(child(physicalSupport, "walkOuting"), "");
+  if (direct) return direct;
+
+  const walk = boolValue(child(physicalSupport, "walkCompanion"));
+  const outing = boolValue(child(physicalSupport, "outingCompanion"));
+  if (walk && outing) return "산책 및 외출 동행";
+  if (walk) return "산책 동행";
+  if (outing) return "외출 동행";
+  return inOuting || "외출 없음";
+}
+
+function programSummary(programs: GuardianPortalDetailResponse["programs"], fallback: string): string {
+  const names = programs
+    .filter((program) => program.attended !== false)
+    .map((program) => textValue(child(program.programRawData, "programName"), ""))
+    .filter(Boolean);
+  return names.length > 0 ? names.join(", ") : fallback;
+}
+
+function mapGuardianPortalDetail(response: GuardianPortalDetailResponse): GuardianCareDetail {
+  const current = isRecord(response.currentText) ? response.currentText : {};
+  const raw = isRecord(response.rawData) ? response.rawData : {};
+  const source = Object.keys(current).length > 0 ? current : raw;
+  const resident = child(source, "resident");
+  const sections = child(source, "sections");
+  const physicalSupport = child(sections, "physicalSupport");
+  const cognition = child(sections, "cognitiveCommunication");
+  const healthNursing = child(sections, "healthNursing");
+  const recoveryTraining = child(sections, "functionalRecovery");
+  const inOuting = textValue(child(source, "inOuting"), "외출 없음");
+  const walkOuting = resolveWalkOuting(physicalSupport, inOuting);
+
+  return {
+    detailId: String(response.detailId),
+    residentId: String(response.residentId),
+    residentName: response.residentName,
+    guardianName: "보호자",
+    recordDate: formatRecordDate(response.recordDate),
+    facilityName: textValue(child(resident, "facilityName"), "시설"),
+    resident: {
+      birthDate: textValue(child(resident, "birthDate")),
+      careGrade: textValue(child(resident, "careGrade")),
+      careNumber: textValue(child(resident, "careNumber")),
+      conditionTags: tagsFrom(child(resident, "status"), child(resident, "condition")),
+      assistiveDeviceTags: tagsFrom(child(resident, "assistiveDevices")),
+    },
+    sections: {
+      physicalSupport: {
+        hygieneSupport: boolValue(child(physicalSupport, "hygieneSupport")),
+        bathingSupport: boolValue(child(physicalSupport, "bathingSupport")),
+        repositioning: boolValue(child(physicalSupport, "repositioning")),
+        mobilitySupport: boolValue(child(physicalSupport, "mobilitySupport")),
+        walkOuting,
+        toilet: textValue(child(physicalSupport, "toiletSupport")),
+        note: textValue(child(physicalSupport, "specialNote"), "식사와 신체활동 기록을 확인했습니다."),
+        writer: textValue(child(physicalSupport, "writer"), "담당자 확인 중"),
+        meals: [
+          { label: "아침", amount: textValue(child(physicalSupport, "breakfastMealAmount")) },
+          { label: "점심", amount: textValue(child(physicalSupport, "lunchMealAmount")) },
+          { label: "저녁", amount: textValue(child(physicalSupport, "dinnerMealAmount")) },
+        ],
+      },
+      cognition: {
+        cognitionSupport: boolValue(child(cognition, "cognitiveSupport")),
+        communication: boolValue(child(cognition, "communicationSupport")),
+        note: textValue(child(cognition, "specialNote"), "인지·정서 지원 특이사항은 없습니다."),
+        writer: textValue(child(cognition, "writer"), "담당자 확인 중"),
+      },
+      healthNursing: {
+        vital: textValue(child(healthNursing, "bloodPressureTemperature")),
+        healthCare: boolValue(child(healthNursing, "healthManagement")),
+        nursingCare: boolValue(child(healthNursing, "nursingManagement")),
+        emergency: boolValue(child(healthNursing, "emergencyService")),
+        note: textValue(child(healthNursing, "specialNote"), "건강 상태 특이사항은 없습니다."),
+        writer: textValue(child(healthNursing, "writer"), "담당자 확인 중"),
+      },
+      recoveryTraining: {
+        program: programSummary(
+          response.programs,
+          textValue(child(recoveryTraining, "programParticipation"), "프로그램 기록 없음"),
+        ),
+        dailyTraining: boolValue(child(recoveryTraining, "adlTraining")),
+        cognitiveTraining: boolValue(child(recoveryTraining, "cognitiveTraining")),
+        physicalTherapy: boolValue(child(recoveryTraining, "physicalTherapy")),
+        note: textValue(child(recoveryTraining, "specialNote"), "기능회복훈련 특이사항은 없습니다."),
+        writer: textValue(child(recoveryTraining, "writer"), "담당자 확인 중"),
+      },
+    },
+    inOuting,
+  };
+}
+
 export function GuardianCareDetailPage() {
   const [activeSection, setActiveSection] = useState<DetailSectionKey | null>("activity");
   const [showAllSections, setShowAllSections] = useState(false);
   const [largeText, setLargeText] = useState(false);
-  const detailData = getSelectedDetailData();
-  const physical = detailData.sections.physicalSupport;
-  const cognition = detailData.sections.cognition;
-  const health = detailData.sections.healthNursing;
-  const recovery = detailData.sections.recoveryTraining;
+  const [detailData, setDetailData] = useState<GuardianCareDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(true);
+  const [detailError, setDetailError] = useState(false);
   const [photos, setPhotos] = useState<GuardianPortalPhotoItem[]>([]);
   const [photosLoading, setPhotosLoading] = useState(false);
   const [photosError, setPhotosError] = useState(false);
 
   useEffect(() => {
     const { residentId, detailId } = parseNumericIdsFromUrl();
-    if (residentId === null || detailId === null) return;
+    if (residentId === null || detailId === null) {
+      setDetailLoading(false);
+      setDetailError(true);
+      return;
+    }
+
+    let cancelled = false;
+    setDetailLoading(true);
+    setDetailError(false);
     setPhotosLoading(true);
     setPhotosError(false);
+
+    getGuardianPortalDetail(residentId, detailId)
+      .then((detail) => {
+        if (!cancelled) {
+          setDetailData(mapGuardianPortalDetail(detail));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setDetailError(true);
+          setDetailData(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setDetailLoading(false);
+      });
+
     listGuardianPortalDetailPhotos(residentId, detailId)
-      .then((page) => setPhotos(page.photos))
-      .catch(() => setPhotosError(true))
-      .finally(() => setPhotosLoading(false));
+      .then((page) => {
+        if (!cancelled) setPhotos(page.photos);
+      })
+      .catch(() => {
+        if (!cancelled) setPhotosError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setPhotosLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
+  if (detailLoading || detailError || detailData === null) {
+    return (
+      <div className="min-h-[var(--app-vh)] bg-[#F7F7F8] text-[#111827]">
+        <header className="sticky top-0 z-20 border-b border-[#E5E7EB] bg-[#F7F7F8]/95 backdrop-blur">
+          <div className="mx-auto flex h-16 w-full max-w-[520px] items-center justify-between px-4">
+            <TinyIconButton label="뒤로가기">
+              <ArrowLeft className="h-5 w-5" />
+            </TinyIconButton>
+            <div className="min-w-0 flex-1 px-2 text-center">
+              <p className="truncate text-[12px] text-[#6B7280]">한결 알림톡 상세 정보</p>
+              <p className="truncate text-[16px] text-[#111827]" style={{ fontWeight: 800 }}>
+                오늘 어르신 소식
+              </p>
+            </div>
+            <span className="h-11 w-11" />
+          </div>
+        </header>
+
+        <main className="mx-auto flex min-h-[calc(var(--app-vh)-64px)] w-full max-w-[520px] items-center px-4 py-10">
+          <section className="w-full rounded-[8px] border border-[#E5E7EB] bg-white p-8 text-center shadow-[0_18px_44px_-38px_rgba(17,24,39,0.22)]">
+            {detailLoading ? (
+              <>
+                <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-[#E5E7EB] border-t-[#111827]" />
+                <h1 className="mt-5 text-[22px] text-[#111827]" style={{ fontWeight: 820 }}>
+                  상세 기록을 불러오는 중입니다
+                </h1>
+              </>
+            ) : (
+              <>
+                <ShieldCheck className="mx-auto h-10 w-10 text-[#9CA3AF]" />
+                <h1 className="mt-5 text-[22px] text-[#111827]" style={{ fontWeight: 820 }}>
+                  확인할 상세 기록이 없습니다
+                </h1>
+                <p className="mt-3 break-keep text-[15px] leading-relaxed text-[#6B7280]">
+                  알림톡 발송 후 생성된 상세 링크에서만 보호자용 기록을 확인할 수 있습니다.
+                </p>
+              </>
+            )}
+          </section>
+        </main>
+      </div>
+    );
+  }
+
+  const physical = detailData.sections.physicalSupport;
+  const cognition = detailData.sections.cognition;
+  const health = detailData.sections.healthNursing;
+  const recovery = detailData.sections.recoveryTraining;
   const mealRecordCount = physical.meals.filter((meal) => meal.amount !== "기록 없음").length;
   const statusItems = [
     { label: "식사", value: mealRecordCount > 0 ? "식사 기록 있음" : "기록 없음", icon: Utensils },

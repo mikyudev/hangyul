@@ -53,6 +53,8 @@ export const API_PATH_FNS = {
     `/api/records/uploads/residents/${pendingUploadId}/decision`,
   guardiansUploadDecision: (pendingUploadId: number) =>
     `/api/records/uploads/guardians/${pendingUploadId}/decision`,
+  programUploadDecision: (pendingUploadId: number) =>
+    `/api/records/uploads/programs/${pendingUploadId}/decision`,
   resident: (residentId: number) => `/api/management/residents/${residentId}`,
   guardian: (guardianId: number) => `/api/management/guardians/${guardianId}`,
   guardianConsent: (residentId: number, guardianId: number) =>
@@ -60,6 +62,8 @@ export const API_PATH_FNS = {
   notifUploadItems: (uploadId: number) => `/api/notif/uploads/${uploadId}/items`,
   notifItemDetail: (notificationId: number) => `/api/notif/items/${notificationId}`,
   programPhotos: (programId: number) => `/api/programs/${programId}/photos`,
+  guardianPortalDetail: (residentId: number, detailId: number) =>
+    `/api/guardian/portal/residents/${residentId}/details/${detailId}`,
   guardianPortalDetailPhotos: (residentId: number, detailId: number) =>
     `/api/guardian/portal/residents/${residentId}/details/${detailId}/photos`,
 };
