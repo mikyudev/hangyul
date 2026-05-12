@@ -343,16 +343,20 @@ function TinyIconButton({ label, children }: { label: string; children: ReactNod
     <button
       type="button"
       aria-label={label}
-      className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E7DED0] bg-white text-[#3F4E45] shadow-[0_10px_26px_-22px_rgba(32,43,36,0.45)]"
+      className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#374151] shadow-[0_10px_26px_-22px_rgba(17,24,39,0.45)]"
     >
       {children}
     </button>
   );
 }
 
-function InfoChip({ children }: { children: string }) {
+function InfoChip({ children, largeText = false }: { children: string; largeText?: boolean }) {
   return (
-    <span className="inline-flex min-h-8 items-center rounded-full border border-[#E2DCCF] bg-white px-3 text-[14px] leading-none text-[#4E5C52]">
+    <span
+      className={`inline-flex min-h-8 items-center rounded-full border border-[#E5E7EB] bg-white px-3 leading-none text-[#4B5563] ${
+        largeText ? "text-[15px]" : "text-[14px]"
+      }`}
+    >
       {children}
     </span>
   );
@@ -362,18 +366,25 @@ function SummaryCard({
   label,
   value,
   icon: Icon,
+  largeText = false,
 }: {
   label: string;
   value: string;
   icon: LucideIcon;
+  largeText?: boolean;
 }) {
   return (
-    <div className="rounded-[8px] border border-[#E7DED0] bg-white p-4">
-      <div className="flex items-center gap-2 text-[#6B7C70]">
+    <div className="rounded-[8px] border border-[#E5E7EB] bg-white p-4">
+      <div className="flex items-center gap-2 text-[#6B7280]">
         <Icon className="h-4 w-4" />
-        <span className="text-[13px]">{label}</span>
+        <span className={largeText ? "text-[14px]" : "text-[13px]"}>{label}</span>
       </div>
-      <p className="mt-2 text-[16px] leading-snug text-[#1E2A24]" style={{ fontWeight: 760 }}>
+      <p
+        className={`mt-2 break-keep leading-snug text-[#111827] ${
+          largeText ? "text-[17px]" : "text-[16px]"
+        }`}
+        style={{ fontWeight: 760 }}
+      >
         {value}
       </p>
     </div>
@@ -385,21 +396,28 @@ function SectionCard({
   title,
   icon: Icon,
   children,
+  largeText = false,
 }: {
   eyebrow: string;
   title: string;
   icon: LucideIcon;
   children: ReactNode;
+  largeText?: boolean;
 }) {
   return (
-    <section className="rounded-[8px] border border-[#E7DED0] bg-white p-5 shadow-[0_18px_44px_-36px_rgba(47,61,52,0.35)]">
+    <section className="rounded-[8px] border border-[#E5E7EB] bg-white p-5 shadow-[0_18px_44px_-36px_rgba(17,24,39,0.24)]">
       <div className="flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] bg-[#EEF5EE] text-[#547A5F]">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] bg-[#F3F4F6] text-[#374151]">
           <Icon className="h-5 w-5" />
         </span>
         <div className="min-w-0">
-          <p className="text-[13px] text-[#7A867D]">{eyebrow}</p>
-          <h2 className="mt-0.5 text-[21px] leading-snug text-[#1E2A24]" style={{ fontWeight: 800 }}>
+          <p className={`text-[#6B7280] ${largeText ? "text-[14px]" : "text-[13px]"}`}>{eyebrow}</p>
+          <h2
+            className={`mt-0.5 break-keep leading-snug text-[#111827] ${
+              largeText ? "text-[22px]" : "text-[20px]"
+            }`}
+            style={{ fontWeight: 800 }}
+          >
             {title}
           </h2>
         </div>
@@ -409,12 +427,17 @@ function SectionCard({
   );
 }
 
-function NoteList({ notes }: { notes: string[] }) {
+function NoteList({ notes, largeText = false }: { notes: string[]; largeText?: boolean }) {
   return (
     <ul className="space-y-2.5">
       {notes.filter(Boolean).map((note) => (
-        <li key={note} className="flex gap-2 text-[16px] leading-relaxed text-[#414D45]">
-          <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-[#5D8F67]" />
+        <li
+          key={note}
+          className={`flex gap-2 break-keep leading-relaxed text-[#374151] ${
+            largeText ? "text-[17px]" : "text-[15px]"
+          }`}
+        >
+          <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-[#4B5563]" />
           <span>{note}</span>
         </li>
       ))}
@@ -422,13 +445,21 @@ function NoteList({ notes }: { notes: string[] }) {
   );
 }
 
-function CheckRow({ label, checked }: { label: string; checked: boolean }) {
+function CheckRow({
+  label,
+  checked,
+  largeText = false,
+}: {
+  label: string;
+  checked: boolean;
+  largeText?: boolean;
+}) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-[8px] bg-[#F8F6F0] px-3 py-2.5">
-      <span className="text-[15px] text-[#5D675F]">{label}</span>
+    <div className="flex items-center justify-between gap-3 rounded-[8px] bg-[#F4F4F5] px-3 py-2.5">
+      <span className={`break-keep text-[#4B5563] ${largeText ? "text-[16px]" : "text-[14px]"}`}>{label}</span>
       <span
-        className={`rounded-full px-2.5 py-1 text-[13px] ${
-          checked ? "bg-[#DDEDDD] text-[#426E4E]" : "bg-[#ECE7DB] text-[#7A7266]"
+        className={`shrink-0 rounded-full px-2.5 py-1 ${largeText ? "text-[14px]" : "text-[12px]"} ${
+          checked ? "bg-[#111827] text-white" : "bg-[#E5E7EB] text-[#6B7280]"
         }`}
         style={{ fontWeight: 760 }}
       >
@@ -438,16 +469,19 @@ function CheckRow({ label, checked }: { label: string; checked: boolean }) {
   );
 }
 
-function StaffRow({ label, value }: { label: string; value: string }) {
+function StaffRow({ label, value, largeText = false }: { label: string; value: string; largeText?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <div className="min-w-0">
-        <p className="text-[13px] text-[#7A867D]">{label}</p>
-        <p className="mt-0.5 truncate text-[16px] text-[#26352D]" style={{ fontWeight: 760 }}>
+        <p className={`text-[#6B7280] ${largeText ? "text-[14px]" : "text-[13px]"}`}>{label}</p>
+        <p
+          className={`mt-0.5 truncate text-[#111827] ${largeText ? "text-[17px]" : "text-[16px]"}`}
+          style={{ fontWeight: 760 }}
+        >
           {value || "담당자 확인 중"}
         </p>
       </div>
-      <ChevronRight className="h-4 w-4 shrink-0 text-[#A29C90]" />
+      <ChevronRight className="h-4 w-4 shrink-0 text-[#9CA3AF]" />
     </div>
   );
 }
@@ -455,6 +489,7 @@ function StaffRow({ label, value }: { label: string; value: string }) {
 export function GuardianCareDetailPage() {
   const [activeSection, setActiveSection] = useState<DetailSectionKey | null>("activity");
   const [showAllSections, setShowAllSections] = useState(false);
+  const [largeText, setLargeText] = useState(false);
   const detailData = getSelectedDetailData();
   const physical = detailData.sections.physicalSupport;
   const cognition = detailData.sections.cognition;
@@ -508,50 +543,74 @@ export function GuardianCareDetailPage() {
   const shouldShowSection = (key: DetailSectionKey) => showAllSections || activeSection === key;
 
   return (
-    <div className="min-h-[var(--app-vh)] bg-[#F6F2E8] text-[#1E2A24]">
-      <header className="sticky top-0 z-20 border-b border-[#E6DDCF] bg-[#F6F2E8]/95 backdrop-blur">
+    <div className="min-h-[var(--app-vh)] bg-[#F7F7F8] text-[#111827]">
+      <header className="sticky top-0 z-20 border-b border-[#E5E7EB] bg-[#F7F7F8]/95 backdrop-blur">
         <div className="mx-auto flex h-16 w-full max-w-[520px] items-center justify-between px-4">
           <TinyIconButton label="뒤로가기">
             <ArrowLeft className="h-5 w-5" />
           </TinyIconButton>
-          <div className="text-center">
-            <p className="text-[13px] text-[#7A867D]">한결 알림톡 상세 정보</p>
-            <p className="text-[17px] text-[#1E2A24]" style={{ fontWeight: 800 }}>
+          <div className="min-w-0 flex-1 px-2 text-center">
+            <p className={`truncate text-[#6B7280] ${largeText ? "text-[13px]" : "text-[12px]"}`}>
+              한결 알림톡 상세 정보
+            </p>
+            <p
+              className={`truncate text-[#111827] ${largeText ? "text-[17px]" : "text-[16px]"}`}
+              style={{ fontWeight: 800 }}
+            >
               오늘 어르신 소식
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowAllSections((current) => !current)}
-            className={`flex h-10 items-center justify-center rounded-full border px-3 text-[13px] transition ${
-              showAllSections
-                ? "border-[#263A2D] bg-[#263A2D] text-white"
-                : "border-[#E7DED0] bg-white text-[#3F4E45]"
-            }`}
-            style={{ fontWeight: 780 }}
-          >
-            {showAllSections ? "접기" : "전체보기"}
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setLargeText((current) => !current)}
+              aria-label={largeText ? "기본 글자 크기" : "큰 글자 크기"}
+              aria-pressed={largeText}
+              className={`flex h-10 w-10 items-center justify-center rounded-full border text-[14px] transition ${
+                largeText
+                  ? "border-[#111827] bg-[#111827] text-white"
+                  : "border-[#E5E7EB] bg-white text-[#374151]"
+              }`}
+              style={{ fontWeight: 840 }}
+            >
+              {largeText ? "가-" : "가+"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAllSections((current) => !current)}
+              className={`flex h-10 items-center justify-center rounded-full border px-3 text-[12px] transition ${
+                showAllSections
+                  ? "border-[#111827] bg-[#111827] text-white"
+                  : "border-[#E5E7EB] bg-white text-[#374151]"
+              }`}
+              style={{ fontWeight: 780 }}
+            >
+              {showAllSections ? "접기" : "전체"}
+            </button>
+          </div>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-[520px] px-4 pb-10 pt-4">
-        <section className="overflow-hidden rounded-[8px] bg-[#263A2D] text-white shadow-[0_24px_60px_-40px_rgba(24,39,30,0.72)]">
+        <section className="overflow-hidden rounded-[8px] bg-[#1F2937] text-white shadow-[0_24px_60px_-40px_rgba(17,24,39,0.72)]">
           <div className="p-5">
             <div className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1.5 text-[13px] text-[#DCE7DB]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1.5 text-[13px] text-[#E5E7EB]">
                 <CalendarDays className="h-3.5 w-3.5" />
                 {detailData.recordDate}
               </span>
             </div>
 
-            <h1 className="mt-4 text-[31px] leading-tight text-white" style={{ fontWeight: 860 }}>
+            <h1
+              className={`mt-4 break-keep leading-tight text-white ${largeText ? "text-[31px]" : "text-[28px]"}`}
+              style={{ fontWeight: 860 }}
+            >
               {detailData.guardianName}님,
               <br />
               {detailData.residentName} 어르신의 오늘 케어 기록입니다.
             </h1>
 
-            <p className="mt-4 text-[16px] leading-relaxed text-[#DCE7DB]">
+            <p className={`mt-4 break-keep leading-relaxed text-[#D1D5DB] ${largeText ? "text-[16px]" : "text-[15px]"}`}>
               아침과 점심 식사는 각각 1공기씩 드셨고, 실내 보행 보조와 근력 유지 운동을 무리 없이 진행했습니다.
             </p>
           </div>
@@ -559,11 +618,11 @@ export function GuardianCareDetailPage() {
           <div className="grid grid-cols-2 border-t border-white/10">
             {statusItems.map((item) => (
               <div key={item.label} className="border-r border-t border-white/10 p-4 first:border-t-0 even:border-r-0">
-                <div className="flex items-center gap-2 text-[13px] text-[#C7D7C8]">
+                <div className={`flex items-center gap-2 text-[#D1D5DB] ${largeText ? "text-[13px]" : "text-[12px]"}`}>
                   <item.icon className="h-4 w-4" />
                   {item.label}
                 </div>
-                <p className="mt-1 text-[15px] text-white" style={{ fontWeight: 760 }}>
+                <p className={`mt-1 break-keep text-white ${largeText ? "text-[15px]" : "text-[14px]"}`} style={{ fontWeight: 760 }}>
                   {item.value}
                 </p>
               </div>
@@ -571,15 +630,15 @@ export function GuardianCareDetailPage() {
           </div>
         </section>
 
-        <section className="mt-4 rounded-[8px] border border-[#E7DED0] bg-white p-4 shadow-[0_18px_44px_-38px_rgba(47,61,52,0.28)]">
+        <section className="mt-4 rounded-[8px] border border-[#E5E7EB] bg-white p-4 shadow-[0_18px_44px_-38px_rgba(17,24,39,0.22)]">
           <div className="flex items-end justify-between gap-3">
             <div>
-              <p className="text-[13px] text-[#7A867D]">오늘 기록 요약</p>
-              <h2 className="mt-1 text-[21px] text-[#1E2A24]" style={{ fontWeight: 820 }}>
+              <p className={`text-[#6B7280] ${largeText ? "text-[13px]" : "text-[12px]"}`}>오늘 기록 요약</p>
+              <h2 className={`mt-1 text-[#111827] ${largeText ? "text-[21px]" : "text-[20px]"}`} style={{ fontWeight: 820 }}>
                 확인가능 항목
               </h2>
             </div>
-            <span className="rounded-full bg-[#F4F1E9] px-3 py-1.5 text-[13px] text-[#6B7C70]" style={{ fontWeight: 760 }}>
+            <span className={`shrink-0 rounded-full bg-[#F3F4F6] px-3 py-1.5 text-[#4B5563] ${largeText ? "text-[13px]" : "text-[12px]"}`} style={{ fontWeight: 760 }}>
               {showAllSections ? "전체" : selectedSection?.label ?? "선택 전"}
             </span>
           </div>
@@ -600,23 +659,23 @@ export function GuardianCareDetailPage() {
                   aria-pressed={selected}
                   className={`min-h-[84px] rounded-[8px] border p-3 text-left transition ${
                     selected
-                      ? "border-[#547A5F] bg-[#EEF7EF] text-[#1E2A24] shadow-[0_12px_30px_-26px_rgba(47,61,52,0.6)]"
-                      : "border-[#ECE5D8] bg-[#FCFAF5] text-[#4E5C52]"
+                      ? "border-[#111827] bg-[#F3F4F6] text-[#111827] shadow-[0_12px_30px_-26px_rgba(17,24,39,0.5)]"
+                      : "border-[#E5E7EB] bg-white text-[#4B5563]"
                   }`}
                 >
                   <div className="flex items-center gap-2">
                     <span
                       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] ${
-                        selected ? "bg-white text-[#547A5F]" : "bg-white text-[#8A948B]"
+                        selected ? "bg-[#111827] text-white" : "bg-[#F3F4F6] text-[#6B7280]"
                       }`}
                     >
                       <Icon className="h-4 w-4" />
                     </span>
-                    <span className="text-[15px]" style={{ fontWeight: 800 }}>
+                    <span className={`break-keep ${largeText ? "text-[16px]" : "text-[14px]"}`} style={{ fontWeight: 800 }}>
                       {section.label}
                     </span>
                   </div>
-                  <p className="mt-2 overflow-hidden text-ellipsis whitespace-nowrap text-[13px] leading-snug text-[#6B7C70]">
+                  <p className={`mt-2 line-clamp-2 break-keep leading-snug text-[#6B7280] ${largeText ? "text-[13px]" : "text-[12px]"}`}>
                     {section.summary}
                   </p>
                 </button>
@@ -628,39 +687,39 @@ export function GuardianCareDetailPage() {
         <div className="mt-4 space-y-4">
           {shouldShowSection("basic") ? (
             <>
-        <section className="overflow-hidden rounded-[8px] border border-[#E7DED0] bg-white">
-          <div className="flex aspect-[4/3] items-center justify-center bg-[linear-gradient(135deg,#FAF7EF,#EEF5EE)] text-center">
+        <section className="overflow-hidden rounded-[8px] border border-[#E5E7EB] bg-white">
+          <div className="flex aspect-[4/3] items-center justify-center bg-[linear-gradient(135deg,#FAFAFA,#F3F4F6)] text-center">
             <div className="px-5">
-              <Camera className="mx-auto h-8 w-8 text-[#8D988E]" />
-              <p className="mt-3 text-[20px] text-[#4E5C52]" style={{ fontWeight: 800 }}>
+              <Camera className="mx-auto h-8 w-8 text-[#9CA3AF]" />
+              <p className={`mt-3 text-[#374151] ${largeText ? "text-[20px]" : "text-[18px]"}`} style={{ fontWeight: 800 }}>
                 사진이 들어가는 곳
               </p>
             </div>
           </div>
         </section>
 
-        <section className="rounded-[8px] border border-[#E7DED0] bg-white p-5">
+        <section className="rounded-[8px] border border-[#E5E7EB] bg-white p-5">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="text-[13px] text-[#7A867D]">어르신 기본 정보</p>
-              <h2 className="mt-1 text-[24px] text-[#1E2A24]" style={{ fontWeight: 840 }}>
+              <p className={`text-[#6B7280] ${largeText ? "text-[13px]" : "text-[12px]"}`}>어르신 기본 정보</p>
+              <h2 className={`mt-1 break-keep text-[#111827] ${largeText ? "text-[24px]" : "text-[22px]"}`} style={{ fontWeight: 840 }}>
                 {detailData.residentName} 어르신
               </h2>
             </div>
-            <span className="rounded-full bg-[#EEF5EE] px-3 py-1.5 text-[14px] text-[#547A5F]" style={{ fontWeight: 800 }}>
+            <span className={`shrink-0 rounded-full bg-[#F3F4F6] px-3 py-1.5 text-[#374151] ${largeText ? "text-[14px]" : "text-[13px]"}`} style={{ fontWeight: 800 }}>
               {detailData.resident.careGrade}
             </span>
           </div>
 
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            <SummaryCard label="생년월일" value={detailData.resident.birthDate} icon={CalendarDays} />
-            <SummaryCard label="인정번호" value={detailData.resident.careNumber} icon={ShieldCheck} />
-            <SummaryCard label="외출" value={detailData.inOuting} icon={Home} />
+          <div className="mt-4 grid grid-cols-1 gap-2 min-[430px]:grid-cols-3">
+            <SummaryCard label="생년월일" value={detailData.resident.birthDate} icon={CalendarDays} largeText={largeText} />
+            <SummaryCard label="인정번호" value={detailData.resident.careNumber} icon={ShieldCheck} largeText={largeText} />
+            <SummaryCard label="외출" value={detailData.inOuting} icon={Home} largeText={largeText} />
           </div>
 
           <div className="mt-4 flex flex-wrap gap-2">
             {[...detailData.resident.conditionTags, ...detailData.resident.assistiveDeviceTags].map((tag) => (
-              <InfoChip key={tag}>{tag}</InfoChip>
+              <InfoChip key={tag} largeText={largeText}>{tag}</InfoChip>
             ))}
           </div>
         </section>
@@ -669,99 +728,103 @@ export function GuardianCareDetailPage() {
 
           {shouldShowSection("activity") ? (
             <>
-        <section className="grid grid-cols-3 gap-2">
+        <section className="grid gap-2 min-[430px]:grid-cols-3">
           {physical.meals.map((meal) => (
             <div
               key={meal.label}
-              className={`rounded-[8px] border p-4 ${
+              className={`flex min-h-[74px] items-center gap-3 rounded-[8px] border p-4 min-[430px]:block ${
                 meal.amount === "기록 없음"
-                  ? "border-[#E7DED0] bg-[#FBF8F1] text-[#7E7569]"
-                  : "border-[#D9E7D9] bg-[#F4FAF4] text-[#315E3B]"
+                  ? "border-[#E5E7EB] bg-[#F4F4F5] text-[#71717A]"
+                  : "border-[#D1D5DB] bg-white text-[#111827]"
               }`}
             >
-              <Utensils className="h-4 w-4" />
-              <p className="mt-3 text-[13px] opacity-75">{meal.label}</p>
-              <p className="mt-1 text-[16px] leading-tight" style={{ fontWeight: 800 }}>
-                {meal.amount}
-              </p>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-white/70 min-[430px]:h-auto min-[430px]:w-auto min-[430px]:justify-start min-[430px]:bg-transparent">
+                <Utensils className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className={`opacity-75 ${largeText ? "text-[14px]" : "text-[13px]"}`}>{meal.label}</p>
+                <p className={`mt-0.5 break-keep leading-tight min-[430px]:mt-1 ${largeText ? "text-[17px]" : "text-[15px]"}`} style={{ fontWeight: 800 }}>
+                  {meal.amount}
+                </p>
+              </div>
             </div>
           ))}
         </section>
 
-          <SectionCard eyebrow="식사 · 신체활동" title="일상 케어 기록" icon={Activity}>
-            <NoteList notes={[physical.note, `배변 기록: ${physical.toilet}`, `산책·외출: ${physical.walkOuting}`]} />
+          <SectionCard eyebrow="식사 · 신체활동" title="일상 케어 기록" icon={Activity} largeText={largeText}>
+            <NoteList notes={[physical.note, `배변 기록: ${physical.toilet}`, `산책·외출: ${physical.walkOuting}`]} largeText={largeText} />
             <div className="mt-4 grid gap-2">
-              <CheckRow label="개인위생 지원" checked={physical.hygieneSupport} />
-              <CheckRow label="목욕 지원" checked={physical.bathingSupport} />
-              <CheckRow label="체위변경" checked={physical.repositioning} />
-              <CheckRow label="이동도움 및 기능 유지" checked={physical.mobilitySupport} />
+              <CheckRow label="개인위생 지원" checked={physical.hygieneSupport} largeText={largeText} />
+              <CheckRow label="목욕 지원" checked={physical.bathingSupport} largeText={largeText} />
+              <CheckRow label="체위변경" checked={physical.repositioning} largeText={largeText} />
+              <CheckRow label="이동도움 및 기능 유지" checked={physical.mobilitySupport} largeText={largeText} />
             </div>
           </SectionCard>
             </>
           ) : null}
 
           {shouldShowSection("health") ? (
-          <SectionCard eyebrow="건강 · 간호" title="오늘의 건강 상태" icon={HeartPulse}>
-            <div className="mb-4 rounded-[8px] bg-[#F8F6F0] p-4">
-              <div className="flex items-center gap-2 text-[#5D675F]">
+          <SectionCard eyebrow="건강 · 간호" title="오늘의 건강 상태" icon={HeartPulse} largeText={largeText}>
+            <div className="mb-4 rounded-[8px] bg-[#F4F4F5] p-4">
+              <div className="flex items-center gap-2 text-[#4B5563]">
                 <Thermometer className="h-4 w-4" />
-                <span className="text-[13px]">혈압 / 체온</span>
+                <span className={largeText ? "text-[14px]" : "text-[13px]"}>혈압 / 체온</span>
               </div>
-              <p className="mt-2 text-[18px] text-[#1E2A24]" style={{ fontWeight: 820 }}>
+              <p className={`mt-2 text-[#111827] ${largeText ? "text-[20px]" : "text-[18px]"}`} style={{ fontWeight: 820 }}>
                 {health.vital}
               </p>
             </div>
-            <NoteList notes={[health.note]} />
+            <NoteList notes={[health.note]} largeText={largeText} />
             <div className="mt-4 grid gap-2">
-              <CheckRow label="건강관리" checked={health.healthCare} />
-              <CheckRow label="간호관리" checked={health.nursingCare} />
-              <CheckRow label="응급서비스" checked={health.emergency} />
+              <CheckRow label="건강관리" checked={health.healthCare} largeText={largeText} />
+              <CheckRow label="간호관리" checked={health.nursingCare} largeText={largeText} />
+              <CheckRow label="응급서비스" checked={health.emergency} largeText={largeText} />
             </div>
           </SectionCard>
           ) : null}
 
           {shouldShowSection("cognition") ? (
-          <SectionCard eyebrow="인지 · 의사소통" title="대화와 정서 지원" icon={Brain}>
-            <NoteList notes={[cognition.note]} />
+          <SectionCard eyebrow="인지 · 의사소통" title="대화와 정서 지원" icon={Brain} largeText={largeText}>
+            <NoteList notes={[cognition.note]} largeText={largeText} />
             <div className="mt-4 grid gap-2">
-              <CheckRow label="인지관리 지원" checked={cognition.cognitionSupport} />
-              <CheckRow label="말벗 및 격려" checked={cognition.communication} />
+              <CheckRow label="인지관리 지원" checked={cognition.cognitionSupport} largeText={largeText} />
+              <CheckRow label="말벗 및 격려" checked={cognition.communication} largeText={largeText} />
             </div>
           </SectionCard>
           ) : null}
 
           {shouldShowSection("training") ? (
-          <SectionCard eyebrow="기능회복훈련" title="운동 및 프로그램" icon={Dumbbell}>
-            <NoteList notes={[recovery.program, recovery.note]} />
+          <SectionCard eyebrow="기능회복훈련" title="운동 및 프로그램" icon={Dumbbell} largeText={largeText}>
+            <NoteList notes={[recovery.program, recovery.note]} largeText={largeText} />
             <div className="mt-4 grid gap-2">
-              <CheckRow label="신체·일상생활 동작훈련" checked={recovery.dailyTraining} />
-              <CheckRow label="인지기능 향상훈련" checked={recovery.cognitiveTraining} />
-              <CheckRow label="물리·작업치료" checked={recovery.physicalTherapy} />
+              <CheckRow label="신체·일상생활 동작훈련" checked={recovery.dailyTraining} largeText={largeText} />
+              <CheckRow label="인지기능 향상훈련" checked={recovery.cognitiveTraining} largeText={largeText} />
+              <CheckRow label="물리·작업치료" checked={recovery.physicalTherapy} largeText={largeText} />
             </div>
           </SectionCard>
           ) : null}
         </div>
 
-        <section className="mt-4 rounded-[8px] border border-[#E7DED0] bg-white p-5">
-          <h2 className="text-[19px] text-[#1E2A24]" style={{ fontWeight: 820 }}>
+        <section className="mt-4 rounded-[8px] border border-[#E5E7EB] bg-white p-5">
+          <h2 className={`text-[#111827] ${largeText ? "text-[21px]" : "text-[19px]"}`} style={{ fontWeight: 820 }}>
             담당 기록자
           </h2>
           <div className="mt-4 space-y-3">
-            <StaffRow label="생활 케어" value={physical.writer} />
-            <StaffRow label="건강 간호" value={health.writer} />
-            <StaffRow label="인지 지원" value={cognition.writer} />
-            <StaffRow label="기능회복훈련" value={recovery.writer} />
+            <StaffRow label="생활 케어" value={physical.writer} largeText={largeText} />
+            <StaffRow label="건강 간호" value={health.writer} largeText={largeText} />
+            <StaffRow label="인지 지원" value={cognition.writer} largeText={largeText} />
+            <StaffRow label="기능회복훈련" value={recovery.writer} largeText={largeText} />
           </div>
         </section>
 
-        <section className="mt-4 rounded-[8px] bg-[#1E2A24] p-5 text-white">
+        <section className="mt-4 rounded-[8px] bg-[#111827] p-5 text-white">
           <div className="flex gap-3">
-            <Home className="mt-1 h-5 w-5 shrink-0 text-[#CADACB]" />
+            <Home className="mt-1 h-5 w-5 shrink-0 text-[#D1D5DB]" />
             <div>
-              <h2 className="text-[21px] text-white" style={{ fontWeight: 820 }}>
+              <h2 className={`break-keep text-white ${largeText ? "text-[21px]" : "text-[19px]"}`} style={{ fontWeight: 820 }}>
                 {detailData.facilityName} 드림
               </h2>
-              <p className="mt-2 text-[15px] leading-relaxed text-[#DDE7DE]">
+              <p className={`mt-2 break-keep leading-relaxed text-[#D1D5DB] ${largeText ? "text-[16px]" : "text-[14px]"}`}>
                 본 내용은 보호자님께서 수신 동의하신 어르신 일일 케어 알림입니다.
                 응급 상황이나 즉시 확인이 필요한 내용은 별도로 연락드리겠습니다.
               </p>
@@ -769,7 +832,9 @@ export function GuardianCareDetailPage() {
           </div>
           <button
             type="button"
-            className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-[8px] bg-white text-[16px] text-[#1E2A24]"
+            className={`mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-[8px] bg-white text-[#111827] ${
+              largeText ? "text-[16px]" : "text-[15px]"
+            }`}
             style={{ fontWeight: 800 }}
           >
             <Phone className="h-4 w-4" />
@@ -777,7 +842,7 @@ export function GuardianCareDetailPage() {
           </button>
         </section>
 
-        <p className="px-2 py-5 text-center text-[13px] leading-relaxed text-[#7A867D]">
+        <p className={`px-2 py-5 text-center leading-relaxed text-[#6B7280] ${largeText ? "text-[13px]" : "text-[12px]"}`}>
           상세 기록 ID {detailData.detailId} · 어르신 ID {detailData.residentId}
         </p>
       </main>
