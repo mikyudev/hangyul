@@ -111,6 +111,7 @@ type WorkflowResultCache = {
   programFileName?: string;
   programUploadResult: ProgramUploadSnapshot | null;
   uploadedProgramDates: string[];
+  lastPhotoUpload: { count: number; total: number } | null;
   activityFilter: string;
   selectedId?: string;
   page: number;
@@ -132,13 +133,6 @@ const statusDotColor: Record<ReviewStatus, string> = {
   특이사항: "bg-[#F59E0B]",
   오류: "bg-[#DC2626]",
 };
-
-const loadingSteps = [
-  { threshold: 22, label: "파일 검증", desc: "엑셀 형식과 필수 컬럼을 확인합니다." },
-  { threshold: 48, label: "입소자 매칭", desc: "이름·호실 기준으로 입소자를 연결합니다." },
-  { threshold: 74, label: "섹션 분류", desc: "건강·간호 / 식사·신체활동 영역으로 기록을 나눕니다." },
-  { threshold: 100, label: "AI 정제", desc: "각 섹션의 특이사항을 보호자용 문구로 다듬습니다." },
-] as const;
 
 // 백엔드(CareRecordPreviewTemplateService)는 특이사항이 비어 있을 때 아래 fallback 문장을 반환한다.
 // 보호자 알림톡 본문에 빈 칸이 가지 않도록 백엔드가 채워 보내지만, 시설 직원 화면(편집/현황)에서는
@@ -647,17 +641,18 @@ function LoadingStage({
   fileName?: string;
   progress: number;
 }) {
-  const firstUnreached = loadingSteps.findIndex((step) => progress < step.threshold);
-  const activeIndex = firstUnreached === -1 ? loadingSteps.length - 1 : firstUnreached;
+  const safeProgress = Math.max(0, Math.min(progress, 100));
 
   return (
-    <section className="border border-[#D8DEE8] bg-white p-6 sm:p-10">
-      <div className="mx-auto flex max-w-[640px] flex-col items-center text-center">
-        <div className="relative h-24 w-24 [perspective:520px]" aria-hidden>
-          <div className="absolute inset-5 rotate-45 rounded-2xl bg-[#263247] shadow-[0_26px_50px_-28px_rgba(20,35,58,0.75)] [transform:rotateX(58deg)_rotateZ(45deg)]" />
-          <div className="absolute inset-x-6 top-3 h-12 animate-pulse rounded-2xl bg-[#E9EEF6] shadow-[0_18px_38px_-26px_rgba(20,35,58,0.55)] [transform:rotateX(58deg)_rotateZ(45deg)]" />
-          <div className="absolute inset-x-8 top-0 h-10 rounded-xl bg-white ring-1 ring-[#D8DEE8] [transform:rotateX(58deg)_rotateZ(45deg)]" />
-          <Loader2 className="absolute left-1/2 top-1/2 h-7 w-7 -translate-x-1/2 -translate-y-1/2 animate-spin text-[#263247]" />
+    <section className="border border-[#D8DEE8] bg-white p-8 sm:p-12">
+      <div className="mx-auto flex max-w-[560px] flex-col items-center text-center">
+        <div className="relative flex h-32 w-32 items-center justify-center" role="status" aria-label="문서 분석 중">
+          <div className="absolute inset-0 rounded-full border-[10px] border-[#E8EDF4]" />
+          <div className="absolute inset-0 animate-spin rounded-full border-[10px] border-transparent border-r-[#263247] border-t-[#263247]" />
+          <div className="absolute inset-4 rounded-full bg-white shadow-[inset_0_0_0_1px_#E1E6ED]" />
+          <span className="relative text-[20px] text-[#172033]" style={{ fontWeight: 820 }}>
+            {safeProgress}%
+          </span>
         </div>
         <h2 className="mt-5 text-[22px] leading-tight text-[#172033] sm:text-[24px]" style={{ fontWeight: 820 }}>
           문서를 분석하고 있습니다
@@ -678,59 +673,12 @@ function LoadingStage({
         <div className="mt-6 h-2 w-full overflow-hidden bg-[#E8EDF4]">
           <div
             className="h-full bg-[#263247] transition-all duration-300"
-            style={{ width: `${progress}%` }}
+            style={{ width: `${safeProgress}%` }}
           />
         </div>
-        <p className="mt-2 text-[12px] text-[#7A8898]">{progress}% 완료</p>
+        <p className="mt-2 text-[12px] text-[#7A8898]">{safeProgress}% 완료</p>
       </div>
 
-      <ol className="mx-auto mt-6 grid max-w-[720px] gap-2 sm:grid-cols-2">
-        {loadingSteps.map((step, index) => {
-          const complete = index < activeIndex;
-          const active = index === activeIndex;
-          return (
-            <li
-              key={step.label}
-              className={`flex items-start gap-3 border p-3 transition ${
-                complete
-                  ? "border-[#D9EADD] bg-[#F4FBF6]"
-                  : active
-                    ? "border-[#9FC4EA] bg-[#EEF6FF]"
-                    : "border-[#E2EAF3] bg-white"
-              }`}
-            >
-              <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-                  complete
-                    ? "bg-[#E9F1EC] text-[#3F7251]"
-                    : active
-                      ? "bg-[#263247] text-white"
-                      : "bg-[#F2F5F8] text-[#8A98A8]"
-                }`}
-              >
-                {complete ? (
-                  <CheckCircle2 className="h-4 w-4" />
-                ) : active ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <span className="text-[11px]" style={{ fontWeight: 760 }}>
-                    {index + 1}
-                  </span>
-                )}
-              </span>
-              <div className="min-w-0 text-left">
-                <p
-                  className={`text-[13px] ${active ? "text-[#172033]" : complete ? "text-[#3F7251]" : "text-[#667486]"}`}
-                  style={{ fontWeight: 760 }}
-                >
-                  {step.label}
-                </p>
-                <p className="mt-0.5 text-[12px] leading-relaxed text-[#7A8898]">{step.desc}</p>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
     </section>
   );
 }
@@ -1606,6 +1554,7 @@ function SendConfirmModal({
   targetCount,
   scheduleEnabled,
   scheduleSendTime,
+  confirming,
   onScheduleChange,
   onCancel,
   onConfirm,
@@ -1618,6 +1567,7 @@ function SendConfirmModal({
   targetCount: number;
   scheduleEnabled: boolean;
   scheduleSendTime: string;
+  confirming: boolean;
   onScheduleChange: (next: ScheduledSendSettings) => void;
   onCancel: () => void;
   onConfirm: () => void;
@@ -1775,10 +1725,16 @@ function SendConfirmModal({
           <button
             type="button"
             onClick={onConfirm}
-            className="inline-flex h-10 items-center gap-1.5 bg-[#263247] px-5 text-[13px] text-white transition hover:bg-[#172033]"
+            disabled={confirming}
+            className="inline-flex h-10 items-center gap-1.5 bg-[#263247] px-5 text-[13px] text-white transition hover:bg-[#172033] disabled:cursor-not-allowed disabled:bg-[#8E98A8]"
             style={{ fontWeight: 760 }}
           >
-            {scheduleEnabled ? (
+            {confirming ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                처리 중
+              </>
+            ) : scheduleEnabled ? (
               <>
                 <CalendarClock className="h-4 w-4" />
                 예약 등록
@@ -1935,7 +1891,7 @@ function readWorkflowResultCache(): WorkflowResultCache | null {
   }
 }
 
-function writeWorkflowResultCache(cache: Omit<WorkflowResultCache, "version" | "stage" | "savedAt">) {
+function writeWorkflowResultCache(cache: Omit<WorkflowResultCache, "version" | "savedAt">) {
   if (typeof window === "undefined") return;
   try {
     window.sessionStorage.setItem(
@@ -1971,6 +1927,7 @@ export function AdminWorkflowPage() {
   const loadedDraftIds = useRef<Set<string>>(new Set());
   const workflowCacheReady = useRef(false);
   const workflowRestoringFromCache = useRef(false);
+  const sendInFlightRef = useRef(false);
   const [stage, setStage] = useState<WorkflowStage>("idle");
   const [rows, setRows] = useState<UploadRow[]>([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -2007,6 +1964,7 @@ export function AdminWorkflowPage() {
     saveScheduledSendSettings(next);
   };
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [sendingNotifs, setSendingNotifs] = useState(false);
   const [sentSummary, setSentSummary] = useState<{
     totalSent: number;
     skipped: number;
@@ -2043,6 +2001,7 @@ export function AdminWorkflowPage() {
       programFileName,
       programUploadResult,
       uploadedProgramDates,
+      lastPhotoUpload,
       activityFilter,
       selectedId,
       page,
@@ -2305,6 +2264,7 @@ export function AdminWorkflowPage() {
     setProgramFileName(cache.programFileName);
     setProgramUploadResult(cache.programUploadResult);
     setUploadedProgramDates(cache.uploadedProgramDates);
+    setLastPhotoUpload(cache.lastPhotoUpload ?? null);
     setActivityFilter(cache.activityFilter);
     setSelectedId(cache.selectedId);
     setPage(cache.page);
@@ -2372,6 +2332,7 @@ export function AdminWorkflowPage() {
       programFileName,
       programUploadResult,
       uploadedProgramDates,
+      lastPhotoUpload,
       activityFilter,
       selectedId,
       page,
@@ -2385,6 +2346,7 @@ export function AdminWorkflowPage() {
     careRecordFileName,
     careRecordPrecheckResult,
     fileName,
+    lastPhotoUpload,
     page,
     progress,
     programFileName,
@@ -2549,6 +2511,10 @@ export function AdminWorkflowPage() {
       const [resResult, guaResult] = await Promise.all([listResidents(), listGuardians()]);
       if (resResult.totalCount === 0 || guaResult.totalCount === 0) {
         setSelectedCareRecordFile(null);
+        setCareRecordFileName(undefined);
+        setCareRecordPrecheckResult(null);
+        setCareRecordDuplicateConfirmed(false);
+        setActiveCareRecordUploadId(null);
         setSetupRequiredOpen(true);
         return;
       }
@@ -3062,11 +3028,12 @@ export function AdminWorkflowPage() {
   // 선택한 row만 발송 대상으로 삼는다. 오류 row는 선택할 수 없으므로 제외된다.
 
   const handleOpenSendSelected = () => {
-    if (selectedCount === 0) return;
+    if (selectedCount === 0 || sendingNotifs) return;
     setConfirmOpen(true);
   };
 
   const handleSend = async () => {
+    if (sendInFlightRef.current) return;
     const targetRows = rows.filter((r) => r.selected && r.status !== "오류");
     const draftIds = targetRows.map((r) => r.draftId).filter((id): id is number => Number.isFinite(id) && id > 0);
 
@@ -3077,6 +3044,8 @@ export function AdminWorkflowPage() {
     }
 
     setUploadError(null);
+    sendInFlightRef.current = true;
+    setSendingNotifs(true);
     try {
       const draftIdsToApprove = targetRows
         .filter((row) => row.approvalStatus !== "APPROVED" && row.approvalStatus !== "PUBLISHED")
@@ -3110,6 +3079,11 @@ export function AdminWorkflowPage() {
 
       const notifResult = await sendNotifs(draftIds);
       setConfirmOpen(false);
+      const dispatchedRecordIds = new Set(
+        notifResult.perRecord
+          .filter((record) => record.dispatched > 0)
+          .map((record) => record.refinedRecordId),
+      );
 
       // 백엔드는 dispatched/skipped/failed 3개 카운트를 모두 반환한다.
       // - dispatched: 실제 보호자에게 전송된 건수
@@ -3133,6 +3107,8 @@ export function AdminWorkflowPage() {
         } else {
           setUploadError("발송 대상이 없습니다. 입소자/보호자 등록 상태를 확인해 주세요.");
         }
+        setSentSummary(null);
+        return;
       } else if (notifResult.failed > 0 || notifResult.skipped > 0) {
         // 부분 성공 시 어떤 건이 빠졌는지 요약 안내
         const parts: string[] = [];
@@ -3151,7 +3127,7 @@ export function AdminWorkflowPage() {
       });
       setRows((current) =>
         current.map((row) =>
-          draftIds.includes(row.draftId)
+          dispatchedRecordIds.has(row.draftId)
             ? {
                 ...row,
                 approvalStatus: "PUBLISHED",
@@ -3164,6 +3140,9 @@ export function AdminWorkflowPage() {
       const msg = err instanceof Error ? err.message : "알림톡 발송 중 오류가 발생했습니다.";
       setUploadError(msg);
       setConfirmOpen(false);
+    } finally {
+      sendInFlightRef.current = false;
+      setSendingNotifs(false);
     }
   };
 
@@ -3506,8 +3485,11 @@ export function AdminWorkflowPage() {
             targetCount={selectedCount}
             scheduleEnabled={scheduleSettings.enabled}
             scheduleSendTime={scheduleSettings.sendTime}
+            confirming={sendingNotifs}
             onScheduleChange={updateScheduleSettings}
-            onCancel={() => setConfirmOpen(false)}
+            onCancel={() => {
+              if (!sendingNotifs) setConfirmOpen(false);
+            }}
             onConfirm={() => { void handleSend(); }}
           />
 
@@ -3581,12 +3563,12 @@ export function AdminWorkflowPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { window.location.href = "/admin/setup/residents"; }}
+                    onClick={() => { window.location.href = "/admin/dashboard"; }}
                     className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#111827] px-5 text-[13px] text-white transition hover:bg-[#374151]"
                     style={{ fontWeight: 760 }}
                   >
                     <UploadCloud className="h-4 w-4" />
-                    등록하러 가기
+                    대시보드로 이동
                   </button>
                 </footer>
               </div>
