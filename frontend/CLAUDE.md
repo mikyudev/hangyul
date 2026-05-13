@@ -63,6 +63,7 @@ frontend/
 | `/admin/dashboard`       | 관리자 대시보드         | 초기 설정 완료 이후만 진입            |
 | `/admin/workflow`        | 관리자 워크플로우       | 초기 설정 완료 이후만 진입            |
 | `/admin/residents`       | 어르신 관리             | 초기 설정 완료 이후만 진입            |
+| `/admin/care-details/preview?residentId={residentId}&detailId={detailId}` | 보호자 상세 화면 관리자 미리보기 | 초기 설정 완료 이후만 진입 |
 | `/guardian/signup`       | 보호자 카카오 OAuth 동의·회원가입 (검수용 정적 예시) | 제한 없음                |
 | `/guardian/portal/residents/{residentId}/details/{detailId}` | 보호자 돌봄 상세보기 | 카카오 OAuth2 인증 완료 후 진입 |
 | `/guardian/detail?residentId={residentId}&detailId={detailId}&facilityId={facilityId}` | 보호자 돌봄 상세보기 (알림톡 링크 진입용) | 카카오 OAuth2 인증 완료 후 진입 |
