@@ -7,12 +7,25 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface AppNotificationRepository extends JpaRepository<AppNotification, Long> {
 
-    void deleteByRefinedRecord_IdIn(Collection<Long> refinedRecordIds);
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            delete from AppNotification n
+             where n.refinedRecord.id in :refinedRecordIds
+            """)
+    int deleteByRefinedRecord_IdIn(@Param("refinedRecordIds") Collection<Long> refinedRecordIds);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            delete from AppNotification n
+             where n.guardian.id = :guardianId
+            """)
+    int deleteByGuardian_Id(@Param("guardianId") Long guardianId);
 
     @Query("""
             select new com.ssafy.k14f207.backend.records.repository.ApprovalDuplicateTargetProjection(

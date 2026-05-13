@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardList,
+  ExternalLink,
   HeartPulse,
   Image as ImageIcon,
   Loader2,
@@ -252,6 +253,11 @@ function toResidentCareDetail(
 
 function getRecordKey(residentId: string, detailId: string): string {
   return `${residentId}:${detailId}`;
+}
+
+function getGuardianPreviewHref(residentId: string, detailId: string): string {
+  const search = new URLSearchParams({ residentId, detailId });
+  return `/admin/care-details/preview?${search.toString()}`;
 }
 
 function parsePositiveId(value: string): number | null {
@@ -888,6 +894,40 @@ export function AdminCareDetailsPage() {
                                 </span>
                               ) : null}
                             </div>
+
+                            {selectedResident ? (
+                              <div className="mt-5 border border-[#D8DEE8] bg-white p-4">
+                                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                                  <div className="min-w-0">
+                                    <p className="text-[13px] text-[#6B7785]">
+                                      보호자 화면 확인
+                                    </p>
+                                    <p
+                                      className="mt-1 text-[17px] leading-snug text-[#172033]"
+                                      style={{ fontWeight: 800 }}
+                                    >
+                                      알림톡 상세페이지 미리보기
+                                    </p>
+                                    <p className="mt-1 text-[13px] leading-relaxed text-[#6B7785]">
+                                      보호자가 링크를 열었을 때 보게 되는 상세 화면을 새 창에서 확인합니다.
+                                    </p>
+                                  </div>
+                                  <a
+                                    href={getGuardianPreviewHref(
+                                      selectedResident.residentId,
+                                      detail.detailId,
+                                    )}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex h-10 shrink-0 items-center justify-center gap-2 border border-[#263247] bg-[#263247] px-3 text-[13px] text-white transition hover:bg-[#172033]"
+                                    style={{ fontWeight: 760 }}
+                                  >
+                                    <ExternalLink className="h-4 w-4" />
+                                    새 창으로 보기
+                                  </a>
+                                </div>
+                              </div>
+                            ) : null}
 
                             <div className="mt-5 grid gap-3 md:grid-cols-3">
                               <div className="border border-[#E1E6ED] bg-white p-4">

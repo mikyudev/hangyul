@@ -22,6 +22,8 @@ import com.ssafy.k14f207.backend.management.repository.ResidentGuardianRepositor
 import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
 import com.ssafy.k14f207.backend.records.domain.Resident;
 import com.ssafy.k14f207.backend.records.repository.AppNotificationRepository;
+import com.ssafy.k14f207.backend.records.repository.PersonalPhotoRepository;
+import com.ssafy.k14f207.backend.records.repository.ProgramParticipantRepository;
 import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
 import com.ssafy.k14f207.backend.records.repository.Repository;
 import com.ssafy.k14f207.backend.records.repository.ResidentRepository;
@@ -42,6 +44,8 @@ public class ManagementCommandService {
     private final RawRecordRepository rawRecordRepository;
     private final Repository refinedRecordRepository;
     private final AppNotificationRepository appNotificationRepository;
+    private final PersonalPhotoRepository personalPhotoRepository;
+    private final ProgramParticipantRepository programParticipantRepository;
     private final ManagementQueryService managementQueryService;
 
     @Transactional
@@ -233,6 +237,7 @@ public class ManagementCommandService {
 
         facilityGuardianRepository.deleteByFacility_IdAndGuardian_Id(facilityId, guardianId);
         if (facilityGuardianRepository.countByGuardian_Id(guardianId) == 0) {
+            appNotificationRepository.deleteByGuardian_Id(guardianId);
             residentGuardianRepository.deleteByGuardianId(guardianId);
             guardianRepository.deleteById(guardianId);
         }
@@ -258,6 +263,8 @@ public class ManagementCommandService {
             appNotificationRepository.deleteByRefinedRecord_IdIn(refinedIds);
         }
 
+        programParticipantRepository.deleteByResidentIds(residentIds);
+        personalPhotoRepository.deleteByResidentIds(residentIds);
         refinedRecordRepository.deleteByResidentIdIn(residentIds);
         rawRecordRepository.deleteByResident_IdIn(residentIds);
         residentGuardianRepository.deleteByResidentIdIn(residentIds);

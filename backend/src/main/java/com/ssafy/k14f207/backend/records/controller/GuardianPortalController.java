@@ -50,12 +50,14 @@ public class GuardianPortalController {
     public ApiResponse<GuardianPortalDetailResponse> getResidentDetail(
             @CurrentUser UserPrincipal userPrincipal,
             @PathVariable Long residentId,
-            @PathVariable Long detailId
+            @PathVariable Long detailId,
+            @RequestParam Long facilityId
     ) {
         GuardianPortalDetailResponse response = guardianPortalService.getResidentDetail(
                 userPrincipal,
                 residentId,
-                detailId
+                detailId,
+                facilityId
         );
         return ApiResponse.success("Guardian detail fetched successfully.", response);
     }
@@ -65,6 +67,7 @@ public class GuardianPortalController {
             @CurrentUser UserPrincipal userPrincipal,
             @PathVariable Long residentId,
             @PathVariable Long detailId,
+            @RequestParam Long facilityId,
             @RequestParam(defaultValue = "0") Integer page,
             @RequestParam(defaultValue = "20") Integer size
     ) {
@@ -72,6 +75,7 @@ public class GuardianPortalController {
                 userPrincipal,
                 residentId,
                 detailId,
+                facilityId,
                 page,
                 size
         );

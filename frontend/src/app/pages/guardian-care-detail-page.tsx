@@ -21,7 +21,13 @@ import {
   listGuardianPortalDetailPhotos,
   type GuardianPortalDetail as GuardianPortalDetailResponse,
   type GuardianPortalPhotoItem,
+  type GuardianPortalPhotoPage,
 } from "../lib/records-api";
+import {
+  getResidentCareDetail,
+  listResidentCareDetailPhotos,
+  type ManagementCareDetailPhoto,
+} from "../lib/management-api";
 import { ApiError } from "../lib/api-client";
 
 type MealRecord = {
@@ -293,6 +299,7 @@ function parsePositiveIntegerParam(value: string): number | null {
 function parseNumericIdsFromUrl(): {
   residentId: number | null;
   detailId: number | null;
+  facilityId: number | null;
 } {
   const pathParts = window.location.pathname.split("/").filter(Boolean);
   const pathResidentRaw =
@@ -311,12 +318,14 @@ function parseNumericIdsFromUrl(): {
   const search = new URLSearchParams(window.location.search);
   const queryResidentRaw = search.get("residentId") ?? "";
   const queryDetailRaw = search.get("detailId") ?? "";
+  const queryFacilityRaw = search.get("facilityId") ?? "";
   const residentRaw = queryResidentRaw || pathResidentRaw;
   const detailRaw = queryDetailRaw || pathDetailRaw;
 
   return {
     residentId: parsePositiveIntegerParam(residentRaw),
     detailId: parsePositiveIntegerParam(detailRaw),
+    facilityId: parsePositiveIntegerParam(queryFacilityRaw),
   };
 }
 
@@ -512,11 +521,34 @@ function mapGuardianPortalDetail(
   };
 }
 
+function normalizeManagementPhotoPage(page: {
+  detailId: number;
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  hasNext: boolean;
+  photos: ManagementCareDetailPhoto[];
+}): GuardianPortalPhotoPage {
+  return {
+    ...page,
+    photos: page.photos.map((photo) => ({
+      ...photo,
+      uploadedAt: photo.uploadedAt ?? "",
+    })),
+  };
+}
+
 type GuardianCareDetailPageProps = {
   routeKey: string;
+  mode?: "guardian" | "admin-preview";
 };
 
-export function GuardianCareDetailPage({ routeKey }: GuardianCareDetailPageProps) {
+export function GuardianCareDetailPage({
+  routeKey,
+  mode = "guardian",
+}: GuardianCareDetailPageProps) {
+  const isAdminPreview = mode === "admin-preview";
   const [activeSection, setActiveSection] = useState<DetailSectionKey | null>(
     "activity",
   );
@@ -535,8 +567,12 @@ export function GuardianCareDetailPage({ routeKey }: GuardianCareDetailPageProps
 
   useEffect(() => {
     activeRouteKeyRef.current = routeKey;
-    const { residentId, detailId } = parseNumericIdsFromUrl();
-    if (residentId === null || detailId === null) {
+    const { residentId, detailId, facilityId } = parseNumericIdsFromUrl();
+    if (
+      residentId === null ||
+      detailId === null ||
+      (!isAdminPreview && facilityId === null)
+    ) {
       setDetailStatus("invalid");
       setDetailData(null);
       setPhotos([]);
@@ -562,7 +598,11 @@ export function GuardianCareDetailPage({ routeKey }: GuardianCareDetailPageProps
     setPhotoTotalPages(0);
     setPhotoHasNext(false);
 
-    getGuardianPortalDetail(residentId, detailId)
+    const detailRequest = isAdminPreview
+      ? getResidentCareDetail(residentId, detailId)
+      : getGuardianPortalDetail(residentId, detailId, facilityId);
+
+    detailRequest
       .then((detail) => {
         if (!cancelled) {
           setDetailData(mapGuardianPortalDetail(detail));
@@ -585,7 +625,22 @@ export function GuardianCareDetailPage({ routeKey }: GuardianCareDetailPageProps
         }
       });
 
-    listGuardianPortalDetailPhotos(residentId, detailId, 0, DETAIL_PHOTO_PAGE_SIZE)
+    const photosRequest = isAdminPreview
+      ? listResidentCareDetailPhotos(
+          residentId,
+          detailId,
+          0,
+          DETAIL_PHOTO_PAGE_SIZE,
+        ).then(normalizeManagementPhotoPage)
+      : listGuardianPortalDetailPhotos(
+          residentId,
+          detailId,
+          facilityId,
+          0,
+          DETAIL_PHOTO_PAGE_SIZE,
+        );
+
+    photosRequest
       .then((page) => {
         if (!cancelled) {
           setPhotos(page.photos);
@@ -604,13 +659,17 @@ export function GuardianCareDetailPage({ routeKey }: GuardianCareDetailPageProps
     return () => {
       cancelled = true;
     };
-  }, [routeKey]);
+  }, [isAdminPreview, routeKey]);
 
   const loadMorePhotos = () => {
     if (photosLoading || photosLoadingMore || !photoHasNext) return;
 
-    const { residentId, detailId } = parseNumericIdsFromUrl();
-    if (residentId === null || detailId === null) return;
+    const { residentId, detailId, facilityId } = parseNumericIdsFromUrl();
+    if (
+      residentId === null ||
+      detailId === null ||
+      (!isAdminPreview && facilityId === null)
+    ) return;
 
     const nextPage = photoPage + 1;
     if (photoTotalPages > 0 && nextPage >= photoTotalPages) {
@@ -622,12 +681,22 @@ export function GuardianCareDetailPage({ routeKey }: GuardianCareDetailPageProps
     setPhotosLoadingMore(true);
     setPhotosError(false);
 
-    listGuardianPortalDetailPhotos(
-      residentId,
-      detailId,
-      nextPage,
-      DETAIL_PHOTO_PAGE_SIZE,
-    )
+    const photosRequest = isAdminPreview
+      ? listResidentCareDetailPhotos(
+          residentId,
+          detailId,
+          nextPage,
+          DETAIL_PHOTO_PAGE_SIZE,
+        ).then(normalizeManagementPhotoPage)
+      : listGuardianPortalDetailPhotos(
+          residentId,
+          detailId,
+          facilityId,
+          nextPage,
+          DETAIL_PHOTO_PAGE_SIZE,
+        );
+
+    photosRequest
       .then((page) => {
         if (activeRouteKeyRef.current !== requestRouteKey) return;
 

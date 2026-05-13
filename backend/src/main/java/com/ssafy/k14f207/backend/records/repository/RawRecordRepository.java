@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Collection;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -26,5 +27,10 @@ public interface RawRecordRepository extends JpaRepository<RawRecord, Long> {
             """)
     List<RawRecord> findWithUploadHistoryByIdIn(@Param("rawRecordIds") Collection<Long> rawRecordIds);
 
-    void deleteByResident_IdIn(Collection<Long> residentIds);
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            delete from RawRecord rr
+             where rr.resident.id in :residentIds
+            """)
+    int deleteByResident_IdIn(@Param("residentIds") Collection<Long> residentIds);
 }

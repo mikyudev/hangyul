@@ -17,6 +17,7 @@ import com.ssafy.k14f207.backend.records.domain.UploadHistory;
 import com.ssafy.k14f207.backend.records.domain.UploadKind;
 import com.ssafy.k14f207.backend.records.domain.UploadStatus;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianBaseUploadResponse;
+import com.ssafy.k14f207.backend.records.repository.AppNotificationRepository;
 import com.ssafy.k14f207.backend.records.repository.ResidentRepository;
 import com.ssafy.k14f207.backend.records.repository.UploadHistoryRepository;
 import java.time.LocalDate;
@@ -45,6 +46,7 @@ public class GuardianBaseUploadService {
     private final GuardianRepository guardianRepository;
     private final FacilityGuardianRepository facilityGuardianRepository;
     private final ResidentGuardianRepository residentGuardianRepository;
+    private final AppNotificationRepository appNotificationRepository;
     private final GuardianBaseWorkbookParser guardianBaseWorkbookParser;
     private final UploadPendingDecisionStore uploadPendingDecisionStore;
 
@@ -367,6 +369,7 @@ public class GuardianBaseUploadService {
 
             for (Long guardianId : guardianIdsToRemoveFromFacility) {
                 if (facilityGuardianRepository.countByGuardian_Id(guardianId) == 0) {
+                    appNotificationRepository.deleteByGuardian_Id(guardianId);
                     residentGuardianRepository.deleteByGuardianId(guardianId);
                     guardianRepository.deleteById(guardianId);
                 }
