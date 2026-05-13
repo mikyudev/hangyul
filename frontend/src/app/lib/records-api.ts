@@ -516,18 +516,27 @@ export async function listGuardianPortalDetails(
 export async function getGuardianPortalDetail(
   residentId: number,
   detailId: number,
+  facilityId: number,
 ): Promise<GuardianPortalDetail> {
-  const res = await apiFetch(API_PATH_FNS.guardianPortalDetail(residentId, detailId));
+  const search = new URLSearchParams({ facilityId: String(facilityId) });
+  const res = await apiFetch(
+    `${API_PATH_FNS.guardianPortalDetail(residentId, detailId)}?${search.toString()}`,
+  );
   return parseData(res);
 }
 
 export async function listGuardianPortalDetailPhotos(
   residentId: number,
   detailId: number,
+  facilityId: number,
   page = 0,
   size = 20,
 ): Promise<GuardianPortalPhotoPage> {
-  const search = new URLSearchParams({ page: String(page), size: String(size) });
+  const search = new URLSearchParams({
+    facilityId: String(facilityId),
+    page: String(page),
+    size: String(size),
+  });
   const res = await apiFetch(
     `${API_PATH_FNS.guardianPortalDetailPhotos(residentId, detailId)}?${search.toString()}`,
   );
