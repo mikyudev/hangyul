@@ -38,8 +38,7 @@ public class OAuth2UserInfoFactory {
         if (kakaoAccount != null) {
             kakaoUserInfo.put("email", kakaoAccount.get("email"));
             kakaoUserInfo.put("name", kakaoAccount.get("name"));
-            kakaoUserInfo.put("birthday", kakaoAccount.get("birthday"));
-            kakaoUserInfo.put("birthyear", kakaoAccount.get("birthyear"));
+            kakaoUserInfo.put("phone_number", kakaoAccount.get("phone_number"));
         }
 
         return new KakaoOAuth2UserInfo(kakaoUserInfo);

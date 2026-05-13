@@ -1,5 +1,6 @@
 package com.ssafy.k14f207.backend.auth.security.oauth2.user;
 
+import com.ssafy.k14f207.backend.global.common.PhoneNumbers;
 import java.util.Map;
 
 public class KakaoOAuth2UserInfo extends OAuth2UserInfo {
@@ -32,5 +33,12 @@ public class KakaoOAuth2UserInfo extends OAuth2UserInfo {
         return (String) attributes.get("picture");
     }
 
-
+    @Override
+    public String getPhoneNumber() {
+        Object raw = attributes.get("phone_number");
+        if (raw == null) {
+            return null;
+        }
+        return PhoneNumbers.normalizeKorean(raw.toString());
+    }
 }

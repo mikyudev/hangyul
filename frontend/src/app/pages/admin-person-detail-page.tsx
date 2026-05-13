@@ -15,7 +15,6 @@ import { AdminFooter } from "../components/admin-dashboard/admin-footer";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import type {
   Guardian,
-  GuardianStatus,
   MessageChannel,
   Resident,
   ResidentStatus,
@@ -70,7 +69,7 @@ function backendToGuardian(
     phone: detail.phone,
     residentId: linkedResidentId,
     channel: "알림톡",
-    status: "수신 가능",
+    consentStatus: "PENDING",
     lastSent: "미발송",
   };
 }
@@ -79,7 +78,7 @@ type Tone = "green" | "amber" | "rose" | "slate";
 
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
 const residentStatusOptions: ResidentStatus[] = ["일반", "특이사항", "검토 필요"];
-const guardianStatusOptions: GuardianStatus[] = ["수신 가능", "확인 필요"];
+const consentStatusOptions: ConsentStatus[] = ["CONSENTED", "REVOKED", "PENDING", "MATCHING_FAILED"];
 const channelOptions: MessageChannel[] = ["알림톡", "문자"];
 const careLevelOptions = [
   "장기요양 1등급",
@@ -247,10 +246,12 @@ function SelectInput<T extends string>({
   value,
   options,
   onChange,
+  optionLabel,
 }: {
   value: T;
   options: readonly T[];
   onChange: (value: T) => void;
+  optionLabel?: (value: T) => string;
 }) {
   return (
     <select
@@ -260,7 +261,7 @@ function SelectInput<T extends string>({
     >
       {options.map((option) => (
         <option key={option} value={option}>
-          {option}
+          {optionLabel ? optionLabel(option) : option}
         </option>
       ))}
     </select>
@@ -568,7 +569,6 @@ function GuardianDetail({
   const [draft, setDraft] = useState<Guardian>(guardian);
   const [editing, setEditing] = useState(false);
   const resident = linkedResident;
-  const linkedGuardians: Guardian[] = []; // 같은 입소자의 다른 보호자 — 현재 detail API에서 조회하지 않음, placeholder
 
   return (
     <>
@@ -576,7 +576,7 @@ function GuardianDetail({
         title={draft.name}
         subtitle={resident ? `${resident.name} 보호자 · ${draft.relation}` : draft.relation}
         meta={`${draft.phone} · ${draft.channel} · 최근 발송 ${draft.lastSent}`}
-        badge={<StatusBadge status={draft.status} />}
+        badge={<StatusBadge status={consentLabel[draft.consentStatus]} />}
         icon={UsersRound}
         actions={
           <>
@@ -642,9 +642,16 @@ function GuardianDetail({
             />
             <DetailRow
               label="상태"
-              value={<StatusBadge status={draft.status} />}
+              value={<StatusBadge status={consentLabel[draft.consentStatus]} />}
               editing={editing}
-              editor={<SelectInput value={draft.status} options={guardianStatusOptions} onChange={(status) => setDraft((current) => ({ ...current, status }))} />}
+              editor={
+                <SelectInput
+                  value={draft.consentStatus}
+                  options={consentStatusOptions}
+                  optionLabel={(value) => consentLabel[value]}
+                  onChange={(consentStatus) => setDraft((current) => ({ ...current, consentStatus }))}
+                />
+              }
             />
             <DetailRow
               label="최근 발송"
@@ -665,9 +672,6 @@ function GuardianDetail({
                 </div>
                 <p className="mt-1 text-[13px] text-[#5F6D7E]">
                   {resident.floor} {resident.room} · {resident.careLevel} · {resident.admissionDate} 입소
-                </p>
-                <p className="mt-2 text-[12.5px] text-[#7A8898]">
-                  같은 입소자에 연결된 보호자 {linkedGuardians.length}명
                 </p>
               </div>
               <div className="flex flex-wrap gap-2 lg:justify-end">
@@ -749,7 +753,7 @@ export function AdminPersonDetailPage() {
               phone: g.phone,
               residentId: String(detail.residentId),
               channel: "알림톡",
-              status: "수신 가능",
+              consentStatus: g.consentStatus ?? "PENDING",
               lastSent: "미발송",
             })),
           );

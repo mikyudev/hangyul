@@ -1,6 +1,7 @@
 import { LogOut } from "lucide-react";
 import { AdminFooter } from "../components/admin-dashboard/admin-footer";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
+import { FacilityFormSection } from "../components/admin-mypage/facility-form-section";
 import { FacilityInfoSection } from "../components/admin-mypage/facility-info-section";
 import { logout as requestLogout } from "../lib/auth-api";
 import kakaoBubble from "../../assets/kakao/kakao-bubble.svg";

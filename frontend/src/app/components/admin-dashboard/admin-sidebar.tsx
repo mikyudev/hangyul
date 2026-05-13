@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type R
 import {
   ArrowRight,
   Bell,
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
@@ -53,7 +52,7 @@ const navGroups: NavGroup[] = [
     items: [
       { label: "알림톡 발송", icon: MessageCircle, href: "/admin/workflow", match: ["/admin/workflow"] },
       { label: "발송 내역", icon: Send, href: "/admin/sends", match: ["/admin/sends"] },
-      { label: "일주일 알림", icon: CalendarDays, href: "/admin/weekly", match: ["/admin/weekly"] },
+
       { label: "상세 보기", icon: ClipboardList, href: "/admin/care-details", match: ["/admin/care-details"] },
     ],
   },
@@ -179,44 +178,50 @@ function NotificationBell({ compact = false }: { compact?: boolean }) {
             ) : null}
           </div>
 
-          <ul>
-            {previewNotices.map((notice) => {
-              const unread = !readIds.has(notice.id);
-              return (
-                <li
-                  key={notice.id}
-                  className={`relative border-b border-[#EEF1F5] ${unread ? "bg-[#FAFCFF]" : "bg-white"}`}
-                >
-                  {unread ? (
-                    <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-[#6B8FC1]" />
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => handleNoticeClick(notice.id)}
-                    className="block w-full py-2.5 pl-4 pr-3 text-left transition hover:bg-[#F4F7FB]"
+          {previewNotices.length === 0 ? (
+            <div className="px-4 py-8 text-center text-[12.5px] text-[#8A97A7]">
+              등록된 공지사항이 없습니다.
+            </div>
+          ) : (
+            <ul>
+              {previewNotices.map((notice) => {
+                const unread = !readIds.has(notice.id);
+                return (
+                  <li
+                    key={notice.id}
+                    className={`relative border-b border-[#EEF1F5] ${unread ? "bg-[#FAFCFF]" : "bg-white"}`}
                   >
-                    <p
-                      className={`line-clamp-2 text-[12.5px] leading-snug ${unread ? "text-[#14233A]" : "text-[#4E5866]"}`}
-                      style={{ fontWeight: unread ? 720 : 540 }}
+                    {unread ? (
+                      <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-[#6B8FC1]" />
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => handleNoticeClick(notice.id)}
+                      className="block w-full py-2.5 pl-4 pr-3 text-left transition hover:bg-[#F4F7FB]"
                     >
-                      {notice.title}
-                    </p>
-                    <div className="mt-1 flex items-center gap-1.5 text-[10.5px] text-[#7A8898]">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span
-                          aria-hidden
-                          className={`h-1.5 w-1.5 rounded-full ${categoryDotColor[notice.category]}`}
-                        />
-                        {notice.category}
-                      </span>
-                      <span aria-hidden className="text-[#C8CFD8]">·</span>
-                      <span className="tabular-nums">{notice.date}</span>
-                    </div>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+                      <p
+                        className={`line-clamp-2 text-[12.5px] leading-snug ${unread ? "text-[#14233A]" : "text-[#4E5866]"}`}
+                        style={{ fontWeight: unread ? 720 : 540 }}
+                      >
+                        {notice.title}
+                      </p>
+                      <div className="mt-1 flex items-center gap-1.5 text-[10.5px] text-[#7A8898]">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span
+                            aria-hidden
+                            className={`h-1.5 w-1.5 rounded-full ${categoryDotColor[notice.category]}`}
+                          />
+                          {notice.category}
+                        </span>
+                        <span aria-hidden className="text-[#C8CFD8]">·</span>
+                        <span className="tabular-nums">{notice.date}</span>
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
 
           <a
             href="/admin/notices"
@@ -328,6 +333,7 @@ export function AdminSidebar() {
   const pathname = window.location.pathname;
   const navRef = useRef<HTMLElement>(null);
   const [collapsed, setCollapsed] = useState(() => {
+    if (window.location.pathname === "/admin/workflow") return true;
     try {
       return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true";
     } catch {
@@ -384,6 +390,14 @@ export function AdminSidebar() {
 
     event.preventDefault();
     rememberNavScroll();
+    if (href === "/admin/workflow") {
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, "true");
+      } catch {
+        // localStorage can be unavailable in restricted browser modes.
+      }
+      setCollapsed(true);
+    }
     navigateAdmin(href);
   }
 

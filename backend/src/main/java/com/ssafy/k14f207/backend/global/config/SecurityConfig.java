@@ -8,6 +8,7 @@ import com.ssafy.k14f207.backend.auth.security.oauth2.CustomOAuth2UserService;
 import com.ssafy.k14f207.backend.auth.security.oauth2.HttpCookieOAuth2AuthorizationRequestRepository;
 import com.ssafy.k14f207.backend.auth.security.oauth2.OAuth2AuthenticationFailureHandler;
 import com.ssafy.k14f207.backend.auth.security.oauth2.OAuth2AuthenticationSuccessHandler;
+import com.ssafy.k14f207.backend.auth.util.TokenCookieManager;
 import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -42,10 +43,11 @@ public class SecurityConfig {
     private final RestAuthenticationEntryPoint restAuthenticationEntryPoint;
     private final TokenProvider tokenProvider;
     private final CustomUserDetailsService customUserDetailsService;
+    private final TokenCookieManager tokenCookieManager;
 
     @Bean
     public TokenAuthenticationFilter tokenAuthenticationFilter() {
-        return new TokenAuthenticationFilter(tokenProvider, customUserDetailsService);
+        return new TokenAuthenticationFilter(tokenProvider, customUserDetailsService, tokenCookieManager);
     }
 
     @Bean

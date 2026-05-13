@@ -1,6 +1,7 @@
 import { API_PATHS } from "./api-paths";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+const GUARDIAN_OAUTH_ATTEMPT_KEY = "hangyeol:guardian-oauth-attempt";
 
 type ApiFetchOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
@@ -25,6 +26,49 @@ function resolveApiUrl(path: string) {
   }
 
   return `${API_BASE_URL}${path}`;
+}
+
+function isGuardianPath(pathname: string) {
+  return pathname.startsWith("/guardian");
+}
+
+function getGuardianOAuthAttemptKey() {
+  const { origin, pathname, search } = window.location;
+  return `${GUARDIAN_OAUTH_ATTEMPT_KEY}:${origin}${pathname}${search}`;
+}
+
+function hasGuardianOAuthAttempted() {
+  try {
+    return sessionStorage.getItem(getGuardianOAuthAttemptKey()) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markGuardianOAuthAttempt() {
+  try {
+    sessionStorage.setItem(getGuardianOAuthAttemptKey(), "1");
+  } catch {
+    // sessionStorage가 막힌 브라우저에서는 리다이렉트 자체만 진행한다.
+  }
+}
+
+function clearGuardianOAuthAttempt() {
+  if (!isGuardianPath(window.location.pathname)) return;
+  try {
+    sessionStorage.removeItem(getGuardianOAuthAttemptKey());
+  } catch {
+    // no-op
+  }
+}
+
+function resolveLoginRedirect() {
+  const { pathname, search } = window.location;
+  if (isGuardianPath(pathname)) {
+    const redirectUri = encodeURIComponent(`${window.location.origin}${pathname}${search}`);
+    return `${API_BASE_URL}/api/oauth2/authorization/kakao?redirect_uri=${redirectUri}`;
+  }
+  return "/admin/login";
 }
 
 function logApiResult(method: string, url: string, status: number) {
@@ -93,7 +137,14 @@ export async function apiFetch(path: string, options: ApiFetchOptions = {}) {
       return apiFetch(path, { ...options, retryOnUnauthorized: false });
     }
 
-    window.location.href = "/admin/login";
+    if (isGuardianPath(window.location.pathname)) {
+      if (hasGuardianOAuthAttempted()) {
+        throw new ApiError(401, "보호자 인증에 실패했습니다.");
+      }
+      markGuardianOAuthAttempt();
+    }
+
+    window.location.href = resolveLoginRedirect();
     throw new ApiError(401, "로그인이 만료되었습니다.");
   }
 
@@ -101,5 +152,6 @@ export async function apiFetch(path: string, options: ApiFetchOptions = {}) {
     throw new ApiError(response.status, await parseErrorBody(response));
   }
 
+  clearGuardianOAuthAttempt();
   return response;
 }
