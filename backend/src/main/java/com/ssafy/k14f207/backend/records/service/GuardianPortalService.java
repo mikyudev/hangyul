@@ -156,8 +156,10 @@ public class GuardianPortalService {
     public GuardianPortalDetailResponse getResidentDetail(
             UserPrincipal userPrincipal,
             Long residentId,
-            Long detailId
+            Long detailId,
+            Long facilityId
     ) {
+        validateResidentFacility(residentId, facilityId);
         validateAccessByNameAndPhone(userPrincipal, residentId);
 
         RefinedRecord detail = resolveApprovedDetail(residentId, detailId);
@@ -183,9 +185,11 @@ public class GuardianPortalService {
             UserPrincipal userPrincipal,
             Long residentId,
             Long detailId,
+            Long facilityId,
             Integer page,
             Integer size
     ) {
+        validateResidentFacility(residentId, facilityId);
         validateAccessByNameAndPhone(userPrincipal, residentId);
         RefinedRecord detail = resolveApprovedDetail(residentId, detailId);
 
@@ -281,6 +285,17 @@ public class GuardianPortalService {
         return matches;
     }
 
+    private void validateResidentFacility(Long residentId, Long facilityId) {
+        if (facilityId == null) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "facilityId is required.");
+        }
+        Resident resident = residentRepository.findById(residentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "No access to this resident."));
+        if (!facilityId.equals(resident.getFacilityId())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Resident does not belong to the given facility.");
+        }
+    }
+
     private Guardian validateAccessByNameAndPhone(UserPrincipal userPrincipal, Long residentId) {
         User user = loadAuthenticatedUser(userPrincipal);
         List<ResidentGuardian> links = residentGuardianRepository.findByResidentIdAndConsentStatus(
@@ -295,15 +310,12 @@ public class GuardianPortalService {
             guardianIds.add(link.getGuardianId());
         }
         String userPhone = PhoneNumbers.normalizeKorean(user.getPhone());
-        List<Guardian> matched = guardianRepository.findAllById(guardianIds).stream()
+        return guardianRepository.findAllById(guardianIds).stream()
                 .filter(g -> user.getName().equals(g.getName())
                         && userPhone != null
                         && userPhone.equals(PhoneNumbers.normalizeKorean(g.getPhone())))
-                .toList();
-        if (matched.size() != 1) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, "No access to this resident.");
-        }
-        return matched.get(0);
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "No access to this resident."));
     }
 
     private RefinedRecord resolveApprovedDetail(Long residentId, Long detailId) {
