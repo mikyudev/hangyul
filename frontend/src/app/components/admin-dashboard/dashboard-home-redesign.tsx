@@ -62,6 +62,39 @@ type HeroCardConfig = {
 };
 type WidgetSpan = "col-span-3" | "col-span-4" | "col-span-6" | "col-span-12";
 
+type DashboardUploadResults = {
+  residents: ResidentBaseUploadResult | null;
+  guardians: GuardianBaseUploadResult | null;
+};
+
+const dashboardUploadResultsKey = "hangyeol:dashboard-upload-results";
+
+function readDashboardUploadResults(): DashboardUploadResults {
+  if (typeof window === "undefined") {
+    return { residents: null, guardians: null };
+  }
+  try {
+    const raw = window.sessionStorage.getItem(dashboardUploadResultsKey);
+    if (!raw) return { residents: null, guardians: null };
+    const parsed = JSON.parse(raw) as Partial<DashboardUploadResults>;
+    return {
+      residents: parsed.residents ?? null,
+      guardians: parsed.guardians ?? null,
+    };
+  } catch {
+    return { residents: null, guardians: null };
+  }
+}
+
+function writeDashboardUploadResults(results: DashboardUploadResults) {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(dashboardUploadResultsKey, JSON.stringify(results));
+  } catch {
+    // Upload summaries are a UI convenience; failing to cache them should not block uploads.
+  }
+}
+
 const heroCards: HeroCardConfig[] = [
   {
     id: "residents",
@@ -486,7 +519,7 @@ function ResidentMiniState({
     ? [
         { label: "신규 등록", value: uploadResult.createdResidentCount, accent: true },
         { label: "기존", value: uploadResult.existingResidentCount },
-        { label: "건너뜀", value: uploadResult.skippedRowCount, muted: true },
+        { label: "처리 행", value: uploadResult.totalRows },
       ]
     : null;
 
@@ -535,6 +568,7 @@ function GuardianMiniState({
   const stats = uploadResult
     ? [
         { label: "신규", value: uploadResult.createdGuardianCount, accent: true },
+        { label: "기존", value: uploadResult.existingGuardianCount },
         { label: "연결", value: uploadResult.linkedResidentGuardianCount },
         { label: "미매칭", value: uploadResult.unmatchedResidentCount, muted: true },
       ]
@@ -552,7 +586,7 @@ function GuardianMiniState({
         </div>
       </div>
       {stats ? (
-        <div className="grid grid-cols-3 gap-2.5 pt-5">
+        <div className={`grid gap-2.5 pt-5 ${stats.length === 4 ? "grid-cols-4" : "grid-cols-3"}`}>
           {stats.map((stat) => (
             <UploadStat
               key={stat.label}
@@ -737,8 +771,13 @@ function HeroCards({
     guardians: null,
     schedule: null,
   });
-  const [residentResult, setResidentResult] = useState<ResidentBaseUploadResult | null>(null);
-  const [guardianResult, setGuardianResult] = useState<GuardianBaseUploadResult | null>(null);
+  const initialUploadResults = useMemo(readDashboardUploadResults, []);
+  const [residentResult, setResidentResult] = useState<ResidentBaseUploadResult | null>(
+    () => initialUploadResults.residents,
+  );
+  const [guardianResult, setGuardianResult] = useState<GuardianBaseUploadResult | null>(
+    () => initialUploadResults.guardians,
+  );
   // 백엔드가 requiresDecision: true로 응답할 때 보관: ACCEPT/REJECT 결정 모달 띄우기 위함.
   const [pendingDecision, setPendingDecision] = useState<{
     kind: BaseUploadKey;
@@ -748,6 +787,10 @@ function HeroCards({
   const [decisionBusy, setDecisionBusy] = useState(false);
   const uploadInFlightKeysRef = useRef<Set<UploadKey>>(new Set());
   const decisionInFlightRef = useRef(false);
+
+  useEffect(() => {
+    writeDashboardUploadResults({ residents: residentResult, guardians: guardianResult });
+  }, [residentResult, guardianResult]);
 
   // 마운트 시 백엔드의 현재 카운트 로드 (실패 시 빈 상태로 두고 업로드 프롬프트 노출)
   useEffect(() => {
@@ -844,6 +887,7 @@ function HeroCards({
       setPendingDecision(null);
       if (key === "residents") {
         setResidentResult(null);
+        setGuardianResult(null);
       } else {
         setGuardianResult(null);
       }
@@ -857,6 +901,7 @@ function HeroCards({
     setPendingDecision(null);
     if (key === "residents") {
       setResidentResult(null);
+      setGuardianResult(null);
     } else {
       setGuardianResult(null);
     }
@@ -925,6 +970,9 @@ function HeroCards({
     decisionInFlightRef.current = true;
     setDecisionBusy(true);
     const { kind, pendingUploadId } = pendingDecision;
+    if (kind === "residents") {
+      setGuardianResult(null);
+    }
     try {
       if (kind === "residents") {
         const finalized = await residentsUploadDecision(pendingUploadId, decision);

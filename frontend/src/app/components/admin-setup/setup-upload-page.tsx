@@ -203,14 +203,14 @@ export function SetupUploadPage({ kind, onUploadedChange }: SetupUploadPageProps
                   <SummaryStat label="총 행" value={result.totalRows} />
                   <SummaryStat label="신규 등록" value={result.createdResidentCount} accent />
                   <SummaryStat label="기존" value={result.existingResidentCount} />
-                  <SummaryStat label="건너뜀" value={result.skippedRowCount} muted />
+                  <SummaryStat label="빈 행 제외" value={result.skippedRowCount} muted />
                 </div>
               ) : (
                 <div className="mt-3 grid gap-2 sm:grid-cols-4">
                   <SummaryStat label="총 보호자 슬롯" value={result.totalGuardianSlots} />
                   <SummaryStat label="신규 보호자" value={result.createdGuardianCount} accent />
                   <SummaryStat label="기존" value={result.existingGuardianCount} />
-                  <SummaryStat label="건너뜀" value={result.skippedGuardianSlotCount} muted />
+                  <SummaryStat label="빈 칸 제외" value={result.skippedGuardianSlotCount} muted />
                   <SummaryStat label="시설 연결" value={result.linkedFacilityGuardianCount} />
                   <SummaryStat label="입소자 연결" value={result.linkedResidentGuardianCount} />
                   <SummaryStat label="미매칭 입소자" value={result.unmatchedResidentCount} muted />
