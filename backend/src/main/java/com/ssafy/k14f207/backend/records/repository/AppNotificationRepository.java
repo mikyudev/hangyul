@@ -13,7 +13,12 @@ import org.springframework.data.repository.query.Param;
 
 public interface AppNotificationRepository extends JpaRepository<AppNotification, Long> {
 
-    void deleteByRefinedRecord_IdIn(Collection<Long> refinedRecordIds);
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            delete from AppNotification n
+             where n.refinedRecord.id in :refinedRecordIds
+            """)
+    int deleteByRefinedRecord_IdIn(@Param("refinedRecordIds") Collection<Long> refinedRecordIds);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
