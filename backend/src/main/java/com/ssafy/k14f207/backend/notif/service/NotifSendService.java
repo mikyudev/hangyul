@@ -291,7 +291,9 @@ public class NotifSendService {
                 + "/guardian/detail?residentId="
                 + record.getResident().getId()
                 + "&detailId="
-                + record.getId();
+                + record.getId()
+                + "&facilityId="
+                + record.getResident().getFacilityId();
     }
 
     private String normalizeDetailLinkHost(String host) {

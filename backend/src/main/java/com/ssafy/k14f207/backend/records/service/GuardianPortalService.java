@@ -156,8 +156,10 @@ public class GuardianPortalService {
     public GuardianPortalDetailResponse getResidentDetail(
             UserPrincipal userPrincipal,
             Long residentId,
-            Long detailId
+            Long detailId,
+            Long facilityId
     ) {
+        validateResidentFacility(residentId, facilityId);
         validateAccessByNameAndPhone(userPrincipal, residentId);
 
         RefinedRecord detail = resolveApprovedDetail(residentId, detailId);
@@ -183,9 +185,11 @@ public class GuardianPortalService {
             UserPrincipal userPrincipal,
             Long residentId,
             Long detailId,
+            Long facilityId,
             Integer page,
             Integer size
     ) {
+        validateResidentFacility(residentId, facilityId);
         validateAccessByNameAndPhone(userPrincipal, residentId);
         RefinedRecord detail = resolveApprovedDetail(residentId, detailId);
 
@@ -279,6 +283,17 @@ public class GuardianPortalService {
             throw new BusinessException(ErrorCode.FORBIDDEN, "No matching guardian for this account.");
         }
         return matches;
+    }
+
+    private void validateResidentFacility(Long residentId, Long facilityId) {
+        if (facilityId == null) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "facilityId is required.");
+        }
+        Resident resident = residentRepository.findById(residentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "No access to this resident."));
+        if (!facilityId.equals(resident.getFacilityId())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "Resident does not belong to the given facility.");
+        }
     }
 
     private Guardian validateAccessByNameAndPhone(UserPrincipal userPrincipal, Long residentId) {
