@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -29,13 +30,32 @@ public interface ResidentGuardianRepository extends JpaRepository<ResidentGuardi
 
     boolean existsByResidentIdAndGuardianId(Long residentId, Long guardianId);
 
-    void deleteByResidentIdIn(Collection<Long> residentIds);
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            delete from ResidentGuardian rg
+             where rg.residentId in :residentIds
+            """)
+    int deleteByResidentIdIn(@Param("residentIds") Collection<Long> residentIds);
 
-    void deleteByResidentIdInAndGuardianIdIn(Collection<Long> residentIds, Collection<Long> guardianIds);
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            delete from ResidentGuardian rg
+             where rg.residentId in :residentIds
+               and rg.guardianId in :guardianIds
+            """)
+    int deleteByResidentIdInAndGuardianIdIn(
+            @Param("residentIds") Collection<Long> residentIds,
+            @Param("guardianIds") Collection<Long> guardianIds
+    );
 
     void deleteByResidentIdAndGuardianId(Long residentId, Long guardianId);
 
-    void deleteByGuardianId(Long guardianId);
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            delete from ResidentGuardian rg
+             where rg.guardianId = :guardianId
+            """)
+    int deleteByGuardianId(@Param("guardianId") Long guardianId);
 
     @Query(value = """
             SELECT EXISTS (
