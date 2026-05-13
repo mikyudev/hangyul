@@ -57,6 +57,7 @@ type CareDetailRecord = {
   recordDate: string;
   updatedAt: string | null;
   status: DetailStatus;
+  source?: "management" | "history";
 };
 
 type ResidentCareDetail = {
@@ -112,6 +113,15 @@ type StatusFilterValue = (typeof statusFilterOptions)[number]["value"];
 const RESIDENTS_PER_PAGE = 10;
 const PHOTOS_PER_PAGE = 20;
 const DETAIL_LIST_CONCURRENCY = 6;
+const koreaDateTimeFormatter = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
 
 function isAbortError(error: unknown) {
   return error instanceof DOMException && error.name === "AbortError";
@@ -146,6 +156,14 @@ function formatDate(iso?: string | null): string {
 
 function formatDateTime(iso?: string | null): string {
   if (!iso) return "";
+  const parsed = new Date(iso);
+  if (!Number.isNaN(parsed.getTime())) {
+    const parts = Object.fromEntries(
+      koreaDateTimeFormatter.formatToParts(parsed).map((part) => [part.type, part.value]),
+    );
+    return `${parts.year}.${parts.month}.${parts.day} ${parts.hour}:${parts.minute}`;
+  }
+
   const date = iso.slice(0, 10).replaceAll("-", ".");
   const time = iso.slice(11, 16);
   return time ? `${date} ${time}` : date;
@@ -319,12 +337,46 @@ function compactSnapshotText(value: string | null): string | null {
   return value.length > 90 ? `${value.slice(0, 90)}...` : value;
 }
 
+function normalizeResidentName(name: string): string {
+  return name.trim().replace(/\s+/g, "").toLowerCase();
+}
+
+function sortCareDetailRecords(details: CareDetailRecord[]): CareDetailRecord[] {
+  return [...details].sort((a, b) => {
+    const dateCompare = b.recordDate.localeCompare(a.recordDate);
+    if (dateCompare !== 0) return dateCompare;
+
+    const updatedCompare = (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "");
+    if (updatedCompare !== 0) return updatedCompare;
+
+    return Number(b.detailId) - Number(a.detailId);
+  });
+}
+
+function mergeCareDetailRecords(
+  currentDetails: CareDetailRecord[],
+  historyDetails: CareDetailRecord[],
+): CareDetailRecord[] {
+  const byId = new Map<string, CareDetailRecord>();
+
+  for (const detail of currentDetails) {
+    byId.set(detail.detailId, detail);
+  }
+
+  for (const detail of historyDetails) {
+    const existing = byId.get(detail.detailId);
+    if (!existing || existing.source === "history") {
+      byId.set(detail.detailId, detail);
+    }
+  }
+
+  return sortCareDetailRecords(Array.from(byId.values()));
+}
+
 function toResidentCareDetail(
   resident: ResidentSummary,
   details: ManagementCareDetailSummary[],
 ): ResidentCareDetail | null {
-  if (details.length === 0) return null;
-
   const sortedDetails = [...details].sort((a, b) => {
     const dateCompare = b.recordDate.localeCompare(a.recordDate);
     if (dateCompare !== 0) return dateCompare;
@@ -335,18 +387,44 @@ function toResidentCareDetail(
     residentId: String(resident.residentId),
     name: resident.name,
     room: resident.room?.trim() || "호실 미등록",
-    latestSent: formatDate(sortedDetails[0]?.recordDate ?? sortedDetails[0]?.updatedAt),
+    latestSent: sortedDetails[0]
+      ? formatDate(sortedDetails[0].recordDate ?? sortedDetails[0].updatedAt)
+      : "-",
     details: sortedDetails.map((detail) => ({
       detailId: String(detail.detailId),
       recordDate: formatDate(detail.recordDate),
       updatedAt: detail.updatedAt,
       status: "ready",
+      source: "management",
     })),
   };
 }
 
 function getRecordKey(residentId: string, detailId: string): string {
   return `${residentId}:${detailId}`;
+}
+
+function normalizeHistoryDate(value: string | null | undefined): string {
+  const text = value?.trim() ?? "";
+  const match = text.match(/^(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})/);
+  if (!match) return text;
+  return `${match[1]}-${match[2].padStart(2, "0")}-${match[3].padStart(2, "0")}`;
+}
+
+function getSendHistoryRecordKey(residentId: string | number, recordDate: string | null | undefined): string {
+  return `${residentId}:${normalizeHistoryDate(recordDate)}`;
+}
+
+function mergeSendHistories(...groups: DetailSendHistory[][]): DetailSendHistory[] {
+  const byId = new Map<string, DetailSendHistory>();
+  for (const group of groups) {
+    for (const history of group) {
+      byId.set(history.notificationId, history);
+    }
+  }
+  return Array.from(byId.values()).sort(
+    (a, b) => b.sortAt - a.sortAt || Number(b.notificationId) - Number(a.notificationId),
+  );
 }
 
 function getGuardianPreviewHref(residentId: string, detailId: string): string {
@@ -373,7 +451,10 @@ export function AdminCareDetailsPage() {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilterValue>("all");
   const [sendHistoryByDetailId, setSendHistoryByDetailId] = useState<Record<string, DetailSendHistory[]>>({});
-  const [selectedSendIdByDetailId, setSelectedSendIdByDetailId] = useState<Record<string, string>>({});
+  const [sendHistoryByRecordKey, setSendHistoryByRecordKey] = useState<Record<string, DetailSendHistory[]>>({});
+  const [historyResidentsById, setHistoryResidentsById] = useState<Record<string, ResidentCareDetail>>({});
+  const [expandedSendIdByDetailId, setExpandedSendIdByDetailId] = useState<Record<string, string>>({});
+  const [expandedSendBodyById, setExpandedSendBodyById] = useState<Record<string, boolean>>({});
   const [sendDetailStates, setSendDetailStates] = useState<Record<string, SendDetailState>>({});
   const [isLoadingSendHistory, setIsLoadingSendHistory] = useState(false);
   const [sendHistoryError, setSendHistoryError] = useState("");
@@ -437,7 +518,7 @@ export function AdminCareDetailsPage() {
         setResidents(nextResidents);
         setDetailStates({});
         setSelectedResidentId(nextResidents[0]?.residentId ?? "");
-        setActiveDetailId(nextResidents[0]?.details[0]?.detailId ?? "");
+        setActiveDetailId("");
       } catch (error) {
         if (cancelled) return;
         if (isAbortError(error)) return;
@@ -491,12 +572,14 @@ export function AdminCareDetailsPage() {
         if (!componentMountedRef.current) return;
 
         const nextHistory: Record<string, DetailSendHistory[]> = {};
+        const nextHistoryByRecordKey: Record<string, DetailSendHistory[]> = {};
+        const nextHistoryResidentsById: Record<string, ResidentCareDetail> = {};
         for (const result of itemResults) {
           for (const { item, uploadId } of result) {
             const detailId = String(item.refinedRecordId);
+            const residentId = String(item.residentId);
             const sentAt = item.sentAt ?? item.createdAt;
-            const histories = nextHistory[detailId] ?? [];
-            histories.push({
+            const history: DetailSendHistory = {
               notificationId: String(item.notificationId),
               uploadId: String(uploadId),
               date: formatDateTime(sentAt),
@@ -505,29 +588,53 @@ export function AdminCareDetailsPage() {
               status: item.status,
               templateCode: item.templateCode || "템플릿 미정",
               failReason: item.failReason,
-            });
+            };
+            const histories = nextHistory[detailId] ?? [];
+            histories.push(history);
             nextHistory[detailId] = histories;
+
+            const recordKey = getSendHistoryRecordKey(item.residentId, item.targetDate);
+            const recordHistories = nextHistoryByRecordKey[recordKey] ?? [];
+            recordHistories.push(history);
+            nextHistoryByRecordKey[recordKey] = recordHistories;
+
+            const historyResident = nextHistoryResidentsById[residentId] ?? {
+              residentId,
+              name: item.residentName?.trim() || `입소자 ${residentId}`,
+              room: "발송 이력",
+              latestSent: "-",
+              details: [],
+            };
+            historyResident.details = mergeCareDetailRecords(historyResident.details, [
+              {
+                detailId,
+                recordDate: formatDate(item.targetDate),
+                updatedAt: sentAt,
+                status: "ready",
+                source: "history",
+              },
+            ]);
+            historyResident.latestSent = historyResident.details[0]?.recordDate ?? "-";
+            nextHistoryResidentsById[residentId] = historyResident;
           }
         }
 
         for (const histories of Object.values(nextHistory)) {
           histories.sort((a, b) => b.sortAt - a.sortAt || Number(b.notificationId) - Number(a.notificationId));
         }
+        for (const histories of Object.values(nextHistoryByRecordKey)) {
+          histories.sort((a, b) => b.sortAt - a.sortAt || Number(b.notificationId) - Number(a.notificationId));
+        }
 
         sendHistoryScannedRef.current = true;
         setSendHistoryByDetailId(nextHistory);
-        setSelectedSendIdByDetailId((current) => {
-          const next = { ...current };
-          for (const [detailId, histories] of Object.entries(nextHistory)) {
-            if (!next[detailId] && histories[0]) {
-              next[detailId] = histories[0].notificationId;
-            }
-          }
-          return next;
-        });
+        setSendHistoryByRecordKey(nextHistoryByRecordKey);
+        setHistoryResidentsById(nextHistoryResidentsById);
       } catch {
         if (componentMountedRef.current) {
           setSendHistoryByDetailId({});
+          setSendHistoryByRecordKey({});
+          setHistoryResidentsById({});
           setSendHistoryError("발송 이력을 불러오지 못했습니다.");
         }
       } finally {
@@ -574,10 +681,43 @@ export function AdminCareDetailsPage() {
       });
   }, [sendDetailStates]);
 
+  const residentsWithHistory = useMemo(() => {
+    const nextResidents = residents.map((resident) => ({
+      ...resident,
+      details: [...resident.details],
+    }));
+    const byId = new Map(nextResidents.map((resident) => [resident.residentId, resident]));
+    const byName = new Map(
+      nextResidents.map((resident) => [normalizeResidentName(resident.name), resident]),
+    );
+
+    for (const historyResident of Object.values(historyResidentsById)) {
+      const target =
+        byId.get(historyResident.residentId) ??
+        byName.get(normalizeResidentName(historyResident.name));
+
+      if (!target) {
+        const historyOnlyResident = {
+          ...historyResident,
+          details: sortCareDetailRecords(historyResident.details),
+        };
+        nextResidents.push(historyOnlyResident);
+        byId.set(historyOnlyResident.residentId, historyOnlyResident);
+        byName.set(normalizeResidentName(historyOnlyResident.name), historyOnlyResident);
+        continue;
+      }
+
+      target.details = mergeCareDetailRecords(target.details, historyResident.details);
+      target.latestSent = target.details[0]?.recordDate ?? target.latestSent;
+    }
+
+    return nextResidents;
+  }, [historyResidentsById, residents]);
+
   const filteredResidents = useMemo(() => {
     const normalized = query.trim().toLowerCase();
 
-    return residents.filter((resident) => {
+    return residentsWithHistory.filter((resident) => {
       const latest = resident.details[0];
       const matchesSearch =
         !normalized ||
@@ -589,7 +729,7 @@ export function AdminCareDetailsPage() {
 
       return matchesSearch && matchesStatus;
     });
-  }, [query, residents, statusFilter]);
+  }, [query, residentsWithHistory, statusFilter]);
 
   const selectedResident = useMemo(
     () =>
@@ -617,7 +757,7 @@ export function AdminCareDetailsPage() {
   const firstVisibleIndex =
     filteredResidents.length === 0 ? 0 : (currentPage - 1) * RESIDENTS_PER_PAGE + 1;
   const lastVisibleIndex = Math.min(currentPage * RESIDENTS_PER_PAGE, filteredResidents.length);
-  const totalDetails = residents.reduce((sum, resident) => sum + resident.details.length, 0);
+  const totalDetails = residentsWithHistory.reduce((sum, resident) => sum + resident.details.length, 0);
   const readyCount = totalDetails;
 
   const loadDetail = useCallback(
@@ -797,35 +937,31 @@ export function AdminCareDetailsPage() {
 
     const firstResident = filteredResidents[0];
     setSelectedResidentId(firstResident.residentId);
-    setActiveDetailId(firstResident.details[0]?.detailId ?? "");
+    setActiveDetailId("");
   }, [filteredResidents, selectedResidentId]);
 
   useEffect(() => {
     if (!selectedResident || !activeDetailId) return;
+    const activeDetail = selectedResident.details.find((detail) => detail.detailId === activeDetailId);
+    if (!activeDetail || activeDetail.source === "history") return;
     loadDetail(selectedResident.residentId, activeDetailId);
   }, [activeDetailId, loadDetail, selectedResident]);
 
   useEffect(() => {
-    if (!activeDetailId) return;
+    if (isLoading) return;
     loadSendHistories();
-  }, [activeDetailId, loadSendHistories]);
+  }, [isLoading, loadSendHistories]);
 
   useEffect(() => {
     if (!activeDetailId) return;
-
-    const selectedSendId =
-      selectedSendIdByDetailId[activeDetailId] ??
-      sendHistoryByDetailId[activeDetailId]?.[0]?.notificationId;
+    const selectedSendId = expandedSendIdByDetailId[activeDetailId];
     if (!selectedSendId) return;
-
-    if (!selectedSendIdByDetailId[activeDetailId]) {
-      setSelectedSendIdByDetailId((current) => ({
-        ...current,
-        [activeDetailId]: selectedSendId,
-      }));
-    }
     loadSendDetail(selectedSendId);
-  }, [activeDetailId, loadSendDetail, selectedSendIdByDetailId, sendHistoryByDetailId]);
+  }, [
+    activeDetailId,
+    expandedSendIdByDetailId,
+    loadSendDetail,
+  ]);
 
   if (isLoading) {
     return (
@@ -862,7 +998,7 @@ export function AdminCareDetailsPage() {
                 <div className="border border-[#D8DEE8] bg-white p-4">
                   <p className="text-[12px] text-[#6B7785]">입소자</p>
                   <p className="mt-1 text-[22px] text-[#172033]" style={{ fontWeight: 820 }}>
-                    {residents.length}
+                    {residentsWithHistory.length}
                   </p>
                 </div>
                 <div className="border border-[#D8DEE8] bg-white p-4">
@@ -936,7 +1072,7 @@ export function AdminCareDetailsPage() {
                   {paginatedResidents.map((resident) => {
                     const selected = resident.residentId === selectedResident?.residentId;
                     const latest = resident.details[0];
-                    const meta = statusMeta[latest.status];
+                    const meta = latest ? statusMeta[latest.status] : null;
 
                     return (
                       <button
@@ -944,7 +1080,7 @@ export function AdminCareDetailsPage() {
                         type="button"
                         onClick={() => {
                           setSelectedResidentId(resident.residentId);
-                          setActiveDetailId(resident.details[0]?.detailId ?? "");
+                          setActiveDetailId("");
                         }}
                         className={`flex min-h-[68px] w-full items-center gap-3 border-l-2 px-3 py-2.5 text-left transition ${
                           selected
@@ -957,13 +1093,19 @@ export function AdminCareDetailsPage() {
                             {resident.name}
                           </p>
                           <p className="mt-1 truncate text-[12px] text-[#6B7785]">
-                            {resident.room} · 최근 {resident.latestSent}
+                            {resident.room} · {resident.latestSent === "-" ? "상세기록 없음" : `최근 ${resident.latestSent}`}
                           </p>
                         </div>
                         <div className="shrink-0 text-right">
-                          <span className={`inline-flex rounded px-2 py-1 text-[11px] ${meta.className}`}>
-                            {meta.label}
-                          </span>
+                          {meta ? (
+                            <span className={`inline-flex rounded px-2 py-1 text-[11px] ${meta.className}`}>
+                              {meta.label}
+                            </span>
+                          ) : (
+                            <span className="inline-flex rounded bg-[#F4F6F8] px-2 py-1 text-[11px] text-[#6B7785]">
+                              기록 없음
+                            </span>
+                          )}
                           <p className="mt-1 text-[12px] text-[#6B7785]">기록 {resident.details.length}건</p>
                         </div>
                       </button>
@@ -1055,7 +1197,11 @@ export function AdminCareDetailsPage() {
                       {selectedResident?.name ?? "선택 없음"}
                     </h2>
                     <p className="mt-1 text-[14px] text-[#6B7785]">
-                      {selectedResident?.latestSent ? `최근 ${selectedResident.latestSent}` : ""}
+                      {selectedResident?.latestSent && selectedResident.latestSent !== "-"
+                        ? `최근 ${selectedResident.latestSent}`
+                        : selectedResident
+                          ? "상세기록 없음"
+                          : ""}
                     </p>
                   </div>
                 </div>
@@ -1063,32 +1209,37 @@ export function AdminCareDetailsPage() {
                 <div className="grid gap-3 p-5">
                   {(selectedResident?.details ?? []).map((detail) => {
                     const expanded = activeDetailId === detail.detailId;
+                    const isHistoryDetail = detail.source === "history";
                     const meta = statusMeta[detail.status];
                     const state = selectedResident
                       ? detailStates[getRecordKey(selectedResident.residentId, detail.detailId)]
                       : undefined;
                     const loadedDetail = state?.detail;
-                    const summaryText = state?.error ?? getDetailSummary(loadedDetail);
-                    const sendHistory = sendHistoryByDetailId[detail.detailId] ?? [];
-                    const selectedSendId =
-                      selectedSendIdByDetailId[detail.detailId] ??
-                      sendHistory[0]?.notificationId ??
-                      "";
+                    const summaryText =
+                      state?.error ??
+                      (isHistoryDetail && !loadedDetail
+                        ? "발송 이력으로 복원한 상세기록입니다. 발송 박스를 열면 당시 보낸 내용을 확인할 수 있습니다."
+                        : getDetailSummary(loadedDetail));
+                    const sendHistory = mergeSendHistories(
+                      sendHistoryByDetailId[detail.detailId] ?? [],
+                      selectedResident
+                        ? sendHistoryByRecordKey[
+                            getSendHistoryRecordKey(selectedResident.residentId, detail.recordDate)
+                          ] ?? []
+                        : [],
+                    );
+                    const selectedSendId = expandedSendIdByDetailId[detail.detailId] ?? "";
                     const selectedSendState = selectedSendId
                       ? sendDetailStates[selectedSendId]
                       : undefined;
                     const selectedSendHistory = sendHistory.find(
                       (history) => history.notificationId === selectedSendId,
                     );
-                    const selectedSendIndex = sendHistory.findIndex(
-                      (history) => history.notificationId === selectedSendId,
-                    );
-                    const selectedSendOrder =
-                      selectedSendIndex >= 0 ? sendHistory.length - selectedSendIndex : 0;
                     const selectedSendSnapshot = getSnapshotText(selectedSendState?.detail);
                     const sendPreviewLoading =
                       Boolean(selectedSendHistory) &&
                       (!selectedSendState || selectedSendState.isLoading);
+                    const historyPreviewPlaceholder = "발송 박스를 열면 확인할 수 있습니다.";
                     const healthPreviewText = selectedSendHistory
                       ? sendPreviewLoading
                         ? "발송 내용 불러오는 중"
@@ -1097,7 +1248,9 @@ export function AdminCareDetailsPage() {
                           : compactSnapshotText(
                               getSnapshotSection(selectedSendSnapshot, "건강간호"),
                             ) ?? "발송 본문에서 확인"
-                      : state?.error
+                      : isHistoryDetail
+                        ? historyPreviewPlaceholder
+                        : state?.error
                         ? "확인 불가"
                         : getHealthText(loadedDetail);
                     const activityPreviewText = selectedSendHistory
@@ -1108,7 +1261,9 @@ export function AdminCareDetailsPage() {
                           : compactSnapshotText(
                               getSnapshotSection(selectedSendSnapshot, "식사신체활동"),
                             ) ?? "발송 본문에서 확인"
-                      : state?.error
+                      : isHistoryDetail
+                        ? historyPreviewPlaceholder
+                        : state?.error
                         ? "확인 불가"
                         : getActivityText(loadedDetail);
                     const programPreviewText = selectedSendHistory
@@ -1119,7 +1274,9 @@ export function AdminCareDetailsPage() {
                           : compactSnapshotText(
                               getSnapshotSection(selectedSendSnapshot, "프로그램"),
                             ) ?? "발송 본문에서 확인"
-                      : state?.error
+                      : isHistoryDetail
+                        ? historyPreviewPlaceholder
+                        : state?.error
                         ? "확인 불가"
                         : getProgramText(loadedDetail);
 
@@ -1221,45 +1378,166 @@ export function AdminCareDetailsPage() {
                                   {sendHistoryError}
                                 </p>
                               ) : sendHistory.length > 0 ? (
-                                <div className="mt-3 max-h-64 overflow-auto border border-[#E1E6ED]">
+                                <div className="mt-3 space-y-2">
                                   {sendHistory.map((history, index) => {
                                     const sendMeta = sendStatusMeta[history.status];
                                     const selected = history.notificationId === selectedSendId;
+                                    const sendOrder = sendHistory.length - index;
                                     return (
-                                      <button
-                                        type="button"
-                                        key={history.notificationId}
-                                        onClick={() => {
-                                          setSelectedSendIdByDetailId((current) => ({
-                                            ...current,
-                                            [detail.detailId]: history.notificationId,
-                                          }));
-                                          loadSendDetail(history.notificationId);
-                                        }}
-                                        className={`grid w-full gap-2 px-3 py-2 text-left text-[13px] transition sm:grid-cols-[64px_minmax(150px,1fr)_minmax(110px,0.7fr)_minmax(100px,0.7fr)] sm:items-center ${
-                                          index === 0 ? "" : "border-t border-[#E1E6ED]"
-                                        } ${
-                                          selected
-                                            ? "bg-[#F4FAF6] ring-1 ring-inset ring-[#7BA887]"
-                                            : "bg-white hover:bg-[#FAFCFA]"
-                                        }`}
-                                      >
-                                        <span className="text-[#6B7785]">#{sendHistory.length - index}</span>
-                                        <span className="text-[#172033]" style={{ fontWeight: 720 }}>
-                                          {history.date || "-"}
-                                        </span>
-                                        <span className="text-[#4E5866]">{history.guardianName}</span>
-                                        <span
-                                          className={`inline-flex w-fit justify-center border px-2 py-1 text-[12px] ${sendMeta.className}`}
+                                      <div key={history.notificationId}>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setExpandedSendIdByDetailId((current) => {
+                                              const nextId =
+                                                current[detail.detailId] === history.notificationId
+                                                  ? ""
+                                                  : history.notificationId;
+                                              return {
+                                                ...current,
+                                                [detail.detailId]: nextId,
+                                              };
+                                            });
+                                            setExpandedSendBodyById((current) => ({
+                                              ...current,
+                                              [history.notificationId]: false,
+                                            }));
+                                            if (!selected) loadSendDetail(history.notificationId);
+                                          }}
+                                          className={`flex min-h-12 w-full items-center gap-3 border px-4 py-2 text-left transition ${
+                                            selected
+                                              ? "border-[#3F7251] bg-[#F4FAF6]"
+                                              : "border-[#E1E6ED] bg-white hover:border-[#C7DBCC] hover:bg-[#FAFCFA]"
+                                          }`}
                                         >
-                                          {sendMeta.label}
-                                        </span>
-                                        {history.failReason ? (
-                                          <span className="text-[#B94242] sm:col-span-4">
-                                            {history.failReason}
+                                          <span className="text-[13px] text-[#6B7785]">#{sendOrder}</span>
+                                          <span className="min-w-0 flex-1 truncate text-[14px] text-[#172033]" style={{ fontWeight: 760 }}>
+                                            {history.date || "-"} · {history.guardianName}
                                           </span>
+                                          <span className={`hidden border px-2 py-1 text-[12px] sm:inline-flex ${sendMeta.className}`}>
+                                            {sendMeta.label}
+                                          </span>
+                                          {selected ? (
+                                            <ChevronDown className="h-4 w-4 shrink-0 text-[#6B7785]" />
+                                          ) : (
+                                            <ChevronRight className="h-4 w-4 shrink-0 text-[#6B7785]" />
+                                          )}
+                                        </button>
+                                        {selected ? (
+                                          <div className="border-x border-b border-[#E1E6ED] bg-white p-4">
+                                            {history.failReason ? (
+                                              <p className="mb-3 border border-[#E8C1C1] bg-[#FFF5F5] px-3 py-2 text-[13px] text-[#B94242]">
+                                                {history.failReason}
+                                              </p>
+                                            ) : null}
+                                            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                                              <div className="min-w-0">
+                                                <p className="text-[13px] text-[#6B7785]">보호자 화면 확인</p>
+                                                <p className="mt-1 text-[16px] leading-snug text-[#172033]" style={{ fontWeight: 800 }}>
+                                                  알림톡 상세페이지 미리보기
+                                                </p>
+                                                <p className="mt-1 text-[13px] leading-relaxed text-[#6B7785]">
+                                                  {history.date} · {history.guardianName}에게 보낸 내용 기준입니다.
+                                                </p>
+                                              </div>
+                                              {selectedResident && !isHistoryDetail ? (
+                                                <a
+                                                  href={getGuardianPreviewHref(
+                                                    selectedResident.residentId,
+                                                    detail.detailId,
+                                                  )}
+                                                  target="_blank"
+                                                  rel="noreferrer"
+                                                  className="inline-flex h-10 shrink-0 items-center justify-center gap-2 border border-[#263247] bg-[#263247] px-3 text-[13px] text-white transition hover:bg-[#172033]"
+                                                  style={{ fontWeight: 760 }}
+                                                >
+                                                  <ExternalLink className="h-4 w-4" />
+                                                  새 창으로 보기
+                                                </a>
+                                              ) : null}
+                                            </div>
+
+                                            <div className="mt-4 grid gap-3 md:grid-cols-3">
+                                              <div className="border border-[#E1E6ED] bg-[#FAFBFD] p-4">
+                                                <div className="flex items-center gap-2 text-[13px] text-[#6B7785]">
+                                                  <HeartPulse className="h-4 w-4" />
+                                                  건강·간호
+                                                </div>
+                                                <p className="mt-2 text-[15px] text-[#172033]" style={{ fontWeight: 760 }}>
+                                                  {healthPreviewText}
+                                                </p>
+                                              </div>
+                                              <div className="border border-[#E1E6ED] bg-[#FAFBFD] p-4">
+                                                <div className="flex items-center gap-2 text-[13px] text-[#6B7785]">
+                                                  <Activity className="h-4 w-4" />
+                                                  식사·신체활동
+                                                </div>
+                                                <p className="mt-2 text-[15px] text-[#172033]" style={{ fontWeight: 760 }}>
+                                                  {activityPreviewText}
+                                                </p>
+                                              </div>
+                                              <div className="border border-[#E1E6ED] bg-[#FAFBFD] p-4">
+                                                <div className="flex items-center gap-2 text-[13px] text-[#6B7785]">
+                                                  <ClipboardList className="h-4 w-4" />
+                                                  프로그램
+                                                </div>
+                                                <p className="mt-2 text-[15px] text-[#172033]" style={{ fontWeight: 760 }}>
+                                                  {programPreviewText}
+                                                </p>
+                                              </div>
+                                            </div>
+
+                                            <div className="mt-4 border border-[#E1E6ED] bg-[#FAFBFD]">
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  setExpandedSendBodyById((current) => ({
+                                                    ...current,
+                                                    [history.notificationId]: !current[history.notificationId],
+                                                  }))
+                                                }
+                                                className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+                                              >
+                                                <span>
+                                                  <span className="block text-[13px] text-[#6B7785]">
+                                                    알림톡 발송 당시 저장된 본문입니다.
+                                                  </span>
+                                                  <span className="mt-0.5 block text-[12px] text-[#8A96A6]">
+                                                    필요할 때만 열어서 확인합니다.
+                                                  </span>
+                                                </span>
+                                                {expandedSendBodyById[history.notificationId] ? (
+                                                  <ChevronDown className="h-4 w-4 shrink-0 text-[#6B7785]" />
+                                                ) : (
+                                                  <ChevronRight className="h-4 w-4 shrink-0 text-[#6B7785]" />
+                                                )}
+                                              </button>
+                                              {expandedSendBodyById[history.notificationId] ? (
+                                                <div className="border-t border-[#E1E6ED] p-4">
+                                                  {sendPreviewLoading ? (
+                                                    <div className="flex items-center gap-2 text-[13px] text-[#6B7785]">
+                                                      <Loader2 className="h-4 w-4 animate-spin" />
+                                                      발송 내용 불러오는 중
+                                                    </div>
+                                                  ) : selectedSendState?.error ? (
+                                                    <p className="text-[13px] text-[#B94242]">
+                                                      {selectedSendState.error}
+                                                    </p>
+                                                  ) : selectedSendState?.detail ? (
+                                                    <p className="whitespace-pre-wrap break-words border border-[#D8DEE8] bg-white p-3 text-[14px] leading-relaxed text-[#303A49]">
+                                                      {getSentSnapshotText(selectedSendState.detail)}
+                                                    </p>
+                                                  ) : (
+                                                    <p className="text-[13px] text-[#6B7785]">
+                                                      발송 이력을 열면 당시 보낸 내용이 표시됩니다.
+                                                    </p>
+                                                  )}
+                                                </div>
+                                              ) : null}
+                                            </div>
+                                          </div>
                                         ) : null}
-                                      </button>
+                                      </div>
                                     );
                                   })}
                                 </div>
@@ -1270,105 +1548,6 @@ export function AdminCareDetailsPage() {
                               )}
 
                             </div>
-
-                            {selectedResident ? (
-                              <div className="mt-5 border border-[#D8DEE8] bg-white p-4">
-                                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                                  <div className="min-w-0">
-                                    <p className="text-[13px] text-[#6B7785]">
-                                      보호자 화면 확인
-                                    </p>
-                                    <p
-                                      className="mt-1 text-[17px] leading-snug text-[#172033]"
-                                      style={{ fontWeight: 800 }}
-                                    >
-                                      알림톡 상세페이지 미리보기
-                                    </p>
-                                    <p className="mt-1 text-[13px] leading-relaxed text-[#6B7785]">
-                                      {selectedSendHistory
-                                        ? `${selectedSendHistory.date} · ${selectedSendHistory.guardianName}에게 보낸 내용 기준입니다.`
-                                        : "보호자가 링크를 열었을 때 보게 되는 상세 화면을 새 창에서 확인합니다."}
-                                    </p>
-                                  </div>
-                                  <a
-                                    href={getGuardianPreviewHref(
-                                      selectedResident.residentId,
-                                      detail.detailId,
-                                    )}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex h-10 shrink-0 items-center justify-center gap-2 border border-[#263247] bg-[#263247] px-3 text-[13px] text-white transition hover:bg-[#172033]"
-                                    style={{ fontWeight: 760 }}
-                                  >
-                                    <ExternalLink className="h-4 w-4" />
-                                    새 창으로 보기
-                                  </a>
-                                </div>
-
-                                {selectedSendHistory ? (
-                                  <div className="mt-4 border border-[#E1E6ED] bg-[#FAFBFD] p-4">
-                                    <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                                      <p className="text-[13px] text-[#6B7785]">
-                                        알림톡 발송 당시 저장된 본문입니다.
-                                      </p>
-                                      <p className="text-[12px] text-[#6B7785]">
-                                        {selectedSendOrder ? `발송 이력 #${selectedSendOrder}` : "발송 이력"}
-                                      </p>
-                                    </div>
-
-                                    {sendPreviewLoading ? (
-                                      <div className="mt-3 flex items-center gap-2 text-[13px] text-[#6B7785]">
-                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                        발송 내용 불러오는 중
-                                      </div>
-                                    ) : selectedSendState?.error ? (
-                                      <p className="mt-3 text-[13px] text-[#B94242]">
-                                        {selectedSendState.error}
-                                      </p>
-                                    ) : selectedSendState?.detail ? (
-                                      <p className="mt-3 whitespace-pre-wrap break-words border border-[#D8DEE8] bg-white p-3 text-[14px] leading-relaxed text-[#303A49]">
-                                        {getSentSnapshotText(selectedSendState.detail)}
-                                      </p>
-                                    ) : (
-                                      <p className="mt-3 text-[13px] text-[#6B7785]">
-                                        발송 행을 누르면 당시 보낸 내용이 여기에 표시됩니다.
-                                      </p>
-                                    )}
-                                  </div>
-                                ) : null}
-                              </div>
-                            ) : null}
-
-                            <div className="mt-5 grid gap-3 md:grid-cols-3">
-                              <div className="border border-[#E1E6ED] bg-white p-4">
-                                <div className="flex items-center gap-2 text-[13px] text-[#6B7785]">
-                                  <HeartPulse className="h-4 w-4" />
-                                  건강·간호
-                                </div>
-                                <p className="mt-2 text-[15px] text-[#172033]" style={{ fontWeight: 760 }}>
-                                  {healthPreviewText}
-                                </p>
-                              </div>
-                              <div className="border border-[#E1E6ED] bg-white p-4">
-                                <div className="flex items-center gap-2 text-[13px] text-[#6B7785]">
-                                  <Activity className="h-4 w-4" />
-                                  식사·신체활동
-                                </div>
-                                <p className="mt-2 text-[15px] text-[#172033]" style={{ fontWeight: 760 }}>
-                                  {activityPreviewText}
-                                </p>
-                              </div>
-                              <div className="border border-[#E1E6ED] bg-white p-4">
-                                <div className="flex items-center gap-2 text-[13px] text-[#6B7785]">
-                                  <ClipboardList className="h-4 w-4" />
-                                  프로그램
-                                </div>
-                                <p className="mt-2 text-[15px] text-[#172033]" style={{ fontWeight: 760 }}>
-                                  {programPreviewText}
-                                </p>
-                              </div>
-                            </div>
-
                             <div className="mt-5 border border-[#E1E6ED] bg-white p-4">
                               <div className="flex flex-wrap items-center justify-between gap-3">
                                 <div className="flex items-center gap-2 text-[13px] text-[#6B7785]">
@@ -1423,6 +1602,16 @@ export function AdminCareDetailsPage() {
                       </div>
                     );
                   })}
+                  {selectedResident && selectedResident.details.length === 0 ? (
+                    <div className="border border-[#E1E6ED] bg-[#FAFBFD] px-5 py-10 text-center">
+                      <p className="text-[15px] text-[#172033]" style={{ fontWeight: 760 }}>
+                        아직 승인된 상세 기록이 없습니다.
+                      </p>
+                      <p className="mt-2 text-[13px] leading-relaxed text-[#6B7785]">
+                        알림톡 업로드와 AI 정제가 완료되면 이곳에 상세기록이 표시됩니다.
+                      </p>
+                    </div>
+                  ) : null}
                 </div>
               </section>
             </div>
