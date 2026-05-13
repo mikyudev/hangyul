@@ -52,6 +52,7 @@ import {
 import { categoryDotColor, initialNotices } from "../../lib/notices";
 
 type UploadKey = "residents" | "guardians" | "schedule";
+type BaseUploadKey = Exclude<UploadKey, "schedule">;
 type HeroCardConfig = {
   id: UploadKey;
   title: string;
@@ -481,11 +482,13 @@ function ResidentMiniState({
   uploadResult: ResidentBaseUploadResult | null;
 }) {
   const total = useCountUp(totalCount, 1200, animationKey);
-  const stats = [
-    { label: "신규 등록", value: uploadResult?.createdResidentCount ?? 0, accent: true },
-    { label: "기존", value: uploadResult?.existingResidentCount ?? totalCount },
-    { label: "건너뜀", value: uploadResult?.skippedRowCount ?? 0, muted: true },
-  ];
+  const stats = uploadResult
+    ? [
+        { label: "신규 등록", value: uploadResult.createdResidentCount, accent: true },
+        { label: "기존", value: uploadResult.existingResidentCount },
+        { label: "건너뜀", value: uploadResult.skippedRowCount, muted: true },
+      ]
+    : null;
 
   return (
     <div key={animationKey} className="hangyeol-stat-enter mt-5 flex flex-1 flex-col">
@@ -498,17 +501,23 @@ function ResidentMiniState({
           </p>
         </div>
       </div>
-      <div className="grid grid-cols-3 gap-2.5 pt-5">
-        {stats.map((stat) => (
-          <UploadStat
-            key={stat.label}
-            label={stat.label}
-            value={stat.value}
-            accent={stat.accent}
-            muted={stat.muted}
-          />
-        ))}
-      </div>
+      {stats ? (
+        <div className="grid grid-cols-3 gap-2.5 pt-5">
+          {stats.map((stat) => (
+            <UploadStat
+              key={stat.label}
+              label={stat.label}
+              value={stat.value}
+              accent={stat.accent}
+              muted={stat.muted}
+            />
+          ))}
+        </div>
+      ) : (
+        <p className="mt-5 border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-500">
+          현재 서버에 등록된 명단 기준입니다.
+        </p>
+      )}
     </div>
   );
 }
@@ -523,11 +532,13 @@ function GuardianMiniState({
   uploadResult: GuardianBaseUploadResult | null;
 }) {
   const linked = useCountUp(totalCount, 1200, animationKey);
-  const stats = [
-    { label: "신규", value: uploadResult?.createdGuardianCount ?? 0, accent: true },
-    { label: "연결", value: uploadResult?.linkedResidentGuardianCount ?? totalCount },
-    { label: "미매칭", value: uploadResult?.unmatchedResidentCount ?? 0, muted: true },
-  ];
+  const stats = uploadResult
+    ? [
+        { label: "신규", value: uploadResult.createdGuardianCount, accent: true },
+        { label: "연결", value: uploadResult.linkedResidentGuardianCount },
+        { label: "미매칭", value: uploadResult.unmatchedResidentCount, muted: true },
+      ]
+    : null;
 
   return (
     <div key={animationKey} className="hangyeol-stat-enter mt-5 flex flex-1 flex-col">
@@ -540,17 +551,23 @@ function GuardianMiniState({
           </p>
         </div>
       </div>
-      <div className="grid grid-cols-3 gap-2.5 pt-5">
-        {stats.map((stat) => (
-          <UploadStat
-            key={stat.label}
-            label={stat.label}
-            value={stat.value}
-            accent={stat.accent}
-            muted={stat.muted}
-          />
-        ))}
-      </div>
+      {stats ? (
+        <div className="grid grid-cols-3 gap-2.5 pt-5">
+          {stats.map((stat) => (
+            <UploadStat
+              key={stat.label}
+              label={stat.label}
+              value={stat.value}
+              accent={stat.accent}
+              muted={stat.muted}
+            />
+          ))}
+        </div>
+      ) : (
+        <p className="mt-5 border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-500">
+          현재 서버에 등록된 명단 기준입니다.
+        </p>
+      )}
     </div>
   );
 }
@@ -724,11 +741,13 @@ function HeroCards({
   const [guardianResult, setGuardianResult] = useState<GuardianBaseUploadResult | null>(null);
   // 백엔드가 requiresDecision: true로 응답할 때 보관: ACCEPT/REJECT 결정 모달 띄우기 위함.
   const [pendingDecision, setPendingDecision] = useState<{
-    kind: "residents" | "guardians";
+    kind: BaseUploadKey;
     pendingUploadId: number;
     targetPeriod: string;
   } | null>(null);
   const [decisionBusy, setDecisionBusy] = useState(false);
+  const uploadInFlightKeysRef = useRef<Set<UploadKey>>(new Set());
+  const decisionInFlightRef = useRef(false);
 
   // 마운트 시 백엔드의 현재 카운트 로드 (실패 시 빈 상태로 두고 업로드 프롬프트 노출)
   useEffect(() => {
@@ -742,15 +761,11 @@ function HeroCards({
         if (cancelled) return;
         if (residentsResult) {
           setCounts((c) => ({ ...c, residents: residentsResult.totalCount }));
-          if (residentsResult.totalCount > 0) {
-            setDataReady((d) => ({ ...d, residents: true }));
-          }
+          setDataReady((d) => ({ ...d, residents: residentsResult.totalCount > 0 }));
         }
         if (guardiansResult) {
           setCounts((c) => ({ ...c, guardians: guardiansResult.totalCount }));
-          if (guardiansResult.totalCount > 0) {
-            setDataReady((d) => ({ ...d, guardians: true }));
-          }
+          setDataReady((d) => ({ ...d, guardians: guardiansResult.totalCount > 0 }));
         }
       } catch {
         // 무시 — 업로드 프롬프트로 진입
@@ -771,14 +786,16 @@ function HeroCards({
     }
   }, [scheduleReady, scheduleEvents]);
 
-  const refetchCount = async (key: "residents" | "guardians") => {
+  const refetchCount = async (key: BaseUploadKey) => {
     try {
       if (key === "residents") {
         const res = await retryTransientFetch(() => listResidents());
         setCounts((c) => ({ ...c, residents: res.totalCount }));
+        setDataReady((current) => ({ ...current, residents: res.totalCount > 0 }));
       } else {
         const res = await retryTransientFetch(() => listGuardians());
         setCounts((c) => ({ ...c, guardians: res.totalCount }));
+        setDataReady((current) => ({ ...current, guardians: res.totalCount > 0 }));
       }
     } catch {
       // 무시
@@ -793,6 +810,8 @@ function HeroCards({
         return;
       }
 
+      if (uploadInFlightKeysRef.current.has(key)) return;
+      uploadInFlightKeysRef.current.add(key);
       setUploadingKey(key);
       setUploadErrors((current) => ({ ...current, schedule: null }));
       try {
@@ -812,6 +831,7 @@ function HeroCards({
               : "업로드 중 오류가 발생했습니다.";
         setUploadErrors((current) => ({ ...current, schedule: msg }));
       } finally {
+        uploadInFlightKeysRef.current.delete(key);
         setUploadingKey(null);
       }
       return;
@@ -821,11 +841,25 @@ function HeroCards({
     if (!file) {
       setDataReady((current) => ({ ...current, [key]: false }));
       setUploadErrors((current) => ({ ...current, [key]: null }));
+      setPendingDecision(null);
+      if (key === "residents") {
+        setResidentResult(null);
+      } else {
+        setGuardianResult(null);
+      }
       return;
     }
 
+    if (uploadInFlightKeysRef.current.has(key)) return;
+    uploadInFlightKeysRef.current.add(key);
     setUploadingKey(key);
     setUploadErrors((current) => ({ ...current, [key]: null }));
+    setPendingDecision(null);
+    if (key === "residents") {
+      setResidentResult(null);
+    } else {
+      setGuardianResult(null);
+    }
     try {
       if (key === "residents") {
         const result = await uploadResidents(file);
@@ -880,13 +914,15 @@ function HeroCards({
             : "업로드 중 오류가 발생했습니다.";
       setUploadErrors((current) => ({ ...current, [key]: msg }));
     } finally {
+      uploadInFlightKeysRef.current.delete(key);
       setUploadingKey(null);
     }
   };
 
   // ACCEPT: 백엔드에 전체 명단 교체 진행 요청 / REJECT: 업로드 취소
   const handleDecision = async (decision: "ACCEPT" | "REJECT") => {
-    if (!pendingDecision) return;
+    if (!pendingDecision || decisionBusy || decisionInFlightRef.current) return;
+    decisionInFlightRef.current = true;
     setDecisionBusy(true);
     const { kind, pendingUploadId } = pendingDecision;
     try {
@@ -897,6 +933,15 @@ function HeroCards({
           setDataReady((current) => ({ ...current, residents: true }));
           setAnimationKeys((current) => ({ ...current, residents: current.residents + 1 }));
           await refetchCount("residents");
+        } else if (decision === "REJECT") {
+          setResidentResult(null);
+          await refetchCount("residents");
+        } else {
+          setUploadErrors((current) => ({
+            ...current,
+            residents: "업로드 처리가 중단되었습니다. 파일을 확인해 주세요.",
+          }));
+          await refetchCount("residents");
         }
       } else {
         const finalized = await guardiansUploadDecision(pendingUploadId, decision);
@@ -904,6 +949,15 @@ function HeroCards({
           setGuardianResult(finalized);
           setDataReady((current) => ({ ...current, guardians: true }));
           setAnimationKeys((current) => ({ ...current, guardians: current.guardians + 1 }));
+          await refetchCount("guardians");
+        } else if (decision === "REJECT") {
+          setGuardianResult(null);
+          await refetchCount("guardians");
+        } else {
+          setUploadErrors((current) => ({
+            ...current,
+            guardians: "업로드 처리가 중단되었습니다. 파일을 확인해 주세요.",
+          }));
           await refetchCount("guardians");
         }
       }
@@ -916,8 +970,10 @@ function HeroCards({
             ? err.message
             : "결정 처리 중 오류가 발생했습니다.";
       setUploadErrors((current) => ({ ...current, [kind]: msg }));
+      await refetchCount(kind);
       setPendingDecision(null);
     } finally {
+      decisionInFlightRef.current = false;
       setDecisionBusy(false);
     }
   };

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, Loader2 } from "lucide-react";
 import { UploadDropzone } from "./upload-dropzone";
 import { SetupCard } from "./setup-ui";
@@ -46,6 +46,8 @@ export function SetupUploadPage({ kind, onUploadedChange }: SetupUploadPageProps
   const [stage, setStage] = useState<Stage>("idle");
   const [result, setResult] = useState<UploadResult | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>();
+  const uploadInFlightRef = useRef(false);
+  const decisionInFlightRef = useRef(false);
 
   const isResident = kind === "residents";
   const title = isResident ? "입소자 등록" : "보호자 등록";
@@ -79,8 +81,11 @@ export function SetupUploadPage({ kind, onUploadedChange }: SetupUploadPageProps
   };
 
   const handleUpload = async (file: File) => {
+    if (uploadInFlightRef.current) return;
+    uploadInFlightRef.current = true;
     setFileName(file.name);
     setStage("uploading");
+    setResult(null);
     setErrorMessage(undefined);
     onUploadedChange(false);
     try {
@@ -88,19 +93,31 @@ export function SetupUploadPage({ kind, onUploadedChange }: SetupUploadPageProps
       handleResult(res);
     } catch (err) {
       handleError(err);
+    } finally {
+      uploadInFlightRef.current = false;
     }
   };
 
   const handleDecision = async (decision: "ACCEPT" | "REJECT") => {
-    if (!result?.pendingUploadId) return;
+    if (!result?.pendingUploadId || decisionInFlightRef.current) return;
+    decisionInFlightRef.current = true;
     setStage("uploading");
     try {
       const next = isResident
         ? await residentsUploadDecision(result.pendingUploadId, decision)
         : await guardiansUploadDecision(result.pendingUploadId, decision);
+      if (decision === "REJECT") {
+        setStage("idle");
+        setResult(null);
+        setErrorMessage(undefined);
+        onUploadedChange(false);
+        return;
+      }
       handleResult(next);
     } catch (err) {
       handleError(err);
+    } finally {
+      decisionInFlightRef.current = false;
     }
   };
 
@@ -125,6 +142,7 @@ export function SetupUploadPage({ kind, onUploadedChange }: SetupUploadPageProps
           templateName={isResident ? "hangyeol-resident-template.csv" : "hangyeol-guardian-template.csv"}
           templateCsv={isResident ? residentTemplate : guardianTemplate}
           fileName={fileName}
+          disabled={stage === "uploading"}
           onUpload={(file) => { void handleUpload(file); }}
         />
       </SetupCard>

@@ -323,6 +323,14 @@ export default function App() {
     );
   }
 
+  if (pathname === "/admin/care-details/preview") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <GuardianCareDetailPage routeKey={routeKey} mode="admin-preview" />
+      </Suspense>
+    );
+  }
+
   if (
     pathname === "/admin/setup/residents" ||
     pathname === "/admin/setup/guardians"
