@@ -8,6 +8,7 @@ import com.ssafy.k14f207.backend.records.domain.Resident;
 import com.ssafy.k14f207.backend.records.domain.UploadHistory;
 import com.ssafy.k14f207.backend.records.domain.UploadKind;
 import com.ssafy.k14f207.backend.records.repository.AppNotificationRepository;
+import com.ssafy.k14f207.backend.records.repository.PersonalPhotoRepository;
 import com.ssafy.k14f207.backend.records.repository.ProgramParticipantRepository;
 import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
 import com.ssafy.k14f207.backend.records.repository.Repository;
@@ -34,6 +35,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.inOrder;
 
 @ExtendWith(MockitoExtension.class)
 class ResidentBaseUploadServiceTest {
@@ -54,6 +56,8 @@ class ResidentBaseUploadServiceTest {
     private AppNotificationRepository appNotificationRepository;
     @Mock
     private ProgramParticipantRepository programParticipantRepository;
+    @Mock
+    private PersonalPhotoRepository personalPhotoRepository;
     @Mock
     private ResidentBaseWorkbookParser residentBaseWorkbookParser;
     @Mock
@@ -76,7 +80,7 @@ class ResidentBaseUploadServiceTest {
     }
 
     @Test
-    @DisplayName("when residents are removed by reupload, participant rows are deleted before resident delete")
+    @DisplayName("when residents are removed by reupload, participant and personal photo rows are deleted before resident delete")
     void uploadResidentBase_deletesProgramParticipantsBeforeResidents() {
         Resident keepResident = resident(101L, "Kim Hana", LocalDate.of(1950, 1, 1));
         Resident removedResident = resident(202L, "Lee Duri", LocalDate.of(1952, 2, 2));
@@ -113,8 +117,10 @@ class ResidentBaseUploadServiceTest {
 
         createService().uploadResidentBase(UserPrincipal.create(10L), multipartFile);
 
-        then(programParticipantRepository).should().deleteByResidentIds(List.of(202L));
-        then(residentRepository).should().deleteAllByIdInBatch(List.of(202L));
+        org.mockito.InOrder inOrder = inOrder(programParticipantRepository, personalPhotoRepository, residentRepository);
+        inOrder.verify(programParticipantRepository).deleteByResidentIds(List.of(202L));
+        inOrder.verify(personalPhotoRepository).deleteByResidentIds(List.of(202L));
+        inOrder.verify(residentRepository).deleteAllByIdInBatch(List.of(202L));
     }
 
     private ResidentBaseUploadService createService() {
@@ -127,6 +133,7 @@ class ResidentBaseUploadServiceTest {
                 refinedRecordRepository,
                 appNotificationRepository,
                 programParticipantRepository,
+                personalPhotoRepository,
                 residentBaseWorkbookParser,
                 uploadPendingDecisionStore
         );
