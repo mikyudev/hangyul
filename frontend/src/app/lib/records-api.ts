@@ -455,10 +455,9 @@ export async function updateMonthlyProgram(
 }
 
 export async function deleteMonthlyProgram(monthlyProgramId: number): Promise<void> {
-  const res = await apiFetch(API_PATH_FNS.monthlyProgram(monthlyProgramId), {
+  await apiFetch(API_PATH_FNS.monthlyProgram(monthlyProgramId), {
     method: "DELETE",
   });
-  return parseData(res);
 }
 
 export async function uploadProgramPhotos(
