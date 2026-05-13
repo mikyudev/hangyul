@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
+  deleteMonthlyProgram,
   getMonthlyProgram,
   guardiansUploadDecision,
   monthlyProgramDecision,
@@ -67,7 +68,13 @@ type DashboardUploadResults = {
   guardians: GuardianBaseUploadResult | null;
 };
 
+type DashboardUploadResultsCache = DashboardUploadResults & {
+  savedAt: number;
+  version: 1;
+};
+
 const dashboardUploadResultsKey = "hangyeol:dashboard-upload-results";
+const dashboardUploadResultsMaxAgeMs = 30 * 60 * 1000;
 
 function readDashboardUploadResults(): DashboardUploadResults {
   if (typeof window === "undefined") {
@@ -76,7 +83,15 @@ function readDashboardUploadResults(): DashboardUploadResults {
   try {
     const raw = window.sessionStorage.getItem(dashboardUploadResultsKey);
     if (!raw) return { residents: null, guardians: null };
-    const parsed = JSON.parse(raw) as Partial<DashboardUploadResults>;
+    const parsed = JSON.parse(raw) as Partial<DashboardUploadResultsCache>;
+    if (
+      parsed.version !== 1 ||
+      typeof parsed.savedAt !== "number" ||
+      Date.now() - parsed.savedAt > dashboardUploadResultsMaxAgeMs
+    ) {
+      window.sessionStorage.removeItem(dashboardUploadResultsKey);
+      return { residents: null, guardians: null };
+    }
     return {
       residents: parsed.residents ?? null,
       guardians: parsed.guardians ?? null,
@@ -89,7 +104,10 @@ function readDashboardUploadResults(): DashboardUploadResults {
 function writeDashboardUploadResults(results: DashboardUploadResults) {
   if (typeof window === "undefined") return;
   try {
-    window.sessionStorage.setItem(dashboardUploadResultsKey, JSON.stringify(results));
+    window.sessionStorage.setItem(
+      dashboardUploadResultsKey,
+      JSON.stringify({ ...results, savedAt: Date.now(), version: 1 }),
+    );
   } catch {
     // Upload summaries are a UI convenience; failing to cache them should not block uploads.
   }
@@ -602,6 +620,11 @@ function GuardianMiniState({
           현재 서버에 등록된 명단 기준입니다.
         </p>
       )}
+      {uploadResult?.unmatchedResidentCount ? (
+        <p className="mt-2 border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] leading-relaxed text-amber-800">
+          미매칭은 보호자 파일의 입소자명과 생년월일이 현재 입소자 명단과 정확히 맞지 않을 때 생깁니다.
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -677,6 +700,8 @@ function HeroDataCard({
   totalCount,
   residentResult,
   guardianResult,
+  onDelete,
+  deleting,
 }: {
   config: HeroCardConfig;
   hasData: boolean;
@@ -688,8 +713,11 @@ function HeroDataCard({
   totalCount: number;
   residentResult: ResidentBaseUploadResult | null;
   guardianResult: GuardianBaseUploadResult | null;
+  onDelete?: () => void;
+  deleting?: boolean;
 }) {
   const showReuploadButton = hasData;
+  const showDeleteButton = hasData && config.id === "schedule" && onDelete;
 
   return (
     <section className="flex min-h-[308px] rounded-[18px] border border-slate-200 bg-white p-6 shadow-sm">
@@ -700,15 +728,30 @@ function HeroDataCard({
           <p className="mt-2 break-keep text-[15px] leading-snug text-slate-500">{config.desc}</p>
         </div>
         {showReuploadButton ? (
-          <button
-            type="button"
-            onClick={() => onUpload()}
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-[12px] font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
-            aria-label={`${config.title} 재업로드`}
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5" />
-            재업로드
-          </button>
+          <div className="flex shrink-0 flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => onUpload()}
+              disabled={uploading || deleting}
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-[12px] font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              aria-label={`${config.title} 재업로드`}
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              재업로드
+            </button>
+            {showDeleteButton ? (
+              <button
+                type="button"
+                onClick={onDelete}
+                disabled={uploading || deleting}
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 text-[12px] font-semibold text-rose-700 transition hover:border-rose-300 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
+                aria-label={`${config.title} 삭제`}
+              >
+                {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                삭제
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
       {hasData ? (
@@ -745,11 +788,15 @@ function HeroCards({
   scheduleReady,
   scheduleErrorMessage,
   onScheduleUpload,
+  onScheduleDelete,
+  scheduleDeleting,
 }: {
   scheduleEvents: CalendarEvent[];
   scheduleReady: boolean;
   scheduleErrorMessage: string | null;
   onScheduleUpload: (file: File) => Promise<boolean>;
+  onScheduleDelete: () => void;
+  scheduleDeleting: boolean;
 }) {
   const [dataReady, setDataReady] = useState<Record<UploadKey, boolean>>({
     residents: false,
@@ -1042,6 +1089,8 @@ function HeroCards({
             totalCount={card.id === "residents" ? counts.residents : card.id === "guardians" ? counts.guardians : 0}
             residentResult={residentResult}
             guardianResult={guardianResult}
+            onDelete={card.id === "schedule" ? onScheduleDelete : undefined}
+            deleting={card.id === "schedule" ? scheduleDeleting : false}
           />
         ))}
       </div>
@@ -1135,6 +1184,81 @@ function ScheduleDuplicateDecisionModal({
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             일정 교체
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+function ScheduleDeleteConfirmModal({
+  monthTitle,
+  busy,
+  onConfirm,
+  onCancel,
+}: {
+  monthTitle: string;
+  busy: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = ""; };
+  }, []);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(20,35,58,0.42)] px-4 pb-[75vh]"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="w-full max-w-[460px] overflow-hidden rounded-xl bg-white shadow-[0_24px_60px_-24px_rgba(20,35,58,0.35)]">
+        <header className="flex items-center justify-between bg-[#FFF5F5] px-5 py-4">
+          <div className="flex items-center gap-2 text-[#9F3A3A]">
+            <Trash2 className="h-5 w-5" />
+            <h2 className="text-[15px]" style={{ fontWeight: 760 }}>
+              프로젝트 일정 삭제
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={busy}
+            aria-label="닫기"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-[#6B7280] hover:bg-[#F3E2E2] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+        <div className="space-y-3 px-5 py-5 text-[13.5px] leading-relaxed text-[#4B5563]">
+          <p>
+            <span className="text-[#111827]" style={{ fontWeight: 700 }}>{monthTitle}</span> 프로젝트 일정을 삭제할까요?
+          </p>
+          <div className="rounded-lg border border-[#F0D1D1] bg-[#FFF8F8] px-3.5 py-3 text-[13px] text-[#5C3131]">
+            <p style={{ fontWeight: 680 }}>삭제하면 대시보드 일정 카드와 달력에서 해당 월 일정이 사라집니다.</p>
+            <p className="mt-1 text-[#8A5A5A]">필요하면 삭제 후 새 엑셀 파일로 다시 업로드할 수 있습니다.</p>
+          </div>
+        </div>
+        <footer className="flex justify-end gap-2 border-t border-[#E5E7EB] px-5 py-4">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={busy}
+            className="h-10 rounded-lg border border-[#D1D5DB] bg-white px-4 text-[13px] text-[#4B5563] transition hover:bg-[#F4F6F8] disabled:cursor-not-allowed disabled:opacity-50"
+            style={{ fontWeight: 700 }}
+          >
+            취소
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={busy}
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#B94242] px-5 text-[13px] text-white transition hover:bg-[#973737] disabled:cursor-not-allowed disabled:opacity-50"
+            style={{ fontWeight: 760 }}
+          >
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+            삭제
           </button>
         </footer>
       </div>
@@ -2177,6 +2301,8 @@ export function DashboardHomeRedesign() {
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [pendingScheduleDecision, setPendingScheduleDecision] = useState<MonthlyProgramUploadResult | null>(null);
   const [scheduleDecisionBusy, setScheduleDecisionBusy] = useState(false);
+  const [scheduleDeleteConfirmOpen, setScheduleDeleteConfirmOpen] = useState(false);
+  const [scheduleDeleteBusy, setScheduleDeleteBusy] = useState(false);
 
   useEffect(() => {
     rememberScheduleMonth(calendarMonth);
@@ -2257,6 +2383,24 @@ export function DashboardHomeRedesign() {
     }
   };
 
+  const handleScheduleDelete = async () => {
+    if (!monthlyProgramDetail || scheduleDeleteBusy) return;
+    setScheduleDeleteBusy(true);
+    setScheduleError(null);
+
+    try {
+      await deleteMonthlyProgram(monthlyProgramDetail.monthlyProgramId);
+      setMonthlyProgramDetail(null);
+      setScheduleEvents([]);
+      setScheduleDeleteConfirmOpen(false);
+    } catch (error) {
+      setScheduleError(getErrorMessage(error, "프로젝트 일정을 삭제하지 못했습니다."));
+      setScheduleDeleteConfirmOpen(false);
+    } finally {
+      setScheduleDeleteBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <HeroCards
@@ -2264,6 +2408,8 @@ export function DashboardHomeRedesign() {
         scheduleReady={monthlyProgramDetail !== null}
         scheduleErrorMessage={scheduleError}
         onScheduleUpload={handleScheduleUpload}
+        onScheduleDelete={() => setScheduleDeleteConfirmOpen(true)}
+        scheduleDeleting={scheduleDeleteBusy}
       />
       <MonthlyCalendar
         events={scheduleEvents}
@@ -2280,6 +2426,16 @@ export function DashboardHomeRedesign() {
           busy={scheduleDecisionBusy}
           onAccept={() => { void handleScheduleDecision("ACCEPT"); }}
           onReject={() => { void handleScheduleDecision("REJECT"); }}
+        />
+      ) : null}
+      {scheduleDeleteConfirmOpen ? (
+        <ScheduleDeleteConfirmModal
+          monthTitle={formatMonthTitle(calendarMonth)}
+          busy={scheduleDeleteBusy}
+          onConfirm={() => { void handleScheduleDelete(); }}
+          onCancel={() => {
+            if (!scheduleDeleteBusy) setScheduleDeleteConfirmOpen(false);
+          }}
         />
       ) : null}
     </div>
