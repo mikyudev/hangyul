@@ -295,15 +295,12 @@ public class GuardianPortalService {
             guardianIds.add(link.getGuardianId());
         }
         String userPhone = PhoneNumbers.normalizeKorean(user.getPhone());
-        List<Guardian> matched = guardianRepository.findAllById(guardianIds).stream()
+        return guardianRepository.findAllById(guardianIds).stream()
                 .filter(g -> user.getName().equals(g.getName())
                         && userPhone != null
                         && userPhone.equals(PhoneNumbers.normalizeKorean(g.getPhone())))
-                .toList();
-        if (matched.size() != 1) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, "No access to this resident.");
-        }
-        return matched.get(0);
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "No access to this resident."));
     }
 
     private RefinedRecord resolveApprovedDetail(Long residentId, Long detailId) {
