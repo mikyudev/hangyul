@@ -36,6 +36,13 @@ public interface ProgramParticipantRepository extends JpaRepository<ProgramParti
             """)
     int deleteByProgramIds(@Param("programIds") List<Long> programIds);
 
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            delete from ProgramParticipant pp
+             where pp.resident.id in :residentIds
+            """)
+    int deleteByResidentIds(@Param("residentIds") List<Long> residentIds);
+
     @Query("""
             select distinct pp.resident.id
               from ProgramParticipant pp
