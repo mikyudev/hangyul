@@ -23,11 +23,11 @@ export function DuplicateDecisionModal({ kind, targetPeriod, onAccept, onReject,
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(20,35,58,0.42)] px-4 pb-[75vh]"
+      className="fixed inset-0 z-50 bg-[rgba(20,35,58,0.42)]"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-[480px] overflow-hidden rounded-xl bg-white shadow-[0_24px_60px_-24px_rgba(20,35,58,0.35)]">
+      <div className="absolute left-[50vw] top-[50dvh] max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl bg-white shadow-[0_24px_60px_-24px_rgba(20,35,58,0.35)]">
         <header className="flex items-center justify-between bg-[#F4F6F8] px-5 py-4">
           <div className="flex items-center gap-2 text-[#374151]">
             <Info className="h-5 w-5" />

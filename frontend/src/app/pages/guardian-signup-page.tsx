@@ -160,7 +160,7 @@ export function GuardianSignupPage() {
                 target="_blank"
                 rel="noreferrer"
                 className="underline underline-offset-4 hover:text-[#263247]"
-                style={{ fontWeight: 600 }}
+                style={{ fontWeight: 800 }}
               >
                 개인정보 처리방침 보기
               </a>

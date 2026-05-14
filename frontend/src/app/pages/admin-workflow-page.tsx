@@ -16,8 +16,10 @@ import {
   CalendarHeart,
   Camera,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ChevronsUpDown,
   CircleSlash,
   FileSpreadsheet,
@@ -53,6 +55,7 @@ import {
   approveDecision,
   approveDrafts,
   careRecordsDecision,
+  deleteProgramPhoto,
   getCareRecordsSseUrl,
   getDraftPreview,
   getDrafts,
@@ -155,7 +158,6 @@ function StatusBadge({ status }: { status: ReviewStatus }) {
     />
   );
 }
-
 function SectionStateBadge({
   section,
   disabled,
@@ -727,8 +729,16 @@ function KakaoPreview({
                     <p className="text-[#172033]" style={{ fontWeight: 720 }}>
                       ▶ {sectionLabels[key]}
                     </p>
-                    {summary ? <p className="mt-0.5 text-[#4E5866]">{summary}</p> : null}
-                    {notable ? <p className="mt-0.5 text-[#7A4310]">{notable}</p> : null}
+                    {summary ? (
+                      <p className="mt-0.5 text-[#263247]" style={{ fontWeight: 650 }}>
+                        {summary}
+                      </p>
+                    ) : null}
+                    {notable ? (
+                      <p className="mt-0.5 text-[#9A3F00]" style={{ fontWeight: 760 }}>
+                        {notable}
+                      </p>
+                    ) : null}
                   </div>
                 );
               })}
@@ -759,7 +769,7 @@ function SectionEditorPanel({
   const hasNav = totalNotable > 0;
 
   return (
-    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white">
+    <section className="flex flex-col border border-[#D8DEE8] bg-white shadow-[0_14px_30px_-28px_rgba(20,35,58,0.55)]">
       <header className="flex min-h-[56px] flex-wrap items-center justify-between gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-2">
         <div className="flex items-center gap-2 min-w-0">
           <MessageCircle className="h-5 w-5 shrink-0 text-[#263247]" />
@@ -796,7 +806,7 @@ function SectionEditorPanel({
         ) : null}
       </header>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 pb-5 pt-2">
+      <div className="space-y-3 px-5 pb-5 pt-2">
         {!selectedResident ? (
           <div className="flex min-h-[420px] flex-col items-center justify-center gap-2 border border-dashed border-[#D8DEE8] bg-[#FAFBFC] p-8 text-center">
             <CheckCircle2 className="h-9 w-9 text-[#3F7251]" />
@@ -886,7 +896,7 @@ function SectionEditorPanel({
 
 function KakaoPreviewPanel({ resident }: { resident?: UploadRow }) {
   return (
-    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white">
+    <section className="flex flex-col border border-[#D8DEE8] bg-white shadow-[0_14px_30px_-28px_rgba(20,35,58,0.55)]">
       <header className="flex min-h-[56px] items-center gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-2">
         <img src={kakaoSquare} alt="" aria-hidden className="h-5 w-5 shrink-0" />
         <h2 className="truncate text-[17px] text-[#172033]" style={{ fontWeight: 780 }}>
@@ -898,7 +908,7 @@ function KakaoPreviewPanel({ resident }: { resident?: UploadRow }) {
           </span>
         ) : null}
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-2">
+      <div className="px-5 pb-5 pt-2">
         {!resident ? (
           <div className="flex min-h-[420px] flex-col items-center justify-center gap-2 border border-dashed border-[#D8DEE8] bg-[#FAFBFC] p-8 text-center">
             <Send className="h-8 w-8 text-[#9AA5B3]" />
@@ -927,7 +937,11 @@ function ResultPanel({
   pageCount,
   bulkPhotoTargetCount,
   bulkPhotoInputRef,
-  lastUpload,
+  photoUploadHistory,
+  photoHistoryOpen,
+  expandedPhotoUploadIds,
+  photoDeletingIds,
+  photoUploading,
   activityFilter,
   activityOptions,
   selectedCount,
@@ -941,7 +955,9 @@ function ResultPanel({
   onPageChange,
   onBulkPhotoClick,
   onBulkPhotoChange,
-  onDismissUploadToast,
+  onTogglePhotoHistory,
+  onTogglePhotoUpload,
+  onDeletePhotoFile,
   photoUploadEnabled,
   photoError,
   onDismissPhotoError,
@@ -955,7 +971,11 @@ function ResultPanel({
   pageCount: number;
   bulkPhotoTargetCount: number;
   bulkPhotoInputRef: RefObject<HTMLInputElement | null>;
-  lastUpload: WorkflowPhotoUploadSnapshot | null;
+  photoUploadHistory: WorkflowPhotoUploadSnapshot[];
+  photoHistoryOpen: boolean;
+  expandedPhotoUploadIds: Set<string>;
+  photoDeletingIds: Set<string>;
+  photoUploading: boolean;
   activityFilter: string;
   activityOptions: ProgramFilterOption[];
   selectedCount: number;
@@ -969,7 +989,9 @@ function ResultPanel({
   onPageChange: (page: number) => void;
   onBulkPhotoClick: () => void;
   onBulkPhotoChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  onDismissUploadToast: () => void;
+  onTogglePhotoHistory: () => void;
+  onTogglePhotoUpload: (uploadId: string) => void;
+  onDeletePhotoFile: (uploadId: string, fileId: string) => void;
   photoUploadEnabled: boolean;
   photoError: string | null;
   onDismissPhotoError: () => void;
@@ -984,7 +1006,7 @@ function ResultPanel({
           ? "선택한 프로그램의 사진 첨부 대상이 없습니다"
           : undefined;
   return (
-    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white">
+    <section className="flex flex-col border border-[#D8DEE8] bg-white shadow-[0_14px_30px_-28px_rgba(20,35,58,0.55)]">
       <header className="flex min-h-[56px] items-center gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-2">
         <ListChecks className="h-5 w-5 shrink-0 text-[#263247]" />
         <h2 className="truncate text-[17px] text-[#172033]" style={{ fontWeight: 780 }}>
@@ -1021,7 +1043,7 @@ function ResultPanel({
           style={{ fontWeight: 720 }}
         >
           <Camera className="h-4 w-4" />
-          {programParticipantsLoading ? "참가자 확인 중" : `${bulkPhotoTargetCount}명에게 사진 첨부`}
+          {photoUploading ? "사진 첨부 중" : programParticipantsLoading ? "참가자 확인 중" : `${bulkPhotoTargetCount}명에게 사진 첨부`}
         </button>
         <input
           ref={bulkPhotoInputRef}
@@ -1047,29 +1069,89 @@ function ResultPanel({
         </div>
       ) : null}
 
-      {lastUpload ? (
-        <div className="flex items-center justify-between gap-2 border-b border-[#D8DEE8] bg-[#EEF1F5] px-3 py-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-[#263247]" />
-            <p className="min-w-0 truncate text-[12.5px] text-[#263247]">
-              <span style={{ fontWeight: 760 }}>{lastUpload.programName}</span>
-              {lastUpload.targetDate ? ` · ${lastUpload.targetDate}` : ""}에 사진{" "}
-              <span style={{ fontWeight: 760 }}>{lastUpload.photoCount}장</span>을 첨부했고{" "}
-              <span style={{ fontWeight: 760 }}>{lastUpload.targetCount}명</span>에게 반영했습니다.
-            </p>
-          </div>
+      {photoUploadHistory.length > 0 ? (
+        <div className="border-b border-[#D8DEE8] bg-[#F3F5F8]">
           <button
             type="button"
-            onClick={onDismissUploadToast}
-            aria-label="닫기"
-            className="flex h-5 w-5 items-center justify-center text-[#263247] hover:bg-white"
+            onClick={onTogglePhotoHistory}
+            className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left transition hover:bg-[#E8EDF4]"
+            aria-expanded={photoHistoryOpen}
           >
-            <X className="h-3 w-3" />
+            <span className="flex min-w-0 items-center gap-2">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#263247]" />
+              <span className="min-w-0 truncate text-[12px] text-[#263247]" style={{ fontWeight: 760 }}>
+                사진 첨부 내역 {photoUploadHistory.length}건
+              </span>
+            </span>
+            {photoHistoryOpen ? (
+              <ChevronUp className="h-3.5 w-3.5 shrink-0 text-[#687383]" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#687383]" />
+            )}
           </button>
+          {photoHistoryOpen ? (
+            <ul className="border-t border-[#D8DEE8] bg-white">
+              {photoUploadHistory.map((upload) => {
+                const uploadFiles = upload.files ?? [];
+                const visiblePhotoCount = uploadFiles.length || upload.photoCount;
+                const uploadOpen = expandedPhotoUploadIds.has(upload.id);
+                return (
+                  <li key={upload.id} className="border-b border-[#E3E7EE] last:border-b-0 text-[12px] text-[#263247]">
+                    <button
+                      type="button"
+                      onClick={() => onTogglePhotoUpload(upload.id)}
+                      className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-3 py-1.5 text-left transition hover:bg-[#F7FAFE]"
+                      aria-expanded={uploadOpen}
+                    >
+                      <span className="min-w-0 truncate" style={{ fontWeight: 720 }}>
+                        {upload.programName}
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap text-[#687383]">
+                        {upload.targetCount}명 · 사진 {visiblePhotoCount}장
+                      </span>
+                      {uploadOpen ? (
+                        <ChevronUp className="h-3 w-3 shrink-0 text-[#7A8898]" />
+                      ) : (
+                        <ChevronDown className="h-3 w-3 shrink-0 text-[#7A8898]" />
+                      )}
+                    </button>
+                    {uploadOpen ? (
+                      <ul className="flex flex-wrap gap-1.5 border-t border-[#EEF1F5] bg-[#FAFBFC] px-3 py-1.5">
+                        {uploadFiles.map((file) => {
+                          const deletingKey = `${upload.id}:${file.id}`;
+                          const deleting = photoDeletingIds.has(deletingKey);
+                          return (
+                            <li
+                              key={file.id}
+                              className="inline-flex h-6 max-w-full items-center gap-1 border border-[#D8DEE8] bg-white pl-2 pr-1 text-[11.5px] text-[#4E5866]"
+                            >
+                              <span className="max-w-[180px] truncate" title={file.fileName}>
+                                {file.fileName}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => onDeletePhotoFile(upload.id, file.id)}
+                                disabled={deleting}
+                                className="inline-flex h-4 w-4 items-center justify-center text-[#B23A3A] transition hover:bg-[#FFF5F5] disabled:cursor-not-allowed disabled:opacity-50"
+                                aria-label={`${file.fileName} 삭제`}
+                                title="첨부 사진 삭제"
+                              >
+                                {deleting ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3" />}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
         </div>
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+      <div className="overflow-x-hidden">
         {pagedRows.length > 0 ? (
           <table className="w-full table-fixed border-collapse text-left">
             <thead className="sticky top-0 z-10 bg-[#EEF1F5] text-[13px] text-[#4F5968]">
@@ -1173,7 +1255,7 @@ function Pagination({
   const pages = Array.from({ length: Math.min(pageCount, 5) }, (_, index) => index + 1);
 
   return (
-    <div className="flex items-center justify-center gap-2 border-t border-[#D8DEE8] bg-white px-4 py-1.5">
+    <div className="flex items-center justify-center gap-2 bg-white px-4 py-1.5">
       <div className="flex items-center gap-1">
         <button
           type="button"
@@ -1751,8 +1833,9 @@ function ActionBar({
   const hasSelection = selectedCount > 0;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-3">
-      <div className="min-w-0 flex-1">
+    <div className="pointer-events-none fixed bottom-0 left-[84px] right-0 z-[60] bg-transparent px-4 py-3 sm:px-6 lg:px-7">
+      <div className="pointer-events-none mx-auto flex w-full max-w-[1840px] flex-wrap items-center justify-between gap-2">
+        <div className="pointer-events-auto min-w-0 flex-1">
         {hasSelection ? (
           <div className="flex flex-1 flex-wrap items-center gap-2 border border-[#CAD3DF] bg-[#F4F6F8] px-3 py-2 text-[12.5px] text-[#172033]">
             <span style={{ fontWeight: 760 }}>
@@ -1785,19 +1868,20 @@ function ActionBar({
             <span className="text-[#7A8898]">/ 발송 가능 {sendableCount}명</span>
           </div>
         )}
-      </div>
+        </div>
 
-      <button
-        type="button"
-        onClick={onSendSelected}
-        disabled={!hasSelection}
-        className="inline-flex h-12 shrink-0 items-center gap-2 bg-[#263247] px-6 text-[14px] text-white shadow-[0_14px_28px_-18px_rgba(20,35,58,0.55)] transition hover:bg-[#172033] hover:shadow-[0_18px_32px_-18px_rgba(20,35,58,0.65)] disabled:cursor-not-allowed disabled:bg-[#9AA5B3] disabled:shadow-none"
-        style={{ fontWeight: 800 }}
-      >
-        {scheduleEnabled ? <CalendarClock className="h-4 w-4" /> : <Send className="h-4 w-4" />}
-        선택한 {selectedCount}명 발송
-        <ArrowRight className="h-4 w-4" />
-      </button>
+        <button
+          type="button"
+          onClick={onSendSelected}
+          disabled={!hasSelection}
+          className="pointer-events-auto inline-flex h-12 shrink-0 items-center gap-2 bg-[#263247] px-6 text-[14px] text-white shadow-[0_14px_28px_-18px_rgba(20,35,58,0.55)] transition hover:bg-[#172033] hover:shadow-[0_18px_32px_-18px_rgba(20,35,58,0.65)] disabled:cursor-not-allowed disabled:bg-[#9AA5B3] disabled:shadow-none"
+          style={{ fontWeight: 800 }}
+        >
+          {scheduleEnabled ? <CalendarClock className="h-4 w-4" /> : <Send className="h-4 w-4" />}
+          선택한 {selectedCount}명 발송
+          <ArrowRight className="h-4 w-4" />
+        </button>
+      </div>
     </div>
   );
 }
@@ -1833,7 +1917,6 @@ function mapDraftToRow(draft: DraftSummary): UploadRow {
     selected: false,
   };
 }
-
 function buildNotablePatch(key: SectionKey, value: string): string {
   const patch =
     key === "health"
@@ -1882,7 +1965,10 @@ export function AdminWorkflowPage() {
   const [selectedId, setSelectedId] = useState<string>();
   const [page, setPage] = useState(1);
   const [lastPhotoUpload, setLastPhotoUpload] = useState<WorkflowPhotoUploadSnapshot | null>(null);
-  const [photoUploadsByProgram, setPhotoUploadsByProgram] = useState<Record<string, WorkflowPhotoUploadSnapshot>>({});
+  const [photoUploadHistory, setPhotoUploadHistory] = useState<WorkflowPhotoUploadSnapshot[]>([]);
+  const [photoHistoryOpen, setPhotoHistoryOpen] = useState(false);
+  const [expandedPhotoUploadIds, setExpandedPhotoUploadIds] = useState<Set<string>>(() => new Set());
+  const [photoDeletingIds, setPhotoDeletingIds] = useState<Set<string>>(() => new Set());
   const [programs, setPrograms] = useState<ProgramListItem[]>([]);
   const [uploadedProgramDates, setUploadedProgramDates] = useState<string[]>([]);
   const [programParticipantIds, setProgramParticipantIds] = useState<Set<number> | null>(null);
@@ -1939,7 +2025,7 @@ export function AdminWorkflowPage() {
       programUploadResult,
       uploadedProgramDates,
       lastPhotoUpload,
-      photoUploadsByProgram,
+      photoUploadHistory,
       activityFilter,
       selectedId,
       page,
@@ -2203,7 +2289,9 @@ export function AdminWorkflowPage() {
     setProgramUploadResult(cache.programUploadResult);
     setUploadedProgramDates(cache.uploadedProgramDates);
     setLastPhotoUpload(cache.lastPhotoUpload ?? null);
-    setPhotoUploadsByProgram(cache.photoUploadsByProgram ?? {});
+    setPhotoUploadHistory(cache.photoUploadHistory ?? []);
+    setPhotoHistoryOpen((cache.photoUploadHistory ?? []).length > 0);
+    setExpandedPhotoUploadIds(new Set());
     setActivityFilter(cache.activityFilter);
     setSelectedId(cache.selectedId);
     setPage(cache.page);
@@ -2272,7 +2360,7 @@ export function AdminWorkflowPage() {
       programUploadResult,
       uploadedProgramDates,
       lastPhotoUpload,
-      photoUploadsByProgram,
+      photoUploadHistory,
       activityFilter,
       selectedId,
       page,
@@ -2288,7 +2376,7 @@ export function AdminWorkflowPage() {
     fileName,
     lastPhotoUpload,
     page,
-    photoUploadsByProgram,
+    photoUploadHistory,
     progress,
     programFileName,
     programUploadResult,
@@ -2792,11 +2880,6 @@ export function AdminWorkflowPage() {
     return programs.some((program) => program.programId === programId) ? programId : null;
   }, [activityFilter, programs]);
 
-  const selectedProgramPhotoUpload = useMemo(() => {
-    if (selectedProgramId === null) return null;
-    return photoUploadsByProgram[String(selectedProgramId)] ?? null;
-  }, [photoUploadsByProgram, selectedProgramId]);
-
   // 프로그램 필터 변경 시 해당 프로그램의 참가자 residentId 집합을 가져온다.
   // "전체"이면 null로 두어 모든 row가 보이게 한다.
   useEffect(() => {
@@ -3092,6 +3175,74 @@ export function AdminWorkflowPage() {
     }
   };
 
+  const togglePhotoUpload = (uploadId: string) => {
+    setExpandedPhotoUploadIds((current) => {
+      const next = new Set(current);
+      if (next.has(uploadId)) {
+        next.delete(uploadId);
+      } else {
+        next.add(uploadId);
+      }
+      return next;
+    });
+  };
+
+  const deletePhotoFile = async (uploadId: string, fileId: string) => {
+    const upload = photoUploadHistory.find((item) => item.id === uploadId);
+    const file = (upload?.files ?? []).find((item) => item.id === fileId);
+    if (!upload || !file) return;
+
+    const deletingKey = `${uploadId}:${fileId}`;
+    setPhotoDeletingIds((current) => new Set(current).add(deletingKey));
+    setPhotoError(null);
+
+    try {
+      if (typeof file.photoId === "number") {
+        await deleteProgramPhoto(upload.programId, file.photoId);
+      }
+
+      setPhotoUploadHistory((current) => {
+        const next = current
+          .map((item) => {
+            if (item.id !== uploadId) return item;
+            const files = (item.files ?? []).filter((photoFile) => photoFile.id !== fileId);
+            if (files.length === 0) return null;
+            return {
+              ...item,
+              files,
+              photoCount: files.length,
+            } satisfies WorkflowPhotoUploadSnapshot;
+          })
+          .filter((item): item is WorkflowPhotoUploadSnapshot => Boolean(item));
+
+        setLastPhotoUpload((lastUpload) => {
+          if (!lastUpload) return null;
+          return next.find((item) => item.id === lastUpload.id) ?? next.at(-1) ?? null;
+        });
+        setExpandedPhotoUploadIds((currentOpen) => {
+          const nextOpen = new Set(currentOpen);
+          if (!next.some((item) => item.id === uploadId)) {
+            nextOpen.delete(uploadId);
+          }
+          return nextOpen;
+        });
+        if (next.length === 0) {
+          setPhotoHistoryOpen(false);
+        }
+        return next;
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "첨부 사진 삭제에 실패했습니다.";
+      setPhotoError(msg);
+    } finally {
+      setPhotoDeletingIds((current) => {
+        const next = new Set(current);
+        next.delete(deletingKey);
+        return next;
+      });
+    }
+  };
+
   const handleBulkPhotoChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
     if (!files || files.length === 0) return;
@@ -3114,25 +3265,64 @@ export function AdminWorkflowPage() {
     setPhotoUploading(true);
     setPhotoError(null);
     try {
-      await uploadProgramPhotos(selectedProgramId, fileArray);
       const selectedProgram = programs.find((program) => program.programId === selectedProgramId);
       const programLabel =
         activityOptions.find((option) => option.value === String(selectedProgramId))?.label ??
         selectedProgram?.programName?.trim() ??
         "선택한 프로그램";
-      const uploadSnapshot: WorkflowPhotoUploadSnapshot = {
-        programId: selectedProgramId,
-        programName: programLabel,
-        targetDate: selectedProgram?.targetDate,
-        photoCount: fileArray.length,
-        targetCount,
-        uploadedAt: new Date().toISOString(),
-      };
-      setLastPhotoUpload(uploadSnapshot);
-      setPhotoUploadsByProgram((current) => ({
-        ...current,
-        [String(selectedProgramId)]: uploadSnapshot,
-      }));
+      const uploadedAt = new Date().toISOString();
+      const uploadId = `photo-upload-${selectedProgramId}-${Date.now()}`;
+      const uploadedFiles: WorkflowPhotoUploadSnapshot["files"] = [];
+      const failedFiles: string[] = [];
+
+      for (const [index, file] of fileArray.entries()) {
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), 45000);
+        try {
+          const result = await uploadProgramPhotos(selectedProgramId, [file], { signal: controller.signal });
+          const uploadedPhoto = result.photos[0];
+          uploadedFiles.push({
+            id:
+              typeof uploadedPhoto?.photoId === "number"
+                ? `photo-${uploadedPhoto.photoId}`
+                : `photo-${selectedProgramId}-${Date.now()}-${index}`,
+            fileName: file.name,
+            photoId: uploadedPhoto?.photoId,
+            photoUrl: uploadedPhoto?.photoUrl,
+            uploadedAt: uploadedPhoto?.uploadedAt ?? uploadedAt,
+          });
+        } catch {
+          failedFiles.push(file.name);
+        } finally {
+          window.clearTimeout(timeoutId);
+        }
+      }
+
+      if (uploadedFiles.length > 0) {
+        const uploadSnapshot: WorkflowPhotoUploadSnapshot = {
+          id: uploadId,
+          programId: selectedProgramId,
+          programName: programLabel,
+          photoCount: uploadedFiles.length,
+          targetCount,
+          uploadedAt,
+          files: uploadedFiles,
+        };
+        setLastPhotoUpload(uploadSnapshot);
+        setPhotoUploadHistory((current) => [...current, uploadSnapshot]);
+        setPhotoHistoryOpen(true);
+        setExpandedPhotoUploadIds((current) => new Set(current).add(uploadSnapshot.id));
+      }
+
+      if (failedFiles.length > 0) {
+        const previewNames = failedFiles.slice(0, 2).join(", ");
+        const suffix = failedFiles.length > 2 ? ` 외 ${failedFiles.length - 2}개` : "";
+        setPhotoError(`사진 ${failedFiles.length}장을 첨부하지 못했습니다. ${previewNames}${suffix}`);
+      }
+
+      if (uploadedFiles.length === 0 && failedFiles.length > 0) {
+        throw new Error("사진 업로드에 실패했습니다.");
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "사진 업로드에 실패했습니다.";
       setPhotoError(msg);
@@ -3164,11 +3354,11 @@ export function AdminWorkflowPage() {
           : "섹션별 요약과 특이사항을 검토한 뒤 보호자에게 발송하세요.";
 
   return (
-    <div className="h-[var(--app-vh)] overflow-hidden bg-white text-[#172033]">
-      <div className="flex h-full">
+    <div className="min-h-[var(--app-vh)] bg-white text-[#172033]">
+      <div className="flex min-h-[var(--app-vh)]">
         <AdminSidebar />
-        <main className="admin-dashboard-enter flex flex-1 min-w-0 flex-col">
-          <div className="mx-auto flex w-full max-w-[1840px] flex-1 min-h-0 flex-col px-4 py-5 sm:px-6 lg:px-7 lg:py-7">
+        <main className="flex flex-1 min-w-0 flex-col">
+          <div className="mx-auto flex w-full max-w-[1840px] flex-1 flex-col px-4 py-5 sm:px-6 lg:px-7 lg:py-7">
             <header className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
               <div className="min-w-0">
                 <h1 className="text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
@@ -3211,7 +3401,7 @@ export function AdminWorkflowPage() {
               ) : null}
             </header>
 
-            <div className="mt-4 flex flex-1 min-h-0 flex-col gap-3">
+            <div className="mt-4 flex flex-1 flex-col gap-3">
             {uploadError ? (
               <div className="flex items-start gap-2.5 border border-[#F5C6CB] bg-[#FEF2F2] px-4 py-3 text-[13px] text-[#B91C1C]">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -3287,8 +3477,8 @@ export function AdminWorkflowPage() {
             ) : null}
 
             {stage === "results" ? (
-              <div className="flex flex-1 min-h-0 flex-col gap-2">
-                <div className="grid flex-1 min-h-0 overflow-hidden bg-white lg:grid-cols-[420px_minmax(0,1.5fr)_minmax(300px,1fr)] lg:divide-x lg:divide-[#E3E7EE]">
+              <div className="flex flex-col gap-2 pb-28">
+                <div className="grid min-w-[860px] grid-cols-[minmax(280px,0.95fr)_minmax(320px,1.2fr)_minmax(260px,0.85fr)] items-start gap-3 bg-white">
                   <ResultPanel
                     filteredCount={filteredRows.length}
                     pagedRows={pagedRows}
@@ -3299,7 +3489,11 @@ export function AdminWorkflowPage() {
                     pageCount={pageCount}
                     bulkPhotoTargetCount={bulkPhotoTargetCount}
                     bulkPhotoInputRef={bulkPhotoInputRef}
-                    lastUpload={selectedProgramPhotoUpload}
+                    photoUploadHistory={photoUploadHistory}
+                    photoHistoryOpen={photoHistoryOpen}
+                    expandedPhotoUploadIds={expandedPhotoUploadIds}
+                    photoDeletingIds={photoDeletingIds}
+                    photoUploading={photoUploading}
                     activityFilter={activityFilter}
                     activityOptions={activityOptions}
                     selectedCount={filteredSelectedCount}
@@ -3328,17 +3522,10 @@ export function AdminWorkflowPage() {
                       bulkPhotoInputRef.current?.click();
                     }}
                     onBulkPhotoChange={handleBulkPhotoChange}
-                    onDismissUploadToast={() => {
-                      if (selectedProgramId !== null) {
-                        setPhotoUploadsByProgram((current) => {
-                          const next = { ...current };
-                          delete next[String(selectedProgramId)];
-                          return next;
-                        });
-                      }
-                      if (lastPhotoUpload?.programId === selectedProgramId) {
-                        setLastPhotoUpload(null);
-                      }
+                    onTogglePhotoHistory={() => setPhotoHistoryOpen((current) => !current)}
+                    onTogglePhotoUpload={togglePhotoUpload}
+                    onDeletePhotoFile={(uploadId, fileId) => {
+                      void deletePhotoFile(uploadId, fileId);
                     }}
                     photoUploadEnabled={photoUploadEnabled}
                     photoError={photoError}
