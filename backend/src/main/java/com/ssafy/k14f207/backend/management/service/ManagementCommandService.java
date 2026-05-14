@@ -1,6 +1,7 @@
 package com.ssafy.k14f207.backend.management.service;
 
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
+import com.ssafy.k14f207.backend.global.common.PhoneNumbers;
 import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
 import com.ssafy.k14f207.backend.management.dto.request.FacilityUpsertRequest;
@@ -28,6 +29,7 @@ import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
 import com.ssafy.k14f207.backend.records.repository.Repository;
 import com.ssafy.k14f207.backend.records.repository.ResidentRepository;
 import java.util.List;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +37,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class ManagementCommandService {
+
+    private static final Pattern GUARDIAN_PHONE_PATTERN = Pattern.compile("^0\\d{9,10}$");
 
     private final FacilityRepository facilityRepository;
     private final ResidentRepository residentRepository;
@@ -132,7 +136,8 @@ public class ManagementCommandService {
     @Transactional
     public GuardianDetailResponse createGuardian(UserPrincipal userPrincipal, GuardianCreateRequest request) {
         Facility facility = resolveFacility(userPrincipal);
-        guardianRepository.findByFacilityIdAndPhone(facility.getId(), request.getPhone().trim())
+        String normalizedPhone = normalizeGuardianPhone(request.getPhone());
+        guardianRepository.findByFacilityIdAndNormalizedPhone(facility.getId(), normalizedPhone)
                 .ifPresent(existing -> {
                     throw new BusinessException(ErrorCode.INVALID_REQUEST, "이미 등록된 보호자입니다.");
                 });
@@ -140,7 +145,7 @@ public class ManagementCommandService {
         Guardian guardian = guardianRepository.save(Guardian.createForBaseUpload(
                 request.getName().trim(),
                 request.getBirthDate(),
-                request.getPhone().trim()
+                normalizedPhone
         ));
         facilityGuardianRepository.save(FacilityGuardian.link(facility, guardian));
 
@@ -169,7 +174,8 @@ public class ManagementCommandService {
         Guardian guardian = guardianRepository.findByIdAndFacilityId(guardianId, facilityId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.GUARDIAN_NOT_FOUND));
 
-        guardianRepository.findByFacilityIdAndPhone(facilityId, request.getPhone().trim())
+        String normalizedPhone = normalizeGuardianPhone(request.getPhone());
+        guardianRepository.findByFacilityIdAndNormalizedPhone(facilityId, normalizedPhone)
                 .ifPresent(existing -> {
                     if (!existing.getId().equals(guardianId)) {
                         throw new BusinessException(ErrorCode.INVALID_REQUEST, "이미 등록된 보호자입니다.");
@@ -179,7 +185,7 @@ public class ManagementCommandService {
         guardian.updateProfile(
                 request.getName().trim(),
                 request.getBirthDate(),
-                request.getPhone().trim()
+                normalizedPhone
         );
         return managementQueryService.getGuardianDetail(userPrincipal, guardianId);
     }
@@ -277,6 +283,25 @@ public class ManagementCommandService {
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private String normalizeGuardianPhoneLegacy(String phone) {
+        return normalizeGuardianPhone(phone);
+        /*
+        String normalized = PhoneNumbers.normalizeKorean(phone);
+        if (normalized == null || !GUARDIAN_PHONE_PATTERN.matcher(normalized).matches()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "?꾪솕踰덊샇 ?뺤떇???щ컮瑜댁? ?딆뒿?덈떎.");
+        }
+        return normalized;
+        */
+    }
+
+    private String normalizeGuardianPhone(String phone) {
+        String normalized = PhoneNumbers.normalizeKorean(phone);
+        if (normalized == null || !GUARDIAN_PHONE_PATTERN.matcher(normalized).matches()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "Invalid guardian phone format.");
+        }
+        return normalized;
     }
 
     private Long resolveFacilityId(UserPrincipal userPrincipal) {
