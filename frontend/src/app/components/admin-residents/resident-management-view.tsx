@@ -103,8 +103,13 @@ type ResidentSortKey =
   | "floor"
   | "room"
   | "guardianCount";
-type GuardianSortKey = "name" | "resident" | "floor" | "relation" | "status";
+type GuardianSortKey = "name" | "relation" | "status";
 type ResidentModalMode = "resident" | "guardian" | null;
+type DeleteTarget = {
+  kind: "resident" | "guardian";
+  id: string;
+  name: string;
+};
 
 const pageSize = 10;
 const consentStatusOptions: ConsentStatus[] = ["CONSENTED", "REVOKED", "PENDING", "MATCHING_FAILED"];
@@ -150,8 +155,6 @@ const residentSortLabels: Record<ResidentSortKey, string> = {
 
 const guardianSortLabels: Record<GuardianSortKey, string> = {
   name: "보호자명",
-  resident: "입소자",
-  floor: "입소자 층",
   relation: "관계",
   status: "상태",
 };
@@ -495,12 +498,14 @@ function PageToolbar({
   activeTab: InnerTab;
   onTabChange: (tab: InnerTab) => void;
 }) {
+  const title = activeTab === "guardians" ? "보호자 데이터 관리" : "입소자 데이터 관리";
+
   return (
     <ToolbarShell>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
-            입소자 데이터 관리
+            {title}
           </h1>
         </div>
 
@@ -1404,6 +1409,84 @@ function GuardianModal({
   );
 }
 
+function DeleteConfirmModal({
+  target,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  target: DeleteTarget;
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const subjectLabel = target.kind === "resident" ? "입소자" : "보호자";
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#172033]/35 px-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-confirm-title"
+      onClick={() => {
+        if (!busy) onClose();
+      }}
+    >
+      <section
+        className="w-full max-w-[480px] border border-[#D8DEE8] bg-white shadow-[0_32px_80px_-36px_rgba(20,35,58,0.55)]"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <header className="flex items-center justify-between border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-4">
+          <div className="flex items-center gap-2 text-[#9F3A3A]">
+            <Trash2 className="h-5 w-5" />
+            <h2 id="delete-confirm-title" className="text-[17px] text-[#172033]" style={{ fontWeight: 780 }}>
+              정말 삭제하시겠습니까?
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            className="flex h-8 w-8 items-center justify-center text-[#596371] hover:bg-[#EEF1F5] disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label="닫기"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+        <div className="space-y-3 px-5 py-5 text-[14px] leading-relaxed text-[#4B5563]">
+          <p>
+            <span className="text-[#172033]" style={{ fontWeight: 760 }}>{target.name}</span>
+            {` ${subjectLabel} 정보를 삭제합니다.`}
+          </p>
+          <div className="border border-[#F0D1D1] bg-[#FFF8F8] px-3.5 py-3 text-[13px] text-[#5C3131]">
+            삭제 후에는 목록에서 바로 사라지며, 필요한 경우 다시 등록해야 합니다.
+          </div>
+        </div>
+        <footer className="flex justify-end gap-2 border-t border-[#D8DEE8] bg-[#FAFBFC] px-5 py-4">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            className="h-10 border border-[#C9D1DC] bg-white px-4 text-[13px] text-[#4E5866] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            취소
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={busy}
+            className="inline-flex h-10 items-center gap-2 border border-[#B44B4B] bg-[#B44B4B] px-5 text-[13px] text-white disabled:cursor-not-allowed disabled:opacity-70"
+            style={{ fontWeight: 760 }}
+          >
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+            삭제
+          </button>
+        </footer>
+      </section>
+    </div>
+  );
+}
+
 export function ResidentManagementView() {
   const [activeTab, setActiveTab] = useState<InnerTab>("residents");
   const [residents, setResidents] = useState<Resident[]>([]);
@@ -1438,6 +1521,8 @@ export function ResidentManagementView() {
   const [modalMode, setModalMode] = useState<ResidentModalMode>(null);
   const [residentDraft, setResidentDraft] = useState(emptyResidentDraft);
   const [guardianDraft, setGuardianDraft] = useState(() => emptyGuardianDraft(""));
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   // ─── 백엔드 데이터 로드 ───────────────────────────────────────────────────
   const loadAll = async () => {
@@ -1611,17 +1696,9 @@ export function ResidentManagementView() {
     const direction = guardianSortDirection === "asc" ? 1 : -1;
 
     return [...nextGuardians].sort((a, b) => {
-      const aResident = residentMap.get(a.residentId);
-      const bResident = residentMap.get(b.residentId);
       let result = 0;
 
       if (guardianSortKey === "name") result = compareText(a.name, b.name);
-      if (guardianSortKey === "resident") {
-        result = compareText(aResident?.name ?? "", bResident?.name ?? "");
-      }
-      if (guardianSortKey === "floor") {
-        result = compareText(aResident?.floor ?? "", bResident?.floor ?? "");
-      }
       if (guardianSortKey === "relation") result = compareText(a.relation, b.relation);
       if (guardianSortKey === "status") result = compareText(a.consentStatus, b.consentStatus);
 
@@ -1709,21 +1786,13 @@ export function ResidentManagementView() {
     }
   }
 
-  async function handleDeleteResident(residentId: string) {
-    const idNum = Number(residentId);
-    if (!Number.isFinite(idNum)) return;
-    try {
-      await apiDeleteResident(idNum);
-      setSelectedResidentIds((current) => current.filter((id) => id !== residentId));
-      if (editingResidentId === residentId) {
-        setEditingResidentId(undefined);
-        setEditingResidentDraft(null);
-      }
-      await loadAll();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "입소자 삭제 중 오류가 발생했습니다.";
-      setLoadError(msg);
-    }
+  function handleDeleteResident(residentId: string) {
+    const target = residents.find((resident) => resident.id === residentId);
+    setDeleteTarget({
+      kind: "resident",
+      id: residentId,
+      name: target?.name ?? "선택한 입소자",
+    });
   }
 
   function handleAddGuardian() {
@@ -1763,19 +1832,52 @@ export function ResidentManagementView() {
     }
   }
 
-  async function handleDeleteGuardian(guardianId: string) {
-    const idNum = Number(guardianId);
-    if (!Number.isFinite(idNum)) return;
+  function handleDeleteGuardian(guardianId: string) {
+    const target = guardians.find((guardian) => guardian.id === guardianId);
+    setDeleteTarget({
+      kind: "guardian",
+      id: guardianId,
+      name: target?.name ?? "선택한 보호자",
+    });
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget || deleteBusy) return;
+
+    const idNum = Number(deleteTarget.id);
+    if (!Number.isFinite(idNum)) {
+      setDeleteTarget(null);
+      return;
+    }
+
+    setDeleteBusy(true);
     try {
-      await apiDeleteGuardian(idNum);
-      if (editingGuardianId === guardianId) {
-        setEditingGuardianId(undefined);
-        setEditingGuardianDraft(null);
+      if (deleteTarget.kind === "resident") {
+        await apiDeleteResident(idNum);
+        setSelectedResidentIds((current) => current.filter((id) => id !== deleteTarget.id));
+        if (editingResidentId === deleteTarget.id) {
+          setEditingResidentId(undefined);
+          setEditingResidentDraft(null);
+        }
+      } else {
+        await apiDeleteGuardian(idNum);
+        if (editingGuardianId === deleteTarget.id) {
+          setEditingGuardianId(undefined);
+          setEditingGuardianDraft(null);
+        }
       }
+
+      setDeleteTarget(null);
       await loadAll();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "보호자 삭제 중 오류가 발생했습니다.";
+      const fallback =
+        deleteTarget.kind === "resident"
+          ? "입소자 삭제 중 오류가 발생했습니다."
+          : "보호자 삭제 중 오류가 발생했습니다.";
+      const msg = err instanceof Error ? err.message : fallback;
       setLoadError(msg);
+    } finally {
+      setDeleteBusy(false);
     }
   }
 
@@ -2157,6 +2259,16 @@ export function ResidentManagementView() {
           onChange={(patch) => setGuardianDraft((current) => ({ ...current, ...patch }))}
           onClose={() => setModalMode(null)}
           onSubmit={handleSubmitGuardian}
+        />
+      ) : null}
+      {deleteTarget ? (
+        <DeleteConfirmModal
+          target={deleteTarget}
+          busy={deleteBusy}
+          onClose={() => {
+            if (!deleteBusy) setDeleteTarget(null);
+          }}
+          onConfirm={handleConfirmDelete}
         />
       ) : null}
     </div>
