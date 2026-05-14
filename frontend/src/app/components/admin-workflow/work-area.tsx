@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
-import { Camera, CheckCircle2, Filter, PencilLine, Search, Sparkles, UsersRound } from "lucide-react";
-import { photoItems, reviewGroups } from "./mock-data";
+import { Camera, CheckCircle2, Filter, PencilLine, Search, Sparkles } from "lucide-react";
 import type { QuickFilter, ReviewGroup } from "./types";
 import { GroupStatusBadge, WorkflowCard, WorkflowSectionHeader } from "./workflow-ui";
 
@@ -12,13 +11,14 @@ const filterTabs: Array<{ value: QuickFilter; label: string }> = [
 ];
 
 const floorFilters = ["전체 층", "2층", "3층", "4층", "치매안심"];
+const reviewGroups: ReviewGroup[] = [];
 
 export function WorkArea() {
   const [filter, setFilter] = useState<QuickFilter>("all");
   const [floor, setFloor] = useState("전체 층");
   const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState(reviewGroups[0].id);
-  const selectedGroup = reviewGroups.find((group) => group.id === selectedId) ?? reviewGroups[0];
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedGroup = reviewGroups.find((group) => group.id === selectedId);
 
   const filteredGroups = useMemo(() => {
     return reviewGroups.filter((group) => {
@@ -100,9 +100,14 @@ export function WorkArea() {
               onSelect={() => setSelectedId(group.id)}
             />
           ))}
+          {filteredGroups.length === 0 ? (
+            <WorkflowCard className="p-8 text-center text-[14px] leading-relaxed text-[#7A8898]">
+              검토할 그룹이 없습니다.
+            </WorkflowCard>
+          ) : null}
         </div>
         <div className="space-y-5">
-          <ContentEditorPanel group={selectedGroup} />
+          {selectedGroup ? <ContentEditorPanel group={selectedGroup} /> : <EmptyEditorPanel />}
           <PhotoUploadPanel />
         </div>
       </div>
@@ -215,6 +220,17 @@ function ContentEditorPanel({ group }: { group: ReviewGroup }) {
   );
 }
 
+function EmptyEditorPanel() {
+  return (
+    <WorkflowCard className="p-6">
+      <WorkflowSectionHeader title="수정 / 임시 저장" />
+      <div className="mt-5 rounded-2xl border border-dashed border-[#DCE6F2] bg-[#FBFDFF] p-6 text-center text-[14px] text-[#7A8898]">
+        선택된 검토 항목이 없습니다.
+      </div>
+    </WorkflowCard>
+  );
+}
+
 function PhotoUploadPanel() {
   return (
     <WorkflowCard className="p-6">
@@ -224,13 +240,8 @@ function PhotoUploadPanel() {
         <p className="mt-3 text-[15px] text-[#5D6B7B]">사진을 업로드하면 미리보기 메시지에 함께 표시됩니다.</p>
         <button className="mt-4 rounded-2xl bg-[#EEF6FF] px-4 py-2 text-[14px] text-[#256FC1]">사진 선택</button>
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        {photoItems.map((photo) => (
-          <div key={photo.id} className="rounded-2xl border border-[#DCE6F2] bg-[#F7FAF8] p-3">
-            <div className="h-20 rounded-xl bg-[linear-gradient(135deg,#DDE9D8,#EEF6FF)]" />
-            <p className="mt-2 text-[13px] text-[#4E6074]">{photo.label}</p>
-          </div>
-        ))}
+      <div className="mt-4 rounded-2xl border border-dashed border-[#DCE6F2] bg-[#FBFDFF] p-5 text-center text-[13px] text-[#7A8898]">
+        첨부된 사진이 없습니다.
       </div>
     </WorkflowCard>
   );

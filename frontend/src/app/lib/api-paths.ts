@@ -20,6 +20,17 @@ export const API_PATHS = {
     residentsUpload: "/api/records/uploads/residents",
     guardiansUpload: "/api/records/uploads/guardians",
   },
+  programs: {
+    list: "/api/programs",
+    uploads: "/api/records/uploads/programs",
+  },
+  guardianPortal: {
+    residents: "/api/guardian/portal/residents",
+  },
+  monthlyPrograms: {
+    base: "/api/programs/monthly",
+    uploads: "/api/records/uploads/monthly-programs",
+  },
   management: {
     residents: "/api/management/residents",
     guardians: "/api/management/guardians",
@@ -46,10 +57,29 @@ export const API_PATH_FNS = {
     `/api/records/uploads/residents/${pendingUploadId}/decision`,
   guardiansUploadDecision: (pendingUploadId: number) =>
     `/api/records/uploads/guardians/${pendingUploadId}/decision`,
+  programUploadDecision: (pendingUploadId: number) =>
+    `/api/records/uploads/programs/${pendingUploadId}/decision`,
   resident: (residentId: number) => `/api/management/residents/${residentId}`,
   guardian: (guardianId: number) => `/api/management/guardians/${guardianId}`,
   guardianConsent: (residentId: number, guardianId: number) =>
     `/api/management/residents/${residentId}/guardians/${guardianId}/consent`,
+  managementResidentDetails: (residentId: number) =>
+    `/api/management/residents/${residentId}/details`,
+  managementResidentDetail: (residentId: number, detailId: number) =>
+    `/api/management/residents/${residentId}/details/${detailId}`,
+  managementResidentDetailPhotos: (residentId: number, detailId: number) =>
+    `/api/management/residents/${residentId}/details/${detailId}/photos`,
   notifUploadItems: (uploadId: number) => `/api/notif/uploads/${uploadId}/items`,
   notifItemDetail: (notificationId: number) => `/api/notif/items/${notificationId}`,
+  programPhotos: (programId: number) => `/api/programs/${programId}/photos`,
+  guardianPortalDetails: (residentId: number) =>
+    `/api/guardian/portal/residents/${residentId}/details`,
+  guardianPortalDetail: (residentId: number, detailId: number) =>
+    `/api/guardian/portal/residents/${residentId}/details/${detailId}`,
+  guardianPortalDetailPhotos: (residentId: number, detailId: number) =>
+    `/api/guardian/portal/residents/${residentId}/details/${detailId}/photos`,
+  monthlyProgramDecision: (pendingUploadId: number) =>
+    `/api/records/uploads/monthly-programs/${pendingUploadId}/decision`,
+  monthlyProgram: (monthlyProgramId: number) =>
+    `/api/programs/monthly/${monthlyProgramId}`,
 };

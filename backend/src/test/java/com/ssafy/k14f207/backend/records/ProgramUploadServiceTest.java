@@ -9,6 +9,7 @@ import com.ssafy.k14f207.backend.records.domain.Resident;
 import com.ssafy.k14f207.backend.records.domain.UploadHistory;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramUploadResponse;
 import com.ssafy.k14f207.backend.records.repository.ProgramParticipantRepository;
+import com.ssafy.k14f207.backend.records.repository.ProgramPhotoRepository;
 import com.ssafy.k14f207.backend.records.repository.ProgramRepository;
 import com.ssafy.k14f207.backend.records.repository.ResidentRepository;
 import com.ssafy.k14f207.backend.records.repository.UploadHistoryRepository;
@@ -48,6 +49,8 @@ class ProgramUploadServiceTest {
     private ProgramRepository programRepository;
     @Mock
     private ProgramParticipantRepository programParticipantRepository;
+    @Mock
+    private ProgramPhotoRepository programPhotoRepository;
     @Mock
     private ProgramWorkbookParser programWorkbookParser;
     @Mock
@@ -196,6 +199,7 @@ class ProgramUploadServiceTest {
                 residentRepository,
                 programRepository,
                 programParticipantRepository,
+                programPhotoRepository,
                 programWorkbookParser,
                 uploadPendingDecisionStore
         );

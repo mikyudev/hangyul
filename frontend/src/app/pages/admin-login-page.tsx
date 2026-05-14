@@ -1,15 +1,41 @@
+import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { LoginCard } from "../components/admin-login/login-card";
-import { login, type LoginCredentials } from "../lib/auth-api";
+import { getCurrentUserOrNull, login, type LoginCredentials } from "../lib/auth-api";
 import { getPostLoginDestination } from "../lib/setup-state";
 import kakaoCircle from "../../assets/kakao/kakao-circle.svg";
 import kakaoWordmark from "../../assets/kakao/kakao-wordmark.svg";
 
 export function AdminLoginPage() {
+  const [authChecked, setAuthChecked] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getCurrentUserOrNull().then((user) => {
+      if (cancelled) return;
+      if (user) {
+        window.location.href = getPostLoginDestination();
+      } else {
+        setAuthChecked(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const handleLogin = async (credentials: LoginCredentials) => {
     await login(credentials);
     window.location.href = getPostLoginDestination();
   };
+
+  if (!authChecked) {
+    return (
+      <div className="flex min-h-svh items-center justify-center bg-white text-[#5D6B7B]">
+        관리자 로그인 화면을 불러오는 중입니다.
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-svh bg-white text-[#172033]">

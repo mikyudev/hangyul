@@ -15,6 +15,7 @@ import com.ssafy.k14f207.backend.records.domain.UploadKind;
 import com.ssafy.k14f207.backend.records.domain.UploadStatus;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramUploadResponse;
 import com.ssafy.k14f207.backend.records.repository.ProgramParticipantRepository;
+import com.ssafy.k14f207.backend.records.repository.ProgramPhotoRepository;
 import com.ssafy.k14f207.backend.records.repository.ProgramRepository;
 import com.ssafy.k14f207.backend.records.repository.ResidentRepository;
 import com.ssafy.k14f207.backend.records.repository.UploadHistoryRepository;
@@ -40,6 +41,7 @@ public class ProgramUploadService {
     private final ResidentRepository residentRepository;
     private final ProgramRepository programRepository;
     private final ProgramParticipantRepository programParticipantRepository;
+    private final ProgramPhotoRepository programPhotoRepository;
     private final ProgramWorkbookParser programWorkbookParser;
     private final UploadPendingDecisionStore uploadPendingDecisionStore;
 
@@ -254,6 +256,7 @@ public class ProgramUploadService {
                         .map(Program::getId)
                         .toList();
                 programParticipantRepository.deleteByProgramIds(programIds);
+                programPhotoRepository.deleteByProgramIds(programIds);
                 programRepository.deleteAllInBatch(existingPrograms);
             }
         }

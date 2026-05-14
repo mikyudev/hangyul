@@ -1,0 +1,285 @@
+package com.ssafy.k14f207.backend.management;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
+import com.ssafy.k14f207.backend.global.exception.BusinessException;
+import com.ssafy.k14f207.backend.global.exception.ErrorCode;
+import com.ssafy.k14f207.backend.global.storage.ObjectStorageService;
+import com.ssafy.k14f207.backend.management.entity.Facility;
+import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
+import com.ssafy.k14f207.backend.management.repository.GuardianRepository;
+import com.ssafy.k14f207.backend.management.repository.ResidentGuardianRepository;
+import com.ssafy.k14f207.backend.management.service.ManagementQueryService;
+import com.ssafy.k14f207.backend.records.domain.ApprovalStatus;
+import com.ssafy.k14f207.backend.records.domain.Program;
+import com.ssafy.k14f207.backend.records.domain.ProgramParticipant;
+import com.ssafy.k14f207.backend.records.domain.ProgramPhoto;
+import com.ssafy.k14f207.backend.records.domain.RawRecord;
+import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
+import com.ssafy.k14f207.backend.records.domain.Resident;
+import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailListResponse;
+import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailResponse;
+import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalPhotoPageResponse;
+import com.ssafy.k14f207.backend.records.repository.ProgramParticipantRepository;
+import com.ssafy.k14f207.backend.records.repository.ProgramPhotoRepository;
+import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
+import com.ssafy.k14f207.backend.records.repository.Repository;
+import com.ssafy.k14f207.backend.records.repository.ResidentRepository;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.never;
+
+@ExtendWith(MockitoExtension.class)
+class ManagementQueryServiceTest {
+
+    @Mock
+    private FacilityRepository facilityRepository;
+
+    @Mock
+    private ResidentRepository residentRepository;
+
+    @Mock
+    private GuardianRepository guardianRepository;
+
+    @Mock
+    private ResidentGuardianRepository residentGuardianRepository;
+
+    @Mock
+    private Repository refinedRecordRepository;
+
+    @Mock
+    private RawRecordRepository rawRecordRepository;
+
+    @Mock
+    private ProgramParticipantRepository programParticipantRepository;
+
+    @Mock
+    private ProgramPhotoRepository programPhotoRepository;
+
+    @Mock
+    private ObjectStorageService objectStorageService;
+
+    @Spy
+    private ObjectMapper objectMapper = new ObjectMapper();
+
+    @InjectMocks
+    private ManagementQueryService managementQueryService;
+
+    @Test
+    @DisplayName("facility resident detail list query succeeds")
+    void listResidentRecordDetails_success() {
+        Facility facility = mockFacility(10L, 50L);
+        Resident resident = mockResident(50L, 101L, "Hong Gil Dong");
+
+        RefinedRecord first = mockRecord(9001L, LocalDate.of(2026, 5, 10), "2026-05-10T20:00:00+09:00");
+        RefinedRecord second = mockRecord(9000L, LocalDate.of(2026, 5, 9), "2026-05-09T20:00:00+09:00");
+
+        given(facilityRepository.findByUserId(10L)).willReturn(Optional.of(facility));
+        given(residentRepository.findByIdAndFacilityId(101L, 50L)).willReturn(Optional.of(resident));
+        given(refinedRecordRepository.findByResident_IdAndApprovalStatusAndRecordDateBetweenOrderByRecordDateDescIdDesc(
+                101L,
+                ApprovalStatus.APPROVED,
+                LocalDate.of(2026, 5, 1),
+                LocalDate.of(2026, 5, 31)
+        )).willReturn(List.of(first, second));
+
+        GuardianPortalDetailListResponse response = managementQueryService.listResidentRecordDetails(
+                UserPrincipal.create(10L),
+                101L,
+                "2026-05-01",
+                "2026-05-31"
+        );
+
+        assertThat(response.getTotalCount()).isEqualTo(2);
+        assertThat(response.getDetails()).hasSize(2);
+        assertThat(response.getDetails().get(0).getDetailId()).isEqualTo(9001L);
+        assertThat(response.getDetails().get(0).getResidentName()).isEqualTo("Hong Gil Dong");
+        assertThat(response.getDetails().get(0).getRecordDate()).isEqualTo("2026-05-10");
+    }
+
+    @Test
+    @DisplayName("from date after to date returns invalid request")
+    void listResidentRecordDetails_fail_whenFromAfterTo() {
+        Facility facility = mockFacility(10L, 50L);
+        Resident resident = mockResident(50L, 101L, "Hong Gil Dong");
+
+        given(facilityRepository.findByUserId(10L)).willReturn(Optional.of(facility));
+        given(residentRepository.findByIdAndFacilityId(101L, 50L)).willReturn(Optional.of(resident));
+
+        assertThatThrownBy(() -> managementQueryService.listResidentRecordDetails(
+                UserPrincipal.create(10L),
+                101L,
+                "2026-06-01",
+                "2026-05-01"
+        )).isInstanceOfSatisfying(BusinessException.class, exception ->
+                assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.INVALID_REQUEST)
+        );
+
+        then(refinedRecordRepository).should(never())
+                .findByResident_IdAndApprovalStatusAndRecordDateBetweenOrderByRecordDateDescIdDesc(
+                        any(),
+                        any(),
+                        any(),
+                        any()
+                );
+    }
+
+    @Test
+    @DisplayName("facility resident detail body query succeeds")
+    void getResidentRecordDetail_success() {
+        Facility facility = mockFacility(10L, 50L);
+        Resident resident = mockResident(50L, 101L, "Hong Gil Dong");
+
+        RefinedRecord detail = org.mockito.Mockito.mock(RefinedRecord.class);
+        given(detail.getId()).willReturn(3001L);
+        given(detail.getResident()).willReturn(resident);
+        given(detail.getApprovalStatus()).willReturn(ApprovalStatus.APPROVED);
+        given(detail.getRecordDate()).willReturn(LocalDate.of(2026, 5, 10));
+        given(detail.getRawRecordId()).willReturn(5001L);
+        given(detail.getCurrentText()).willReturn("{\"health\":\"stable\"}");
+
+        RawRecord rawRecord = org.mockito.Mockito.mock(RawRecord.class);
+        given(rawRecord.getRawData()).willReturn("{\"rawKey\":\"rawValue\"}");
+
+        Program program = org.mockito.Mockito.mock(Program.class);
+        given(program.getId()).willReturn(77L);
+        given(program.getTargetDate()).willReturn(LocalDate.of(2026, 5, 10));
+        given(program.getRawData()).willReturn("{\"programName\":\"Music\"}");
+
+        ProgramParticipant participant = org.mockito.Mockito.mock(ProgramParticipant.class);
+        given(participant.getProgram()).willReturn(program);
+        given(participant.getAttended()).willReturn(Boolean.TRUE);
+        given(participant.getRawData()).willReturn("{\"memo\":\"good\"}");
+
+        given(facilityRepository.findByUserId(10L)).willReturn(Optional.of(facility));
+        given(residentRepository.findByIdAndFacilityId(101L, 50L)).willReturn(Optional.of(resident));
+        given(refinedRecordRepository.findByIdAndFacilityId(3001L, 50L)).willReturn(Optional.of(detail));
+        given(rawRecordRepository.findById(5001L)).willReturn(Optional.of(rawRecord));
+        given(programParticipantRepository.findAttendedWithProgramByResidentIdAndTargetDate(
+                101L,
+                LocalDate.of(2026, 5, 10)
+        )).willReturn(List.of(participant));
+
+        GuardianPortalDetailResponse response = managementQueryService.getResidentRecordDetail(
+                UserPrincipal.create(10L),
+                101L,
+                3001L
+        );
+
+        assertThat(response.getDetailId()).isEqualTo(3001L);
+        assertThat(response.getResidentId()).isEqualTo(101L);
+        assertThat(response.getResidentName()).isEqualTo("Hong Gil Dong");
+        assertThat(response.getCurrentText().get("health").asText()).isEqualTo("stable");
+        assertThat(response.getRawData().get("rawKey").asText()).isEqualTo("rawValue");
+        assertThat(response.getPrograms()).hasSize(1);
+        assertThat(response.getPrograms().get(0).getProgramId()).isEqualTo(77L);
+        assertThat(response.getPrograms().get(0).getProgramRawData().get("programName").asText()).isEqualTo("Music");
+    }
+
+    @Test
+    @DisplayName("facility resident detail photo page query succeeds")
+    void getResidentRecordDetailPhotos_success() {
+        Facility facility = mockFacility(10L, 50L);
+        Resident resident = mockResident(50L, 101L, "Hong Gil Dong");
+
+        RefinedRecord detail = org.mockito.Mockito.mock(RefinedRecord.class);
+        given(detail.getResident()).willReturn(resident);
+        given(detail.getApprovalStatus()).willReturn(ApprovalStatus.APPROVED);
+        given(detail.getRecordDate()).willReturn(LocalDate.of(2026, 5, 10));
+
+        Program program = org.mockito.Mockito.mock(Program.class);
+        given(program.getId()).willReturn(77L);
+
+        ProgramParticipant participant = org.mockito.Mockito.mock(ProgramParticipant.class);
+        given(participant.getProgram()).willReturn(program);
+
+        ProgramPhoto photo = org.mockito.Mockito.mock(ProgramPhoto.class);
+        given(photo.getId()).willReturn(8801L);
+        given(photo.getProgram()).willReturn(program);
+        given(photo.getPhotoUrl()).willReturn("program/77/photo.png");
+        given(photo.getUploadedAt()).willReturn(OffsetDateTime.parse("2026-05-10T21:00:00+09:00"));
+
+        given(facilityRepository.findByUserId(10L)).willReturn(Optional.of(facility));
+        given(residentRepository.findByIdAndFacilityId(101L, 50L)).willReturn(Optional.of(resident));
+        given(refinedRecordRepository.findByIdAndFacilityId(3001L, 50L)).willReturn(Optional.of(detail));
+        given(programParticipantRepository.findAttendedWithProgramByResidentIdAndTargetDate(
+                101L,
+                LocalDate.of(2026, 5, 10)
+        )).willReturn(List.of(participant));
+        given(programPhotoRepository.findPageByProgramIds(anyCollection(), any(org.springframework.data.domain.Pageable.class)))
+                .willReturn(new PageImpl<>(List.of(photo), PageRequest.of(0, 20), 1));
+        given(objectStorageService.createProgramPhotoAccessUrl("program/77/photo.png"))
+                .willReturn("https://cdn.example.com/program/77/photo.png");
+
+        GuardianPortalPhotoPageResponse response = managementQueryService.getResidentRecordDetailPhotos(
+                UserPrincipal.create(10L),
+                101L,
+                3001L,
+                0,
+                20
+        );
+
+        assertThat(response.getDetailId()).isEqualTo(3001L);
+        assertThat(response.getPage()).isEqualTo(0);
+        assertThat(response.getSize()).isEqualTo(20);
+        assertThat(response.getTotalElements()).isEqualTo(1);
+        assertThat(response.getPhotos()).hasSize(1);
+        assertThat(response.getPhotos().get(0).getPhotoId()).isEqualTo(8801L);
+        assertThat(response.getPhotos().get(0).getProgramId()).isEqualTo(77L);
+        assertThat(response.getPhotos().get(0).getPhotoUrl()).isEqualTo("https://cdn.example.com/program/77/photo.png");
+    }
+
+    private Facility mockFacility(Long userId, Long facilityId) {
+        Facility facility = Facility.create(
+                userId,
+                "Test Facility",
+                null,
+                null,
+                OffsetDateTime.parse("2026-01-01T00:00:00+09:00"),
+                null,
+                null
+        );
+        ReflectionTestUtils.setField(facility, "id", facilityId);
+        return facility;
+    }
+
+    private Resident mockResident(Long facilityId, Long residentId, String name) {
+        Resident resident = Resident.createForBaseUpload(
+                facilityId,
+                name,
+                LocalDate.of(1940, 1, 1),
+                "101",
+                LocalDate.of(2025, 1, 1),
+                null
+        );
+        ReflectionTestUtils.setField(resident, "id", residentId);
+        return resident;
+    }
+
+    private RefinedRecord mockRecord(Long id, LocalDate recordDate, String updatedAt) {
+        RefinedRecord record = org.mockito.Mockito.mock(RefinedRecord.class);
+        given(record.getId()).willReturn(id);
+        given(record.getRecordDate()).willReturn(recordDate);
+        given(record.getUpdatedAt()).willReturn(OffsetDateTime.parse(updatedAt));
+        return record;
+    }
+}

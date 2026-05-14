@@ -14,6 +14,8 @@ import com.ssafy.k14f207.backend.records.domain.UploadKind;
 import com.ssafy.k14f207.backend.records.domain.UploadStatus;
 import com.ssafy.k14f207.backend.records.dto.response.ResidentBaseUploadResponse;
 import com.ssafy.k14f207.backend.records.repository.AppNotificationRepository;
+import com.ssafy.k14f207.backend.records.repository.PersonalPhotoRepository;
+import com.ssafy.k14f207.backend.records.repository.ProgramParticipantRepository;
 import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
 import com.ssafy.k14f207.backend.records.repository.Repository;
 import com.ssafy.k14f207.backend.records.repository.ResidentRepository;
@@ -22,6 +24,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +45,8 @@ public class ResidentBaseUploadService {
     private final RawRecordRepository rawRecordRepository;
     private final Repository refinedRecordRepository;
     private final AppNotificationRepository appNotificationRepository;
+    private final ProgramParticipantRepository programParticipantRepository;
+    private final PersonalPhotoRepository personalPhotoRepository;
     private final ResidentBaseWorkbookParser residentBaseWorkbookParser;
     private final UploadPendingDecisionStore uploadPendingDecisionStore;
 
@@ -276,6 +281,8 @@ public class ResidentBaseUploadService {
             appNotificationRepository.deleteByRefinedRecord_IdIn(refinedIds);
         }
 
+        programParticipantRepository.deleteByResidentIds(residentIds);
+        personalPhotoRepository.deleteByResidentIds(residentIds);
         refinedRecordRepository.deleteByResidentIdIn(residentIds);
         rawRecordRepository.deleteByResident_IdIn(residentIds);
         residentGuardianRepository.deleteByResidentIdIn(residentIds);
@@ -294,7 +301,7 @@ public class ResidentBaseUploadService {
     }
 
     private String toResidentKey(String name, LocalDate birthDate) {
-        String normalizedName = name == null ? "" : name.trim().toLowerCase();
+        String normalizedName = name == null ? "" : name.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
         String normalizedBirth = birthDate == null ? "" : birthDate.toString();
         return normalizedName + "|" + normalizedBirth;
     }

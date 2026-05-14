@@ -8,9 +8,9 @@ const previews = [
     panelMetric: "46명 매칭",
     panelRows: ["3층만 보기", "확인 필요 7건", "10명씩 페이지"],
     rows: [
-      { title: "김영숙 301호", desc: "식사 양호 · 체온 36.5도", status: "정상" },
-      { title: "박정자 302호", desc: "점심 1/2 섭취 · 보호자 통화 기록", status: "확인 필요" },
-      { title: "이순례 305호", desc: "혈압 정상 · 수면 7시간", status: "정상" },
+      { title: "입소자 기록", desc: "식사·활력징후 요약", status: "정상" },
+      { title: "확인 필요 기록", desc: "보호자 공유 전 검토", status: "확인 필요" },
+      { title: "매칭 완료 기록", desc: "호실·이름 기준 연결", status: "정상" },
     ],
     footer: ["이름 검색", "층 필터", "호실 필터", "상태"],
   },
@@ -23,8 +23,8 @@ const previews = [
     panelMetric: "4개 그룹",
     panelRows: ["초안 39건", "확인 필요 7건", "상담 노출 3건"],
     rows: [
-      { title: "공통 안부 그룹", desc: "전반적으로 양호한 28명", status: "일괄 가능" },
-      { title: "식사량 확인 그룹", desc: "점심 섭취량 저하 6명", status: "검토" },
+      { title: "공통 안부 그룹", desc: "유사한 초안을 한 번에 검토", status: "일괄 가능" },
+      { title: "식사량 확인 그룹", desc: "보호자 안내 문구 검토", status: "검토" },
       { title: "상담일지 검토", desc: "보호자 노출 여부 확인", status: "주의" },
     ],
     footer: ["공통 문구", "개별 수정", "민감 정보", "승인"],
@@ -53,7 +53,7 @@ const previews = [
     panelMetric: "오늘의 안부",
     panelRows: ["식사 안정", "프로그램 참여", "자세히 보기 링크"],
     rows: [
-      { title: "오늘의 안부", desc: "전반적으로 양호해요", status: "표시" },
+      { title: "오늘의 안부", desc: "요약 문구 표시", status: "표시" },
       { title: "자세히 보기", desc: "식사 · 복약 · 수면 · 특이사항", status: "링크" },
       { title: "수신 거부 안내", desc: "시설 연락 안내 문구 포함", status: "포함" },
     ],

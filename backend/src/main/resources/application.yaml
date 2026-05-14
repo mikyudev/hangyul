@@ -32,13 +32,12 @@ spring:
             client-secret: ${OAUTH2_CLIENT_SECRET:unused-kakao-client-secret}
             client-name: kakao-login
             authorization-grant-type: authorization_code
-            redirect-uri: http://localhost:8080/oauth2/callback/kakao
+            redirect-uri: ${OAUTH2_REDIRECT_URI}
             client-authentication-method: client_secret_post
             scope:
-              - account_email
               - name
-              - birthday
-              - birthyear
+              - phone_number
+              - account_email
               - profile_nickname
               - profile_image
         provider:
@@ -90,5 +89,5 @@ solapi:
   connect-timeout-ms: ${SOLAPI_CONNECT_TIMEOUT_MS:5000}
   read-timeout-ms: ${SOLAPI_READ_TIMEOUT_MS:10000}
   template-code: ${SOLAPI_TEMPLATE_CODE:TPL-A}
-  guardian-portal-base-url: ${GUARDIAN_PORTAL_BASE_URL:http://localhost:5173}
+  detail-link-host: ${SOLAPI_DETAIL_LINK_HOST:}
 

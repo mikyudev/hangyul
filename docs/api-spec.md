@@ -227,7 +227,13 @@
   - `password`(필수, 8~64)
   - `nickname`(선택)
 - 응답 DTO(201): `AdminCreateFacilityUserResponse`
-  - `userId`, `email`, `name`, `nickname`, `userType(FACILITY)`
+  - `userId`, `email`, `name`, `nickname`, `userType(FACILITY)`, `facilityId`
+- 부가 효과: 동일 트랜잭션에서 `facility` 행을 함께 생성한다.
+  - `facility.user_id` = 생성된 user의 id
+  - `facility.name` = 요청 `name`
+  - `facility.contact_email` = 요청 `email`
+  - `facility.contract_started_at` = 발급 시각(서버 `OffsetDateTime.now()`)
+  - 그 외(`contact_phone`, `contract_ended_at`, `send_time`)는 null로 시작하며, 시설 직원이 `/admin/mypage`에서 PATCH `/api/management/facility`로 갱신한다.
 - 주요 실패: `401`(API Key 불일치), `409`(중복 계정)
 
 ## 3.4 Management

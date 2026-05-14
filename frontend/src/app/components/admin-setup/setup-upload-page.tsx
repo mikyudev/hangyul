@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, Loader2 } from "lucide-react";
 import { UploadDropzone } from "./upload-dropzone";
 import { SetupCard } from "./setup-ui";
@@ -17,13 +17,13 @@ import { ApiError } from "../../lib/api-client";
 // 백엔드 파서 기준: 어르신 기본정보는 6번째 행부터 컬럼 인덱스 1/3/7/8/9를 읽음
 //   B열: 어르신명(필수), D열: 생년월일, H열: 호실, I열: 입소일(필수), J열: 퇴소일
 const residentTemplate =
-  ",어르신명,,생년월일,,,,호실,입소일,퇴소일\n,김옥자,,1941.03.12,,,,305호,2024.11.08,";
+  ",어르신명,,생년월일,,,,호실,입소일,퇴소일";
 
 // 백엔드 파서 기준: 보호자 기본정보는 7번째 행부터 컬럼 인덱스 1, 3, 6/7/8, 9/10/11, 12/13/14
 //   B열: 수급자명(필수), D열: 수급자 생년월일, G/J/M열: 보호자 성명(슬롯1/2/3)
 //   H/K/N열: 관계, I/L/O열: 휴대폰
 const guardianTemplate =
-  ",수급자명,,수급자 생년월일,,,보호자1 성명,관계,휴대폰,보호자2 성명,관계,휴대폰,보호자3 성명,관계,휴대폰\n,김옥자,,1941.03.12,,,김영희,딸,010-2384-7291,,,,,,";
+  ",수급자명,,수급자 생년월일,,,보호자1 성명,관계,휴대폰,보호자2 성명,관계,휴대폰,보호자3 성명,관계,휴대폰";
 
 type SetupUploadPageProps = {
   kind: SetupKind;
@@ -46,6 +46,8 @@ export function SetupUploadPage({ kind, onUploadedChange }: SetupUploadPageProps
   const [stage, setStage] = useState<Stage>("idle");
   const [result, setResult] = useState<UploadResult | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>();
+  const uploadInFlightRef = useRef(false);
+  const decisionInFlightRef = useRef(false);
 
   const isResident = kind === "residents";
   const title = isResident ? "입소자 등록" : "보호자 등록";
@@ -79,8 +81,11 @@ export function SetupUploadPage({ kind, onUploadedChange }: SetupUploadPageProps
   };
 
   const handleUpload = async (file: File) => {
+    if (uploadInFlightRef.current) return;
+    uploadInFlightRef.current = true;
     setFileName(file.name);
     setStage("uploading");
+    setResult(null);
     setErrorMessage(undefined);
     onUploadedChange(false);
     try {
@@ -88,19 +93,31 @@ export function SetupUploadPage({ kind, onUploadedChange }: SetupUploadPageProps
       handleResult(res);
     } catch (err) {
       handleError(err);
+    } finally {
+      uploadInFlightRef.current = false;
     }
   };
 
   const handleDecision = async (decision: "ACCEPT" | "REJECT") => {
-    if (!result?.pendingUploadId) return;
+    if (!result?.pendingUploadId || decisionInFlightRef.current) return;
+    decisionInFlightRef.current = true;
     setStage("uploading");
     try {
       const next = isResident
         ? await residentsUploadDecision(result.pendingUploadId, decision)
         : await guardiansUploadDecision(result.pendingUploadId, decision);
+      if (decision === "REJECT") {
+        setStage("idle");
+        setResult(null);
+        setErrorMessage(undefined);
+        onUploadedChange(false);
+        return;
+      }
       handleResult(next);
     } catch (err) {
       handleError(err);
+    } finally {
+      decisionInFlightRef.current = false;
     }
   };
 
@@ -125,6 +142,7 @@ export function SetupUploadPage({ kind, onUploadedChange }: SetupUploadPageProps
           templateName={isResident ? "hangyeol-resident-template.csv" : "hangyeol-guardian-template.csv"}
           templateCsv={isResident ? residentTemplate : guardianTemplate}
           fileName={fileName}
+          disabled={stage === "uploading"}
           onUpload={(file) => { void handleUpload(file); }}
         />
       </SetupCard>
@@ -185,14 +203,14 @@ export function SetupUploadPage({ kind, onUploadedChange }: SetupUploadPageProps
                   <SummaryStat label="총 행" value={result.totalRows} />
                   <SummaryStat label="신규 등록" value={result.createdResidentCount} accent />
                   <SummaryStat label="기존" value={result.existingResidentCount} />
-                  <SummaryStat label="건너뜀" value={result.skippedRowCount} muted />
+                  <SummaryStat label="빈 행 제외" value={result.skippedRowCount} muted />
                 </div>
               ) : (
                 <div className="mt-3 grid gap-2 sm:grid-cols-4">
                   <SummaryStat label="총 보호자 슬롯" value={result.totalGuardianSlots} />
                   <SummaryStat label="신규 보호자" value={result.createdGuardianCount} accent />
                   <SummaryStat label="기존" value={result.existingGuardianCount} />
-                  <SummaryStat label="건너뜀" value={result.skippedGuardianSlotCount} muted />
+                  <SummaryStat label="빈 칸 제외" value={result.skippedGuardianSlotCount} muted />
                   <SummaryStat label="시설 연결" value={result.linkedFacilityGuardianCount} />
                   <SummaryStat label="입소자 연결" value={result.linkedResidentGuardianCount} />
                   <SummaryStat label="미매칭 입소자" value={result.unmatchedResidentCount} muted />

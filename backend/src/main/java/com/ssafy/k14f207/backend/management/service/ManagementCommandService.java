@@ -1,6 +1,7 @@
 package com.ssafy.k14f207.backend.management.service;
 
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
+import com.ssafy.k14f207.backend.global.common.PhoneNumbers;
 import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
 import com.ssafy.k14f207.backend.management.dto.request.FacilityUpsertRequest;
@@ -22,10 +23,13 @@ import com.ssafy.k14f207.backend.management.repository.ResidentGuardianRepositor
 import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
 import com.ssafy.k14f207.backend.records.domain.Resident;
 import com.ssafy.k14f207.backend.records.repository.AppNotificationRepository;
+import com.ssafy.k14f207.backend.records.repository.PersonalPhotoRepository;
+import com.ssafy.k14f207.backend.records.repository.ProgramParticipantRepository;
 import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
 import com.ssafy.k14f207.backend.records.repository.Repository;
 import com.ssafy.k14f207.backend.records.repository.ResidentRepository;
 import java.util.List;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +37,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class ManagementCommandService {
+
+    private static final Pattern GUARDIAN_PHONE_PATTERN = Pattern.compile("^0\\d{9,10}$");
 
     private final FacilityRepository facilityRepository;
     private final ResidentRepository residentRepository;
@@ -42,6 +48,8 @@ public class ManagementCommandService {
     private final RawRecordRepository rawRecordRepository;
     private final Repository refinedRecordRepository;
     private final AppNotificationRepository appNotificationRepository;
+    private final PersonalPhotoRepository personalPhotoRepository;
+    private final ProgramParticipantRepository programParticipantRepository;
     private final ManagementQueryService managementQueryService;
 
     @Transactional
@@ -128,15 +136,16 @@ public class ManagementCommandService {
     @Transactional
     public GuardianDetailResponse createGuardian(UserPrincipal userPrincipal, GuardianCreateRequest request) {
         Facility facility = resolveFacility(userPrincipal);
-        guardianRepository.findByFacilityIdAndPhone(facility.getId(), request.getPhone().trim())
+        String normalizedPhone = normalizeGuardianPhone(request.getPhone());
+        guardianRepository.findByFacilityIdAndNormalizedPhone(facility.getId(), normalizedPhone)
                 .ifPresent(existing -> {
-                    throw new BusinessException(ErrorCode.INVALID_REQUEST, "?대? ?깅줉???곕씫泥섏엯?덈떎.");
+                    throw new BusinessException(ErrorCode.INVALID_REQUEST, "이미 등록된 보호자입니다.");
                 });
 
         Guardian guardian = guardianRepository.save(Guardian.createForBaseUpload(
                 request.getName().trim(),
                 request.getBirthDate(),
-                request.getPhone().trim()
+                normalizedPhone
         ));
         facilityGuardianRepository.save(FacilityGuardian.link(facility, guardian));
 
@@ -165,17 +174,18 @@ public class ManagementCommandService {
         Guardian guardian = guardianRepository.findByIdAndFacilityId(guardianId, facilityId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.GUARDIAN_NOT_FOUND));
 
-        guardianRepository.findByFacilityIdAndPhone(facilityId, request.getPhone().trim())
+        String normalizedPhone = normalizeGuardianPhone(request.getPhone());
+        guardianRepository.findByFacilityIdAndNormalizedPhone(facilityId, normalizedPhone)
                 .ifPresent(existing -> {
                     if (!existing.getId().equals(guardianId)) {
-                        throw new BusinessException(ErrorCode.INVALID_REQUEST, "?대? ?깅줉???곕씫泥섏엯?덈떎.");
+                        throw new BusinessException(ErrorCode.INVALID_REQUEST, "이미 등록된 보호자입니다.");
                     }
                 });
 
         guardian.updateProfile(
                 request.getName().trim(),
                 request.getBirthDate(),
-                request.getPhone().trim()
+                normalizedPhone
         );
         return managementQueryService.getGuardianDetail(userPrincipal, guardianId);
     }
@@ -189,12 +199,12 @@ public class ManagementCommandService {
     ) {
         Long facilityId = resolveFacilityId(userPrincipal);
         if (consentStatus == null) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "?섏떊 ?곹깭???꾩닔?낅땲??");
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "수신 상태는 필수입니다.");
         }
         if (consentStatus != ConsentStatus.CONSENTED && consentStatus != ConsentStatus.REVOKED) {
             throw new BusinessException(
                     ErrorCode.INVALID_REQUEST,
-                    "?섏떊 ?곹깭??CONSENTED ?먮뒗 REVOKED留??ㅼ젙?????덉뒿?덈떎."
+                    "수신 상태는 CONSENTED 또는 REVOKED만 설정할 수 있습니다."
             );
         }
 
@@ -207,7 +217,7 @@ public class ManagementCommandService {
         ResidentGuardian residentGuardian = residentGuardianRepository.findByResidentIdAndGuardianId(residentId, guardianId)
                 .orElseThrow(() -> new BusinessException(
                         ErrorCode.INVALID_REQUEST,
-                        "?대떦 ?대Ⅴ?좉낵 蹂댄샇???곌껐 ?뺣낫瑜?李얠쓣 ???놁뒿?덈떎."
+                        "해당 어르신과 보호자의 연결 정보를 찾을 수 없습니다."
                 ));
 
         residentGuardian.updateConsent(
@@ -233,6 +243,7 @@ public class ManagementCommandService {
 
         facilityGuardianRepository.deleteByFacility_IdAndGuardian_Id(facilityId, guardianId);
         if (facilityGuardianRepository.countByGuardian_Id(guardianId) == 0) {
+            appNotificationRepository.deleteByGuardian_Id(guardianId);
             residentGuardianRepository.deleteByGuardianId(guardianId);
             guardianRepository.deleteById(guardianId);
         }
@@ -242,7 +253,7 @@ public class ManagementCommandService {
         residentRepository.findByFacilityIdAndNameAndBirthDate(facilityId, name.trim(), birthDate)
                 .ifPresent(existing -> {
                     if (currentResidentId == null || !existing.getId().equals(currentResidentId)) {
-                        throw new BusinessException(ErrorCode.INVALID_REQUEST, "?대? ?깅줉???대Ⅴ?좎엯?덈떎.");
+                        throw new BusinessException(ErrorCode.INVALID_REQUEST, "이미 등록된 어르신입니다.");
                     }
                 });
     }
@@ -258,6 +269,8 @@ public class ManagementCommandService {
             appNotificationRepository.deleteByRefinedRecord_IdIn(refinedIds);
         }
 
+        programParticipantRepository.deleteByResidentIds(residentIds);
+        personalPhotoRepository.deleteByResidentIds(residentIds);
         refinedRecordRepository.deleteByResidentIdIn(residentIds);
         rawRecordRepository.deleteByResident_IdIn(residentIds);
         residentGuardianRepository.deleteByResidentIdIn(residentIds);
@@ -270,6 +283,25 @@ public class ManagementCommandService {
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private String normalizeGuardianPhoneLegacy(String phone) {
+        return normalizeGuardianPhone(phone);
+        /*
+        String normalized = PhoneNumbers.normalizeKorean(phone);
+        if (normalized == null || !GUARDIAN_PHONE_PATTERN.matcher(normalized).matches()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "?꾪솕踰덊샇 ?뺤떇???щ컮瑜댁? ?딆뒿?덈떎.");
+        }
+        return normalized;
+        */
+    }
+
+    private String normalizeGuardianPhone(String phone) {
+        String normalized = PhoneNumbers.normalizeKorean(phone);
+        if (normalized == null || !GUARDIAN_PHONE_PATTERN.matcher(normalized).matches()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "Invalid guardian phone format.");
+        }
+        return normalized;
     }
 
     private Long resolveFacilityId(UserPrincipal userPrincipal) {
@@ -298,7 +330,7 @@ public class ManagementCommandService {
     private Facility resolveFacility(UserPrincipal userPrincipal) {
         Long userId = extractUserId(userPrincipal);
         return facilityRepository.findByUserId(userId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "?쒖꽕 怨꾩젙留??붿껌?????덉뒿?덈떎."));
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "시설 계정만 요청할 수 있습니다."));
     }
 }
 

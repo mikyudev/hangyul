@@ -12,21 +12,28 @@ import {
   FileSpreadsheet,
   HeartPulse,
   Loader2,
-  MoreVertical,
   Plus,
   ShieldCheck,
   Sparkles,
   Trash2,
   UserRound,
   UsersRound,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import {
+  deleteMonthlyProgram,
+  getMonthlyProgram,
   guardiansUploadDecision,
+  monthlyProgramDecision,
   residentsUploadDecision,
+  uploadMonthlyPrograms,
   uploadGuardians,
   uploadResidents,
   type GuardianBaseUploadResult,
+  type MonthlyProgramDetail,
+  type MonthlyProgramRawProgram,
+  type MonthlyProgramUploadResult,
   type ResidentBaseUploadResult,
 } from "../../lib/records-api";
 import { listGuardians, listResidents } from "../../lib/management-api";
@@ -44,8 +51,10 @@ import {
   YAxis,
 } from "recharts";
 import { categoryDotColor, initialNotices } from "../../lib/notices";
+import { PwaInstallButton } from "./pwa-install-button";
 
 type UploadKey = "residents" | "guardians" | "schedule";
+type BaseUploadKey = Exclude<UploadKey, "schedule">;
 type HeroCardConfig = {
   id: UploadKey;
   title: string;
@@ -54,6 +63,56 @@ type HeroCardConfig = {
   icon: LucideIcon;
 };
 type WidgetSpan = "col-span-3" | "col-span-4" | "col-span-6" | "col-span-12";
+
+type DashboardUploadResults = {
+  residents: ResidentBaseUploadResult | null;
+  guardians: GuardianBaseUploadResult | null;
+};
+
+type DashboardUploadResultsCache = DashboardUploadResults & {
+  savedAt: number;
+  version: 1;
+};
+
+const dashboardUploadResultsKey = "hangyeol:dashboard-upload-results";
+const dashboardUploadResultsMaxAgeMs = 30 * 60 * 1000;
+
+function readDashboardUploadResults(): DashboardUploadResults {
+  if (typeof window === "undefined") {
+    return { residents: null, guardians: null };
+  }
+  try {
+    const raw = window.sessionStorage.getItem(dashboardUploadResultsKey);
+    if (!raw) return { residents: null, guardians: null };
+    const parsed = JSON.parse(raw) as Partial<DashboardUploadResultsCache>;
+    if (
+      parsed.version !== 1 ||
+      typeof parsed.savedAt !== "number" ||
+      Date.now() - parsed.savedAt > dashboardUploadResultsMaxAgeMs
+    ) {
+      window.sessionStorage.removeItem(dashboardUploadResultsKey);
+      return { residents: null, guardians: null };
+    }
+    return {
+      residents: parsed.residents ?? null,
+      guardians: parsed.guardians ?? null,
+    };
+  } catch {
+    return { residents: null, guardians: null };
+  }
+}
+
+function writeDashboardUploadResults(results: DashboardUploadResults) {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      dashboardUploadResultsKey,
+      JSON.stringify({ ...results, savedAt: Date.now(), version: 1 }),
+    );
+  } catch {
+    // Upload summaries are a UI convenience; failing to cache them should not block uploads.
+  }
+}
 
 const heroCards: HeroCardConfig[] = [
   {
@@ -74,7 +133,7 @@ const heroCards: HeroCardConfig[] = [
     id: "schedule",
     title: "프로젝트 일정",
     desc: "이번 달 운영 일정을 정리합니다.",
-    required: "필수 컬럼: 일정명, 날짜, 유형, 담당자, 메모",
+    required: "월간 프로그램 달력 양식: YYYY년 M월, 날짜별 프로그램명/시간",
     icon: CalendarDays,
   },
 ];
@@ -112,6 +171,80 @@ const emptyCalendarDraft: CalendarDraft = {
   color: calendarColorOptions[0].value,
   memo: "",
 };
+
+function normalizeText(value: unknown) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function normalizeTime(value: unknown) {
+  const text = normalizeText(value);
+  if (!text) return undefined;
+  return /^\d{1,2}:\d{2}$/.test(text) ? text.padStart(5, "0") : undefined;
+}
+
+function uniqueLines(lines: Array<string | null | undefined>) {
+  return Array.from(new Set(lines.filter((line): line is string => Boolean(line)))).join("\n");
+}
+
+function compareCalendarEvents(a: CalendarEvent, b: CalendarEvent) {
+  const dateCompare = a.date.localeCompare(b.date);
+  if (dateCompare !== 0) return dateCompare;
+  return (a.time ?? "99:99").localeCompare(b.time ?? "99:99");
+}
+
+function resolveScheduleColor(program: MonthlyProgramRawProgram, index: number) {
+  const source = `${program.category ?? ""} ${program.title ?? ""} ${program.rawText ?? ""}`;
+  if (/인지|교육|학습|미술/.test(source)) return "#14B8A6";
+  if (/신체|건강|운동|재활|체조/.test(source)) return "#22C55E";
+  if (/음악|노래|여가|문화|생신|놀이/.test(source)) return "#8B5CF6";
+  if (/가족|상담|면회/.test(source)) return "#EF4444";
+  if (/방문|외부|봉사/.test(source)) return "#256FC1";
+  return calendarColorOptions[index % calendarColorOptions.length].value;
+}
+
+function monthlyProgramToEvents(detail: MonthlyProgramDetail): CalendarEvent[] {
+  const days = Array.isArray(detail.rawData?.days) ? detail.rawData.days : [];
+
+  return days
+    .flatMap((day) => {
+      const date = normalizeText(day.date);
+      const programs = Array.isArray(day.programs) ? day.programs : [];
+      if (!date) return [];
+
+      return programs.map((program, index) => {
+        const title =
+          normalizeText(program.title) ??
+          normalizeText(program.category) ??
+          normalizeText(program.rawText) ??
+          "프로그램 일정";
+        const startTime = normalizeTime(program.startTime);
+        const endTime = normalizeTime(program.endTime);
+        const category = normalizeText(program.category);
+        const groupName = normalizeText(program.groupName);
+        const rawText = normalizeText(program.rawText);
+
+        return {
+          id: `monthly-${detail.monthlyProgramId}-${date}-${index}`,
+          date,
+          title,
+          color: resolveScheduleColor(program, index),
+          time: startTime,
+          memo: uniqueLines([
+            category ? `유형: ${category}` : null,
+            groupName ? `그룹: ${groupName}` : null,
+            startTime && endTime ? `시간: ${startTime}~${endTime}` : null,
+            typeof program.durationMinutes === "number" ? `소요: ${program.durationMinutes}분` : null,
+            program.externalInstructor ? "외부강사" : null,
+            program.volunteer ? "자원봉사" : null,
+            rawText,
+          ]) || undefined,
+        } satisfies CalendarEvent;
+      });
+    })
+    .sort(compareCalendarEvents);
+}
 
 const ratioData = [
   { name: "일반", value: 61, color: "#22C55E" },
@@ -401,23 +534,41 @@ function ResidentMiniState({
   uploadResult: ResidentBaseUploadResult | null;
 }) {
   const total = useCountUp(totalCount, 1200, animationKey);
+  const stats = uploadResult
+    ? [
+        { label: "신규 등록", value: uploadResult.createdResidentCount, accent: true },
+        { label: "기존", value: uploadResult.existingResidentCount },
+        { label: "처리 행", value: uploadResult.totalRows },
+      ]
+    : null;
+
   return (
-    <div key={animationKey} className="hangyeol-stat-enter mt-4">
-      <div>
-        <p className="text-sm text-slate-500">전체 입소자</p>
-        <p className="mt-2 text-3xl font-bold tabular-nums text-slate-900">
-          {total}
-          <span className="ml-1 text-sm font-semibold text-slate-400">명</span>
-        </p>
+    <div key={animationKey} className="hangyeol-stat-enter mt-5 flex flex-1 flex-col">
+      <div className="flex flex-1 items-center">
+        <div className="space-y-2">
+          <p className="text-[15px] leading-none font-medium text-slate-500">전체 입소자</p>
+          <p className="flex items-end gap-1.5 text-[34px] leading-none font-bold tabular-nums text-slate-900">
+            {total}
+            <span className="pb-1 text-[15px] leading-none font-semibold text-slate-400">명</span>
+          </p>
+        </div>
       </div>
-      {uploadResult ? (
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <UploadStat label="신규 등록" value={uploadResult.createdResidentCount} accent />
-          <UploadStat label="기존" value={uploadResult.existingResidentCount} />
-          <UploadStat label="건너뜀" value={uploadResult.skippedRowCount} muted />
+      {stats ? (
+        <div className="grid grid-cols-3 gap-2.5 pt-5">
+          {stats.map((stat) => (
+            <UploadStat
+              key={stat.label}
+              label={stat.label}
+              value={stat.value}
+              accent={stat.accent}
+              muted={stat.muted}
+            />
+          ))}
         </div>
       ) : (
-        <p className="mt-4 text-xs text-slate-400">엑셀 업로드 시 신규/기존/건너뜀 카운트가 표시됩니다.</p>
+        <p className="mt-5 border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-500">
+          현재 서버에 등록된 명단 기준입니다.
+        </p>
       )}
     </div>
   );
@@ -433,25 +584,48 @@ function GuardianMiniState({
   uploadResult: GuardianBaseUploadResult | null;
 }) {
   const linked = useCountUp(totalCount, 1200, animationKey);
+  const stats = uploadResult
+    ? [
+        { label: "신규", value: uploadResult.createdGuardianCount, accent: true },
+        { label: "기존", value: uploadResult.existingGuardianCount },
+        { label: "연결", value: uploadResult.linkedResidentGuardianCount },
+        { label: "미매칭", value: uploadResult.unmatchedResidentCount, muted: true },
+      ]
+    : null;
 
   return (
-    <div key={animationKey} className="hangyeol-stat-enter mt-4">
-      <div>
-        <p className="text-sm text-slate-500">전체 보호자</p>
-        <p className="mt-2 text-3xl font-bold tabular-nums text-slate-900">
-          {linked}
-          <span className="ml-1 text-sm font-semibold text-slate-400">명</span>
-        </p>
+    <div key={animationKey} className="hangyeol-stat-enter mt-5 flex flex-1 flex-col">
+      <div className="flex flex-1 items-center">
+        <div className="space-y-2">
+          <p className="text-[15px] leading-none font-medium text-slate-500">전체 보호자</p>
+          <p className="flex items-end gap-1.5 text-[34px] leading-none font-bold tabular-nums text-slate-900">
+            {linked}
+            <span className="pb-1 text-[15px] leading-none font-semibold text-slate-400">명</span>
+          </p>
+        </div>
       </div>
-      {uploadResult ? (
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <UploadStat label="신규" value={uploadResult.createdGuardianCount} accent />
-          <UploadStat label="입소자 연결" value={uploadResult.linkedResidentGuardianCount} />
-          <UploadStat label="미매칭 입소자" value={uploadResult.unmatchedResidentCount} muted />
+      {stats ? (
+        <div className={`grid gap-2.5 pt-5 ${stats.length === 4 ? "grid-cols-4" : "grid-cols-3"}`}>
+          {stats.map((stat) => (
+            <UploadStat
+              key={stat.label}
+              label={stat.label}
+              value={stat.value}
+              accent={stat.accent}
+              muted={stat.muted}
+            />
+          ))}
         </div>
       ) : (
-        <p className="mt-4 text-xs text-slate-400">엑셀 업로드 시 신규/연결/미매칭 카운트가 표시됩니다.</p>
+        <p className="mt-5 border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-500">
+          현재 서버에 등록된 명단 기준입니다.
+        </p>
       )}
+      {uploadResult?.unmatchedResidentCount ? (
+        <p className="mt-2 border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] leading-relaxed text-amber-800">
+          미매칭은 보호자 파일의 입소자명과 생년월일이 현재 입소자 명단과 정확히 맞지 않을 때 생깁니다.
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -469,15 +643,30 @@ function UploadStat({
 }) {
   const valueColor = accent ? "text-[#16A34A]" : muted ? "text-slate-400" : "text-slate-900";
   return (
-    <div className="border border-slate-200 bg-white px-2 py-1.5">
-      <p className="text-[10px] font-semibold text-slate-500">{label}</p>
-      <p className={`mt-0.5 text-base font-bold tabular-nums ${valueColor}`}>{value}</p>
+    <div className="min-h-[58px] border border-slate-200 bg-white px-3 py-2.5">
+      <p className="break-keep text-[12px] font-semibold text-slate-500">{label}</p>
+      <p className={`mt-1.5 text-[22px] leading-none font-bold tabular-nums ${valueColor}`}>{value}</p>
     </div>
   );
 }
 
+function getClosestScheduleEvents(events: CalendarEvent[], limit = 3) {
+  const todayKey = formatDateKey(new Date());
+  const upcomingEvents = events
+    .filter((event) => event.date >= todayKey)
+    .sort(compareCalendarEvents);
+
+  if (upcomingEvents.length > 0) {
+    return upcomingEvents.slice(0, limit);
+  }
+
+  return [...events]
+    .sort((a, b) => compareCalendarEvents(b, a))
+    .slice(0, limit);
+}
+
 function ScheduleMiniState({ events, animationKey }: { events: CalendarEvent[]; animationKey: number }) {
-  const upcomingEvents = [...events].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+  const upcomingEvents = getClosestScheduleEvents(events, 3);
 
   return (
     <div key={animationKey} className="hangyeol-stat-enter mt-4 space-y-3">
@@ -512,6 +701,8 @@ function HeroDataCard({
   totalCount,
   residentResult,
   guardianResult,
+  onDelete,
+  deleting,
 }: {
   config: HeroCardConfig;
   hasData: boolean;
@@ -523,26 +714,46 @@ function HeroDataCard({
   totalCount: number;
   residentResult: ResidentBaseUploadResult | null;
   guardianResult: GuardianBaseUploadResult | null;
+  onDelete?: () => void;
+  deleting?: boolean;
 }) {
+  const showReuploadButton = hasData;
+  const showDeleteButton = hasData && config.id === "schedule" && onDelete;
+
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-slate-900">{config.title}</h2>
-          <p className="mt-1 text-sm text-slate-500">{config.desc}</p>
+    <section className="flex min-h-[308px] rounded-[18px] border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="text-[22px] leading-tight font-bold text-slate-900">{config.title}</h2>
+          <p className="mt-2 break-keep text-[15px] leading-snug text-slate-500">{config.desc}</p>
         </div>
-        <div className="group relative">
-          <button type="button" className="flex h-8 w-8 items-center justify-center rounded-md hover:bg-slate-100" aria-label={`${config.title} 메뉴`}>
-            <MoreVertical className="h-4 w-4 text-slate-500" />
-          </button>
-          <div className="pointer-events-none absolute right-0 top-full z-20 w-36 pt-2 opacity-0 transition group-hover:pointer-events-auto group-hover:opacity-100">
-            <div className="rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
-              <button type="button" onClick={() => onUpload()} className="block w-full rounded px-2 py-1.5 text-left text-xs text-slate-600 hover:bg-slate-50">
-                재업로드
+        {showReuploadButton ? (
+          <div className="flex shrink-0 flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => onUpload()}
+              disabled={uploading || deleting}
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-[12px] font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              aria-label={`${config.title} 재업로드`}
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              재업로드
+            </button>
+            {showDeleteButton ? (
+              <button
+                type="button"
+                onClick={onDelete}
+                disabled={uploading || deleting}
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 text-[12px] font-semibold text-rose-700 transition hover:border-rose-300 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
+                aria-label={`${config.title} 삭제`}
+              >
+                {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                삭제
               </button>
-            </div>
+            ) : null}
           </div>
-        </div>
+        ) : null}
       </div>
       {hasData ? (
         config.id === "residents" ? (
@@ -568,14 +779,25 @@ function HeroDataCard({
           errorMessage={errorMessage}
         />
       )}
+      </div>
     </section>
   );
 }
 
 function HeroCards({
   scheduleEvents,
+  scheduleReady,
+  scheduleErrorMessage,
+  onScheduleUpload,
+  onScheduleDelete,
+  scheduleDeleting,
 }: {
   scheduleEvents: CalendarEvent[];
+  scheduleReady: boolean;
+  scheduleErrorMessage: string | null;
+  onScheduleUpload: (file: File) => Promise<boolean>;
+  onScheduleDelete: () => void;
+  scheduleDeleting: boolean;
 }) {
   const [dataReady, setDataReady] = useState<Record<UploadKey, boolean>>({
     residents: false,
@@ -597,15 +819,26 @@ function HeroCards({
     guardians: null,
     schedule: null,
   });
-  const [residentResult, setResidentResult] = useState<ResidentBaseUploadResult | null>(null);
-  const [guardianResult, setGuardianResult] = useState<GuardianBaseUploadResult | null>(null);
+  const initialUploadResults = useMemo(readDashboardUploadResults, []);
+  const [residentResult, setResidentResult] = useState<ResidentBaseUploadResult | null>(
+    () => initialUploadResults.residents,
+  );
+  const [guardianResult, setGuardianResult] = useState<GuardianBaseUploadResult | null>(
+    () => initialUploadResults.guardians,
+  );
   // 백엔드가 requiresDecision: true로 응답할 때 보관: ACCEPT/REJECT 결정 모달 띄우기 위함.
   const [pendingDecision, setPendingDecision] = useState<{
-    kind: "residents" | "guardians";
+    kind: BaseUploadKey;
     pendingUploadId: number;
     targetPeriod: string;
   } | null>(null);
   const [decisionBusy, setDecisionBusy] = useState(false);
+  const uploadInFlightKeysRef = useRef<Set<UploadKey>>(new Set());
+  const decisionInFlightRef = useRef(false);
+
+  useEffect(() => {
+    writeDashboardUploadResults({ residents: residentResult, guardians: guardianResult });
+  }, [residentResult, guardianResult]);
 
   // 마운트 시 백엔드의 현재 카운트 로드 (실패 시 빈 상태로 두고 업로드 프롬프트 노출)
   useEffect(() => {
@@ -613,21 +846,17 @@ function HeroCards({
     void (async () => {
       try {
         const [residentsResult, guardiansResult] = await Promise.all([
-          listResidents().catch(() => null),
-          listGuardians().catch(() => null),
+          retryTransientFetch(() => listResidents()).catch(() => null),
+          retryTransientFetch(() => listGuardians()).catch(() => null),
         ]);
         if (cancelled) return;
         if (residentsResult) {
           setCounts((c) => ({ ...c, residents: residentsResult.totalCount }));
-          if (residentsResult.totalCount > 0) {
-            setDataReady((d) => ({ ...d, residents: true }));
-          }
+          setDataReady((d) => ({ ...d, residents: residentsResult.totalCount > 0 }));
         }
         if (guardiansResult) {
           setCounts((c) => ({ ...c, guardians: guardiansResult.totalCount }));
-          if (guardiansResult.totalCount > 0) {
-            setDataReady((d) => ({ ...d, guardians: true }));
-          }
+          setDataReady((d) => ({ ...d, guardians: guardiansResult.totalCount > 0 }));
         }
       } catch {
         // 무시 — 업로드 프롬프트로 진입
@@ -638,14 +867,26 @@ function HeroCards({
     };
   }, []);
 
-  const refetchCount = async (key: "residents" | "guardians") => {
+  useEffect(() => {
+    setDataReady((current) => {
+      if (current.schedule === scheduleReady) return current;
+      return { ...current, schedule: scheduleReady };
+    });
+    if (scheduleReady) {
+      setAnimationKeys((current) => ({ ...current, schedule: current.schedule + 1 }));
+    }
+  }, [scheduleReady, scheduleEvents]);
+
+  const refetchCount = async (key: BaseUploadKey) => {
     try {
       if (key === "residents") {
-        const res = await listResidents();
+        const res = await retryTransientFetch(() => listResidents());
         setCounts((c) => ({ ...c, residents: res.totalCount }));
+        setDataReady((current) => ({ ...current, residents: res.totalCount > 0 }));
       } else {
-        const res = await listGuardians();
+        const res = await retryTransientFetch(() => listGuardians());
         setCounts((c) => ({ ...c, guardians: res.totalCount }));
+        setDataReady((current) => ({ ...current, guardians: res.totalCount > 0 }));
       }
     } catch {
       // 무시
@@ -653,10 +894,37 @@ function HeroCards({
   };
 
   const handleUpload = async (key: UploadKey, file?: File) => {
-    // schedule 키는 백엔드 미연결 — 기존 로컬 토글만
     if (key === "schedule") {
-      setDataReady((current) => ({ ...current, schedule: true }));
-      setAnimationKeys((current) => ({ ...current, schedule: current.schedule + 1 }));
+      if (!file) {
+        setDataReady((current) => ({ ...current, schedule: false }));
+        setUploadErrors((current) => ({ ...current, schedule: null }));
+        return;
+      }
+
+      if (uploadInFlightKeysRef.current.has(key)) return;
+      uploadInFlightKeysRef.current.add(key);
+      setUploadingKey(key);
+      setUploadErrors((current) => ({ ...current, schedule: null }));
+      try {
+        const processed = await onScheduleUpload(file);
+        if (processed) {
+          setDataReady((current) => ({ ...current, schedule: true }));
+          setAnimationKeys((current) => ({ ...current, schedule: current.schedule + 1 }));
+        } else if (scheduleReady) {
+          setDataReady((current) => ({ ...current, schedule: true }));
+        }
+      } catch (err) {
+        const msg =
+          err instanceof ApiError
+            ? err.message
+            : err instanceof Error
+              ? err.message
+              : "업로드 중 오류가 발생했습니다.";
+        setUploadErrors((current) => ({ ...current, schedule: msg }));
+      } finally {
+        uploadInFlightKeysRef.current.delete(key);
+        setUploadingKey(null);
+      }
       return;
     }
 
@@ -664,11 +932,27 @@ function HeroCards({
     if (!file) {
       setDataReady((current) => ({ ...current, [key]: false }));
       setUploadErrors((current) => ({ ...current, [key]: null }));
+      setPendingDecision(null);
+      if (key === "residents") {
+        setResidentResult(null);
+        setGuardianResult(null);
+      } else {
+        setGuardianResult(null);
+      }
       return;
     }
 
+    if (uploadInFlightKeysRef.current.has(key)) return;
+    uploadInFlightKeysRef.current.add(key);
     setUploadingKey(key);
     setUploadErrors((current) => ({ ...current, [key]: null }));
+    setPendingDecision(null);
+    if (key === "residents") {
+      setResidentResult(null);
+      setGuardianResult(null);
+    } else {
+      setGuardianResult(null);
+    }
     try {
       if (key === "residents") {
         const result = await uploadResidents(file);
@@ -723,15 +1007,20 @@ function HeroCards({
             : "업로드 중 오류가 발생했습니다.";
       setUploadErrors((current) => ({ ...current, [key]: msg }));
     } finally {
+      uploadInFlightKeysRef.current.delete(key);
       setUploadingKey(null);
     }
   };
 
   // ACCEPT: 백엔드에 전체 명단 교체 진행 요청 / REJECT: 업로드 취소
   const handleDecision = async (decision: "ACCEPT" | "REJECT") => {
-    if (!pendingDecision) return;
+    if (!pendingDecision || decisionBusy || decisionInFlightRef.current) return;
+    decisionInFlightRef.current = true;
     setDecisionBusy(true);
     const { kind, pendingUploadId } = pendingDecision;
+    if (kind === "residents") {
+      setGuardianResult(null);
+    }
     try {
       if (kind === "residents") {
         const finalized = await residentsUploadDecision(pendingUploadId, decision);
@@ -740,6 +1029,15 @@ function HeroCards({
           setDataReady((current) => ({ ...current, residents: true }));
           setAnimationKeys((current) => ({ ...current, residents: current.residents + 1 }));
           await refetchCount("residents");
+        } else if (decision === "REJECT") {
+          setResidentResult(null);
+          await refetchCount("residents");
+        } else {
+          setUploadErrors((current) => ({
+            ...current,
+            residents: "업로드 처리가 중단되었습니다. 파일을 확인해 주세요.",
+          }));
+          await refetchCount("residents");
         }
       } else {
         const finalized = await guardiansUploadDecision(pendingUploadId, decision);
@@ -747,6 +1045,15 @@ function HeroCards({
           setGuardianResult(finalized);
           setDataReady((current) => ({ ...current, guardians: true }));
           setAnimationKeys((current) => ({ ...current, guardians: current.guardians + 1 }));
+          await refetchCount("guardians");
+        } else if (decision === "REJECT") {
+          setGuardianResult(null);
+          await refetchCount("guardians");
+        } else {
+          setUploadErrors((current) => ({
+            ...current,
+            guardians: "업로드 처리가 중단되었습니다. 파일을 확인해 주세요.",
+          }));
           await refetchCount("guardians");
         }
       }
@@ -759,28 +1066,32 @@ function HeroCards({
             ? err.message
             : "결정 처리 중 오류가 발생했습니다.";
       setUploadErrors((current) => ({ ...current, [kind]: msg }));
+      await refetchCount(kind);
       setPendingDecision(null);
     } finally {
+      decisionInFlightRef.current = false;
       setDecisionBusy(false);
     }
   };
 
   return (
     <>
-      <div className="grid gap-5 xl:grid-cols-3">
+      <div className="grid items-start gap-5 min-[980px]:grid-cols-3">
         {heroCards.map((card) => (
           <HeroDataCard
             key={card.id}
             config={card}
-            hasData={card.id === "schedule" ? dataReady.schedule || scheduleEvents.length > 0 : dataReady[card.id]}
+            hasData={card.id === "schedule" ? dataReady.schedule && scheduleReady : dataReady[card.id]}
             scheduleEvents={scheduleEvents}
             animationKey={animationKeys[card.id]}
             onUpload={(file) => { void handleUpload(card.id, file); }}
             uploading={uploadingKey === card.id}
-            errorMessage={uploadErrors[card.id]}
+            errorMessage={card.id === "schedule" ? uploadErrors.schedule ?? scheduleErrorMessage : uploadErrors[card.id]}
             totalCount={card.id === "residents" ? counts.residents : card.id === "guardians" ? counts.guardians : 0}
             residentResult={residentResult}
             guardianResult={guardianResult}
+            onDelete={card.id === "schedule" ? onScheduleDelete : undefined}
+            deleting={card.id === "schedule" ? scheduleDeleting : false}
           />
         ))}
       </div>
@@ -805,6 +1116,157 @@ function HeroCards({
   );
 }
 
+function ScheduleDuplicateDecisionModal({
+  targetPeriod,
+  busy,
+  onAccept,
+  onReject,
+}: {
+  targetPeriod: string;
+  busy: boolean;
+  onAccept: () => void;
+  onReject: () => void;
+}) {
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = ""; };
+  }, []);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(20,35,58,0.42)] p-4 sm:p-6"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="max-h-[calc(var(--app-vh)-2rem)] w-full max-w-[480px] overflow-y-auto rounded-xl bg-white shadow-[0_24px_60px_-24px_rgba(20,35,58,0.35)]">
+        <header className="flex items-center justify-between bg-[#F4F6F8] px-5 py-4">
+          <div className="flex items-center gap-2 text-[#374151]">
+            <CalendarDays className="h-5 w-5" />
+            <h2 className="text-[15px]" style={{ fontWeight: 760 }}>
+              월간 프로그램 일정 교체
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onReject}
+            disabled={busy}
+            aria-label="닫기"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-[#6B7280] hover:bg-[#E5E7EB] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+        <div className="space-y-3 px-5 py-5 text-[13.5px] leading-relaxed text-[#4B5563]">
+          <p>
+            {targetPeriod || "같은 월"} 일정이 이미 등록되어 있어 새 파일로{" "}
+            <span className="text-[#111827]" style={{ fontWeight: 700 }}>교체</span>할지 확인이 필요합니다.
+          </p>
+          <div className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3.5 py-3 text-[13px] text-[#374151]">
+            <p style={{ fontWeight: 680 }}>수락하면 해당 월의 프로젝트 일정이 새 엑셀 내용으로 바뀝니다.</p>
+            <p className="mt-1 text-[#6B7280]">취소하면 기존 달력 일정이 그대로 유지됩니다.</p>
+          </div>
+        </div>
+        <footer className="flex justify-end gap-2 border-t border-[#E5E7EB] px-5 py-4">
+          <button
+            type="button"
+            onClick={onReject}
+            disabled={busy}
+            className="h-10 rounded-lg border border-[#D1D5DB] bg-white px-4 text-[13px] text-[#4B5563] transition hover:bg-[#F4F6F8] disabled:cursor-not-allowed disabled:opacity-50"
+            style={{ fontWeight: 700 }}
+          >
+            취소
+          </button>
+          <button
+            type="button"
+            onClick={onAccept}
+            disabled={busy}
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#111827] px-5 text-[13px] text-white transition hover:bg-[#374151] disabled:cursor-not-allowed disabled:opacity-50"
+            style={{ fontWeight: 760 }}
+          >
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            일정 교체
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+function ScheduleDeleteConfirmModal({
+  monthTitle,
+  busy,
+  onConfirm,
+  onCancel,
+}: {
+  monthTitle: string;
+  busy: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = ""; };
+  }, []);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(20,35,58,0.42)] p-4 sm:p-6"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="max-h-[calc(var(--app-vh)-2rem)] w-full max-w-[460px] overflow-y-auto rounded-xl bg-white shadow-[0_24px_60px_-24px_rgba(20,35,58,0.35)]">
+        <header className="flex items-center justify-between bg-[#FFF5F5] px-5 py-4">
+          <div className="flex items-center gap-2 text-[#9F3A3A]">
+            <Trash2 className="h-5 w-5" />
+            <h2 className="text-[15px]" style={{ fontWeight: 760 }}>
+              프로젝트 일정 삭제
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={busy}
+            aria-label="닫기"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-[#6B7280] hover:bg-[#F3E2E2] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+        <div className="space-y-3 px-5 py-5 text-[13.5px] leading-relaxed text-[#4B5563]">
+          <p>
+            <span className="text-[#111827]" style={{ fontWeight: 700 }}>{monthTitle}</span> 프로젝트 일정을 삭제할까요?
+          </p>
+          <div className="rounded-lg border border-[#F0D1D1] bg-[#FFF8F8] px-3.5 py-3 text-[13px] text-[#5C3131]">
+            <p style={{ fontWeight: 680 }}>삭제하면 대시보드 일정 카드와 달력에서 해당 월 일정이 사라집니다.</p>
+            <p className="mt-1 text-[#8A5A5A]">필요하면 삭제 후 새 엑셀 파일로 다시 업로드할 수 있습니다.</p>
+          </div>
+        </div>
+        <footer className="flex justify-end gap-2 border-t border-[#E5E7EB] px-5 py-4">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={busy}
+            className="h-10 rounded-lg border border-[#D1D5DB] bg-white px-4 text-[13px] text-[#4B5563] transition hover:bg-[#F4F6F8] disabled:cursor-not-allowed disabled:opacity-50"
+            style={{ fontWeight: 700 }}
+          >
+            취소
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={busy}
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#B94242] px-5 text-[13px] text-white transition hover:bg-[#973737] disabled:cursor-not-allowed disabled:opacity-50"
+            style={{ fontWeight: 760 }}
+          >
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+            삭제
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
 type CalendarCell = {
   date: Date;
   dateKey: string;
@@ -823,12 +1285,90 @@ function formatMonthTitle(date: Date) {
   return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
+function formatMonthParam(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
 function formatReadableDate(date: Date) {
   return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`;
 }
 
 function addMonths(date: Date, amount: number) {
   return new Date(date.getFullYear(), date.getMonth() + amount, 1);
+}
+
+function monthFromDateKey(value: string | null | undefined) {
+  const text = normalizeText(value);
+  if (!text) return null;
+  const [year, month] = text.split("-").map(Number);
+  if (!Number.isFinite(year) || !Number.isFinite(month)) return null;
+  return new Date(year, month - 1, 1);
+}
+
+function monthFromUploadResult(result: MonthlyProgramUploadResult) {
+  return monthFromDateKey(result.monthStartDate) ?? monthFromDateKey(`${result.targetPeriod}-01`);
+}
+
+function getErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof ApiError) return error.message;
+  if (error instanceof Error) return error.message;
+  return fallback;
+}
+
+function isTransientFetchError(error: unknown) {
+  return error instanceof TypeError && /fetch/i.test(error.message);
+}
+
+function wait(ms: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function retryTransientFetch<T>(request: () => Promise<T>) {
+  try {
+    return await request();
+  } catch (error) {
+    if (!isTransientFetchError(error)) throw error;
+    await wait(350);
+    return request();
+  }
+}
+
+function isMonthlyProgramMissing(error: unknown) {
+  return (
+    error instanceof ApiError &&
+    (error.status === 404 || error.message.includes("월간 프로그램 일정을 찾을 수 없습니다"))
+  );
+}
+
+const DASHBOARD_SCHEDULE_MONTH_KEY = "hangyeol:dashboard-schedule-month";
+
+function getCurrentMonth() {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), 1);
+}
+
+function getInitialScheduleMonth() {
+  if (typeof window === "undefined") {
+    return getCurrentMonth();
+  }
+
+  try {
+    const storedMonth = window.localStorage.getItem(DASHBOARD_SCHEDULE_MONTH_KEY);
+    const parsedMonth = monthFromDateKey(storedMonth ? `${storedMonth}-01` : null);
+    return parsedMonth ?? getCurrentMonth();
+  } catch {
+    return getCurrentMonth();
+  }
+}
+
+function rememberScheduleMonth(month: Date) {
+  if (typeof window === "undefined") return;
+
+  try {
+    window.localStorage.setItem(DASHBOARD_SCHEDULE_MONTH_KEY, formatMonthParam(month));
+  } catch {
+    // localStorage를 사용할 수 없는 환경에서는 현재 세션 상태만 유지한다.
+  }
 }
 
 function isSameMonth(date: Date, month: Date) {
@@ -984,17 +1524,21 @@ function SoftTimePicker({ value, onChange }: { value: string; onChange: (next: s
 
 function MonthlyCalendar({
   events,
+  viewMonth,
+  onViewMonthChange,
+  loading,
+  errorMessage,
   onAddEvent,
   onDeleteEvent,
 }: {
   events: CalendarEvent[];
+  viewMonth: Date;
+  onViewMonthChange: (month: Date) => void;
+  loading: boolean;
+  errorMessage: string | null;
   onAddEvent: (event: CalendarEvent) => void;
   onDeleteEvent: (eventId: string) => void;
 }) {
-  const [viewMonth, setViewMonth] = useState(() => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), 1);
-  });
   const [addMode, setAddMode] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [draft, setDraft] = useState<CalendarDraft>(emptyCalendarDraft);
@@ -1059,7 +1603,7 @@ function MonthlyCalendar({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setViewMonth((current) => addMonths(current, -1))}
+            onClick={() => onViewMonthChange(addMonths(viewMonth, -1))}
             className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
             aria-label="이전 달"
           >
@@ -1088,9 +1632,7 @@ function MonthlyCalendar({
                   <button
                     type="button"
                     onClick={() =>
-                      setViewMonth(
-                        (current) => new Date(current.getFullYear() - 1, current.getMonth(), 1),
-                      )
+                      onViewMonthChange(new Date(viewMonth.getFullYear() - 1, viewMonth.getMonth(), 1))
                     }
                     className="flex h-7 w-7 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
                     aria-label="이전 해"
@@ -1103,9 +1645,7 @@ function MonthlyCalendar({
                   <button
                     type="button"
                     onClick={() =>
-                      setViewMonth(
-                        (current) => new Date(current.getFullYear() + 1, current.getMonth(), 1),
-                      )
+                      onViewMonthChange(new Date(viewMonth.getFullYear() + 1, viewMonth.getMonth(), 1))
                     }
                     className="flex h-7 w-7 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
                     aria-label="다음 해"
@@ -1126,7 +1666,7 @@ function MonthlyCalendar({
                         key={monthIndex}
                         type="button"
                         onClick={() => {
-                          setViewMonth(new Date(viewMonth.getFullYear(), monthIndex, 1));
+                          onViewMonthChange(new Date(viewMonth.getFullYear(), monthIndex, 1));
                           setPickerOpen(false);
                         }}
                         className={`h-8 rounded text-xs font-semibold transition ${
@@ -1147,7 +1687,7 @@ function MonthlyCalendar({
                 <button
                   type="button"
                   onClick={() => {
-                    setViewMonth(new Date(today.getFullYear(), today.getMonth(), 1));
+                    onViewMonthChange(new Date(today.getFullYear(), today.getMonth(), 1));
                     setPickerOpen(false);
                   }}
                   className="mt-3 w-full rounded border border-slate-200 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
@@ -1160,13 +1700,25 @@ function MonthlyCalendar({
 
           <button
             type="button"
-            onClick={() => setViewMonth((current) => addMonths(current, 1))}
+            onClick={() => onViewMonthChange(addMonths(viewMonth, 1))}
             className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
             aria-label="다음 달"
           >
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
+        {loading || errorMessage ? (
+          <div className="flex min-h-9 items-center text-xs font-semibold">
+            {loading ? (
+              <span className="inline-flex items-center gap-1.5 text-slate-400">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                일정 불러오는 중
+              </span>
+            ) : (
+              <span className="text-rose-500">{errorMessage}</span>
+            )}
+          </div>
+        ) : null}
         <button
           type="button"
           onClick={() => setAddMode((current) => !current)}
@@ -1718,17 +2270,23 @@ function WidgetCatalog() {
         </DashboardCard>
 
         <DashboardCard id="notices-list" title="한결 공지사항" span="col-span-3" action={<Bell className="h-4 w-4 text-slate-400" />}>
-          <ul className="space-y-3">
-            {initialNotices.slice(0, 5).map((notice) => (
-              <li key={notice.id} className="text-sm">
-                <p className="flex items-center gap-2 text-slate-500">
-                  <span className={`h-1.5 w-1.5 rounded-full ${categoryDotColor[notice.category]}`} />
-                  {notice.category} · {notice.date}
-                </p>
-                <p className="mt-1 truncate font-semibold text-slate-900">{notice.title}</p>
-              </li>
-            ))}
-          </ul>
+          {initialNotices.length === 0 ? (
+            <div className="flex min-h-[120px] items-center justify-center text-sm text-slate-400">
+              등록된 공지사항이 없습니다.
+            </div>
+          ) : (
+            <ul className="space-y-3">
+              {initialNotices.slice(0, 5).map((notice) => (
+                <li key={notice.id} className="text-sm">
+                  <p className="flex items-center gap-2 text-slate-500">
+                    <span className={`h-1.5 w-1.5 rounded-full ${categoryDotColor[notice.category]}`} />
+                    {notice.category} · {notice.date}
+                  </p>
+                  <p className="mt-1 truncate font-semibold text-slate-900">{notice.title}</p>
+                </li>
+              ))}
+            </ul>
+          )}
         </DashboardCard>
 
       </div>
@@ -1737,16 +2295,151 @@ function WidgetCatalog() {
 }
 
 export function DashboardHomeRedesign() {
+  const [calendarMonth, setCalendarMonth] = useState(getInitialScheduleMonth);
   const [scheduleEvents, setScheduleEvents] = useState<CalendarEvent[]>([]);
+  const [monthlyProgramDetail, setMonthlyProgramDetail] = useState<MonthlyProgramDetail | null>(null);
+  const [scheduleLoading, setScheduleLoading] = useState(false);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
+  const [pendingScheduleDecision, setPendingScheduleDecision] = useState<MonthlyProgramUploadResult | null>(null);
+  const [scheduleDecisionBusy, setScheduleDecisionBusy] = useState(false);
+  const [scheduleDeleteConfirmOpen, setScheduleDeleteConfirmOpen] = useState(false);
+  const [scheduleDeleteBusy, setScheduleDeleteBusy] = useState(false);
+
+  useEffect(() => {
+    rememberScheduleMonth(calendarMonth);
+  }, [calendarMonth]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setScheduleLoading(true);
+    setScheduleError(null);
+
+    void retryTransientFetch(() => getMonthlyProgram(formatMonthParam(calendarMonth)))
+      .then((detail) => {
+        if (cancelled) return;
+        setMonthlyProgramDetail(detail);
+        setScheduleEvents(monthlyProgramToEvents(detail));
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        if (isMonthlyProgramMissing(error)) {
+          setMonthlyProgramDetail(null);
+          setScheduleEvents([]);
+          return;
+        }
+        setScheduleError(getErrorMessage(error, "월간 프로그램 일정을 불러오지 못했습니다."));
+      })
+      .finally(() => {
+        if (!cancelled) setScheduleLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [calendarMonth]);
+
+  const applyMonthlyProgramResult = async (result: MonthlyProgramUploadResult) => {
+    const uploadedMonth = monthFromUploadResult(result);
+    const monthToLoad = uploadedMonth ?? calendarMonth;
+    const detail = await retryTransientFetch(() => getMonthlyProgram(formatMonthParam(monthToLoad)));
+    setMonthlyProgramDetail(detail);
+    setScheduleEvents(monthlyProgramToEvents(detail));
+    setScheduleError(null);
+    rememberScheduleMonth(monthToLoad);
+    setCalendarMonth(monthToLoad);
+  };
+
+  const handleScheduleUpload = async (file: File) => {
+    setScheduleError(null);
+    const result = await uploadMonthlyPrograms(file);
+
+    if (result.requiresDecision && result.pendingUploadId != null) {
+      setPendingScheduleDecision(result);
+      return false;
+    }
+
+    if (!result.processed) {
+      throw new Error("월간 프로그램 업로드 처리가 중단되었습니다. 파일 양식을 확인해 주세요.");
+    }
+
+    await applyMonthlyProgramResult(result);
+    return true;
+  };
+
+  const handleScheduleDecision = async (decision: "ACCEPT" | "REJECT") => {
+    if (!pendingScheduleDecision?.pendingUploadId) return;
+    setScheduleDecisionBusy(true);
+
+    try {
+      const finalized = await monthlyProgramDecision(pendingScheduleDecision.pendingUploadId, decision);
+      if (decision === "ACCEPT" && finalized.processed) {
+        await applyMonthlyProgramResult(finalized);
+      }
+      setPendingScheduleDecision(null);
+    } catch (error) {
+      setScheduleError(getErrorMessage(error, "월간 프로그램 중복 업로드 결정을 처리하지 못했습니다."));
+      setPendingScheduleDecision(null);
+    } finally {
+      setScheduleDecisionBusy(false);
+    }
+  };
+
+  const handleScheduleDelete = async () => {
+    if (!monthlyProgramDetail || scheduleDeleteBusy) return;
+    setScheduleDeleteBusy(true);
+    setScheduleError(null);
+
+    try {
+      await deleteMonthlyProgram(monthlyProgramDetail.monthlyProgramId);
+      setMonthlyProgramDetail(null);
+      setScheduleEvents([]);
+      setScheduleDeleteConfirmOpen(false);
+    } catch (error) {
+      setScheduleError(getErrorMessage(error, "프로젝트 일정을 삭제하지 못했습니다."));
+      setScheduleDeleteConfirmOpen(false);
+    } finally {
+      setScheduleDeleteBusy(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
-      <HeroCards scheduleEvents={scheduleEvents} />
+      <PwaInstallButton />
+      <HeroCards
+        scheduleEvents={scheduleEvents}
+        scheduleReady={monthlyProgramDetail !== null}
+        scheduleErrorMessage={scheduleError}
+        onScheduleUpload={handleScheduleUpload}
+        onScheduleDelete={() => setScheduleDeleteConfirmOpen(true)}
+        scheduleDeleting={scheduleDeleteBusy}
+      />
       <MonthlyCalendar
         events={scheduleEvents}
+        viewMonth={calendarMonth}
+        onViewMonthChange={setCalendarMonth}
+        loading={scheduleLoading}
+        errorMessage={scheduleError}
         onAddEvent={(event) => setScheduleEvents((current) => [...current, event])}
         onDeleteEvent={(eventId) => setScheduleEvents((current) => current.filter((event) => event.id !== eventId))}
       />
+      {pendingScheduleDecision ? (
+        <ScheduleDuplicateDecisionModal
+          targetPeriod={pendingScheduleDecision.targetPeriod}
+          busy={scheduleDecisionBusy}
+          onAccept={() => { void handleScheduleDecision("ACCEPT"); }}
+          onReject={() => { void handleScheduleDecision("REJECT"); }}
+        />
+      ) : null}
+      {scheduleDeleteConfirmOpen ? (
+        <ScheduleDeleteConfirmModal
+          monthTitle={formatMonthTitle(calendarMonth)}
+          busy={scheduleDeleteBusy}
+          onConfirm={() => { void handleScheduleDelete(); }}
+          onCancel={() => {
+            if (!scheduleDeleteBusy) setScheduleDeleteConfirmOpen(false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
