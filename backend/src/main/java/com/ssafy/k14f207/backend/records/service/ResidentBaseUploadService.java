@@ -24,6 +24,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -300,7 +301,7 @@ public class ResidentBaseUploadService {
     }
 
     private String toResidentKey(String name, LocalDate birthDate) {
-        String normalizedName = name == null ? "" : name.trim().toLowerCase();
+        String normalizedName = name == null ? "" : name.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
         String normalizedBirth = birthDate == null ? "" : birthDate.toString();
         return normalizedName + "|" + normalizedBirth;
     }
