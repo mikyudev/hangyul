@@ -1,6 +1,7 @@
 package com.ssafy.k14f207.backend.records.service;
 
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
+import com.ssafy.k14f207.backend.global.common.PhoneNumbers;
 import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
 import com.ssafy.k14f207.backend.management.entity.Facility;
@@ -27,6 +28,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -243,7 +245,7 @@ public class GuardianBaseUploadService {
         List<FacilityGuardian> existingFacilityLinks = facilityGuardianRepository.findByFacility_Id(facilityId);
         Map<String, Guardian> existingGuardianByPhone = existingFacilityLinks.stream()
                 .collect(java.util.stream.Collectors.toMap(
-                        link -> link.getGuardian().getPhone(),
+                        link -> normalizeGuardianPhone(link.getGuardian().getPhone()),
                         FacilityGuardian::getGuardian,
                         (left, right) -> right
                 ));
@@ -259,7 +261,12 @@ public class GuardianBaseUploadService {
             Resident resident = residentByKey.get(toResidentKey(row.residentName(), row.residentBirthDate()));
 
             for (GuardianBaseWorkbookParser.GuardianSlot slot : row.slots()) {
-                desiredGuardianByPhone.put(slot.phone(), new DesiredGuardian(slot.guardianName(), slot.phone()));
+                String normalizedPhone = normalizeGuardianPhone(slot.phone());
+                if (normalizedPhone.isBlank()) {
+                    continue;
+                }
+
+                desiredGuardianByPhone.put(normalizedPhone, new DesiredGuardian(slot.guardianName(), normalizedPhone));
 
                 if (resident == null) {
                     unmatchedResidentCount++;
@@ -268,7 +275,7 @@ public class GuardianBaseUploadService {
 
                 desiredLinks.add(new DesiredResidentGuardianLink(
                         resident.getId(),
-                        slot.phone(),
+                        normalizedPhone,
                         slot.relationship()
                 ));
             }
@@ -397,7 +404,7 @@ public class GuardianBaseUploadService {
     }
 
     private String toResidentKey(String residentName, LocalDate birthDate) {
-        String normalizedName = residentName == null ? "" : residentName.trim().toLowerCase();
+        String normalizedName = normalizeResidentNameKey(residentName);
         String normalizedBirthDate = birthDate == null ? "" : birthDate.toString();
         return normalizedName + "|" + normalizedBirthDate;
     }
@@ -431,7 +438,19 @@ public class GuardianBaseUploadService {
     }
 
     private String residentPhoneKey(Long residentId, String guardianPhone) {
-        return residentId + "|" + guardianPhone;
+        return residentId + "|" + normalizeGuardianPhone(guardianPhone);
+    }
+
+    private String normalizeResidentNameKey(String name) {
+        if (name == null) {
+            return "";
+        }
+        return name.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
+    }
+
+    private String normalizeGuardianPhone(String phone) {
+        String normalized = PhoneNumbers.normalizeKorean(phone);
+        return normalized == null ? "" : normalized;
     }
 
     private String mergeRelationship(String currentRelationship, String candidateRelationship) {
@@ -586,4 +605,3 @@ public class GuardianBaseUploadService {
         }
     }
 }
-
