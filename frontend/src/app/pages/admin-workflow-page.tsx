@@ -36,6 +36,17 @@ import {
   saveScheduledSendSettings,
   type ScheduledSendSettings,
 } from "../lib/notification-settings";
+import {
+  clearWorkflowResultCache,
+  readWorkflowResultCache,
+  writeWorkflowResultCache,
+  type ProgramUploadSnapshot,
+  type SortDirection,
+  type SortField,
+  type WorkflowPhotoUploadSnapshot,
+  type WorkflowResultCache,
+  type WorkflowStage,
+} from "../components/admin-workflow/workflow-cache";
 import { listGuardians, listResidents } from "../lib/management-api";
 import { sendNotifs } from "../lib/notif-api";
 import {
@@ -60,9 +71,6 @@ import {
 import kakaoSquare from "../../assets/kakao/kakao-square.svg";
 
 type ReviewStatus = "정상" | "특이사항" | "오류";
-type SortField = "name" | "status" | "updatedAt";
-type SortDirection = "asc" | "desc";
-type WorkflowStage = "idle" | "loading" | "results" | "completed";
 
 const SECTION_KEYS = ["health", "activity"] as const;
 type SectionKey = (typeof SECTION_KEYS)[number];
@@ -92,36 +100,7 @@ type ProgramFilterOption = {
   label: string;
 };
 
-type ProgramUploadSnapshot = {
-  createdCount: number;
-  matched: number;
-  unmatched: number;
-};
-
-type WorkflowResultCache = {
-  version: 1;
-  stage: Exclude<WorkflowStage, "completed">;
-  savedAt: number;
-  careRecordFileName?: string;
-  careRecordPrecheckResult: CareRecordUploadResult | null;
-  careRecordDuplicateConfirmed: boolean;
-  careRecordUploadId: number | null;
-  fileName?: string;
-  progress: number;
-  programFileName?: string;
-  programUploadResult: ProgramUploadSnapshot | null;
-  uploadedProgramDates: string[];
-  lastPhotoUpload: { count: number; total: number } | null;
-  activityFilter: string;
-  selectedId?: string;
-  page: number;
-  sortField: SortField;
-  sortDirection: SortDirection;
-};
-
 const pageSize = 8;
-const WORKFLOW_RESULT_CACHE_KEY = "hangyeol:admin-workflow-result";
-const WORKFLOW_RESULT_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
 const sectionLabels: Record<SectionKey, string> = {
   health: "건강·간호",
@@ -976,7 +955,7 @@ function ResultPanel({
   pageCount: number;
   bulkPhotoTargetCount: number;
   bulkPhotoInputRef: RefObject<HTMLInputElement | null>;
-  lastUpload: { count: number; total: number } | null;
+  lastUpload: WorkflowPhotoUploadSnapshot | null;
   activityFilter: string;
   activityOptions: ProgramFilterOption[];
   selectedCount: number;
@@ -1070,11 +1049,13 @@ function ResultPanel({
 
       {lastUpload ? (
         <div className="flex items-center justify-between gap-2 border-b border-[#D8DEE8] bg-[#EEF1F5] px-3 py-2">
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <CheckCircle2 className="h-4 w-4 text-[#263247]" />
-            <p className="text-[12.5px] text-[#263247]">
-              <span style={{ fontWeight: 760 }}>{lastUpload.total}명</span>에게 사진{" "}
-              <span style={{ fontWeight: 760 }}>{lastUpload.count}장</span>을 일괄 첨부했습니다.
+            <p className="min-w-0 truncate text-[12.5px] text-[#263247]">
+              <span style={{ fontWeight: 760 }}>{lastUpload.programName}</span>
+              {lastUpload.targetDate ? ` · ${lastUpload.targetDate}` : ""}에 사진{" "}
+              <span style={{ fontWeight: 760 }}>{lastUpload.photoCount}장</span>을 첨부했고{" "}
+              <span style={{ fontWeight: 760 }}>{lastUpload.targetCount}명</span>에게 반영했습니다.
             </p>
           </div>
           <button
@@ -1871,51 +1852,6 @@ function buildNotablePatch(key: SectionKey, value: string): string {
   return JSON.stringify(patch);
 }
 
-function readWorkflowResultCache(): WorkflowResultCache | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.sessionStorage.getItem(WORKFLOW_RESULT_CACHE_KEY);
-    if (!raw) return null;
-    const cache = JSON.parse(raw) as WorkflowResultCache;
-    if (
-      cache.version !== 1 ||
-      !["idle", "loading", "results"].includes(cache.stage) ||
-      Date.now() - cache.savedAt > WORKFLOW_RESULT_CACHE_MAX_AGE_MS
-    ) {
-      window.sessionStorage.removeItem(WORKFLOW_RESULT_CACHE_KEY);
-      return null;
-    }
-    return cache;
-  } catch {
-    return null;
-  }
-}
-
-function writeWorkflowResultCache(cache: Omit<WorkflowResultCache, "version" | "savedAt">) {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.setItem(
-      WORKFLOW_RESULT_CACHE_KEY,
-      JSON.stringify({
-        version: 1,
-        savedAt: Date.now(),
-        ...cache,
-      } satisfies WorkflowResultCache),
-    );
-  } catch {
-    // sessionStorage를 사용할 수 없는 환경에서는 현재 화면 상태만 유지한다.
-  }
-}
-
-function clearWorkflowResultCache() {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.removeItem(WORKFLOW_RESULT_CACHE_KEY);
-  } catch {
-    // sessionStorage를 사용할 수 없는 환경에서는 무시한다.
-  }
-}
-
 // ─── Page component ───────────────────────────────────────────────────────────
 
 export function AdminWorkflowPage() {
@@ -1945,7 +1881,8 @@ export function AdminWorkflowPage() {
   const [activityFilter, setActivityFilter] = useState("전체");
   const [selectedId, setSelectedId] = useState<string>();
   const [page, setPage] = useState(1);
-  const [lastPhotoUpload, setLastPhotoUpload] = useState<{ count: number; total: number } | null>(null);
+  const [lastPhotoUpload, setLastPhotoUpload] = useState<WorkflowPhotoUploadSnapshot | null>(null);
+  const [photoUploadsByProgram, setPhotoUploadsByProgram] = useState<Record<string, WorkflowPhotoUploadSnapshot>>({});
   const [programs, setPrograms] = useState<ProgramListItem[]>([]);
   const [uploadedProgramDates, setUploadedProgramDates] = useState<string[]>([]);
   const [programParticipantIds, setProgramParticipantIds] = useState<Set<number> | null>(null);
@@ -2002,6 +1939,7 @@ export function AdminWorkflowPage() {
       programUploadResult,
       uploadedProgramDates,
       lastPhotoUpload,
+      photoUploadsByProgram,
       activityFilter,
       selectedId,
       page,
@@ -2265,6 +2203,7 @@ export function AdminWorkflowPage() {
     setProgramUploadResult(cache.programUploadResult);
     setUploadedProgramDates(cache.uploadedProgramDates);
     setLastPhotoUpload(cache.lastPhotoUpload ?? null);
+    setPhotoUploadsByProgram(cache.photoUploadsByProgram ?? {});
     setActivityFilter(cache.activityFilter);
     setSelectedId(cache.selectedId);
     setPage(cache.page);
@@ -2333,6 +2272,7 @@ export function AdminWorkflowPage() {
       programUploadResult,
       uploadedProgramDates,
       lastPhotoUpload,
+      photoUploadsByProgram,
       activityFilter,
       selectedId,
       page,
@@ -2348,6 +2288,7 @@ export function AdminWorkflowPage() {
     fileName,
     lastPhotoUpload,
     page,
+    photoUploadsByProgram,
     progress,
     programFileName,
     programUploadResult,
@@ -2851,6 +2792,11 @@ export function AdminWorkflowPage() {
     return programs.some((program) => program.programId === programId) ? programId : null;
   }, [activityFilter, programs]);
 
+  const selectedProgramPhotoUpload = useMemo(() => {
+    if (selectedProgramId === null) return null;
+    return photoUploadsByProgram[String(selectedProgramId)] ?? null;
+  }, [photoUploadsByProgram, selectedProgramId]);
+
   // 프로그램 필터 변경 시 해당 프로그램의 참가자 residentId 집합을 가져온다.
   // "전체"이면 null로 두어 모든 row가 보이게 한다.
   useEffect(() => {
@@ -3168,8 +3114,25 @@ export function AdminWorkflowPage() {
     setPhotoUploading(true);
     setPhotoError(null);
     try {
-      const result = await uploadProgramPhotos(selectedProgramId, fileArray);
-      setLastPhotoUpload({ count: result.uploadedCount, total: targetCount });
+      await uploadProgramPhotos(selectedProgramId, fileArray);
+      const selectedProgram = programs.find((program) => program.programId === selectedProgramId);
+      const programLabel =
+        activityOptions.find((option) => option.value === String(selectedProgramId))?.label ??
+        selectedProgram?.programName?.trim() ??
+        "선택한 프로그램";
+      const uploadSnapshot: WorkflowPhotoUploadSnapshot = {
+        programId: selectedProgramId,
+        programName: programLabel,
+        targetDate: selectedProgram?.targetDate,
+        photoCount: fileArray.length,
+        targetCount,
+        uploadedAt: new Date().toISOString(),
+      };
+      setLastPhotoUpload(uploadSnapshot);
+      setPhotoUploadsByProgram((current) => ({
+        ...current,
+        [String(selectedProgramId)]: uploadSnapshot,
+      }));
     } catch (err) {
       const msg = err instanceof Error ? err.message : "사진 업로드에 실패했습니다.";
       setPhotoError(msg);
@@ -3336,7 +3299,7 @@ export function AdminWorkflowPage() {
                     pageCount={pageCount}
                     bulkPhotoTargetCount={bulkPhotoTargetCount}
                     bulkPhotoInputRef={bulkPhotoInputRef}
-                    lastUpload={lastPhotoUpload}
+                    lastUpload={selectedProgramPhotoUpload}
                     activityFilter={activityFilter}
                     activityOptions={activityOptions}
                     selectedCount={filteredSelectedCount}
@@ -3345,7 +3308,6 @@ export function AdminWorkflowPage() {
                     onActivityChange={(value) => {
                       setActivityFilter(value);
                       setPage(1);
-                      setLastPhotoUpload(null);
                       setPhotoError(null);
                     }}
                     onSelectRow={selectRow}
@@ -3366,7 +3328,18 @@ export function AdminWorkflowPage() {
                       bulkPhotoInputRef.current?.click();
                     }}
                     onBulkPhotoChange={handleBulkPhotoChange}
-                    onDismissUploadToast={() => setLastPhotoUpload(null)}
+                    onDismissUploadToast={() => {
+                      if (selectedProgramId !== null) {
+                        setPhotoUploadsByProgram((current) => {
+                          const next = { ...current };
+                          delete next[String(selectedProgramId)];
+                          return next;
+                        });
+                      }
+                      if (lastPhotoUpload?.programId === selectedProgramId) {
+                        setLastPhotoUpload(null);
+                      }
+                    }}
                     photoUploadEnabled={photoUploadEnabled}
                     photoError={photoError}
                     onDismissPhotoError={() => setPhotoError(null)}

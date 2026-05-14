@@ -51,6 +51,7 @@ import {
   YAxis,
 } from "recharts";
 import { categoryDotColor, initialNotices } from "../../lib/notices";
+import { PwaInstallButton } from "./pwa-install-button";
 
 type UploadKey = "residents" | "guardians" | "schedule";
 type BaseUploadKey = Exclude<UploadKey, "schedule">;
@@ -2403,6 +2404,7 @@ export function DashboardHomeRedesign() {
 
   return (
     <div className="space-y-6">
+      <PwaInstallButton />
       <HeroCards
         scheduleEvents={scheduleEvents}
         scheduleReady={monthlyProgramDetail !== null}
