@@ -1,6 +1,7 @@
 package com.ssafy.k14f207.backend.notif.service;
 
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
+import com.ssafy.k14f207.backend.global.common.PhoneNumbers;
 import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
 import com.ssafy.k14f207.backend.management.entity.ConsentStatus;
@@ -275,10 +276,7 @@ public class NotifSendService {
     }
 
     private String normalizePhone(String phone) {
-        if (phone == null) {
-            return null;
-        }
-        return phone.replaceAll("\\D", "");
+        return PhoneNumbers.normalizeKorean(phone);
     }
 
     private String buildGuardianDetailLink(RefinedRecord record) {

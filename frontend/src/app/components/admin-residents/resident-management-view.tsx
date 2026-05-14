@@ -127,7 +127,7 @@ const emptyResidentDraft = (): Omit<Resident, "id" | "guardianIds"> => ({
 const emptyGuardianDraft = (residentId: string): Omit<Guardian, "id"> => ({
   name: "",
   relation: "가족",
-  phone: "010-0000-0000",
+  phone: "",
   residentId,
   consentStatus: "PENDING",
 });
@@ -192,19 +192,28 @@ function TableInput({
   className = "",
   pattern,
   title,
+  inputMode,
+  type = "text",
+  autoComplete,
 }: {
   value: string;
   onChange: (value: string) => void;
   className?: string;
   pattern?: string;
   title?: string;
+  inputMode?: "none" | "text" | "tel" | "url" | "email" | "numeric" | "decimal" | "search";
+  type?: "text" | "tel";
+  autoComplete?: string;
 }) {
   return (
     <input
+      type={type}
       value={value}
       onChange={(event) => onChange(event.target.value)}
       pattern={pattern}
       title={title}
+      inputMode={inputMode}
+      autoComplete={autoComplete}
       className={`h-8 w-full min-w-0 border border-[#CAD3DF] bg-white px-2 text-[12.5px] text-[#172033] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12 ${className}`}
     />
   );
@@ -654,6 +663,8 @@ function ResidentSheet({
   deleteMode,
   editingResidentId,
   editingGuardianId,
+  editingResidentDraft,
+  editingGuardianDraft,
   onSort,
   onSelect,
   onPageChange,
@@ -676,6 +687,8 @@ function ResidentSheet({
   deleteMode: boolean;
   editingResidentId?: string;
   editingGuardianId?: string;
+  editingResidentDraft: Resident | null;
+  editingGuardianDraft: Guardian | null;
   onSort: (key: ResidentSortKey) => void;
   onSelect: (residentId: string) => void;
   onPageChange: (page: number) => void;
@@ -764,6 +777,10 @@ function ResidentSheet({
               const selected = selectedResidentIds.includes(resident.id);
               const linkedGuardians = guardianMap.get(resident.id) ?? [];
               const editingResident = editingResidentId === resident.id;
+              const residentValue =
+                editingResident && editingResidentDraft?.id === resident.id
+                  ? editingResidentDraft
+                  : resident;
 
               return (
                 <Fragment key={resident.id}>
@@ -804,22 +821,22 @@ function ResidentSheet({
                     </td>
                     <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#172033]" style={{ fontWeight: 760 }}>
                       {editingResident ? (
-                        <TableInput value={resident.name} onChange={(value) => onResidentChange(resident.id, { name: value })} />
+                        <TableInput value={residentValue.name} onChange={(value) => onResidentChange(resident.id, { name: value })} />
                       ) : (
                         <span className="text-left">{resident.name}</span>
                       )}
                     </td>
                     <td className="border-r border-[#E3E7EE] px-3 py-3 text-right tabular-nums text-[#303A49]">
-                      <span className={editingResident ? "text-[#687383]" : ""}>{getAge(resident.birthDate)}세</span>
+                      <span className={editingResident ? "text-[#687383]" : ""}>{getAge(residentValue.birthDate)}세</span>
                     </td>
                     <td className="border-r border-[#E3E7EE] px-3 py-3 tabular-nums text-[#303A49]">
                       {editingResident ? (
                         <TableInput
-                          value={resident.birthDate}
+                          value={residentValue.birthDate}
                           onChange={(value) => onResidentChange(resident.id, { birthDate: value })}
                           pattern={dateInputPattern}
                           title="YYYY.MM.DD 형식으로 입력해 주세요"
-                          className={isValidDateText(resident.birthDate) ? "" : "border-[#B44B4B] bg-[#FFF7F7]"}
+                          className={isValidDateText(residentValue.birthDate) ? "" : "border-[#B44B4B] bg-[#FFF7F7]"}
                         />
                       ) : (
                         resident.birthDate
@@ -828,11 +845,11 @@ function ResidentSheet({
                     <td className="border-r border-[#E3E7EE] px-3 py-3 tabular-nums text-[#303A49]">
                       {editingResident ? (
                         <TableInput
-                          value={resident.admissionDate}
+                          value={residentValue.admissionDate}
                           onChange={(value) => onResidentChange(resident.id, { admissionDate: value })}
                           pattern={dateInputPattern}
                           title="YYYY.MM.DD 형식으로 입력해 주세요"
-                          className={isValidDateText(resident.admissionDate) ? "" : "border-[#B44B4B] bg-[#FFF7F7]"}
+                          className={isValidDateText(residentValue.admissionDate) ? "" : "border-[#B44B4B] bg-[#FFF7F7]"}
                         />
                       ) : (
                         resident.admissionDate
@@ -840,14 +857,14 @@ function ResidentSheet({
                     </td>
                     <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#303A49]">
                       {editingResident ? (
-                        <TableInput value={resident.floor} onChange={(value) => onResidentChange(resident.id, { floor: value })} />
+                        <TableInput value={residentValue.floor} onChange={(value) => onResidentChange(resident.id, { floor: value })} />
                       ) : (
                         resident.floor
                       )}
                     </td>
                     <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#303A49]">
                       {editingResident ? (
-                        <TableInput value={resident.room} onChange={(value) => onResidentChange(resident.id, { room: value })} />
+                        <TableInput value={residentValue.room} onChange={(value) => onResidentChange(resident.id, { room: value })} />
                       ) : (
                         resident.room
                       )}
@@ -877,6 +894,10 @@ function ResidentSheet({
                             <div className="grid gap-1">
                               {linkedGuardians.map((guardian) => {
                                 const editingGuardian = editingGuardianId === guardian.id;
+                                const guardianValue =
+                                  editingGuardian && editingGuardianDraft?.id === guardian.id
+                                    ? editingGuardianDraft
+                                    : guardian;
                                 return (
                                   <div
                                     key={guardian.id}
@@ -884,7 +905,7 @@ function ResidentSheet({
                                   >
                                     <div className="flex items-center">
                                       {editingGuardian ? (
-                                        <TableInput value={guardian.name} onChange={(value) => onGuardianChange(guardian.id, { name: value })} />
+                                        <TableInput value={guardianValue.name} onChange={(value) => onGuardianChange(guardian.id, { name: value })} />
                                       ) : (
                                         <span className="truncate font-semibold text-[#172033]">{guardian.name}</span>
                                       )}
@@ -894,7 +915,13 @@ function ResidentSheet({
                                     </div>
                                     <div className="flex items-center">
                                       {editingGuardian ? (
-                                        <TableInput value={guardian.phone} onChange={(value) => onGuardianChange(guardian.id, { phone: value })} />
+                                        <TableInput
+                                          type="tel"
+                                          inputMode="tel"
+                                          autoComplete="tel"
+                                          value={guardianValue.phone}
+                                          onChange={(value) => onGuardianChange(guardian.id, { phone: value })}
+                                        />
                                       ) : (
                                         <span className="truncate tabular-nums text-[#303A49]">{guardian.phone}</span>
                                       )}
@@ -1066,6 +1093,7 @@ function GuardianSheet({
   pageCount,
   deleteMode,
   editingGuardianId,
+  editingGuardianDraft,
   onPageChange,
   onToggleDeleteMode,
   onEditGuardian,
@@ -1080,6 +1108,7 @@ function GuardianSheet({
   pageCount: number;
   deleteMode: boolean;
   editingGuardianId?: string;
+  editingGuardianDraft: Guardian | null;
   onPageChange: (page: number) => void;
   onToggleDeleteMode: () => void;
   onEditGuardian: (guardianId?: string) => void;
@@ -1092,6 +1121,7 @@ function GuardianSheet({
     () => new Map(residents.map((resident) => [resident.id, resident])),
     [residents],
   );
+  const unmatchedCount = guardians.filter((guardian) => !residentMap.has(guardian.residentId)).length;
 
   return (
     <section className="overflow-hidden border border-[#D8DEE8] bg-white">
@@ -1100,6 +1130,11 @@ function GuardianSheet({
           <h2 className="text-[20px] text-[#172033]" style={{ fontWeight: 780 }}>
             보호자 현황표
           </h2>
+          {unmatchedCount > 0 ? (
+            <p className="mt-1 text-[12px] leading-relaxed text-[#8A5A1F]">
+              현재 페이지 연결 필요 {unmatchedCount}명: 보호자 파일의 입소자명과 생년월일이 입소자 명단과 정확히 맞아야 자동 연결됩니다.
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button
@@ -1157,12 +1192,16 @@ function GuardianSheet({
             {guardians.map((guardian) => {
               const linkedResident = residentMap.get(guardian.residentId);
               const editingGuardian = editingGuardianId === guardian.id;
+              const guardianValue =
+                editingGuardian && editingGuardianDraft?.id === guardian.id
+                  ? editingGuardianDraft
+                  : guardian;
 
               return (
                 <tr key={guardian.id} className="border-b border-[#E3E7EE] last:border-b-0 hover:bg-[#F8FAFC]">
                   <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#172033]" style={{ fontWeight: 760 }}>
                     {editingGuardian ? (
-                      <TableInput value={guardian.name} onChange={(value) => onGuardianChange(guardian.id, { name: value })} />
+                      <TableInput value={guardianValue.name} onChange={(value) => onGuardianChange(guardian.id, { name: value })} />
                     ) : (
                       guardian.name
                     )}
@@ -1179,7 +1218,13 @@ function GuardianSheet({
                   </td>
                   <td className="border-r border-[#E3E7EE] px-3 py-3 text-[#303A49]">
                     {editingGuardian ? (
-                      <TableInput value={guardian.phone} onChange={(value) => onGuardianChange(guardian.id, { phone: value })} />
+                      <TableInput
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        value={guardianValue.phone}
+                        onChange={(value) => onGuardianChange(guardian.id, { phone: value })}
+                      />
                     ) : (
                       guardian.phone
                     )}
@@ -1332,7 +1377,14 @@ function GuardianModal({
           </label>
           <label className="grid gap-1 text-[12px] text-[#596371]">
             연락처
-            <input value={draft.phone} onChange={(event) => onChange({ phone: event.target.value })} className="h-10 border border-[#CAD3DF] px-3 text-[14px] text-[#172033] outline-none focus:border-[#586A91]" />
+            <input
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              value={draft.phone}
+              onChange={(event) => onChange({ phone: event.target.value })}
+              className="h-10 border border-[#CAD3DF] px-3 text-[14px] text-[#172033] outline-none focus:border-[#586A91]"
+            />
           </label>
           <label className="grid gap-1 text-[12px] text-[#596371]">
             연결 입소자
@@ -1381,6 +1433,8 @@ export function ResidentManagementView() {
   const [guardianDeleteMode, setGuardianDeleteMode] = useState(false);
   const [editingResidentId, setEditingResidentId] = useState<string>();
   const [editingGuardianId, setEditingGuardianId] = useState<string>();
+  const [editingResidentDraft, setEditingResidentDraft] = useState<Resident | null>(null);
+  const [editingGuardianDraft, setEditingGuardianDraft] = useState<Guardian | null>(null);
   const [modalMode, setModalMode] = useState<ResidentModalMode>(null);
   const [residentDraft, setResidentDraft] = useState(emptyResidentDraft);
   const [guardianDraft, setGuardianDraft] = useState(() => emptyGuardianDraft(""));
@@ -1661,7 +1715,10 @@ export function ResidentManagementView() {
     try {
       await apiDeleteResident(idNum);
       setSelectedResidentIds((current) => current.filter((id) => id !== residentId));
-      if (editingResidentId === residentId) setEditingResidentId(undefined);
+      if (editingResidentId === residentId) {
+        setEditingResidentId(undefined);
+        setEditingResidentDraft(null);
+      }
       await loadAll();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "입소자 삭제 중 오류가 발생했습니다.";
@@ -1711,7 +1768,10 @@ export function ResidentManagementView() {
     if (!Number.isFinite(idNum)) return;
     try {
       await apiDeleteGuardian(idNum);
-      if (editingGuardianId === guardianId) setEditingGuardianId(undefined);
+      if (editingGuardianId === guardianId) {
+        setEditingGuardianId(undefined);
+        setEditingGuardianDraft(null);
+      }
       await loadAll();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "보호자 삭제 중 오류가 발생했습니다.";
@@ -1719,37 +1779,74 @@ export function ResidentManagementView() {
     }
   }
 
-  function handleResidentChange(residentId: string, patch: Partial<Resident>) {
-    setResidents((current) =>
-      current.map((resident) =>
-        resident.id === residentId ? { ...resident, ...patch } : resident,
-      ),
-    );
+  function handleEditResident(residentId?: string) {
+    if (!residentId) {
+      void handleSaveResidentEdit();
+      return;
+    }
 
-    // 백엔드에 저장 가능한 필드(name/birthDate/room/admissionDate)가 patch에 있을 때만 PATCH 호출
-    const persistableKeys: (keyof Resident)[] = ["name", "birthDate", "room", "admissionDate"];
-    const hasPersistable = persistableKeys.some((k) => k in patch);
-    if (!hasPersistable) return;
+    const target = residents.find((resident) => resident.id === residentId);
+    if (!target) return;
+
+    setLoadError(null);
+    setEditingResidentId(residentId);
+    setEditingResidentDraft({ ...target });
+  }
+
+  async function handleSaveResidentEdit() {
+    if (!editingResidentId || !editingResidentDraft) return;
+
+    const residentId = editingResidentId;
+    const draft = editingResidentDraft;
+    const name = draft.name.trim();
+    const admittedAt = toIsoDate(draft.admissionDate);
+    if (!name) {
+      setLoadError("이름은 저장할 때만 확인할게요. 한 글자 이상 입력한 뒤 완료해 주세요.");
+      return;
+    }
+    if (!admittedAt || !isValidDateText(draft.admissionDate)) {
+      setLoadError("입소일을 YYYY.MM.DD 형식으로 입력해 주세요.");
+      return;
+    }
+    if (
+      draft.birthDate.trim() &&
+      !isValidDateText(draft.birthDate)
+    ) {
+      setLoadError("생년월일을 YYYY.MM.DD 형식으로 입력해 주세요.");
+      return;
+    }
 
     const idNum = Number(residentId);
     if (!Number.isFinite(idNum)) return;
 
-    const target = residents.find((r) => r.id === residentId);
-    if (!target) return;
-    const merged = { ...target, ...patch } as Resident;
-
-    const admittedAt = toIsoDate(merged.admissionDate);
-    if (!admittedAt) return;
-
-    void updateResident(idNum, {
-      name: merged.name.trim(),
-      birthDate: toIsoDate(merged.birthDate),
-      room: merged.room.trim() || null,
-      admittedAt,
-    }).catch((err) => {
+    try {
+      const updated = await updateResident(idNum, {
+        name,
+        birthDate: toIsoDate(draft.birthDate),
+        room: draft.room.trim() || null,
+        admittedAt,
+      });
+      setResidents((current) =>
+        current.map((resident) =>
+          resident.id === residentId
+            ? mapResident(updated, resident.guardianIds)
+            : resident,
+        ),
+      );
+      setEditingResidentId(undefined);
+      setEditingResidentDraft(null);
+      setLoadError(null);
+    } catch (err) {
       const msg = err instanceof Error ? err.message : "입소자 정보 수정 실패";
       setLoadError(msg);
-    });
+    }
+  }
+
+  function handleResidentChange(residentId: string, patch: Partial<Resident>) {
+    setLoadError(null);
+    setEditingResidentDraft((current) =>
+      current && current.id === residentId ? { ...current, ...patch } : current,
+    );
   }
 
   function handleToggleGuardianConsent(
@@ -1824,37 +1921,65 @@ export function ResidentManagementView() {
     });
   }
 
-  function handleGuardianChange(guardianId: string, patch: Partial<Guardian>) {
-    const previousGuardian = guardians.find((guardian) => guardian.id === guardianId);
-    if (!previousGuardian) return;
+  function handleEditGuardian(guardianId?: string) {
+    if (!guardianId) {
+      void handleSaveGuardianEdit();
+      return;
+    }
 
-    const persistablePatch: Partial<Pick<Guardian, "name" | "phone">> = {};
-    if ("name" in patch && patch.name !== undefined) persistablePatch.name = patch.name;
-    if ("phone" in patch && patch.phone !== undefined) persistablePatch.phone = patch.phone;
-    if (!("name" in persistablePatch) && !("phone" in persistablePatch)) return;
+    const target = guardians.find((guardian) => guardian.id === guardianId);
+    if (!target) return;
+
+    setLoadError(null);
+    setEditingGuardianId(guardianId);
+    setEditingGuardianDraft({ ...target });
+  }
+
+  async function handleSaveGuardianEdit() {
+    if (!editingGuardianId || !editingGuardianDraft) return;
+
+    const guardianId = editingGuardianId;
+    const draft = editingGuardianDraft;
+    const name = draft.name.trim();
+    const phone = draft.phone.trim();
+    if (!name) {
+      setLoadError("이름은 저장할 때만 확인할게요. 한 글자 이상 입력한 뒤 완료해 주세요.");
+      return;
+    }
+    if (!phone) {
+      setLoadError("보호자 연락처를 입력한 뒤 완료해 주세요.");
+      return;
+    }
 
     const idNum = Number(guardianId);
     if (!Number.isFinite(idNum)) return;
 
-    const merged = { ...previousGuardian, ...persistablePatch } as Guardian;
-    setGuardians((current) =>
-      current.map((guardian) =>
-        guardian.id === guardianId ? merged : guardian,
-      ),
-    );
-
-    void updateGuardian(idNum, {
-      name: merged.name.trim(),
-      phone: merged.phone.trim(),
-    }).catch((err) => {
+    try {
+      const updated = await updateGuardian(idNum, {
+        name,
+        phone,
+      });
       setGuardians((current) =>
         current.map((guardian) =>
-          guardian.id === guardianId ? previousGuardian : guardian,
+          guardian.id === guardianId
+            ? { ...guardian, name: updated.name, phone: updated.phone }
+            : guardian,
         ),
       );
+      setEditingGuardianId(undefined);
+      setEditingGuardianDraft(null);
+      setLoadError(null);
+    } catch (err) {
       const msg = err instanceof Error ? err.message : "보호자 정보 수정 실패";
       setLoadError(msg);
-    });
+    }
+  }
+
+  function handleGuardianChange(guardianId: string, patch: Partial<Guardian>) {
+    setLoadError(null);
+    setEditingGuardianDraft((current) =>
+      current && current.id === guardianId ? { ...current, ...patch } : current,
+    );
   }
 
   return (
@@ -1930,6 +2055,8 @@ export function ResidentManagementView() {
             deleteMode={residentDeleteMode}
             editingResidentId={editingResidentId}
             editingGuardianId={editingGuardianId}
+            editingResidentDraft={editingResidentDraft}
+            editingGuardianDraft={editingGuardianDraft}
             onSort={handleResidentSort}
             onSelect={(residentId) =>
               setSelectedResidentIds((current) =>
@@ -1940,9 +2067,9 @@ export function ResidentManagementView() {
             }
             onPageChange={setResidentPage}
             onToggleDeleteMode={() => setResidentDeleteMode((current) => !current)}
-            onEditResident={setEditingResidentId}
+            onEditResident={handleEditResident}
             onResidentChange={handleResidentChange}
-            onEditGuardian={setEditingGuardianId}
+            onEditGuardian={handleEditGuardian}
             onGuardianChange={handleGuardianChange}
             onDelete={handleDeleteResident}
             onDeleteGuardian={handleDeleteGuardian}
@@ -1990,9 +2117,10 @@ export function ResidentManagementView() {
             pageCount={guardianPageCount}
             deleteMode={guardianDeleteMode}
             editingGuardianId={editingGuardianId}
+            editingGuardianDraft={editingGuardianDraft}
             onPageChange={setGuardianPage}
             onToggleDeleteMode={() => setGuardianDeleteMode((current) => !current)}
-            onEditGuardian={setEditingGuardianId}
+            onEditGuardian={handleEditGuardian}
             onGuardianChange={handleGuardianChange}
             onToggleGuardianConsent={handleToggleGuardianConsent}
             onBulkGuardianConsent={handleBulkGuardianConsent}

@@ -1,5 +1,6 @@
 package com.ssafy.k14f207.backend.records.service;
 
+import com.ssafy.k14f207.backend.global.common.PhoneNumbers;
 import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
 import java.io.InputStream;
@@ -23,6 +24,7 @@ public class GuardianBaseWorkbookParser {
 
     private static final int DATA_START_ROW = 6;
     private static final Pattern DATE_PATTERN = Pattern.compile("(\\d{4})[./-](\\d{1,2})[./-](\\d{1,2})");
+    private static final Pattern PHONE_PATTERN = Pattern.compile("^0\\d{9,10}$");
 
     private final DataFormatter dataFormatter = new DataFormatter();
 
@@ -95,14 +97,15 @@ public class GuardianBaseWorkbookParser {
     ) {
         String guardianName = normalize(cellText(row, nameColumn));
         String relationship = normalize(cellText(row, relationshipColumn));
-        String phone = normalize(cellText(row, phoneColumn));
+        String rawPhone = normalize(cellText(row, phoneColumn));
+        String normalizedPhone = PhoneNumbers.normalizeKorean(rawPhone);
 
-        boolean emptySlot = guardianName.isBlank() && relationship.isBlank() && phone.isBlank();
+        boolean emptySlot = guardianName.isBlank() && relationship.isBlank() && rawPhone.isBlank();
         if (emptySlot) {
             return new ParseSlotResult(Optional.empty(), 0, 0);
         }
 
-        if (guardianName.isBlank() || phone.isBlank()) {
+        if (guardianName.isBlank() || normalizedPhone == null || !PHONE_PATTERN.matcher(normalizedPhone).matches()) {
             return new ParseSlotResult(Optional.empty(), 0, 1);
         }
 
@@ -110,7 +113,7 @@ public class GuardianBaseWorkbookParser {
                 slotNumber,
                 guardianName,
                 relationship.isBlank() ? null : relationship,
-                phone
+                normalizedPhone
         );
         return new ParseSlotResult(Optional.of(slot), 1, 0);
     }

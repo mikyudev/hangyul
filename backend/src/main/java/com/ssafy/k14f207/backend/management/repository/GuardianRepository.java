@@ -49,6 +49,19 @@ public interface GuardianRepository extends JpaRepository<Guardian, Long> {
               FROM guardian g
               JOIN facility_guardian fg ON fg.guardian_id = g.id
              WHERE fg.facility_id = :facilityId
+               AND regexp_replace(g.phone, '[^0-9]', '', 'g') = :normalizedPhone
+             LIMIT 1
+            """, nativeQuery = true)
+    Optional<Guardian> findByFacilityIdAndNormalizedPhone(
+            @Param("facilityId") Long facilityId,
+            @Param("normalizedPhone") String normalizedPhone
+    );
+
+    @Query(value = """
+            SELECT g.*
+              FROM guardian g
+              JOIN facility_guardian fg ON fg.guardian_id = g.id
+             WHERE fg.facility_id = :facilityId
              ORDER BY g.created_at DESC, g.id DESC
             """, nativeQuery = true)
     List<Guardian> findAllByFacilityId(@Param("facilityId") Long facilityId);

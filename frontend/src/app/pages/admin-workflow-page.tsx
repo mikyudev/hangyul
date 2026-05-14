@@ -16,8 +16,10 @@ import {
   CalendarHeart,
   Camera,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ChevronsUpDown,
   CircleSlash,
   FileSpreadsheet,
@@ -36,12 +38,24 @@ import {
   saveScheduledSendSettings,
   type ScheduledSendSettings,
 } from "../lib/notification-settings";
+import {
+  clearWorkflowResultCache,
+  readWorkflowResultCache,
+  writeWorkflowResultCache,
+  type ProgramUploadSnapshot,
+  type SortDirection,
+  type SortField,
+  type WorkflowPhotoUploadSnapshot,
+  type WorkflowResultCache,
+  type WorkflowStage,
+} from "../components/admin-workflow/workflow-cache";
 import { listGuardians, listResidents } from "../lib/management-api";
 import { sendNotifs } from "../lib/notif-api";
 import {
   approveDecision,
   approveDrafts,
   careRecordsDecision,
+  deleteProgramPhoto,
   getCareRecordsSseUrl,
   getDraftPreview,
   getDrafts,
@@ -60,9 +74,6 @@ import {
 import kakaoSquare from "../../assets/kakao/kakao-square.svg";
 
 type ReviewStatus = "정상" | "특이사항" | "오류";
-type SortField = "name" | "status" | "updatedAt";
-type SortDirection = "asc" | "desc";
-type WorkflowStage = "idle" | "loading" | "results" | "completed";
 
 const SECTION_KEYS = ["health", "activity"] as const;
 type SectionKey = (typeof SECTION_KEYS)[number];
@@ -92,35 +103,7 @@ type ProgramFilterOption = {
   label: string;
 };
 
-type ProgramUploadSnapshot = {
-  createdCount: number;
-  matched: number;
-  unmatched: number;
-};
-
-type WorkflowResultCache = {
-  version: 1;
-  stage: Exclude<WorkflowStage, "completed">;
-  savedAt: number;
-  careRecordFileName?: string;
-  careRecordPrecheckResult: CareRecordUploadResult | null;
-  careRecordDuplicateConfirmed: boolean;
-  careRecordUploadId: number | null;
-  fileName?: string;
-  progress: number;
-  programFileName?: string;
-  programUploadResult: ProgramUploadSnapshot | null;
-  uploadedProgramDates: string[];
-  activityFilter: string;
-  selectedId?: string;
-  page: number;
-  sortField: SortField;
-  sortDirection: SortDirection;
-};
-
 const pageSize = 8;
-const WORKFLOW_RESULT_CACHE_KEY = "hangyeol:admin-workflow-result";
-const WORKFLOW_RESULT_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
 const sectionLabels: Record<SectionKey, string> = {
   health: "건강·간호",
@@ -132,13 +115,6 @@ const statusDotColor: Record<ReviewStatus, string> = {
   특이사항: "bg-[#F59E0B]",
   오류: "bg-[#DC2626]",
 };
-
-const loadingSteps = [
-  { threshold: 22, label: "파일 검증", desc: "엑셀 형식과 필수 컬럼을 확인합니다." },
-  { threshold: 48, label: "입소자 매칭", desc: "이름·호실 기준으로 입소자를 연결합니다." },
-  { threshold: 74, label: "섹션 분류", desc: "건강·간호 / 식사·신체활동 영역으로 기록을 나눕니다." },
-  { threshold: 100, label: "AI 정제", desc: "각 섹션의 특이사항을 보호자용 문구로 다듬습니다." },
-] as const;
 
 // 백엔드(CareRecordPreviewTemplateService)는 특이사항이 비어 있을 때 아래 fallback 문장을 반환한다.
 // 보호자 알림톡 본문에 빈 칸이 가지 않도록 백엔드가 채워 보내지만, 시설 직원 화면(편집/현황)에서는
@@ -182,7 +158,6 @@ function StatusBadge({ status }: { status: ReviewStatus }) {
     />
   );
 }
-
 function SectionStateBadge({
   section,
   disabled,
@@ -647,17 +622,18 @@ function LoadingStage({
   fileName?: string;
   progress: number;
 }) {
-  const firstUnreached = loadingSteps.findIndex((step) => progress < step.threshold);
-  const activeIndex = firstUnreached === -1 ? loadingSteps.length - 1 : firstUnreached;
+  const safeProgress = Math.max(0, Math.min(progress, 100));
 
   return (
-    <section className="border border-[#D8DEE8] bg-white p-6 sm:p-10">
-      <div className="mx-auto flex max-w-[640px] flex-col items-center text-center">
-        <div className="relative h-24 w-24 [perspective:520px]" aria-hidden>
-          <div className="absolute inset-5 rotate-45 rounded-2xl bg-[#263247] shadow-[0_26px_50px_-28px_rgba(20,35,58,0.75)] [transform:rotateX(58deg)_rotateZ(45deg)]" />
-          <div className="absolute inset-x-6 top-3 h-12 animate-pulse rounded-2xl bg-[#E9EEF6] shadow-[0_18px_38px_-26px_rgba(20,35,58,0.55)] [transform:rotateX(58deg)_rotateZ(45deg)]" />
-          <div className="absolute inset-x-8 top-0 h-10 rounded-xl bg-white ring-1 ring-[#D8DEE8] [transform:rotateX(58deg)_rotateZ(45deg)]" />
-          <Loader2 className="absolute left-1/2 top-1/2 h-7 w-7 -translate-x-1/2 -translate-y-1/2 animate-spin text-[#263247]" />
+    <section className="border border-[#D8DEE8] bg-white p-8 sm:p-12">
+      <div className="mx-auto flex max-w-[560px] flex-col items-center text-center">
+        <div className="relative flex h-32 w-32 items-center justify-center" role="status" aria-label="문서 분석 중">
+          <div className="absolute inset-0 rounded-full border-[10px] border-[#E8EDF4]" />
+          <div className="absolute inset-0 animate-spin rounded-full border-[10px] border-transparent border-r-[#263247] border-t-[#263247]" />
+          <div className="absolute inset-4 rounded-full bg-white shadow-[inset_0_0_0_1px_#E1E6ED]" />
+          <span className="relative text-[20px] text-[#172033]" style={{ fontWeight: 820 }}>
+            {safeProgress}%
+          </span>
         </div>
         <h2 className="mt-5 text-[22px] leading-tight text-[#172033] sm:text-[24px]" style={{ fontWeight: 820 }}>
           문서를 분석하고 있습니다
@@ -678,59 +654,12 @@ function LoadingStage({
         <div className="mt-6 h-2 w-full overflow-hidden bg-[#E8EDF4]">
           <div
             className="h-full bg-[#263247] transition-all duration-300"
-            style={{ width: `${progress}%` }}
+            style={{ width: `${safeProgress}%` }}
           />
         </div>
-        <p className="mt-2 text-[12px] text-[#7A8898]">{progress}% 완료</p>
+        <p className="mt-2 text-[12px] text-[#7A8898]">{safeProgress}% 완료</p>
       </div>
 
-      <ol className="mx-auto mt-6 grid max-w-[720px] gap-2 sm:grid-cols-2">
-        {loadingSteps.map((step, index) => {
-          const complete = index < activeIndex;
-          const active = index === activeIndex;
-          return (
-            <li
-              key={step.label}
-              className={`flex items-start gap-3 border p-3 transition ${
-                complete
-                  ? "border-[#D9EADD] bg-[#F4FBF6]"
-                  : active
-                    ? "border-[#9FC4EA] bg-[#EEF6FF]"
-                    : "border-[#E2EAF3] bg-white"
-              }`}
-            >
-              <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-                  complete
-                    ? "bg-[#E9F1EC] text-[#3F7251]"
-                    : active
-                      ? "bg-[#263247] text-white"
-                      : "bg-[#F2F5F8] text-[#8A98A8]"
-                }`}
-              >
-                {complete ? (
-                  <CheckCircle2 className="h-4 w-4" />
-                ) : active ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <span className="text-[11px]" style={{ fontWeight: 760 }}>
-                    {index + 1}
-                  </span>
-                )}
-              </span>
-              <div className="min-w-0 text-left">
-                <p
-                  className={`text-[13px] ${active ? "text-[#172033]" : complete ? "text-[#3F7251]" : "text-[#667486]"}`}
-                  style={{ fontWeight: 760 }}
-                >
-                  {step.label}
-                </p>
-                <p className="mt-0.5 text-[12px] leading-relaxed text-[#7A8898]">{step.desc}</p>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
     </section>
   );
 }
@@ -800,8 +729,16 @@ function KakaoPreview({
                     <p className="text-[#172033]" style={{ fontWeight: 720 }}>
                       ▶ {sectionLabels[key]}
                     </p>
-                    {summary ? <p className="mt-0.5 text-[#4E5866]">{summary}</p> : null}
-                    {notable ? <p className="mt-0.5 text-[#7A4310]">{notable}</p> : null}
+                    {summary ? (
+                      <p className="mt-0.5 text-[#263247]" style={{ fontWeight: 650 }}>
+                        {summary}
+                      </p>
+                    ) : null}
+                    {notable ? (
+                      <p className="mt-0.5 text-[#9A3F00]" style={{ fontWeight: 760 }}>
+                        {notable}
+                      </p>
+                    ) : null}
                   </div>
                 );
               })}
@@ -832,7 +769,7 @@ function SectionEditorPanel({
   const hasNav = totalNotable > 0;
 
   return (
-    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white">
+    <section className="flex flex-col border border-[#D8DEE8] bg-white shadow-[0_14px_30px_-28px_rgba(20,35,58,0.55)]">
       <header className="flex min-h-[56px] flex-wrap items-center justify-between gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-2">
         <div className="flex items-center gap-2 min-w-0">
           <MessageCircle className="h-5 w-5 shrink-0 text-[#263247]" />
@@ -869,7 +806,7 @@ function SectionEditorPanel({
         ) : null}
       </header>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 pb-5 pt-2">
+      <div className="space-y-3 px-5 pb-5 pt-2">
         {!selectedResident ? (
           <div className="flex min-h-[420px] flex-col items-center justify-center gap-2 border border-dashed border-[#D8DEE8] bg-[#FAFBFC] p-8 text-center">
             <CheckCircle2 className="h-9 w-9 text-[#3F7251]" />
@@ -959,7 +896,7 @@ function SectionEditorPanel({
 
 function KakaoPreviewPanel({ resident }: { resident?: UploadRow }) {
   return (
-    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white">
+    <section className="flex flex-col border border-[#D8DEE8] bg-white shadow-[0_14px_30px_-28px_rgba(20,35,58,0.55)]">
       <header className="flex min-h-[56px] items-center gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-2">
         <img src={kakaoSquare} alt="" aria-hidden className="h-5 w-5 shrink-0" />
         <h2 className="truncate text-[17px] text-[#172033]" style={{ fontWeight: 780 }}>
@@ -971,7 +908,7 @@ function KakaoPreviewPanel({ resident }: { resident?: UploadRow }) {
           </span>
         ) : null}
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-2">
+      <div className="px-5 pb-5 pt-2">
         {!resident ? (
           <div className="flex min-h-[420px] flex-col items-center justify-center gap-2 border border-dashed border-[#D8DEE8] bg-[#FAFBFC] p-8 text-center">
             <Send className="h-8 w-8 text-[#9AA5B3]" />
@@ -1000,7 +937,11 @@ function ResultPanel({
   pageCount,
   bulkPhotoTargetCount,
   bulkPhotoInputRef,
-  lastUpload,
+  photoUploadHistory,
+  photoHistoryOpen,
+  expandedPhotoUploadIds,
+  photoDeletingIds,
+  photoUploading,
   activityFilter,
   activityOptions,
   selectedCount,
@@ -1014,7 +955,9 @@ function ResultPanel({
   onPageChange,
   onBulkPhotoClick,
   onBulkPhotoChange,
-  onDismissUploadToast,
+  onTogglePhotoHistory,
+  onTogglePhotoUpload,
+  onDeletePhotoFile,
   photoUploadEnabled,
   photoError,
   onDismissPhotoError,
@@ -1028,7 +971,11 @@ function ResultPanel({
   pageCount: number;
   bulkPhotoTargetCount: number;
   bulkPhotoInputRef: RefObject<HTMLInputElement | null>;
-  lastUpload: { count: number; total: number } | null;
+  photoUploadHistory: WorkflowPhotoUploadSnapshot[];
+  photoHistoryOpen: boolean;
+  expandedPhotoUploadIds: Set<string>;
+  photoDeletingIds: Set<string>;
+  photoUploading: boolean;
   activityFilter: string;
   activityOptions: ProgramFilterOption[];
   selectedCount: number;
@@ -1042,7 +989,9 @@ function ResultPanel({
   onPageChange: (page: number) => void;
   onBulkPhotoClick: () => void;
   onBulkPhotoChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  onDismissUploadToast: () => void;
+  onTogglePhotoHistory: () => void;
+  onTogglePhotoUpload: (uploadId: string) => void;
+  onDeletePhotoFile: (uploadId: string, fileId: string) => void;
   photoUploadEnabled: boolean;
   photoError: string | null;
   onDismissPhotoError: () => void;
@@ -1057,7 +1006,7 @@ function ResultPanel({
           ? "선택한 프로그램의 사진 첨부 대상이 없습니다"
           : undefined;
   return (
-    <section className="flex min-h-0 flex-col border border-[#D8DEE8] bg-white">
+    <section className="flex flex-col border border-[#D8DEE8] bg-white shadow-[0_14px_30px_-28px_rgba(20,35,58,0.55)]">
       <header className="flex min-h-[56px] items-center gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-2">
         <ListChecks className="h-5 w-5 shrink-0 text-[#263247]" />
         <h2 className="truncate text-[17px] text-[#172033]" style={{ fontWeight: 780 }}>
@@ -1094,7 +1043,7 @@ function ResultPanel({
           style={{ fontWeight: 720 }}
         >
           <Camera className="h-4 w-4" />
-          {programParticipantsLoading ? "참가자 확인 중" : `${bulkPhotoTargetCount}명에게 사진 첨부`}
+          {photoUploading ? "사진 첨부 중" : programParticipantsLoading ? "참가자 확인 중" : `${bulkPhotoTargetCount}명에게 사진 첨부`}
         </button>
         <input
           ref={bulkPhotoInputRef}
@@ -1120,27 +1069,89 @@ function ResultPanel({
         </div>
       ) : null}
 
-      {lastUpload ? (
-        <div className="flex items-center justify-between gap-2 border-b border-[#D8DEE8] bg-[#EEF1F5] px-3 py-2">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-[#263247]" />
-            <p className="text-[12.5px] text-[#263247]">
-              <span style={{ fontWeight: 760 }}>{lastUpload.total}명</span>에게 사진{" "}
-              <span style={{ fontWeight: 760 }}>{lastUpload.count}장</span>을 일괄 첨부했습니다.
-            </p>
-          </div>
+      {photoUploadHistory.length > 0 ? (
+        <div className="border-b border-[#D8DEE8] bg-[#F3F5F8]">
           <button
             type="button"
-            onClick={onDismissUploadToast}
-            aria-label="닫기"
-            className="flex h-5 w-5 items-center justify-center text-[#263247] hover:bg-white"
+            onClick={onTogglePhotoHistory}
+            className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left transition hover:bg-[#E8EDF4]"
+            aria-expanded={photoHistoryOpen}
           >
-            <X className="h-3 w-3" />
+            <span className="flex min-w-0 items-center gap-2">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#263247]" />
+              <span className="min-w-0 truncate text-[12px] text-[#263247]" style={{ fontWeight: 760 }}>
+                사진 첨부 내역 {photoUploadHistory.length}건
+              </span>
+            </span>
+            {photoHistoryOpen ? (
+              <ChevronUp className="h-3.5 w-3.5 shrink-0 text-[#687383]" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#687383]" />
+            )}
           </button>
+          {photoHistoryOpen ? (
+            <ul className="border-t border-[#D8DEE8] bg-white">
+              {photoUploadHistory.map((upload) => {
+                const uploadFiles = upload.files ?? [];
+                const visiblePhotoCount = uploadFiles.length || upload.photoCount;
+                const uploadOpen = expandedPhotoUploadIds.has(upload.id);
+                return (
+                  <li key={upload.id} className="border-b border-[#E3E7EE] last:border-b-0 text-[12px] text-[#263247]">
+                    <button
+                      type="button"
+                      onClick={() => onTogglePhotoUpload(upload.id)}
+                      className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-3 py-1.5 text-left transition hover:bg-[#F7FAFE]"
+                      aria-expanded={uploadOpen}
+                    >
+                      <span className="min-w-0 truncate" style={{ fontWeight: 720 }}>
+                        {upload.programName}
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap text-[#687383]">
+                        {upload.targetCount}명 · 사진 {visiblePhotoCount}장
+                      </span>
+                      {uploadOpen ? (
+                        <ChevronUp className="h-3 w-3 shrink-0 text-[#7A8898]" />
+                      ) : (
+                        <ChevronDown className="h-3 w-3 shrink-0 text-[#7A8898]" />
+                      )}
+                    </button>
+                    {uploadOpen ? (
+                      <ul className="flex flex-wrap gap-1.5 border-t border-[#EEF1F5] bg-[#FAFBFC] px-3 py-1.5">
+                        {uploadFiles.map((file) => {
+                          const deletingKey = `${upload.id}:${file.id}`;
+                          const deleting = photoDeletingIds.has(deletingKey);
+                          return (
+                            <li
+                              key={file.id}
+                              className="inline-flex h-6 max-w-full items-center gap-1 border border-[#D8DEE8] bg-white pl-2 pr-1 text-[11.5px] text-[#4E5866]"
+                            >
+                              <span className="max-w-[180px] truncate" title={file.fileName}>
+                                {file.fileName}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => onDeletePhotoFile(upload.id, file.id)}
+                                disabled={deleting}
+                                className="inline-flex h-4 w-4 items-center justify-center text-[#B23A3A] transition hover:bg-[#FFF5F5] disabled:cursor-not-allowed disabled:opacity-50"
+                                aria-label={`${file.fileName} 삭제`}
+                                title="첨부 사진 삭제"
+                              >
+                                {deleting ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3" />}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
         </div>
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+      <div className="overflow-x-hidden">
         {pagedRows.length > 0 ? (
           <table className="w-full table-fixed border-collapse text-left">
             <thead className="sticky top-0 z-10 bg-[#EEF1F5] text-[13px] text-[#4F5968]">
@@ -1244,7 +1255,7 @@ function Pagination({
   const pages = Array.from({ length: Math.min(pageCount, 5) }, (_, index) => index + 1);
 
   return (
-    <div className="flex items-center justify-center gap-2 border-t border-[#D8DEE8] bg-white px-4 py-1.5">
+    <div className="flex items-center justify-center gap-2 bg-white px-4 py-1.5">
       <div className="flex items-center gap-1">
         <button
           type="button"
@@ -1606,6 +1617,7 @@ function SendConfirmModal({
   targetCount,
   scheduleEnabled,
   scheduleSendTime,
+  confirming,
   onScheduleChange,
   onCancel,
   onConfirm,
@@ -1618,6 +1630,7 @@ function SendConfirmModal({
   targetCount: number;
   scheduleEnabled: boolean;
   scheduleSendTime: string;
+  confirming: boolean;
   onScheduleChange: (next: ScheduledSendSettings) => void;
   onCancel: () => void;
   onConfirm: () => void;
@@ -1775,10 +1788,16 @@ function SendConfirmModal({
           <button
             type="button"
             onClick={onConfirm}
-            className="inline-flex h-10 items-center gap-1.5 bg-[#263247] px-5 text-[13px] text-white transition hover:bg-[#172033]"
+            disabled={confirming}
+            className="inline-flex h-10 items-center gap-1.5 bg-[#263247] px-5 text-[13px] text-white transition hover:bg-[#172033] disabled:cursor-not-allowed disabled:bg-[#8E98A8]"
             style={{ fontWeight: 760 }}
           >
-            {scheduleEnabled ? (
+            {confirming ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                처리 중
+              </>
+            ) : scheduleEnabled ? (
               <>
                 <CalendarClock className="h-4 w-4" />
                 예약 등록
@@ -1814,8 +1833,9 @@ function ActionBar({
   const hasSelection = selectedCount > 0;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-3">
-      <div className="min-w-0 flex-1">
+    <div className="pointer-events-none fixed bottom-0 left-[84px] right-0 z-[60] bg-transparent px-4 py-3 sm:px-6 lg:px-7">
+      <div className="pointer-events-none mx-auto flex w-full max-w-[1840px] flex-wrap items-center justify-between gap-2">
+        <div className="pointer-events-auto min-w-0 flex-1">
         {hasSelection ? (
           <div className="flex flex-1 flex-wrap items-center gap-2 border border-[#CAD3DF] bg-[#F4F6F8] px-3 py-2 text-[12.5px] text-[#172033]">
             <span style={{ fontWeight: 760 }}>
@@ -1848,19 +1868,20 @@ function ActionBar({
             <span className="text-[#7A8898]">/ 발송 가능 {sendableCount}명</span>
           </div>
         )}
-      </div>
+        </div>
 
-      <button
-        type="button"
-        onClick={onSendSelected}
-        disabled={!hasSelection}
-        className="inline-flex h-12 shrink-0 items-center gap-2 bg-[#263247] px-6 text-[14px] text-white shadow-[0_14px_28px_-18px_rgba(20,35,58,0.55)] transition hover:bg-[#172033] hover:shadow-[0_18px_32px_-18px_rgba(20,35,58,0.65)] disabled:cursor-not-allowed disabled:bg-[#9AA5B3] disabled:shadow-none"
-        style={{ fontWeight: 800 }}
-      >
-        {scheduleEnabled ? <CalendarClock className="h-4 w-4" /> : <Send className="h-4 w-4" />}
-        선택한 {selectedCount}명 발송
-        <ArrowRight className="h-4 w-4" />
-      </button>
+        <button
+          type="button"
+          onClick={onSendSelected}
+          disabled={!hasSelection}
+          className="pointer-events-auto inline-flex h-12 shrink-0 items-center gap-2 bg-[#263247] px-6 text-[14px] text-white shadow-[0_14px_28px_-18px_rgba(20,35,58,0.55)] transition hover:bg-[#172033] hover:shadow-[0_18px_32px_-18px_rgba(20,35,58,0.65)] disabled:cursor-not-allowed disabled:bg-[#9AA5B3] disabled:shadow-none"
+          style={{ fontWeight: 800 }}
+        >
+          {scheduleEnabled ? <CalendarClock className="h-4 w-4" /> : <Send className="h-4 w-4" />}
+          선택한 {selectedCount}명 발송
+          <ArrowRight className="h-4 w-4" />
+        </button>
+      </div>
     </div>
   );
 }
@@ -1896,7 +1917,6 @@ function mapDraftToRow(draft: DraftSummary): UploadRow {
     selected: false,
   };
 }
-
 function buildNotablePatch(key: SectionKey, value: string): string {
   const patch =
     key === "health"
@@ -1915,51 +1935,6 @@ function buildNotablePatch(key: SectionKey, value: string): string {
   return JSON.stringify(patch);
 }
 
-function readWorkflowResultCache(): WorkflowResultCache | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.sessionStorage.getItem(WORKFLOW_RESULT_CACHE_KEY);
-    if (!raw) return null;
-    const cache = JSON.parse(raw) as WorkflowResultCache;
-    if (
-      cache.version !== 1 ||
-      !["idle", "loading", "results"].includes(cache.stage) ||
-      Date.now() - cache.savedAt > WORKFLOW_RESULT_CACHE_MAX_AGE_MS
-    ) {
-      window.sessionStorage.removeItem(WORKFLOW_RESULT_CACHE_KEY);
-      return null;
-    }
-    return cache;
-  } catch {
-    return null;
-  }
-}
-
-function writeWorkflowResultCache(cache: Omit<WorkflowResultCache, "version" | "stage" | "savedAt">) {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.setItem(
-      WORKFLOW_RESULT_CACHE_KEY,
-      JSON.stringify({
-        version: 1,
-        savedAt: Date.now(),
-        ...cache,
-      } satisfies WorkflowResultCache),
-    );
-  } catch {
-    // sessionStorage를 사용할 수 없는 환경에서는 현재 화면 상태만 유지한다.
-  }
-}
-
-function clearWorkflowResultCache() {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.removeItem(WORKFLOW_RESULT_CACHE_KEY);
-  } catch {
-    // sessionStorage를 사용할 수 없는 환경에서는 무시한다.
-  }
-}
-
 // ─── Page component ───────────────────────────────────────────────────────────
 
 export function AdminWorkflowPage() {
@@ -1971,6 +1946,7 @@ export function AdminWorkflowPage() {
   const loadedDraftIds = useRef<Set<string>>(new Set());
   const workflowCacheReady = useRef(false);
   const workflowRestoringFromCache = useRef(false);
+  const sendInFlightRef = useRef(false);
   const [stage, setStage] = useState<WorkflowStage>("idle");
   const [rows, setRows] = useState<UploadRow[]>([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -1988,7 +1964,11 @@ export function AdminWorkflowPage() {
   const [activityFilter, setActivityFilter] = useState("전체");
   const [selectedId, setSelectedId] = useState<string>();
   const [page, setPage] = useState(1);
-  const [lastPhotoUpload, setLastPhotoUpload] = useState<{ count: number; total: number } | null>(null);
+  const [lastPhotoUpload, setLastPhotoUpload] = useState<WorkflowPhotoUploadSnapshot | null>(null);
+  const [photoUploadHistory, setPhotoUploadHistory] = useState<WorkflowPhotoUploadSnapshot[]>([]);
+  const [photoHistoryOpen, setPhotoHistoryOpen] = useState(false);
+  const [expandedPhotoUploadIds, setExpandedPhotoUploadIds] = useState<Set<string>>(() => new Set());
+  const [photoDeletingIds, setPhotoDeletingIds] = useState<Set<string>>(() => new Set());
   const [programs, setPrograms] = useState<ProgramListItem[]>([]);
   const [uploadedProgramDates, setUploadedProgramDates] = useState<string[]>([]);
   const [programParticipantIds, setProgramParticipantIds] = useState<Set<number> | null>(null);
@@ -2007,6 +1987,7 @@ export function AdminWorkflowPage() {
     saveScheduledSendSettings(next);
   };
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [sendingNotifs, setSendingNotifs] = useState(false);
   const [sentSummary, setSentSummary] = useState<{
     totalSent: number;
     skipped: number;
@@ -2043,6 +2024,8 @@ export function AdminWorkflowPage() {
       programFileName,
       programUploadResult,
       uploadedProgramDates,
+      lastPhotoUpload,
+      photoUploadHistory,
       activityFilter,
       selectedId,
       page,
@@ -2305,6 +2288,10 @@ export function AdminWorkflowPage() {
     setProgramFileName(cache.programFileName);
     setProgramUploadResult(cache.programUploadResult);
     setUploadedProgramDates(cache.uploadedProgramDates);
+    setLastPhotoUpload(cache.lastPhotoUpload ?? null);
+    setPhotoUploadHistory(cache.photoUploadHistory ?? []);
+    setPhotoHistoryOpen((cache.photoUploadHistory ?? []).length > 0);
+    setExpandedPhotoUploadIds(new Set());
     setActivityFilter(cache.activityFilter);
     setSelectedId(cache.selectedId);
     setPage(cache.page);
@@ -2372,6 +2359,8 @@ export function AdminWorkflowPage() {
       programFileName,
       programUploadResult,
       uploadedProgramDates,
+      lastPhotoUpload,
+      photoUploadHistory,
       activityFilter,
       selectedId,
       page,
@@ -2385,7 +2374,9 @@ export function AdminWorkflowPage() {
     careRecordFileName,
     careRecordPrecheckResult,
     fileName,
+    lastPhotoUpload,
     page,
+    photoUploadHistory,
     progress,
     programFileName,
     programUploadResult,
@@ -2549,6 +2540,10 @@ export function AdminWorkflowPage() {
       const [resResult, guaResult] = await Promise.all([listResidents(), listGuardians()]);
       if (resResult.totalCount === 0 || guaResult.totalCount === 0) {
         setSelectedCareRecordFile(null);
+        setCareRecordFileName(undefined);
+        setCareRecordPrecheckResult(null);
+        setCareRecordDuplicateConfirmed(false);
+        setActiveCareRecordUploadId(null);
         setSetupRequiredOpen(true);
         return;
       }
@@ -3062,11 +3057,12 @@ export function AdminWorkflowPage() {
   // 선택한 row만 발송 대상으로 삼는다. 오류 row는 선택할 수 없으므로 제외된다.
 
   const handleOpenSendSelected = () => {
-    if (selectedCount === 0) return;
+    if (selectedCount === 0 || sendingNotifs) return;
     setConfirmOpen(true);
   };
 
   const handleSend = async () => {
+    if (sendInFlightRef.current) return;
     const targetRows = rows.filter((r) => r.selected && r.status !== "오류");
     const draftIds = targetRows.map((r) => r.draftId).filter((id): id is number => Number.isFinite(id) && id > 0);
 
@@ -3077,6 +3073,8 @@ export function AdminWorkflowPage() {
     }
 
     setUploadError(null);
+    sendInFlightRef.current = true;
+    setSendingNotifs(true);
     try {
       const draftIdsToApprove = targetRows
         .filter((row) => row.approvalStatus !== "APPROVED" && row.approvalStatus !== "PUBLISHED")
@@ -3110,6 +3108,11 @@ export function AdminWorkflowPage() {
 
       const notifResult = await sendNotifs(draftIds);
       setConfirmOpen(false);
+      const dispatchedRecordIds = new Set(
+        notifResult.perRecord
+          .filter((record) => record.dispatched > 0)
+          .map((record) => record.refinedRecordId),
+      );
 
       // 백엔드는 dispatched/skipped/failed 3개 카운트를 모두 반환한다.
       // - dispatched: 실제 보호자에게 전송된 건수
@@ -3133,6 +3136,8 @@ export function AdminWorkflowPage() {
         } else {
           setUploadError("발송 대상이 없습니다. 입소자/보호자 등록 상태를 확인해 주세요.");
         }
+        setSentSummary(null);
+        return;
       } else if (notifResult.failed > 0 || notifResult.skipped > 0) {
         // 부분 성공 시 어떤 건이 빠졌는지 요약 안내
         const parts: string[] = [];
@@ -3151,7 +3156,7 @@ export function AdminWorkflowPage() {
       });
       setRows((current) =>
         current.map((row) =>
-          draftIds.includes(row.draftId)
+          dispatchedRecordIds.has(row.draftId)
             ? {
                 ...row,
                 approvalStatus: "PUBLISHED",
@@ -3164,6 +3169,77 @@ export function AdminWorkflowPage() {
       const msg = err instanceof Error ? err.message : "알림톡 발송 중 오류가 발생했습니다.";
       setUploadError(msg);
       setConfirmOpen(false);
+    } finally {
+      sendInFlightRef.current = false;
+      setSendingNotifs(false);
+    }
+  };
+
+  const togglePhotoUpload = (uploadId: string) => {
+    setExpandedPhotoUploadIds((current) => {
+      const next = new Set(current);
+      if (next.has(uploadId)) {
+        next.delete(uploadId);
+      } else {
+        next.add(uploadId);
+      }
+      return next;
+    });
+  };
+
+  const deletePhotoFile = async (uploadId: string, fileId: string) => {
+    const upload = photoUploadHistory.find((item) => item.id === uploadId);
+    const file = (upload?.files ?? []).find((item) => item.id === fileId);
+    if (!upload || !file) return;
+
+    const deletingKey = `${uploadId}:${fileId}`;
+    setPhotoDeletingIds((current) => new Set(current).add(deletingKey));
+    setPhotoError(null);
+
+    try {
+      if (typeof file.photoId === "number") {
+        await deleteProgramPhoto(upload.programId, file.photoId);
+      }
+
+      setPhotoUploadHistory((current) => {
+        const next = current
+          .map((item) => {
+            if (item.id !== uploadId) return item;
+            const files = (item.files ?? []).filter((photoFile) => photoFile.id !== fileId);
+            if (files.length === 0) return null;
+            return {
+              ...item,
+              files,
+              photoCount: files.length,
+            } satisfies WorkflowPhotoUploadSnapshot;
+          })
+          .filter((item): item is WorkflowPhotoUploadSnapshot => Boolean(item));
+
+        setLastPhotoUpload((lastUpload) => {
+          if (!lastUpload) return null;
+          return next.find((item) => item.id === lastUpload.id) ?? next.at(-1) ?? null;
+        });
+        setExpandedPhotoUploadIds((currentOpen) => {
+          const nextOpen = new Set(currentOpen);
+          if (!next.some((item) => item.id === uploadId)) {
+            nextOpen.delete(uploadId);
+          }
+          return nextOpen;
+        });
+        if (next.length === 0) {
+          setPhotoHistoryOpen(false);
+        }
+        return next;
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "첨부 사진 삭제에 실패했습니다.";
+      setPhotoError(msg);
+    } finally {
+      setPhotoDeletingIds((current) => {
+        const next = new Set(current);
+        next.delete(deletingKey);
+        return next;
+      });
     }
   };
 
@@ -3189,8 +3265,64 @@ export function AdminWorkflowPage() {
     setPhotoUploading(true);
     setPhotoError(null);
     try {
-      const result = await uploadProgramPhotos(selectedProgramId, fileArray);
-      setLastPhotoUpload({ count: result.uploadedCount, total: targetCount });
+      const selectedProgram = programs.find((program) => program.programId === selectedProgramId);
+      const programLabel =
+        activityOptions.find((option) => option.value === String(selectedProgramId))?.label ??
+        selectedProgram?.programName?.trim() ??
+        "선택한 프로그램";
+      const uploadedAt = new Date().toISOString();
+      const uploadId = `photo-upload-${selectedProgramId}-${Date.now()}`;
+      const uploadedFiles: WorkflowPhotoUploadSnapshot["files"] = [];
+      const failedFiles: string[] = [];
+
+      for (const [index, file] of fileArray.entries()) {
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), 45000);
+        try {
+          const result = await uploadProgramPhotos(selectedProgramId, [file], { signal: controller.signal });
+          const uploadedPhoto = result.photos[0];
+          uploadedFiles.push({
+            id:
+              typeof uploadedPhoto?.photoId === "number"
+                ? `photo-${uploadedPhoto.photoId}`
+                : `photo-${selectedProgramId}-${Date.now()}-${index}`,
+            fileName: file.name,
+            photoId: uploadedPhoto?.photoId,
+            photoUrl: uploadedPhoto?.photoUrl,
+            uploadedAt: uploadedPhoto?.uploadedAt ?? uploadedAt,
+          });
+        } catch {
+          failedFiles.push(file.name);
+        } finally {
+          window.clearTimeout(timeoutId);
+        }
+      }
+
+      if (uploadedFiles.length > 0) {
+        const uploadSnapshot: WorkflowPhotoUploadSnapshot = {
+          id: uploadId,
+          programId: selectedProgramId,
+          programName: programLabel,
+          photoCount: uploadedFiles.length,
+          targetCount,
+          uploadedAt,
+          files: uploadedFiles,
+        };
+        setLastPhotoUpload(uploadSnapshot);
+        setPhotoUploadHistory((current) => [...current, uploadSnapshot]);
+        setPhotoHistoryOpen(true);
+        setExpandedPhotoUploadIds((current) => new Set(current).add(uploadSnapshot.id));
+      }
+
+      if (failedFiles.length > 0) {
+        const previewNames = failedFiles.slice(0, 2).join(", ");
+        const suffix = failedFiles.length > 2 ? ` 외 ${failedFiles.length - 2}개` : "";
+        setPhotoError(`사진 ${failedFiles.length}장을 첨부하지 못했습니다. ${previewNames}${suffix}`);
+      }
+
+      if (uploadedFiles.length === 0 && failedFiles.length > 0) {
+        throw new Error("사진 업로드에 실패했습니다.");
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "사진 업로드에 실패했습니다.";
       setPhotoError(msg);
@@ -3222,11 +3354,11 @@ export function AdminWorkflowPage() {
           : "섹션별 요약과 특이사항을 검토한 뒤 보호자에게 발송하세요.";
 
   return (
-    <div className="h-[var(--app-vh)] overflow-hidden bg-white text-[#172033]">
-      <div className="flex h-full">
+    <div className="min-h-[var(--app-vh)] bg-white text-[#172033]">
+      <div className="flex min-h-[var(--app-vh)]">
         <AdminSidebar />
-        <main className="admin-dashboard-enter flex flex-1 min-w-0 flex-col">
-          <div className="mx-auto flex w-full max-w-[1840px] flex-1 min-h-0 flex-col px-4 py-5 sm:px-6 lg:px-7 lg:py-7">
+        <main className="flex flex-1 min-w-0 flex-col">
+          <div className="mx-auto flex w-full max-w-[1840px] flex-1 flex-col px-4 py-5 sm:px-6 lg:px-7 lg:py-7">
             <header className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
               <div className="min-w-0">
                 <h1 className="text-[28px] text-[#172033]" style={{ fontWeight: 780 }}>
@@ -3269,7 +3401,7 @@ export function AdminWorkflowPage() {
               ) : null}
             </header>
 
-            <div className="mt-4 flex flex-1 min-h-0 flex-col gap-3">
+            <div className="mt-4 flex flex-1 flex-col gap-3">
             {uploadError ? (
               <div className="flex items-start gap-2.5 border border-[#F5C6CB] bg-[#FEF2F2] px-4 py-3 text-[13px] text-[#B91C1C]">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -3345,8 +3477,8 @@ export function AdminWorkflowPage() {
             ) : null}
 
             {stage === "results" ? (
-              <div className="flex flex-1 min-h-0 flex-col gap-2">
-                <div className="grid flex-1 min-h-0 overflow-hidden bg-white lg:grid-cols-[420px_minmax(0,1.5fr)_minmax(300px,1fr)] lg:divide-x lg:divide-[#E3E7EE]">
+              <div className="flex flex-col gap-2 pb-28">
+                <div className="grid min-w-[860px] grid-cols-[minmax(280px,0.95fr)_minmax(320px,1.2fr)_minmax(260px,0.85fr)] items-start gap-3 bg-white">
                   <ResultPanel
                     filteredCount={filteredRows.length}
                     pagedRows={pagedRows}
@@ -3357,7 +3489,11 @@ export function AdminWorkflowPage() {
                     pageCount={pageCount}
                     bulkPhotoTargetCount={bulkPhotoTargetCount}
                     bulkPhotoInputRef={bulkPhotoInputRef}
-                    lastUpload={lastPhotoUpload}
+                    photoUploadHistory={photoUploadHistory}
+                    photoHistoryOpen={photoHistoryOpen}
+                    expandedPhotoUploadIds={expandedPhotoUploadIds}
+                    photoDeletingIds={photoDeletingIds}
+                    photoUploading={photoUploading}
                     activityFilter={activityFilter}
                     activityOptions={activityOptions}
                     selectedCount={filteredSelectedCount}
@@ -3366,7 +3502,6 @@ export function AdminWorkflowPage() {
                     onActivityChange={(value) => {
                       setActivityFilter(value);
                       setPage(1);
-                      setLastPhotoUpload(null);
                       setPhotoError(null);
                     }}
                     onSelectRow={selectRow}
@@ -3387,7 +3522,11 @@ export function AdminWorkflowPage() {
                       bulkPhotoInputRef.current?.click();
                     }}
                     onBulkPhotoChange={handleBulkPhotoChange}
-                    onDismissUploadToast={() => setLastPhotoUpload(null)}
+                    onTogglePhotoHistory={() => setPhotoHistoryOpen((current) => !current)}
+                    onTogglePhotoUpload={togglePhotoUpload}
+                    onDeletePhotoFile={(uploadId, fileId) => {
+                      void deletePhotoFile(uploadId, fileId);
+                    }}
                     photoUploadEnabled={photoUploadEnabled}
                     photoError={photoError}
                     onDismissPhotoError={() => setPhotoError(null)}
@@ -3506,8 +3645,11 @@ export function AdminWorkflowPage() {
             targetCount={selectedCount}
             scheduleEnabled={scheduleSettings.enabled}
             scheduleSendTime={scheduleSettings.sendTime}
+            confirming={sendingNotifs}
             onScheduleChange={updateScheduleSettings}
-            onCancel={() => setConfirmOpen(false)}
+            onCancel={() => {
+              if (!sendingNotifs) setConfirmOpen(false);
+            }}
             onConfirm={() => { void handleSend(); }}
           />
 
@@ -3581,12 +3723,12 @@ export function AdminWorkflowPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { window.location.href = "/admin/setup/residents"; }}
+                    onClick={() => { window.location.href = "/admin/dashboard"; }}
                     className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#111827] px-5 text-[13px] text-white transition hover:bg-[#374151]"
                     style={{ fontWeight: 760 }}
                   >
                     <UploadCloud className="h-4 w-4" />
-                    등록하러 가기
+                    대시보드로 이동
                   </button>
                 </footer>
               </div>

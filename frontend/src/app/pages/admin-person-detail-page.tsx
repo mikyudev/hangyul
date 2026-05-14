@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,337 +9,42 @@ import {
   UserRound,
   UsersRound,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import { AdminFooter } from "../components/admin-dashboard/admin-footer";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
-import type {
-  Guardian,
-  MessageChannel,
-  Resident,
-  ResidentStatus,
-} from "../components/admin-residents/types";
+import {
+  backendToGuardian,
+  backendToResident,
+  careLevelOptions,
+  channelOptions,
+  consentStatusOptions,
+  deriveFloor,
+  dotDate,
+  getEntityId,
+  residentStatusOptions,
+} from "../components/admin-person-detail/person-detail-data";
+import {
+  ActionButton,
+  ActionLink,
+  ConsentToggle,
+  DetailRow,
+  ProfileHeader,
+  SectionShell,
+  SelectInput,
+  StatusBadge,
+  TextInput,
+  consentLabel,
+  getAge,
+  handleInternalNavigation,
+} from "../components/admin-person-detail/person-detail-ui";
+import type { Guardian, Resident } from "../components/admin-residents/types";
 import {
   getGuardianDetail,
   getResidentDetail,
   listResidents,
   updateGuardianConsent,
   type ConsentStatus,
-  type GuardianDetail as ApiGuardianDetail,
-  type ResidentDetail as ApiResidentDetail,
 } from "../lib/management-api";
-
-function deriveFloor(room: string | null | undefined): string {
-  if (!room) return "층 미정";
-  const trimmed = room.trim();
-  if (!trimmed) return "층 미정";
-  const match = trimmed.match(/^(\d{1,2})\d{2}/);
-  if (match) return `${match[1]}층`;
-  if (/^[A-Za-z]/.test(trimmed)) return "치매안심";
-  return "기타";
-}
-
-function dotDate(iso: string | null | undefined): string {
-  return iso ? iso.replaceAll("-", ".") : "";
-}
-
-function backendToResident(detail: ApiResidentDetail): Resident {
-  return {
-    id: String(detail.residentId),
-    name: detail.name,
-    floor: deriveFloor(detail.room),
-    room: detail.room ?? "",
-    birthDate: detail.birthDate ? dotDate(detail.birthDate) : "1900.01.01",
-    admissionDate: dotDate(detail.admittedAt),
-    careLevel: "장기요양 등급 미정",
-    status: "일반",
-    guardianIds: detail.guardians.map((g) => String(g.guardianId)),
-  };
-}
-
-function backendToGuardian(
-  detail: ApiGuardianDetail,
-  linkedResidentId: string,
-  relationship: string | null,
-): Guardian {
-  return {
-    id: String(detail.guardianId),
-    name: detail.name,
-    relation: relationship ?? "가족",
-    phone: detail.phone,
-    residentId: linkedResidentId,
-    channel: "알림톡",
-    consentStatus: "PENDING",
-    lastSent: "미발송",
-  };
-}
-
-type Tone = "green" | "amber" | "rose" | "slate";
-
-const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
-const residentStatusOptions: ResidentStatus[] = ["일반", "특이사항", "검토 필요"];
-const consentStatusOptions: ConsentStatus[] = ["CONSENTED", "REVOKED", "PENDING", "MATCHING_FAILED"];
-const channelOptions: MessageChannel[] = ["알림톡", "문자"];
-const careLevelOptions = [
-  "장기요양 1등급",
-  "장기요양 2등급",
-  "장기요양 3등급",
-  "장기요양 4등급",
-  "장기요양 5등급",
-  "인지지원",
-];
-
-const toneClass: Record<Tone, string> = {
-  green: "border-[#D8E8DD] bg-[#F4FAF6] text-[#2F6B48]",
-  amber: "border-[#F0E1BE] bg-[#FFFBF1] text-[#956816]",
-  rose: "border-[#EED7DA] bg-[#FFF6F7] text-[#A34C58]",
-  slate: "border-[#DCE3EC] bg-[#F8FAFC] text-[#4B5B6E]",
-};
-
-function navigateAdmin(href: string) {
-  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-  if (current !== href) {
-    window.history.pushState(null, "", href);
-  }
-
-  window.dispatchEvent(new Event(ADMIN_NAVIGATION_EVENT));
-  window.scrollTo({ top: 0, behavior: "auto" });
-}
-
-function handleInternalNavigation(event: ReactMouseEvent<HTMLAnchorElement>, href: string) {
-  if (
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey ||
-    event.button !== 0
-  ) {
-    return;
-  }
-
-  event.preventDefault();
-  navigateAdmin(href);
-}
-
-function getEntityId() {
-  const parts = window.location.pathname.split("/").filter(Boolean);
-  return decodeURIComponent(parts[parts.length - 1] ?? "");
-}
-
-function getAge(birthDate: string) {
-  const [year, month, day] = birthDate.split(".").map(Number);
-  const today = new Date();
-  let age = today.getFullYear() - year;
-  const passed =
-    today.getMonth() + 1 > month ||
-    (today.getMonth() + 1 === month && today.getDate() >= day);
-
-  return passed ? age : age - 1;
-}
-
-function getInitials(name: string) {
-  return Array.from(name).slice(0, 2).join("");
-}
-
-function statusTone(status: string): Tone {
-  if (status.includes("가능") || status.includes("일반")) return "green";
-  if (status.includes("필요") || status.includes("검토")) return "amber";
-  if (status.includes("특이")) return "rose";
-  return "slate";
-}
-
-function SectionShell({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="border border-[#DCE3EC] bg-white">
-      <div className="border-b border-[#E7ECF2] px-5 py-4">
-        <h2 className="text-[16px] text-[#172033]" style={{ fontWeight: 820 }}>
-          {title}
-        </h2>
-        {description ? <p className="mt-1 text-[12.5px] text-[#7A8898]">{description}</p> : null}
-      </div>
-      <div className="p-5">{children}</div>
-    </section>
-  );
-}
-
-function ActionLink({
-  href,
-  icon: Icon,
-  children,
-  primary = false,
-}: {
-  href: string;
-  icon: LucideIcon;
-  children: ReactNode;
-  primary?: boolean;
-}) {
-  return (
-    <a
-      href={href}
-      onClick={(event) => handleInternalNavigation(event, href)}
-      className={`inline-flex h-10 items-center justify-center gap-2 border px-4 text-[13px] transition hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247] ${
-        primary
-          ? "border-[#263247] bg-[#263247] text-white hover:bg-[#1E283A]"
-          : "border-[#D8E0EA] bg-white text-[#435064] hover:border-[#C7D5E5] hover:bg-[#F8FAFC]"
-      }`}
-      style={{ fontWeight: 760 }}
-    >
-      <Icon className="h-4 w-4" />
-      {children}
-    </a>
-  );
-}
-
-function ActionButton({
-  icon: Icon,
-  children,
-  onClick,
-  primary = false,
-}: {
-  icon: LucideIcon;
-  children: ReactNode;
-  onClick: () => void;
-  primary?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex h-10 items-center justify-center gap-2 border px-4 text-[13px] transition hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247] ${
-        primary
-          ? "border-[#263247] bg-[#263247] text-white hover:bg-[#1E283A]"
-          : "border-[#D8E0EA] bg-white text-[#435064] hover:border-[#C7D5E5] hover:bg-[#F8FAFC]"
-      }`}
-      style={{ fontWeight: 760 }}
-    >
-      <Icon className="h-4 w-4" />
-      {children}
-    </button>
-  );
-}
-
-function TextInput({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <input
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className="h-9 w-full min-w-0 border border-[#CAD3DF] bg-white px-3 text-[13px] text-[#172033] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
-    />
-  );
-}
-
-function SelectInput<T extends string>({
-  value,
-  options,
-  onChange,
-  optionLabel,
-}: {
-  value: T;
-  options: readonly T[];
-  onChange: (value: T) => void;
-  optionLabel?: (value: T) => string;
-}) {
-  return (
-    <select
-      value={value}
-      onChange={(event) => onChange(event.target.value as T)}
-      className="h-9 w-full min-w-0 border border-[#CAD3DF] bg-white px-3 text-[13px] text-[#172033] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
-    >
-      {options.map((option) => (
-        <option key={option} value={option}>
-          {optionLabel ? optionLabel(option) : option}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-function DetailRow({
-  label,
-  value,
-  editing,
-  editor,
-}: {
-  label: string;
-  value: ReactNode;
-  editing?: boolean;
-  editor?: ReactNode;
-}) {
-  return (
-    <div className="grid grid-cols-[92px_minmax(0,1fr)] items-center gap-3 border-b border-[#EEF2F6] py-3 last:border-b-0">
-      <dt className="text-[12px] text-[#8794A4]" style={{ fontWeight: 720 }}>
-        {label}
-      </dt>
-      <dd className="min-w-0 text-[13.5px] text-[#253244]" style={{ fontWeight: 680 }}>
-        {editing && editor ? editor : <span className="block truncate">{value}</span>}
-      </dd>
-    </div>
-  );
-}
-
-function StatusBadge({ status }: { status: string }) {
-  return (
-    <span className={`inline-flex h-7 items-center border px-2.5 text-[12px] ${toneClass[statusTone(status)]}`} style={{ fontWeight: 760 }}>
-      {status}
-    </span>
-  );
-}
-
-function ProfileHeader({
-  title,
-  subtitle,
-  meta,
-  badge,
-  icon: Icon,
-  actions,
-}: {
-  title: string;
-  subtitle: string;
-  meta: string;
-  badge: ReactNode;
-  icon: LucideIcon;
-  actions: ReactNode;
-}) {
-  return (
-    <section className="border border-[#DCE3EC] bg-white">
-      <div className="grid gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-        <div className="flex min-w-0 items-center gap-4">
-          <span className="relative flex h-20 w-20 shrink-0 items-center justify-center border border-[#CBD8E6] bg-[#F4F7FA] text-[22px] text-[#2F4056]" style={{ fontWeight: 860 }}>
-            {getInitials(title)}
-            <span className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center border border-white bg-[#263247] text-white">
-              <Icon className="h-4 w-4" />
-            </span>
-          </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-[28px] leading-tight text-[#172033]" style={{ fontWeight: 860 }}>
-                {title}
-              </h1>
-              {badge}
-            </div>
-            <p className="mt-1 text-[14px] text-[#526174]">{subtitle}</p>
-            <p className="mt-2 text-[12.5px] text-[#8491A2]">{meta}</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2 lg:justify-end">{actions}</div>
-      </div>
-    </section>
-  );
-}
 
 function NotFoundDetail() {
   return (
@@ -361,54 +66,6 @@ function NotFoundDetail() {
           <AdminFooter />
         </main>
       </div>
-    </div>
-  );
-}
-
-const consentLabel: Record<ConsentStatus, string> = {
-  CONSENTED: "수신 승인",
-  REVOKED: "수신 거절",
-  PENDING: "확인 대기",
-  MATCHING_FAILED: "매칭 실패",
-};
-
-const consentClass: Record<ConsentStatus, string> = {
-  CONSENTED: "bg-[#E9F1EC] text-[#2F6B48] border-[#C7DBCC]",
-  REVOKED: "bg-[#FCEEEE] text-[#B23A3A] border-[#E2C5C5]",
-  PENDING: "bg-[#FFF2DA] text-[#9A661F] border-[#F0E1BE]",
-  MATCHING_FAILED: "bg-[#F4F6F9] text-[#4E5866] border-[#DCE3EC]",
-};
-
-function ConsentToggle({
-  status,
-  busy,
-  onChange,
-}: {
-  status: ConsentStatus | undefined;
-  busy: boolean;
-  onChange: (next: ConsentStatus) => void;
-}) {
-  const current = status ?? "PENDING";
-  const next: ConsentStatus = current === "CONSENTED" ? "REVOKED" : "CONSENTED";
-  const nextLabel = next === "CONSENTED" ? "승인으로 변경" : "거절로 변경";
-  return (
-    <div className="flex items-center gap-2">
-      <span
-        className={`inline-flex items-center border px-2 py-0.5 text-[11.5px] ${consentClass[current]}`}
-        style={{ fontWeight: 720 }}
-      >
-        {consentLabel[current]}
-      </span>
-      <button
-        type="button"
-        onClick={() => onChange(next)}
-        disabled={busy}
-        className="inline-flex h-7 items-center gap-1 border border-[#C9D1DC] bg-white px-2 text-[11.5px] text-[#263247] transition hover:bg-[#F4F6F8] disabled:cursor-not-allowed disabled:opacity-50"
-        style={{ fontWeight: 720 }}
-      >
-        {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
-        {nextLabel}
-      </button>
     </div>
   );
 }
@@ -518,21 +175,28 @@ function ResidentDetail({
                 const consent = consentByGuardianId[guardian.id];
                 const busy = consentBusyGuardianId === guardian.id;
                 return (
-                  <div key={guardian.id} className="grid gap-3 border border-[#E0E6EE] bg-[#FBFCFE] p-3 md:grid-cols-[minmax(120px,0.8fr)_minmax(110px,0.55fr)_minmax(130px,0.75fr)_minmax(160px,0.7fr)_auto] md:items-center">
-                    <div>
-                      <p className="text-[15px] text-[#172033]" style={{ fontWeight: 820 }}>{guardian.name}</p>
-                      <p className="mt-0.5 text-[12px] text-[#7A8898]">{guardian.relation}</p>
+                  <div key={guardian.id} className="grid min-w-0 gap-3 border border-[#E0E6EE] bg-[#FBFCFE] p-4">
+                    <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
+                      <div className="min-w-0">
+                        <p className="break-words text-[15px] text-[#172033]" style={{ fontWeight: 820 }}>{guardian.name}</p>
+                        <p className="mt-0.5 break-words text-[12px] text-[#7A8898]">{guardian.relation}</p>
+                      </div>
+                      <div className="grid min-w-0 gap-1 sm:grid-cols-2 lg:justify-items-end">
+                        <span className="min-w-0 break-words text-[13px] text-[#4E5866]">{guardian.channel}</span>
+                        <span className="min-w-0 break-all text-[13px] tabular-nums text-[#303A49]">{guardian.phone}</span>
+                      </div>
                     </div>
-                    <span className="text-[13px] text-[#4E5866]">{guardian.channel}</span>
-                    <span className="text-[13px] tabular-nums text-[#303A49]">{guardian.phone}</span>
-                    <ConsentToggle
-                      status={consent}
-                      busy={busy}
-                      onChange={(next) => onConsentChange(guardian.id, next)}
-                    />
-                    <div className="flex flex-wrap gap-2 md:justify-end">
-                      <ActionLink href={`/admin/guardians/${guardian.id}`} icon={ArrowRight}>상세</ActionLink>
-                      <ActionLink href={`/admin/workflow?guardian=${guardian.id}`} icon={MessageCircle}>발송</ActionLink>
+
+                    <div className="flex min-w-0 flex-col gap-3 border-t border-[#E7ECF2] pt-3 sm:flex-row sm:items-center sm:justify-between">
+                      <ConsentToggle
+                        status={consent}
+                        busy={busy}
+                        onChange={(next) => onConsentChange(guardian.id, next)}
+                      />
+                      <div className="flex min-w-0 flex-wrap gap-2 sm:justify-end">
+                        <ActionLink href={`/admin/guardians/${guardian.id}`} icon={ArrowRight}>상세</ActionLink>
+                        <ActionLink href={`/admin/workflow?guardian=${guardian.id}`} icon={MessageCircle}>발송</ActionLink>
+                      </div>
                     </div>
                   </div>
                 );
@@ -664,17 +328,17 @@ function GuardianDetail({
 
         {resident ? (
           <SectionShell title="연결 입소자" description="보호자에게 발송할 메시지는 연결 입소자 기준으로 준비됩니다.">
-            <div className="grid gap-4 border border-[#E0E6EE] bg-[#FBFCFE] p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+            <div className="grid min-w-0 gap-4 overflow-hidden border border-[#E0E6EE] bg-[#FBFCFE] p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-[18px] text-[#172033]" style={{ fontWeight: 840 }}>{resident.name}</p>
+                  <p className="min-w-0 break-words text-[18px] text-[#172033]" style={{ fontWeight: 840 }}>{resident.name}</p>
                   <StatusBadge status={resident.status} />
                 </div>
-                <p className="mt-1 text-[13px] text-[#5F6D7E]">
+                <p className="mt-1 break-words text-[13px] text-[#5F6D7E]">
                   {resident.floor} {resident.room} · {resident.careLevel} · {resident.admissionDate} 입소
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2 lg:justify-end">
+              <div className="flex min-w-0 flex-wrap gap-2 lg:justify-end">
                 <ActionLink href={`/admin/residents/${resident.id}`} icon={UserRound}>입소자 상세</ActionLink>
                 <ActionLink href={`/admin/workflow?resident=${resident.id}`} icon={MessageCircle}>입소자 기준 발송</ActionLink>
               </div>

@@ -2,7 +2,7 @@ import { LogoText } from "./logo-text";
 
 const policyLinks = [
   { label: "이용약관", href: "#terms" },
-  { label: "개인정보처리방침", href: "#privacy" },
+  { label: "개인정보처리방침", href: "/privacy-policy", strong: true },
 ];
 
 const companyInfo = [
@@ -48,6 +48,7 @@ export function Footer() {
                 key={link.label}
                 href={link.href}
                 className="text-[15px] text-[#111813] underline underline-offset-4 transition-colors hover:text-[#4F7A6A]"
+                style={{ fontWeight: link.strong ? 800 : undefined }}
               >
                 {link.label}
               </a>
@@ -123,7 +124,10 @@ export function Footer() {
               <a
                 key={link.label}
                 href={link.href}
-                className="underline underline-offset-4 transition-colors hover:text-[#4F7A6A]"
+                className={`underline underline-offset-4 transition-colors hover:text-[#4F7A6A] ${
+                  link.strong ? "text-[#111813]" : ""
+                }`}
+                style={{ fontWeight: link.strong ? 800 : undefined }}
               >
                 {link.label}
               </a>

@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Check, Paperclip } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Check, ChevronDown, ChevronUp, Paperclip } from "lucide-react";
 import { AdminFooter } from "../components/admin-dashboard/admin-footer";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import { categoryDotColor, initialNotices, type NoticeCategory } from "../lib/notices";
@@ -11,10 +11,30 @@ import {
 type CategoryFilter = "전체" | NoticeCategory;
 
 const filterOptions: CategoryFilter[] = ["전체", "공지", "기능", "정책", "팁"];
+const noticeSignature = "한결 운영팀";
+
+function NoticeBody({ body }: { body: string }) {
+  const signatureIndex = body.lastIndexOf(noticeSignature);
+
+  if (signatureIndex < 0) {
+    return <p className="mt-3 whitespace-pre-line text-[13.5px] leading-relaxed text-[#4E6074]">{body}</p>;
+  }
+
+  return (
+    <p className="mt-3 whitespace-pre-line text-[13.5px] leading-relaxed text-[#4E6074]">
+      {body.slice(0, signatureIndex)}
+      <strong className="text-[#172033]" style={{ fontWeight: 820 }}>
+        {noticeSignature}
+      </strong>
+      {body.slice(signatureIndex + noticeSignature.length)}
+    </p>
+  );
+}
 
 export function AdminNoticesPage() {
   const [readIds, setReadIds] = useState<Set<string>>(() => getReadNoticeIds());
   const [filter, setFilter] = useState<CategoryFilter>("전체");
+  const [openNoticeIds, setOpenNoticeIds] = useState<Set<string>>(() => new Set());
 
   const filteredNotices = useMemo(
     () => (filter === "전체" ? initialNotices : initialNotices.filter((notice) => notice.category === filter)),
@@ -23,9 +43,32 @@ export function AdminNoticesPage() {
 
   const unreadCount = initialNotices.filter((notice) => !readIds.has(notice.id)).length;
 
+  useEffect(() => {
+    const hash = window.location.hash.replace(/^#notice-/, "");
+    if (!hash) {
+      return;
+    }
+    const noticeId = decodeURIComponent(hash);
+    if (initialNotices.some((notice) => notice.id === noticeId)) {
+      setOpenNoticeIds(new Set([noticeId]));
+    }
+  }, []);
+
   function handleMarkAllRead() {
     const next = markAllNoticesRead(initialNotices.map((notice) => notice.id));
     setReadIds(next);
+  }
+
+  function toggleNotice(noticeId: string) {
+    setOpenNoticeIds((current) => {
+      const next = new Set(current);
+      if (next.has(noticeId)) {
+        next.delete(noticeId);
+      } else {
+        next.add(noticeId);
+      }
+      return next;
+    });
   }
 
   return (
@@ -88,6 +131,8 @@ export function AdminNoticesPage() {
               <ul>
                 {filteredNotices.map((notice) => {
                   const unread = !readIds.has(notice.id);
+                  const attachment = notice.attachment;
+                  const expanded = openNoticeIds.has(notice.id);
                   return (
                     <li
                       key={notice.id}
@@ -105,12 +150,23 @@ export function AdminNoticesPage() {
                           </span>
                           <span aria-hidden className="text-[#C8CFD8]">·</span>
                           <span className="tabular-nums">{notice.date}</span>
-                          {notice.hasAttachment ? (
+                          {notice.author ? (
+                            <>
+                              <span aria-hidden className="text-[#C8CFD8]">·</span>
+                              <span>{notice.author}</span>
+                            </>
+                          ) : null}
+                          {notice.important ? (
+                            <span className="inline-flex bg-[#FFF2D8] px-1.5 py-0.5 text-[10.5px] text-[#8A5A12]" style={{ fontWeight: 720 }}>
+                              중요
+                            </span>
+                          ) : null}
+                          {notice.hasAttachment || attachment ? (
                             <>
                               <span aria-hidden className="text-[#C8CFD8]">·</span>
                               <span className="inline-flex items-center gap-1">
                                 <Paperclip className="h-3 w-3" />
-                                첨부 있음
+                                {attachment?.label ?? "첨부 있음"}
                               </span>
                             </>
                           ) : null}
@@ -123,15 +179,34 @@ export function AdminNoticesPage() {
                             </span>
                           ) : null}
                         </header>
-                        <h2
-                          className={`mt-2 text-[16px] leading-snug ${unread ? "text-[#14233A]" : "text-[#3F4855]"}`}
+                        <button
+                          type="button"
+                          onClick={() => toggleNotice(notice.id)}
+                          className={`mt-2 flex w-full items-center justify-between gap-3 text-left text-[16px] leading-snug transition hover:text-[#14233A] ${
+                            unread ? "text-[#14233A]" : "text-[#3F4855]"
+                          }`}
                           style={{ fontWeight: unread ? 780 : 600 }}
+                          aria-expanded={expanded}
                         >
-                          {notice.title}
-                        </h2>
-                        <p className="mt-2 text-[13.5px] leading-relaxed text-[#4E6074]">
-                          {notice.body}
-                        </p>
+                          <span className="min-w-0">{notice.title}</span>
+                          {expanded ? (
+                            <ChevronUp className="h-4 w-4 shrink-0 text-[#7A8898]" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4 shrink-0 text-[#7A8898]" />
+                          )}
+                        </button>
+                        {expanded ? <NoticeBody body={notice.body} /> : null}
+                        {expanded && attachment ? (
+                          <a
+                            href={attachment.href}
+                            download
+                            className="mt-4 inline-flex h-9 items-center gap-1.5 border border-[#CAD3DF] bg-white px-3 text-[12.5px] text-[#263247] transition hover:border-[#8C98AA] hover:bg-[#F3F6FB]"
+                            style={{ fontWeight: 720 }}
+                          >
+                            <Paperclip className="h-3.5 w-3.5" />
+                            {attachment.label} 내려받기
+                          </a>
+                        ) : null}
                       </article>
                     </li>
                   );
