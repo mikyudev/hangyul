@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Download } from "lucide-react";
-
-type BeforeInstallPromptEvent = Event & {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
-};
+import {
+  clearCapturedInstallPrompt,
+  ensurePwaServiceWorker,
+  getCapturedInstallPrompt,
+  PWA_INSTALL_PROMPT_EVENT,
+  type BeforeInstallPromptEvent,
+} from "../../lib/pwa-install";
 
 function isStandaloneMode() {
   if (typeof window === "undefined") return false;
@@ -13,41 +15,40 @@ function isStandaloneMode() {
 }
 
 export function PwaInstallButton() {
-  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(() =>
+    typeof window === "undefined" ? null : getCapturedInstallPrompt(),
+  );
   const [installed, setInstalled] = useState(isStandaloneMode);
   const [message, setMessage] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
 
   useEffect(() => {
-    const handleBeforeInstallPrompt = (event: Event) => {
-      event.preventDefault();
-      setInstallPrompt(event as BeforeInstallPromptEvent);
+    const handleInstallPromptAvailable = () => {
+      setInstallPrompt(getCapturedInstallPrompt());
       setMessage(null);
     };
     const handleInstalled = () => {
       setInstalled(true);
+      clearCapturedInstallPrompt();
       setInstallPrompt(null);
       setMessage("한결 앱 설치가 완료되었습니다.");
     };
 
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    handleInstallPromptAvailable();
+    window.addEventListener(PWA_INSTALL_PROMPT_EVENT, handleInstallPromptAvailable);
     window.addEventListener("appinstalled", handleInstalled);
     setInstalled(isStandaloneMode());
 
     return () => {
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+      window.removeEventListener(PWA_INSTALL_PROMPT_EVENT, handleInstallPromptAvailable);
       window.removeEventListener("appinstalled", handleInstalled);
     };
   }, []);
 
-  const handleInstall = async () => {
-    if (installed) return;
-    if (!installPrompt) {
-      setMessage("Chrome 설치 조건을 준비 중입니다. 잠시 후 다시 눌러 주세요.");
-      return;
-    }
-
-    await installPrompt.prompt();
-    const choice = await installPrompt.userChoice;
+  const promptInstall = async (promptEvent: BeforeInstallPromptEvent) => {
+    await promptEvent.prompt();
+    const choice = await promptEvent.userChoice;
+    clearCapturedInstallPrompt();
     setInstallPrompt(null);
     if (choice.outcome === "accepted") {
       setInstalled(true);
@@ -55,6 +56,38 @@ export function PwaInstallButton() {
     } else {
       setMessage("설치를 취소했습니다. 필요할 때 다시 눌러 주세요.");
     }
+  };
+
+  const handleInstall = async () => {
+    if (installed) return;
+    const promptEvent = installPrompt ?? getCapturedInstallPrompt();
+    if (promptEvent) {
+      await promptInstall(promptEvent);
+      return;
+    }
+
+    setPreparing(true);
+    const status = await ensurePwaServiceWorker();
+    const preparedPrompt = getCapturedInstallPrompt();
+    setPreparing(false);
+
+    if (preparedPrompt) {
+      await promptInstall(preparedPrompt);
+      return;
+    }
+
+    if (status === "needs-reload") {
+      setMessage("설치 준비가 끝나서 화면을 한 번 새로고침합니다. 다시 열리면 앱 설치를 눌러 주세요.");
+      window.setTimeout(() => window.location.reload(), 700);
+      return;
+    }
+
+    if (status === "unsupported") {
+      setMessage("현재 브라우저에서는 앱 설치 버튼을 지원하지 않습니다. Chrome 또는 Edge에서 열어 주세요.");
+      return;
+    }
+
+    setMessage("Chrome 주소창 오른쪽의 설치 아이콘 또는 메뉴 > 저장 및 공유 > 앱 설치를 이용해 주세요.");
   };
 
   return (
@@ -83,12 +116,12 @@ export function PwaInstallButton() {
         onClick={() => {
           void handleInstall();
         }}
-        disabled={installed}
+        disabled={installed || preparing}
         className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#263247] px-5 text-[14px] text-white transition hover:bg-[#172033] disabled:cursor-default disabled:bg-[#E9EDF3] disabled:text-[#687383]"
         style={{ fontWeight: 760 }}
       >
         {installed ? <CheckCircle2 className="h-4 w-4" /> : <Download className="h-4 w-4" />}
-        {installed ? "설치 완료" : "앱 설치"}
+        {installed ? "설치 완료" : preparing ? "준비 중" : "앱 설치"}
       </button>
     </section>
   );
