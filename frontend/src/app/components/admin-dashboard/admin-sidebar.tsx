@@ -76,6 +76,11 @@ const navGroups: NavGroup[] = [
 const PREVIEW_LIMIT = 3;
 const SIDEBAR_COLLAPSED_KEY = "hangyeol-admin-sidebar-collapsed";
 const SIDEBAR_SCROLL_KEY = "hangyeol-admin-sidebar-scroll";
+const SIDEBAR_FORCE_COLLAPSED_QUERY = "(max-width: 1023px)";
+
+function shouldForceCollapsedSidebar() {
+  return window.matchMedia(SIDEBAR_FORCE_COLLAPSED_QUERY).matches;
+}
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
 
 function navigateAdmin(href: string) {
@@ -332,6 +337,7 @@ function LogoutLink({ compact = false }: { compact?: boolean }) {
 export function AdminSidebar() {
   const pathname = window.location.pathname;
   const navRef = useRef<HTMLElement>(null);
+  const [isNarrowSidebar, setIsNarrowSidebar] = useState(shouldForceCollapsedSidebar);
   const [collapsed, setCollapsed] = useState(() => {
     if (window.location.pathname === "/admin/workflow") return true;
     try {
@@ -340,6 +346,16 @@ export function AdminSidebar() {
       return false;
     }
   });
+  const isCollapsed = collapsed || isNarrowSidebar;
+
+  useEffect(() => {
+    const query = window.matchMedia(SIDEBAR_FORCE_COLLAPSED_QUERY);
+    const handleChange = () => setIsNarrowSidebar(query.matches);
+
+    handleChange();
+    query.addEventListener("change", handleChange);
+    return () => query.removeEventListener("change", handleChange);
+  }, []);
 
   useEffect(() => {
     try {
@@ -404,28 +420,28 @@ export function AdminSidebar() {
   return (
     <aside
       aria-label="관리자 주요 메뉴"
-      data-collapsed={collapsed}
-      className={`sticky top-0 z-30 hidden h-[var(--app-vh)] shrink-0 self-start border-r border-[#D9E0EA] bg-[#FBFCFE] transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] lg:block ${
-        collapsed ? "w-[84px]" : "w-[248px]"
+      data-collapsed={isCollapsed}
+      className={`sticky top-0 z-30 block h-[var(--app-vh)] shrink-0 self-start border-r border-[#D9E0EA] bg-[#FBFCFE] transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
+        isCollapsed ? "w-[84px]" : "w-[248px]"
       }`}
     >
       <div className="relative flex h-full min-h-0 flex-col">
         <div
           className={`relative transition-[padding] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
-            collapsed ? "px-3 pb-2 pt-3" : "px-5 py-5"
+            isCollapsed ? "px-3 pb-2 pt-3" : "px-5 py-5"
           }`}
         >
-          <div className={collapsed ? "flex justify-center" : "flex items-center justify-between gap-3"}>
+          <div className={isCollapsed ? "flex justify-center" : "flex items-center justify-between gap-3"}>
             <a
               href="/admin/dashboard"
               onClick={(event) => handleInternalNavigation(event, "/admin/dashboard")}
               aria-label="한결 관리자 홈"
               title="관리자 홈"
               className={`evergreen-logo-hover inline-flex w-fit max-w-full shrink-0 items-center transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
-                collapsed ? "justify-center" : "justify-start"
+                isCollapsed ? "justify-center" : "justify-start"
               }`}
             >
-              {collapsed ? (
+              {isCollapsed ? (
                 <EvergreenLogoMark className="h-9 w-9" title="한결 관리자" />
               ) : (
                 <LogoText
@@ -436,7 +452,7 @@ export function AdminSidebar() {
                 />
               )}
             </a>
-            {!collapsed ? (
+            {!isCollapsed ? (
               <button
                 type="button"
                 onClick={() => setCollapsed(true)}
@@ -451,7 +467,7 @@ export function AdminSidebar() {
           </div>
         </div>
 
-        {collapsed ? (
+        {isCollapsed && !isNarrowSidebar ? (
           <button
             type="button"
             onClick={() => setCollapsed(false)}
@@ -464,8 +480,8 @@ export function AdminSidebar() {
           </button>
         ) : null}
 
-        <div className={`px-3 ${collapsed ? "pb-3" : "pb-4 pt-1"}`}>
-          {collapsed ? (
+        <div className={`px-3 ${isCollapsed ? "pb-3" : "pb-4 pt-1"}`}>
+          {isCollapsed ? (
             <button
               type="button"
               onClick={() => {
@@ -507,27 +523,27 @@ export function AdminSidebar() {
           ref={navRef}
           onScroll={rememberNavScroll}
           className={`no-scrollbar flex flex-1 flex-col overflow-y-auto pb-4 transition-[padding] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
-            collapsed ? "gap-2 px-3" : "gap-4 px-4"
+            isCollapsed ? "gap-2 px-3" : "gap-4 px-4"
           }`}
         >
           {navGroups.map((group, groupIndex) => (
             <div
               key={group.label}
               className={`flex flex-col gap-1.5 ${
-                groupIndex === 0 ? "" : collapsed ? "border-t border-[#E7ECF2] pt-2" : "border-t border-[#E7ECF2] pt-4"
+                groupIndex === 0 ? "" : isCollapsed ? "border-t border-[#E7ECF2] pt-2" : "border-t border-[#E7ECF2] pt-4"
               }`}
             >
               <div
-                aria-hidden={collapsed}
+                aria-hidden={isCollapsed}
                 className={`text-[10.5px] uppercase tracking-[0.16em] text-[#A0A8B4] ${
-                  collapsed ? "h-2 overflow-hidden text-transparent" : "px-2"
+                  isCollapsed ? "h-2 overflow-hidden text-transparent" : "px-2"
                 }`}
                 style={{ fontWeight: 760 }}
               >
-                {collapsed ? null : group.label}
+                {isCollapsed ? null : group.label}
               </div>
 
-              <div className={`flex flex-col gap-1 ${collapsed ? "items-center" : ""}`}>
+              <div className={`flex flex-col gap-1 ${isCollapsed ? "items-center" : ""}`}>
                 {group.items.map((item) => {
                   const active = item.match.some(
                     (route) => pathname === route || pathname.startsWith(`${route}/`),
@@ -538,9 +554,9 @@ export function AdminSidebar() {
                       href={item.href}
                       onClick={(event) => handleInternalNavigation(event, item.href)}
                       aria-current={active ? "page" : undefined}
-                      title={collapsed ? item.label : undefined}
+                      title={isCollapsed ? item.label : undefined}
                       className={`group/sidebar-item relative flex h-10 items-center overflow-hidden border text-[14px] transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247] ${
-                        collapsed ? "w-11 justify-center px-0" : "w-full gap-3 px-3"
+                        isCollapsed ? "w-11 justify-center px-0" : "w-full gap-3 px-3"
                       } ${
                         active
                           ? "border-[#D6E8DC] bg-[#EAF4EE] text-[#2F6B48] shadow-[0_12px_24px_-22px_rgba(63,114,81,0.65)]"
@@ -551,7 +567,7 @@ export function AdminSidebar() {
                       <item.icon className="h-[18px] w-[18px] shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] group-hover/sidebar-item:scale-[1.04]" />
                       <span
                         className={`min-w-0 whitespace-nowrap transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
-                          collapsed ? "max-w-0 translate-x-1 opacity-0" : "max-w-[150px] translate-x-0 opacity-100"
+                          isCollapsed ? "max-w-0 translate-x-1 opacity-0" : "max-w-[150px] translate-x-0 opacity-100"
                         }`}
                       >
                         {item.label}
@@ -564,8 +580,8 @@ export function AdminSidebar() {
           ))}
         </nav>
 
-        <div className={`border-t border-[#E1E6ED] ${collapsed ? "px-3 py-2" : "p-3"}`}>
-          {collapsed ? (
+        <div className={`border-t border-[#E1E6ED] ${isCollapsed ? "px-3 py-2" : "p-3"}`}>
+          {isCollapsed ? (
             <div className="flex flex-col items-center gap-1.5">
               <AdminProfile compact onNavigate={handleInternalNavigation} />
               <NotificationBell compact />

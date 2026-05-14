@@ -4,7 +4,7 @@ import kakaoWordmark from "../../../assets/kakao/kakao-wordmark.svg";
 
 const policyLinks = [
   { label: "이용약관", href: "#terms" },
-  { label: "개인정보처리방침", href: "#privacy" },
+  { label: "개인정보처리방침", href: "/privacy-policy", strong: true },
 ];
 
 export function AdminFooter() {
@@ -69,7 +69,10 @@ export function AdminFooter() {
               <a
                 key={link.label}
                 href={link.href}
-                className="underline underline-offset-4 transition-colors hover:text-[#4F7A6A]"
+                className={`underline underline-offset-4 transition-colors hover:text-[#4F7A6A] ${
+                  link.strong ? "text-[#111813]" : ""
+                }`}
+                style={{ fontWeight: link.strong ? 800 : undefined }}
               >
                 {link.label}
               </a>

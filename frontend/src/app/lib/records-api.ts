@@ -463,14 +463,22 @@ export async function deleteMonthlyProgram(monthlyProgramId: number): Promise<vo
 export async function uploadProgramPhotos(
   programId: number,
   files: File[],
+  options?: { signal?: AbortSignal },
 ): Promise<ProgramPhotoUploadResult> {
   const form = new FormData();
   files.forEach((file) => form.append("files", file));
   const res = await apiFetch(API_PATH_FNS.programPhotos(programId), {
     method: "POST",
     body: form,
+    signal: options?.signal,
   });
   return parseData(res);
+}
+
+export async function deleteProgramPhoto(programId: number, photoId: number): Promise<void> {
+  await apiFetch(`${API_PATH_FNS.programPhotos(programId)}/${photoId}`, {
+    method: "DELETE",
+  });
 }
 
 // ─── Guardian Portal API ─────────────────────────────────────────────────────

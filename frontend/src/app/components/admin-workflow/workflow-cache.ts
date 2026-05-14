@@ -11,12 +11,21 @@ export type ProgramUploadSnapshot = {
 };
 
 export type WorkflowPhotoUploadSnapshot = {
+  id: string;
   programId: number;
   programName: string;
-  targetDate?: string;
   photoCount: number;
   targetCount: number;
   uploadedAt: string;
+  files: WorkflowPhotoFileSnapshot[];
+};
+
+export type WorkflowPhotoFileSnapshot = {
+  id: string;
+  fileName: string;
+  photoId?: number;
+  photoUrl?: string;
+  uploadedAt?: string;
 };
 
 export type WorkflowResultCache = {
@@ -33,7 +42,7 @@ export type WorkflowResultCache = {
   programUploadResult: ProgramUploadSnapshot | null;
   uploadedProgramDates: string[];
   lastPhotoUpload: WorkflowPhotoUploadSnapshot | null;
-  photoUploadsByProgram: Record<string, WorkflowPhotoUploadSnapshot>;
+  photoUploadHistory: WorkflowPhotoUploadSnapshot[];
   activityFilter: string;
   selectedId?: string;
   page: number;
@@ -57,17 +66,53 @@ function isPhotoUploadSnapshot(value: unknown): value is WorkflowPhotoUploadSnap
   );
 }
 
-function normalizePhotoUploads(value: unknown): Record<string, WorkflowPhotoUploadSnapshot> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  return Object.entries(value as Record<string, unknown>).reduce<Record<string, WorkflowPhotoUploadSnapshot>>(
-    (uploads, [programId, snapshot]) => {
-      if (isPhotoUploadSnapshot(snapshot)) {
-        uploads[programId] = snapshot;
-      }
-      return uploads;
-    },
-    {},
-  );
+function normalizePhotoFiles(snapshot: Partial<WorkflowPhotoUploadSnapshot>): WorkflowPhotoFileSnapshot[] {
+  if (Array.isArray(snapshot.files)) {
+    return snapshot.files
+      .filter((file): file is Partial<WorkflowPhotoFileSnapshot> => Boolean(file) && typeof file === "object")
+      .map((file, index) => ({
+        id:
+          typeof file.id === "string"
+            ? file.id
+            : typeof file.photoId === "number"
+              ? `photo-${file.photoId}`
+              : `photo-${snapshot.programId ?? "unknown"}-${snapshot.uploadedAt ?? "legacy"}-${index}`,
+        fileName: typeof file.fileName === "string" && file.fileName.trim() ? file.fileName : `첨부 사진 ${index + 1}`,
+        photoId: typeof file.photoId === "number" ? file.photoId : undefined,
+        photoUrl: typeof file.photoUrl === "string" ? file.photoUrl : undefined,
+        uploadedAt: typeof file.uploadedAt === "string" ? file.uploadedAt : undefined,
+      }));
+  }
+
+  const count = typeof snapshot.photoCount === "number" && snapshot.photoCount > 0 ? snapshot.photoCount : 0;
+  return Array.from({ length: count }, (_, index) => ({
+    id: `photo-${snapshot.programId ?? "unknown"}-${snapshot.uploadedAt ?? "legacy"}-${index}`,
+    fileName: count === 1 ? "이전 첨부 사진" : `이전 첨부 사진 ${index + 1}`,
+  }));
+}
+
+function withSnapshotId(snapshot: WorkflowPhotoUploadSnapshot): WorkflowPhotoUploadSnapshot {
+  const next = snapshot.id
+    ? snapshot
+    : {
+        ...snapshot,
+        id: `photo-upload-${snapshot.programId}-${snapshot.uploadedAt}`,
+      };
+
+  const files = normalizePhotoFiles(next);
+  return {
+    ...next,
+    files,
+    photoCount: files.length || next.photoCount,
+  };
+}
+
+function normalizePhotoUploadHistory(value: unknown): WorkflowPhotoUploadSnapshot[] {
+  if (Array.isArray(value)) {
+    return value.filter(isPhotoUploadSnapshot).map(withSnapshotId);
+  }
+  if (!value || typeof value !== "object") return [];
+  return Object.values(value as Record<string, unknown>).filter(isPhotoUploadSnapshot).map(withSnapshotId);
 }
 
 export function readWorkflowResultCache(): WorkflowResultCache | null {
@@ -84,15 +129,21 @@ export function readWorkflowResultCache(): WorkflowResultCache | null {
       window.sessionStorage.removeItem(WORKFLOW_RESULT_CACHE_KEY);
       return null;
     }
-    const lastPhotoUpload = isPhotoUploadSnapshot(cache.lastPhotoUpload) ? cache.lastPhotoUpload : null;
-    const photoUploadsByProgram = normalizePhotoUploads(cache.photoUploadsByProgram);
-    if (lastPhotoUpload && !photoUploadsByProgram[String(lastPhotoUpload.programId)]) {
-      photoUploadsByProgram[String(lastPhotoUpload.programId)] = lastPhotoUpload;
-    }
+    const lastPhotoUpload = isPhotoUploadSnapshot(cache.lastPhotoUpload)
+      ? withSnapshotId(cache.lastPhotoUpload)
+      : null;
+    const photoUploadHistory = normalizePhotoUploadHistory(
+      (cache as WorkflowResultCache & { photoUploadsByProgram?: unknown }).photoUploadHistory ??
+        (cache as WorkflowResultCache & { photoUploadsByProgram?: unknown }).photoUploadsByProgram,
+    );
+    const mergedPhotoHistory =
+      lastPhotoUpload && !photoUploadHistory.some((item) => item.id === lastPhotoUpload.id)
+        ? [...photoUploadHistory, lastPhotoUpload]
+        : photoUploadHistory;
     return {
       ...cache,
       lastPhotoUpload,
-      photoUploadsByProgram,
+      photoUploadHistory: mergedPhotoHistory,
     };
   } catch {
     return null;
