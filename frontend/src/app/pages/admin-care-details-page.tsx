@@ -19,427 +19,53 @@ import {
   listResidentCareDetailPhotos,
   listResidentCareDetails,
   listResidents,
-  type ManagementCareDetail,
-  type ManagementCareDetailPhoto,
-  type ManagementCareDetailSummary,
-  type ResidentSummary,
 } from "../lib/management-api";
 import {
   getNotifItemDetail,
   listNotifUploadItems,
   listNotifUploads,
-  type NotifItemDetail,
-  type NotifUploadItem,
   type NotifUploadSummary,
 } from "../lib/notif-history-api";
-
-type DetailStatus = "ready";
-
-type DetailSendHistory = {
-  notificationId: string;
-  uploadId: string;
-  date: string;
-  sortAt: number;
-  guardianName: string;
-  status: NotifUploadItem["status"];
-  templateCode: string;
-  failReason: string | null;
-};
-
-type SendDetailState = {
-  isLoading: boolean;
-  error: string | null;
-  detail?: NotifItemDetail;
-};
-
-type CareDetailRecord = {
-  detailId: string;
-  recordDate: string;
-  updatedAt: string | null;
-  status: DetailStatus;
-  source?: "management" | "history";
-};
-
-type ResidentCareDetail = {
-  residentId: string;
-  name: string;
-  room: string;
-  latestSent: string;
-  details: CareDetailRecord[];
-};
-
-type DetailLoadState = {
-  isLoading: boolean;
-  error: string | null;
-  detail?: ManagementCareDetail;
-  photos: ManagementCareDetailPhoto[];
-  photoPage: number;
-  photoTotalPages: number;
-  photoHasNext: boolean;
-  totalPhotos: number;
-  isLoadingPhotos: boolean;
-  photosError: string | null;
-};
-
-const statusMeta: Record<DetailStatus, { label: string; className: string }> = {
-  ready: {
-    label: "상세 보기 가능",
-    className: "bg-[#E9F1EC] text-[#3F7251]",
-  },
-};
-
-const sendStatusMeta: Record<NotifUploadItem["status"], { label: string; className: string }> = {
-  SENT: {
-    label: "발송 완료",
-    className: "border-[#B7D7C2] bg-[#EFF7F1] text-[#3F7251]",
-  },
-  FAILED: {
-    label: "실패",
-    className: "border-[#E8C1C1] bg-[#FFF5F5] text-[#B94242]",
-  },
-  QUEUED: {
-    label: "대기",
-    className: "border-[#D8DEE8] bg-white text-[#6B7785]",
-  },
-};
-
-const statusFilterOptions = [
-  { label: "전체", value: "all" },
-  { label: "보기 가능", value: "ready" },
-] as const;
-
-type StatusFilterValue = (typeof statusFilterOptions)[number]["value"];
-
-const RESIDENTS_PER_PAGE = 10;
-const PHOTOS_PER_PAGE = 20;
-const DETAIL_LIST_CONCURRENCY = 6;
-const koreaDateTimeFormatter = new Intl.DateTimeFormat("ko-KR", {
-  timeZone: "Asia/Seoul",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
-
-function isAbortError(error: unknown) {
-  return error instanceof DOMException && error.name === "AbortError";
-}
-
-async function mapWithConcurrency<T, R>(
-  items: T[],
-  limit: number,
-  mapper: (item: T, index: number) => Promise<R>,
-) {
-  const results = new Array<R>(items.length);
-  let nextIndex = 0;
-  const workerCount = Math.min(limit, items.length);
-
-  await Promise.all(
-    Array.from({ length: workerCount }, async () => {
-      while (nextIndex < items.length) {
-        const currentIndex = nextIndex;
-        nextIndex += 1;
-        results[currentIndex] = await mapper(items[currentIndex], currentIndex);
-      }
-    }),
-  );
-
-  return results;
-}
-
-function formatDate(iso?: string | null): string {
-  if (!iso) return "-";
-  return iso.slice(0, 10).replaceAll("-", ".");
-}
-
-function formatDateTime(iso?: string | null): string {
-  if (!iso) return "";
-  const parsed = new Date(iso);
-  if (!Number.isNaN(parsed.getTime())) {
-    const parts = Object.fromEntries(
-      koreaDateTimeFormatter.formatToParts(parsed).map((part) => [part.type, part.value]),
-    );
-    return `${parts.year}.${parts.month}.${parts.day} ${parts.hour}:${parts.minute}`;
-  }
-
-  const date = iso.slice(0, 10).replaceAll("-", ".");
-  const time = iso.slice(11, 16);
-  return time ? `${date} ${time}` : date;
-}
-
-function parseIsoTime(value?: string | null): number {
-  if (!value) return 0;
-  const time = new Date(value).getTime();
-  return Number.isNaN(time) ? 0 : time;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-function readPath(source: unknown, path: string[]): unknown {
-  return path.reduce<unknown>((current, key) => {
-    if (!isRecord(current)) return undefined;
-    return current[key];
-  }, source);
-}
-
-function valueToText(value: unknown): string | null {
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    return trimmed.length > 0 ? trimmed : null;
-  }
-  if (typeof value === "number" || typeof value === "boolean") {
-    return String(value);
-  }
-  if (Array.isArray(value)) {
-    const joined = value
-      .map(valueToText)
-      .filter((item): item is string => Boolean(item))
-      .join(", ");
-    return joined || null;
-  }
-  return null;
-}
-
-function firstText(source: unknown, paths: string[][]): string | null {
-  for (const path of paths) {
-    const text = valueToText(readPath(source, path));
-    if (text) return text;
-  }
-  return valueToText(source);
-}
-
-function getDetailSummary(detail?: ManagementCareDetail): string {
-  if (!detail) return "상세 본문을 불러오는 중입니다.";
-
-  return (
-    firstText(detail.currentText, [
-      ["summary"],
-      ["message"],
-      ["sendText"],
-      ["content"],
-      ["sections", "summary"],
-      ["sections", "overall", "specialNote"],
-      ["sections", "healthNursing", "specialNote"],
-      ["sections", "physicalSupport", "specialNote"],
-      ["healthNursing", "specialNote"],
-      ["physicalSupport", "specialNote"],
-    ]) ??
-    firstText(detail.rawData, [
-      ["summary"],
-      ["message"],
-      ["content"],
-      ["healthNursing", "specialNote"],
-      ["physicalSupport", "specialNote"],
-    ]) ??
-    (detail.programs.length > 0
-      ? `${formatDate(detail.recordDate)} 기준 프로그램 ${detail.programs.length}건이 연결되어 있습니다.`
-      : "본문 기록이 없습니다.")
-  );
-}
-
-function getHealthText(detail?: ManagementCareDetail): string {
-  if (!detail) return "불러오는 중";
-
-  return (
-    firstText(detail.currentText, [
-      ["sections", "healthNursing", "specialNote"],
-      ["sections", "healthNursing", "bloodPressureTemperature"],
-      ["healthNursing", "specialNote"],
-      ["healthNursing", "bloodPressureTemperature"],
-    ]) ??
-    firstText(detail.rawData, [
-      ["healthNursing", "specialNote"],
-      ["healthNursing", "bloodPressureTemperature"],
-      ["vitalSigns"],
-    ]) ??
-    "기록 없음"
-  );
-}
-
-function getActivityText(detail?: ManagementCareDetail): string {
-  if (!detail) return "불러오는 중";
-
-  return (
-    firstText(detail.currentText, [
-      ["sections", "mealNutrition", "specialNote"],
-      ["sections", "physicalSupport", "specialNote"],
-      ["sections", "functionalRecovery", "programParticipation"],
-      ["mealNutrition", "specialNote"],
-      ["physicalSupport", "specialNote"],
-      ["functionalRecovery", "programParticipation"],
-    ]) ??
-    firstText(detail.rawData, [
-      ["mealNutrition", "specialNote"],
-      ["physicalSupport", "specialNote"],
-      ["functionalRecovery", "programParticipation"],
-    ]) ??
-    "기록 없음"
-  );
-}
-
-function getProgramText(detail?: ManagementCareDetail): string {
-  if (!detail) return "불러오는 중";
-  if (detail.programs.length === 0) return "연결된 프로그램 없음";
-
-  const attendedCount = detail.programs.filter((program) => program.attended === true).length;
-  return `연결 ${detail.programs.length}건 · 참석 ${attendedCount}건`;
-}
-
-function getSentSnapshotText(detail?: NotifItemDetail): string {
-  const text = detail?.sentTextSnapshot?.trim();
-  return text || "저장된 발송 본문이 없습니다.";
-}
-
-function getSnapshotText(detail?: NotifItemDetail): string | null {
-  const text = detail?.sentTextSnapshot?.trim();
-  return text || null;
-}
-
-function normalizeSnapshotHeading(value: string): string {
-  return value.replace(/[·ㆍ∙\s]/g, "").toLowerCase();
-}
-
-function getSnapshotSection(snapshot: string | null, heading: string): string | null {
-  if (!snapshot) return null;
-
-  const lines = snapshot
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const normalizedHeading = normalizeSnapshotHeading(heading);
-  const sectionHeadings = ["건강간호", "식사신체활동", "프로그램", "사진"].map((value) =>
-    normalizeSnapshotHeading(value),
-  );
-  const startIndex = lines.findIndex((line) =>
-    normalizeSnapshotHeading(line).includes(normalizedHeading),
-  );
-
-  if (startIndex < 0) return null;
-
-  const sectionLines: string[] = [];
-  for (const line of lines.slice(startIndex + 1)) {
-    const normalizedLine = normalizeSnapshotHeading(line.replace(/^[^0-9A-Za-z가-힣]+/, ""));
-    if (sectionHeadings.some((section) => normalizedLine.startsWith(section))) break;
-    if (line.startsWith("※")) break;
-    sectionLines.push(line);
-  }
-
-  const sectionText = sectionLines.join(" ").replace(/\s+/g, " ").trim();
-  return sectionText || null;
-}
-
-function compactSnapshotText(value: string | null): string | null {
-  if (!value) return null;
-  return value.length > 90 ? `${value.slice(0, 90)}...` : value;
-}
-
-function normalizeResidentName(name: string): string {
-  return name.trim().replace(/\s+/g, "").toLowerCase();
-}
-
-function sortCareDetailRecords(details: CareDetailRecord[]): CareDetailRecord[] {
-  return [...details].sort((a, b) => {
-    const dateCompare = b.recordDate.localeCompare(a.recordDate);
-    if (dateCompare !== 0) return dateCompare;
-
-    const updatedCompare = (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "");
-    if (updatedCompare !== 0) return updatedCompare;
-
-    return Number(b.detailId) - Number(a.detailId);
-  });
-}
-
-function mergeCareDetailRecords(
-  currentDetails: CareDetailRecord[],
-  historyDetails: CareDetailRecord[],
-): CareDetailRecord[] {
-  const byId = new Map<string, CareDetailRecord>();
-
-  for (const detail of currentDetails) {
-    byId.set(detail.detailId, detail);
-  }
-
-  for (const detail of historyDetails) {
-    const existing = byId.get(detail.detailId);
-    if (!existing || existing.source === "history") {
-      byId.set(detail.detailId, detail);
-    }
-  }
-
-  return sortCareDetailRecords(Array.from(byId.values()));
-}
-
-function toResidentCareDetail(
-  resident: ResidentSummary,
-  details: ManagementCareDetailSummary[],
-): ResidentCareDetail | null {
-  const sortedDetails = [...details].sort((a, b) => {
-    const dateCompare = b.recordDate.localeCompare(a.recordDate);
-    if (dateCompare !== 0) return dateCompare;
-    return (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "");
-  });
-
-  return {
-    residentId: String(resident.residentId),
-    name: resident.name,
-    room: resident.room?.trim() || "호실 미등록",
-    latestSent: sortedDetails[0]
-      ? formatDate(sortedDetails[0].recordDate ?? sortedDetails[0].updatedAt)
-      : "-",
-    details: sortedDetails.map((detail) => ({
-      detailId: String(detail.detailId),
-      recordDate: formatDate(detail.recordDate),
-      updatedAt: detail.updatedAt,
-      status: "ready",
-      source: "management",
-    })),
-  };
-}
-
-function getRecordKey(residentId: string, detailId: string): string {
-  return `${residentId}:${detailId}`;
-}
-
-function normalizeHistoryDate(value: string | null | undefined): string {
-  const text = value?.trim() ?? "";
-  const match = text.match(/^(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})/);
-  if (!match) return text;
-  return `${match[1]}-${match[2].padStart(2, "0")}-${match[3].padStart(2, "0")}`;
-}
-
-function getSendHistoryRecordKey(residentId: string | number, recordDate: string | null | undefined): string {
-  return `${residentId}:${normalizeHistoryDate(recordDate)}`;
-}
-
-function mergeSendHistories(...groups: DetailSendHistory[][]): DetailSendHistory[] {
-  const byId = new Map<string, DetailSendHistory>();
-  for (const group of groups) {
-    for (const history of group) {
-      byId.set(history.notificationId, history);
-    }
-  }
-  return Array.from(byId.values()).sort(
-    (a, b) => b.sortAt - a.sortAt || Number(b.notificationId) - Number(a.notificationId),
-  );
-}
-
-function getGuardianPreviewHref(residentId: string, detailId: string): string {
-  const search = new URLSearchParams({ residentId, detailId });
-  return `/admin/care-details/preview?${search.toString()}`;
-}
-
-function parsePositiveId(value: string): number | null {
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
-}
-
-function isResidentCareDetail(value: ResidentCareDetail | null): value is ResidentCareDetail {
-  return value !== null;
-}
+import {
+  DETAIL_LIST_CONCURRENCY,
+  PHOTOS_PER_PAGE,
+  RESIDENTS_PER_PAGE,
+  sendStatusMeta,
+  statusFilterOptions,
+  statusMeta,
+  type StatusFilterValue,
+} from "../components/admin-care-details/constants";
+import type {
+  DetailLoadState,
+  DetailSendHistory,
+  ResidentCareDetail,
+  SendDetailState,
+} from "../components/admin-care-details/types";
+import {
+  compactSnapshotText,
+  formatDate,
+  formatDateTime,
+  getActivityText,
+  getDetailSummary,
+  getGuardianPreviewHref,
+  getHealthText,
+  getProgramText,
+  getRecordKey,
+  getSendHistoryRecordKey,
+  getSentSnapshotText,
+  getSnapshotSection,
+  getSnapshotText,
+  isAbortError,
+  isResidentCareDetail,
+  mapWithConcurrency,
+  mergeCareDetailRecords,
+  mergeSendHistories,
+  normalizeResidentName,
+  parseIsoTime,
+  parsePositiveId,
+  sortCareDetailRecords,
+  toResidentCareDetail,
+} from "../components/admin-care-details/utils";
 
 export function AdminCareDetailsPage() {
   const [residents, setResidents] = useState<ResidentCareDetail[]>([]);
