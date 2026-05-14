@@ -1,4 +1,5 @@
 import { LogoText } from "../logo-text";
+import { EmailCopyButton } from "../email-copy-button";
 import kakaoBubble from "../../../assets/kakao/kakao-bubble.svg";
 import kakaoWordmark from "../../../assets/kakao/kakao-wordmark.svg";
 
@@ -36,12 +37,7 @@ export function AdminFooter() {
             <div className="mt-2 space-y-1.5 text-[12.5px] leading-relaxed text-[#626860]">
               <p>
                 이메일{" "}
-                <a
-                  href="mailto:pyokyungbo@gmail.com"
-                  className="text-[#111813] underline underline-offset-4 transition-colors hover:text-[#4F7A6A]"
-                >
-                  pyokyungbo@gmail.com
-                </a>
+                <EmailCopyButton />
               </p>
               <p>
                 <a
