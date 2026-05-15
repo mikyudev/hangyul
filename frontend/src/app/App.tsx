@@ -150,8 +150,12 @@ function FacilityProfileRequiredPage() {
                 한결을 사용하기 전에 시설 정보를 먼저 저장해 주세요.
               </h1>
               <p className="mt-3 max-w-[680px] text-[14px] leading-relaxed text-[#5D6B7B]">
-                알림톡 발송 문구와 보호자 상세 화면에는 시설명과 대표 연락처가 함께 사용됩니다.
-                마이페이지의 시설 정보 등록·수정 항목을 한 번 저장하면 모든 기능을 이용할 수 있습니다.
+                <span className="block">
+                  알림톡 발송 문구와 보호자 상세 화면에는 시설명과 대표 연락처가 함께 사용됩니다.
+                </span>
+                <span className="block">
+                  마이페이지의 시설 정보 등록·수정 항목을 한 번 저장하면 모든 기능을 이용할 수 있습니다.
+                </span>
               </p>
               <button
                 type="button"
