@@ -13,7 +13,7 @@ export function GuardianSignupPage() {
     let cancelled = false;
     getCurrentUserOrNull().then((user) => {
       if (cancelled) return;
-      if (user) {
+      if (user?.userType === "GUARDIAN") {
         window.location.href = GUARDIAN_POST_LOGIN_DESTINATION;
       } else {
         setAuthChecked(true);
@@ -49,24 +49,21 @@ export function GuardianSignupPage() {
           <article className="rounded-[22px] border border-[#D8DEE8] bg-white p-6 shadow-[0_20px_48px_-34px_rgba(20,35,58,0.55)] sm:p-7">
             <header className="mb-5">
               <h2 className="text-[20px] leading-snug text-[#172033]" style={{ fontWeight: 820 }}>
-                보호자 본인 확인 및 회원가입
+                보호자 로그인 / 회원가입
               </h2>
               <div
                 className="mt-3 space-y-1 text-[14px] leading-[1.65] text-[#4E5866]"
                 style={{ fontWeight: 500 }}
               >
-                <p>어르신의 개인정보 보호를 위해 보호자 본인 확인이 필요합니다.</p>
-                <p>카카오 계정으로 본인 확인을 완료하면 보호자 계정이 생성되며,</p>
-                <p>연결된 어르신의 돌봄기록 상세 페이지를 확인할 수 있습니다.</p>
+                <p>기존 보호자는 로그인으로 바로 이용할 수 있습니다.</p>
+                <p>미등록 보호자는 본인 확인 후 가입이 자동 진행됩니다.</p>
+                <p>카카오 로그인 후 어르신 상세 페이지를 확인할 수 있습니다.</p>
               </div>
             </header>
 
             <section className="mb-4 rounded-[14px] border border-[#E6EBF2] bg-[#F8FAFC] p-4">
-              <h3
-                className="text-[13px] text-[#303A49]"
-                style={{ fontWeight: 720 }}
-              >
-                카카오 계정으로부터 제공받는 정보 (필수)
+              <h3 className="text-[13px] text-[#303A49]" style={{ fontWeight: 720 }}>
+                카카오 계정으로 제공받는 정보 (필수)
               </h3>
               <ul className="mt-3 space-y-2 text-[14px] text-[#3F4A5B]" style={{ fontWeight: 550 }}>
                 <li className="flex gap-2">
@@ -101,11 +98,8 @@ export function GuardianSignupPage() {
             </section>
 
             <section className="mb-4 rounded-[14px] border border-[#E6EBF2] bg-[#F8FAFC] p-4">
-              <h3
-                className="text-[13px] text-[#303A49]"
-                style={{ fontWeight: 720 }}
-              >
-                카카오 계정으로부터 제공받는 정보 (선택)
+              <h3 className="text-[13px] text-[#303A49]" style={{ fontWeight: 720 }}>
+                카카오 계정으로 제공받는 정보 (선택)
               </h3>
               <p className="mt-2 text-[12px] text-[#7A8696]" style={{ fontWeight: 500 }}>
                 동의하지 않아도 가입할 수 있습니다.
@@ -128,7 +122,7 @@ export function GuardianSignupPage() {
                 <li className="flex gap-2">
                   <span className="shrink-0 text-[#8CA0B3]">•</span>
                   <span>
-                    <span style={{ fontWeight: 720 }}>카카오계정(이메일)</span>
+                    <span style={{ fontWeight: 720 }}>카카오계정 이메일</span>
                     <span className="text-[#4E5866]"> : 계정 식별 보조</span>
                   </span>
                 </li>
@@ -136,16 +130,13 @@ export function GuardianSignupPage() {
             </section>
 
             <section className="mb-5 rounded-[14px] border border-[#E6EBF2] bg-[#F8FAFC] p-4">
-              <h3
-                className="text-[13px] text-[#303A49]"
-                style={{ fontWeight: 720 }}
-              >
+              <h3 className="text-[13px] text-[#303A49]" style={{ fontWeight: 720 }}>
                 가입 후 이용 가능한 기능
               </h3>
               <ul className="mt-3 space-y-2 text-[14px] text-[#3F4A5B]" style={{ fontWeight: 550 }}>
                 <li className="flex gap-2">
                   <span className="shrink-0 text-[#8CA0B3]">•</span>
-                  <span>시설에서 발송한 알림톡 상세 내용 조회</span>
+                  <span>시설에서 발송한 알림의 상세 내용 조회</span>
                 </li>
                 <li className="flex gap-2">
                   <span className="shrink-0 text-[#8CA0B3]">•</span>
@@ -173,8 +164,11 @@ export function GuardianSignupPage() {
               style={{ fontWeight: 820 }}
             >
               <img src={kakaoCircle} alt="" aria-hidden className="h-7 w-7" />
-              카카오로 본인 확인하고 가입하기
+              카카오로 계속하기
             </button>
+            <p className="mt-3 text-center text-[12px] text-[#6B7280]" style={{ fontWeight: 600 }}>
+              기존 계정은 로그인, 미등록 사용자는 가입이 자동 진행됩니다.
+            </p>
           </article>
         </section>
       </main>
