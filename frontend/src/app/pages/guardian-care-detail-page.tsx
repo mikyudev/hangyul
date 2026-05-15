@@ -29,6 +29,7 @@ import {
   type ManagementCareDetailPhoto,
 } from "../lib/management-api";
 import { ApiError } from "../lib/api-client";
+import { getSavedFacilityProfile } from "../lib/facility-profile";
 
 type MealRecord = {
   label: string;
@@ -79,7 +80,7 @@ type GuardianCareDetail = {
   guardianName: string;
   recordDate: string;
   facilityName: string;
-  facilityContactPhone: string;
+  facilityContactPhone: string | null;
   resident: {
     birthDate: string;
     careGrade: string;
@@ -440,6 +441,7 @@ function mapGuardianPortalDetail(
   const recoveryTraining = child(sections, "functionalRecovery");
   const inOuting = textValue(child(source, "inOuting"), "외출 없음");
   const walkOuting = resolveWalkOuting(physicalSupport, inOuting);
+  const savedFacility = getSavedFacilityProfile();
 
   return {
     detailId: String(response.detailId),
@@ -447,8 +449,25 @@ function mapGuardianPortalDetail(
     residentName: response.residentName,
     guardianName: "보호자",
     recordDate: formatRecordDate(response.recordDate),
-    facilityName: textValue(child(resident, "facilityName"), "시설"),
-    facilityContactPhone: textValue(response.facilityContactPhone, ""),
+    facilityName:
+      savedFacility?.name ??
+      textValue(
+        response.facilityName ??
+          child(source, "facilityName") ??
+          child(raw, "facilityName") ??
+          child(resident, "facilityName"),
+        "시설",
+      ),
+    facilityContactPhone:
+      savedFacility?.contactPhone ??
+      (textValue(
+        response.facilityContactPhone ??
+          child(source, "facilityContactPhone") ??
+          child(source, "contactPhone") ??
+          child(raw, "facilityContactPhone") ??
+          child(raw, "contactPhone"),
+        "",
+      ) || null),
     resident: {
       birthDate: textValue(child(resident, "birthDate")),
       careGrade: textValue(child(resident, "careGrade")),

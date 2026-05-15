@@ -285,7 +285,8 @@ export type GuardianPortalDetail = {
   residentId: number;
   residentName: string;
   recordDate: string;
-  facilityContactPhone: string | null;
+  facilityName?: string | null;
+  facilityContactPhone?: string | null;
   currentText: unknown;
   rawData: unknown;
   programs: GuardianPortalProgramItem[];
