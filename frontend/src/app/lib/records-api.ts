@@ -487,6 +487,7 @@ export async function deleteProgramPhoto(programId: number, photoId: number): Pr
 
 export type GuardianPortalResident = {
   residentId: number;
+  facilityId: number;
   residentName: string;
   room: string | null;
 };

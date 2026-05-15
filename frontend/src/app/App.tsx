@@ -90,6 +90,12 @@ const GuardianSignupPage = lazy(() =>
   })),
 );
 
+const GuardianPortalPage = lazy(() =>
+  import("./pages/guardian-portal-page").then((module) => ({
+    default: module.GuardianPortalPage,
+  })),
+);
+
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
 const ROUTE_CHANGE_EVENT = "hangyeol:route-change";
 
@@ -177,6 +183,7 @@ function GuardianAuthFailure() {
 }
 
 function isGuardianProtectedPath(pathname: string) {
+  if (pathname === "/guardian/portal") return true;
   if (pathname === "/guardian/detail") return true;
   if (pathname.startsWith("/guardian/portal/residents/") && pathname.includes("/details/")) {
     return true;
@@ -367,6 +374,14 @@ export default function App() {
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <GuardianSignupPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/guardian/portal") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <GuardianPortalPage />
       </Suspense>
     );
   }

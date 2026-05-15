@@ -80,7 +80,7 @@ type GuardianCareDetail = {
   guardianName: string;
   recordDate: string;
   facilityName: string;
-  facilityPhone: string | null;
+  facilityContactPhone: string | null;
   resident: {
     birthDate: string;
     careGrade: string;
@@ -107,13 +107,16 @@ type DetailSectionKey =
 function TinyIconButton({
   label,
   children,
+  onClick,
 }: {
   label: string;
   children: ReactNode;
+  onClick?: () => void;
 }) {
   return (
     <button
       type="button"
+      onClick={onClick}
       aria-label={label}
       className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#374151] shadow-[0_10px_26px_-22px_rgba(17,24,39,0.45)]"
     >
@@ -394,6 +397,11 @@ function formatRecordDate(dateText: string): string {
   return `${year}년 ${month}월 ${day}일 ${weekday}`;
 }
 
+function toTelHref(phone: string): string | null {
+  const digits = phone.replace(/[^+\d]/g, "");
+  return digits ? `tel:${digits}` : null;
+}
+
 function resolveWalkOuting(physicalSupport: unknown, inOuting: string): string {
   const direct = textValue(child(physicalSupport, "walkOuting"), "");
   if (direct) return direct;
@@ -450,7 +458,7 @@ function mapGuardianPortalDetail(
           child(resident, "facilityName"),
         "시설",
       ),
-    facilityPhone:
+    facilityContactPhone:
       savedFacility?.contactPhone ??
       (textValue(
         response.facilityContactPhone ??
@@ -882,12 +890,17 @@ export function GuardianCareDetailPage({
   );
   const shouldShowSection = (key: DetailSectionKey) =>
     showAllSections || activeSection === key;
+  const inquiryTelHref = toTelHref(detailData.facilityContactPhone);
+  const inquiryDisabled = isAdminPreview || !inquiryTelHref;
+  const handleBack = () => {
+    window.location.href = isAdminPreview ? "/admin/care-details" : "/guardian/portal";
+  };
 
   return (
     <div className="min-h-[var(--app-vh)] bg-[#F7F7F8] text-[#111827]">
       <header className="sticky top-0 z-20 border-b border-[#E5E7EB] bg-[#F7F7F8]/95 backdrop-blur">
         <div className="mx-auto flex h-16 w-full max-w-[520px] items-center justify-between px-4">
-          <TinyIconButton label="뒤로가기">
+          <TinyIconButton label="뒤로가기" onClick={handleBack}>
             <ArrowLeft className="h-5 w-5" />
           </TinyIconButton>
           <div className="min-w-0 flex-1 px-2 text-center">
@@ -1393,22 +1406,39 @@ export function GuardianCareDetailPage({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            disabled={!detailData.facilityPhone}
-            onClick={() => {
-              if (detailData.facilityPhone) {
-                window.location.href = `tel:${detailData.facilityPhone}`;
-              }
-            }}
-            className={`mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-[8px] bg-white text-[#111827] ${
-              largeText ? "text-[16px]" : "text-[15px]"
-            } disabled:cursor-not-allowed disabled:bg-[#E5E7EB] disabled:text-[#6B7280]`}
-            style={{ fontWeight: 800 }}
-          >
-            <Phone className="h-4 w-4" />
-            시설에 문의하기
-          </button>
+          {inquiryDisabled ? (
+            <button
+              type="button"
+              disabled
+              className={`mt-5 flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-[8px] bg-white/65 text-[#6B7280] ${
+                largeText ? "text-[16px]" : "text-[15px]"
+              }`}
+              style={{ fontWeight: 800 }}
+            >
+              <Phone className="h-4 w-4" />
+              시설에 문의하기
+            </button>
+          ) : (
+            <a
+              href={inquiryTelHref ?? "#"}
+              className={`mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-[8px] bg-white text-[#111827] ${
+                largeText ? "text-[16px]" : "text-[15px]"
+              }`}
+              style={{ fontWeight: 800 }}
+            >
+              <Phone className="h-4 w-4" />
+              시설에 문의하기
+            </a>
+          )}
+          {inquiryDisabled ? (
+            <p
+              className={`mt-2 text-center text-[#D1D5DB] ${largeText ? "text-[13px]" : "text-[12px]"}`}
+            >
+              {isAdminPreview
+                ? "관리자 미리보기에서는 문의 기능이 비활성화됩니다."
+                : "시설 연락처가 등록되지 않아 문의하기를 사용할 수 없습니다."}
+            </p>
+          ) : null}
         </section>
 
         <p
