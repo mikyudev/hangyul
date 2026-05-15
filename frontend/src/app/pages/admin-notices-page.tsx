@@ -142,7 +142,20 @@ export function AdminNoticesPage() {
                       {unread ? (
                         <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-[#6B8FC1]" />
                       ) : null}
-                      <article className="px-5 py-4 sm:px-6 sm:py-5">
+                      <article
+                        className="cursor-pointer px-5 py-4 transition hover:bg-[#F8FAFD] sm:px-6 sm:py-5"
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={expanded}
+                        aria-controls={`notice-body-${notice.id}`}
+                        onClick={() => toggleNotice(notice.id)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            toggleNotice(notice.id);
+                          }
+                        }}
+                      >
                         <header className="flex flex-wrap items-center gap-2 text-[12px] text-[#7A8898]">
                           <span className="inline-flex items-center gap-1.5">
                             <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${categoryDotColor[notice.category]}`} />
@@ -179,14 +192,11 @@ export function AdminNoticesPage() {
                             </span>
                           ) : null}
                         </header>
-                        <button
-                          type="button"
-                          onClick={() => toggleNotice(notice.id)}
-                          className={`mt-2 flex w-full items-center justify-between gap-3 text-left text-[16px] leading-snug transition hover:text-[#14233A] ${
+                        <div
+                          className={`mt-2 flex w-full items-center justify-between gap-3 text-left text-[16px] leading-snug transition ${
                             unread ? "text-[#14233A]" : "text-[#3F4855]"
                           }`}
                           style={{ fontWeight: unread ? 780 : 600 }}
-                          aria-expanded={expanded}
                         >
                           <span className="min-w-0">{notice.title}</span>
                           {expanded ? (
@@ -194,12 +204,17 @@ export function AdminNoticesPage() {
                           ) : (
                             <ChevronDown className="h-4 w-4 shrink-0 text-[#7A8898]" />
                           )}
-                        </button>
-                        {expanded ? <NoticeBody body={notice.body} /> : null}
+                        </div>
+                        {expanded ? (
+                          <div id={`notice-body-${notice.id}`}>
+                            <NoticeBody body={notice.body} />
+                          </div>
+                        ) : null}
                         {expanded && attachment ? (
                           <a
                             href={attachment.href}
                             download
+                            onClick={(event) => event.stopPropagation()}
                             className="mt-4 inline-flex h-9 items-center gap-1.5 border border-[#CAD3DF] bg-white px-3 text-[12.5px] text-[#263247] transition hover:border-[#8C98AA] hover:bg-[#F3F6FB]"
                             style={{ fontWeight: 720 }}
                           >
