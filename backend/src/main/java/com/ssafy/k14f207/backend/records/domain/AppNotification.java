@@ -2,6 +2,7 @@ package com.ssafy.k14f207.backend.records.domain;
 
 import com.ssafy.k14f207.backend.management.entity.Facility;
 import com.ssafy.k14f207.backend.management.entity.Guardian;
+import com.ssafy.k14f207.backend.global.common.KoreaTime;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -65,6 +66,15 @@ public class AppNotification {
     @Column(name = "sent_at")
     private OffsetDateTime sentAt;
 
+    @Column(name = "scheduled_at")
+    private OffsetDateTime scheduledAt;
+
+    @Column(name = "solapi_group_id", length = 64)
+    private String solapiGroupId;
+
+    @Column(name = "solapi_message_id", length = 64)
+    private String solapiMessageId;
+
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
@@ -109,19 +119,41 @@ public class AppNotification {
                 .targetDate(targetDate)
                 .status(NotificationStatus.QUEUED)
                 .sentTextSnapshot(truncateSnapshot(sentTextSnapshot))
-                .createdAt(OffsetDateTime.now())
+                .createdAt(KoreaTime.now())
                 .build();
     }
 
     public void markSent(OffsetDateTime sentAt) {
+        markSent(sentAt, null, null);
+    }
+
+    public void markSent(OffsetDateTime sentAt, String solapiGroupId, String solapiMessageId) {
         this.status = NotificationStatus.SENT;
         this.sentAt = sentAt;
+        this.scheduledAt = null;
+        this.solapiGroupId = truncateProviderId(solapiGroupId);
+        this.solapiMessageId = truncateProviderId(solapiMessageId);
+        this.failReason = null;
+    }
+
+    public void markScheduled(OffsetDateTime scheduledAt, String solapiGroupId, String solapiMessageId) {
+        this.status = NotificationStatus.SCHEDULED;
+        this.scheduledAt = scheduledAt;
+        this.solapiGroupId = truncateProviderId(solapiGroupId);
+        this.solapiMessageId = truncateProviderId(solapiMessageId);
         this.failReason = null;
     }
 
     public void markFailed(String failReason) {
         this.status = NotificationStatus.FAILED;
         this.failReason = truncateReason(failReason);
+    }
+
+    private static String truncateProviderId(String value) {
+        if (value == null) {
+            return null;
+        }
+        return value.length() > 64 ? value.substring(0, 64) : value;
     }
 
     private static String truncateReason(String reason) {

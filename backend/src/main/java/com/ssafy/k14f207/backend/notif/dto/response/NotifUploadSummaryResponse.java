@@ -1,7 +1,7 @@
 package com.ssafy.k14f207.backend.notif.dto.response;
 
 import com.ssafy.k14f207.backend.records.repository.NotifUploadSummaryProjection;
-import java.time.format.DateTimeFormatter;
+import com.ssafy.k14f207.backend.global.common.KoreaTime;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -24,14 +24,14 @@ public class NotifUploadSummaryResponse {
                 .uploadId(projection.getUploadId())
                 .fileName(projection.getFileName())
                 .targetPeriod(projection.getTargetPeriod())
-                .uploadedAt(projection.getUploadedAt().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
+                .uploadedAt(KoreaTime.format(projection.getUploadedAt()))
                 .totalCount(nullSafeLong(projection.getTotalCount()))
                 .sentCount(nullSafeLong(projection.getSentCount()))
                 .failedCount(nullSafeLong(projection.getFailedCount()))
                 .queuedCount(nullSafeLong(projection.getQueuedCount()))
                 .lastSentAt(projection.getLastSentAt() == null
                         ? null
-                        : projection.getLastSentAt().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
+                        : KoreaTime.format(projection.getLastSentAt()))
                 .build();
     }
 

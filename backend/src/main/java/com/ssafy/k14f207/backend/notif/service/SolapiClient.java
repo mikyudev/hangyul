@@ -3,10 +3,12 @@ package com.ssafy.k14f207.backend.notif.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
+import com.ssafy.k14f207.backend.global.common.KoreaTime;
 import com.ssafy.k14f207.backend.notif.config.SolapiProperties;
 import com.ssafy.k14f207.backend.notif.dto.solapi.SolapiMessage;
 import com.ssafy.k14f207.backend.notif.dto.solapi.SolapiSendManyRequest;
 import com.ssafy.k14f207.backend.notif.dto.solapi.SolapiSendManyResponse;
+import java.time.OffsetDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,9 +34,14 @@ public class SolapiClient {
     private final ObjectMapper objectMapper;
 
     public SolapiSendManyResponse sendMany(List<SolapiMessage> messages) {
+        return sendMany(messages, null);
+    }
+
+    public SolapiSendManyResponse sendMany(List<SolapiMessage> messages, OffsetDateTime scheduledAt) {
         SolapiSendManyRequest body = SolapiSendManyRequest.builder()
                 .messages(messages)
                 .strict(false)
+                .scheduledDate(KoreaTime.format(scheduledAt))
                 .build();
 
         try {

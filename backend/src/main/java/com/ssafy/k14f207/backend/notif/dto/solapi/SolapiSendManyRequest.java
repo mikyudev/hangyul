@@ -12,4 +12,5 @@ public class SolapiSendManyRequest {
 
     private final List<SolapiMessage> messages;
     private final boolean strict;
+    private final String scheduledDate;
 }

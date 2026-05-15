@@ -1,5 +1,6 @@
 package com.ssafy.k14f207.backend.records.domain;
 
+import com.ssafy.k14f207.backend.global.common.KoreaTime;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -40,7 +41,7 @@ public class ProgramPhoto {
         ProgramPhoto photo = new ProgramPhoto();
         photo.program = program;
         photo.photoUrl = photoUrl;
-        photo.uploadedAt = OffsetDateTime.now();
+        photo.uploadedAt = KoreaTime.now();
         return photo;
     }
 }

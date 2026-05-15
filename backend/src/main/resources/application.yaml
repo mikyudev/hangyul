@@ -7,6 +7,11 @@ spring:
     username: ${SPRING_DATASOURCE_USERNAME:appuser}
     password: ${SPRING_DATASOURCE_PASSWORD:change-me}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      connection-init-sql: SET TIME ZONE 'Asia/Seoul'
+
+  jackson:
+    time-zone: Asia/Seoul
 
   jpa:
     hibernate:
