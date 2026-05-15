@@ -10,6 +10,7 @@ import com.ssafy.k14f207.backend.global.storage.ObjectStorageService;
 import com.ssafy.k14f207.backend.management.entity.ConsentStatus;
 import com.ssafy.k14f207.backend.management.entity.Guardian;
 import com.ssafy.k14f207.backend.management.entity.ResidentGuardian;
+import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
 import com.ssafy.k14f207.backend.management.repository.GuardianRepository;
 import com.ssafy.k14f207.backend.management.repository.ResidentGuardianRepository;
 import com.ssafy.k14f207.backend.records.domain.ApprovalStatus;
@@ -59,6 +60,7 @@ public class GuardianPortalService {
 
     private final GuardianRepository guardianRepository;
     private final ResidentGuardianRepository residentGuardianRepository;
+    private final FacilityRepository facilityRepository;
     private final UserRepository userRepository;
     private final ResidentRepository residentRepository;
     private final Repository refinedRecordRepository;
@@ -102,6 +104,7 @@ public class GuardianPortalService {
             }
             residents.add(GuardianPortalResidentItemResponse.builder()
                     .residentId(resident.getId())
+                    .facilityId(resident.getFacilityId())
                     .residentName(resident.getName())
                     .room(resident.getRoom())
                     .build());
@@ -168,12 +171,16 @@ public class GuardianPortalService {
                 .orElseGet(() -> toJsonNode("{}"));
 
         List<GuardianPortalProgramItemResponse> programs = buildProgramItems(residentId, detail.getRecordDate());
+        String facilityContactPhone = facilityRepository.findById(detail.getResident().getFacilityId())
+                .map(facility -> facility.getContactPhone())
+                .orElse(null);
 
         return GuardianPortalDetailResponse.builder()
                 .detailId(detail.getId())
                 .residentId(detail.getResident().getId())
                 .residentName(detail.getResident().getName())
                 .recordDate(detail.getRecordDate().toString())
+                .facilityContactPhone(facilityContactPhone)
                 .currentText(toJsonNode(detail.getCurrentText()))
                 .rawData(rawData)
                 .programs(programs)

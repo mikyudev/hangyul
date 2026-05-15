@@ -3,6 +3,7 @@ package com.ssafy.k14f207.backend.records.service;
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
 import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
+import com.ssafy.k14f207.backend.global.common.KoreaTime;
 import com.ssafy.k14f207.backend.global.storage.ObjectStorageService;
 import com.ssafy.k14f207.backend.management.entity.Facility;
 import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
@@ -15,7 +16,6 @@ import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramPhotoUploadResponse;
 import com.ssafy.k14f207.backend.records.repository.ProgramPhotoRepository;
 import com.ssafy.k14f207.backend.records.repository.ProgramRepository;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -28,7 +28,6 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class ProgramPhotoService {
 
-    private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
     private static final long MAX_FILE_SIZE_BYTES = 10L * 1024L * 1024L;
     private static final int MAX_FILES_PER_REQUEST = 20;
     private static final List<String> ALLOWED_EXTENSIONS = List.of(".jpg", ".jpeg", ".png", ".webp");
@@ -175,7 +174,7 @@ public class ProgramPhotoService {
         return ProgramPhotoItemResponse.builder()
                 .photoId(photo.getId())
                 .photoUrl(objectStorageService.createProgramPhotoAccessUrl(photo.getPhotoUrl()))
-                .uploadedAt(DATE_TIME_FORMATTER.format(photo.getUploadedAt()))
+                .uploadedAt(KoreaTime.format(photo.getUploadedAt()))
                 .build();
     }
 

@@ -306,6 +306,14 @@ export async function updateGuardianConsent(
 
 // ─── Facility (시설 정보) ──────────────────────────────────────────────────────
 
+/** GET /api/management/facility — 시설 정보 조회 */
+export async function getFacility(options: ApiRequestOptions = {}): Promise<FacilityDetail> {
+  const res = await apiFetch(API_PATHS.management.facility, {
+    signal: options.signal,
+  });
+  return parseData(res);
+}
+
 /** POST /api/management/facility — 시설 등록 */
 export async function createFacility(body: FacilityUpsertRequest): Promise<FacilityDetail> {
   const res = await apiFetch(API_PATHS.management.facility, {

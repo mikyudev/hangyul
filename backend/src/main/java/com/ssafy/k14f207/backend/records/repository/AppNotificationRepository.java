@@ -41,7 +41,7 @@ public interface AppNotificationRepository extends JpaRepository<AppNotification
             )
             from AppNotification n
             where n.facility.id = :facilityId
-              and n.status = :status
+              and n.status in :statuses
               and n.refinedRecord.id in :draftIds
             group by
                 n.refinedRecord.id,
@@ -55,7 +55,7 @@ public interface AppNotificationRepository extends JpaRepository<AppNotification
             """)
     List<ApprovalDuplicateTargetProjection> findDuplicateSendTargetsByFacilityAndDraftIds(
             @Param("facilityId") Long facilityId,
-            @Param("status") NotificationStatus status,
+            @Param("statuses") Collection<NotificationStatus> statuses,
             @Param("draftIds") Collection<Long> draftIds
     );
 
@@ -68,7 +68,7 @@ public interface AppNotificationRepository extends JpaRepository<AppNotification
                 count(n.id),
                 sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.SENT then 1 else 0 end),
                 sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.FAILED then 1 else 0 end),
-                sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.QUEUED then 1 else 0 end),
+                sum(case when n.status in (com.ssafy.k14f207.backend.records.domain.NotificationStatus.QUEUED, com.ssafy.k14f207.backend.records.domain.NotificationStatus.SCHEDULED) then 1 else 0 end),
                 max(n.sentAt)
             )
             from AppNotification n
@@ -88,7 +88,7 @@ public interface AppNotificationRepository extends JpaRepository<AppNotification
                 count(n.id),
                 sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.SENT then 1 else 0 end),
                 sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.FAILED then 1 else 0 end),
-                sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.QUEUED then 1 else 0 end),
+                sum(case when n.status in (com.ssafy.k14f207.backend.records.domain.NotificationStatus.QUEUED, com.ssafy.k14f207.backend.records.domain.NotificationStatus.SCHEDULED) then 1 else 0 end),
                 max(n.sentAt)
             )
             from AppNotification n
@@ -112,7 +112,7 @@ public interface AppNotificationRepository extends JpaRepository<AppNotification
                 count(n.id),
                 sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.SENT then 1 else 0 end),
                 sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.FAILED then 1 else 0 end),
-                sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.QUEUED then 1 else 0 end),
+                sum(case when n.status in (com.ssafy.k14f207.backend.records.domain.NotificationStatus.QUEUED, com.ssafy.k14f207.backend.records.domain.NotificationStatus.SCHEDULED) then 1 else 0 end),
                 max(n.sentAt)
             )
             from AppNotification n
@@ -136,7 +136,7 @@ public interface AppNotificationRepository extends JpaRepository<AppNotification
                 count(n.id),
                 sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.SENT then 1 else 0 end),
                 sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.FAILED then 1 else 0 end),
-                sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.QUEUED then 1 else 0 end),
+                sum(case when n.status in (com.ssafy.k14f207.backend.records.domain.NotificationStatus.QUEUED, com.ssafy.k14f207.backend.records.domain.NotificationStatus.SCHEDULED) then 1 else 0 end),
                 max(n.sentAt)
             )
             from AppNotification n

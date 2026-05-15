@@ -8,6 +8,14 @@ import { FinalCta } from "./components/final-cta";
 import { Footer } from "./components/footer";
 import { useLandingMotion } from "./hooks/use-landing-motion";
 import { getCurrentUser } from "./lib/auth-api";
+import { AdminSidebar } from "./components/admin-dashboard/admin-sidebar";
+import {
+  FACILITY_PROFILE_CHANGE_EVENT,
+  isFacilityDetailReady,
+  isFacilityProfileReady,
+  saveFacilityProfile,
+} from "./lib/facility-profile";
+import { getFacility } from "./lib/management-api";
 
 const AdminLoginPage = lazy(() =>
   import("./pages/admin-login-page").then((module) => ({
@@ -85,6 +93,12 @@ const GuardianSignupPage = lazy(() =>
   })),
 );
 
+const GuardianPortalPage = lazy(() =>
+  import("./pages/guardian-portal-page").then((module) => ({
+    default: module.GuardianPortalPage,
+  })),
+);
+
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
 const ROUTE_CHANGE_EVENT = "hangyeol:route-change";
 
@@ -100,6 +114,11 @@ type AdminAuthState = {
 
 type GuardianAuthState = {
   status: "idle" | "checking" | "authenticated" | "failed";
+  routeKey: string;
+};
+
+type FacilityProfileState = {
+  status: "idle" | "checking" | "ready" | "required";
   routeKey: string;
 };
 
@@ -119,6 +138,68 @@ function GuardianRouteFallback() {
   );
 }
 
+function FacilityProfileRequiredPage() {
+  const goToMypage = () => {
+    window.history.pushState(null, "", "/admin/mypage");
+    window.dispatchEvent(new Event(ROUTE_CHANGE_EVENT));
+  };
+
+  return (
+    <div className="bg-white text-[#172033]">
+      <div className="flex min-h-[var(--app-vh)] items-start">
+        <AdminSidebar />
+        <main className="flex-1 min-w-0">
+          <div className="mx-auto flex min-h-[var(--app-vh)] max-w-[980px] items-center px-5 py-10 sm:px-8">
+            <section className="group relative w-full overflow-hidden border border-[#D8DEE8] bg-white px-6 py-8 shadow-[0_24px_54px_-36px_rgba(20,35,58,0.45)] transition hover:border-[#BFDCC8] hover:shadow-[0_30px_68px_-38px_rgba(47,110,67,0.34)] lg:pr-[280px]">
+              <div className="relative z-10 max-w-[680px]">
+                <p className="text-[13px] text-[#6E7786]" style={{ fontWeight: 720 }}>
+                  시설 정보 등록 필요
+                </p>
+                <h1 className="mt-2 text-[26px] leading-tight text-[#172033]" style={{ fontWeight: 820 }}>
+                  한결을 사용하기 전에 시설 정보를 먼저 저장해 주세요.
+                </h1>
+                <p className="mt-3 text-[14px] leading-relaxed text-[#5D6B7B]">
+                  <span className="block">
+                    알림톡 발송 문구와 보호자 상세 화면에는 시설명과 대표 연락처가 함께 사용됩니다.
+                  </span>
+                  <span className="block">
+                    마이페이지의 시설 정보 등록·수정 항목을 한 번 저장하면 모든 기능을 이용할 수 있습니다.
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  onClick={goToMypage}
+                  className="mt-6 inline-flex h-11 items-center justify-center bg-[#263247] px-5 text-[14px] text-white transition hover:bg-[#172033] focus:outline-none focus:ring-2 focus:ring-[#72BF86] focus:ring-offset-2"
+                  style={{ fontWeight: 780 }}
+                >
+                  시설 정보 등록하러 가기
+                </button>
+              </div>
+
+              <div
+                className="pointer-events-none absolute inset-y-0 right-8 hidden w-[250px] items-center justify-center lg:flex"
+                aria-hidden="true"
+              >
+                <div className="absolute h-32 w-36 rounded-full bg-[#E8F5EC] blur-2xl transition group-hover:bg-[#D7F0DF]" />
+                <img
+                  src="/icons/hangyeol-app.png"
+                  alt=""
+                  className="absolute left-1/2 top-1/2 h-[188px] w-[188px] -translate-x-1/2 -translate-y-1/2 object-contain opacity-100 drop-shadow-[0_18px_28px_rgba(20,35,58,0.18)] transition duration-300 ease-out group-hover:scale-95 group-hover:opacity-0 group-focus-within:scale-95 group-focus-within:opacity-0"
+                />
+                <img
+                  src="/icons/hangyeol-bow.png"
+                  alt=""
+                  className="absolute left-1/2 top-1/2 h-[228px] w-[228px] -translate-x-1/2 -translate-y-1/2 scale-95 object-contain opacity-0 drop-shadow-[0_18px_28px_rgba(20,35,58,0.18)] transition duration-300 ease-out group-hover:scale-100 group-hover:opacity-100 group-focus-within:scale-100 group-focus-within:opacity-100"
+                />
+              </div>
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
 function GuardianAuthFailure() {
   return (
     <div className="flex min-h-[var(--app-vh)] flex-col items-center justify-center gap-2 bg-white px-6 text-center">
@@ -133,6 +214,7 @@ function GuardianAuthFailure() {
 }
 
 function isGuardianProtectedPath(pathname: string) {
+  if (pathname === "/guardian/portal") return true;
   if (pathname === "/guardian/detail") return true;
   if (pathname.startsWith("/guardian/portal/residents/") && pathname.includes("/details/")) {
     return true;
@@ -149,6 +231,14 @@ function getCurrentLocation(): AppLocation {
 
 function getRouteKey(location: AppLocation) {
   return `${location.pathname}${location.search}`;
+}
+
+function isFacilityUser(user: CurrentUser) {
+  return user.userType === "FACILITY";
+}
+
+function isGuardianUser(user: CurrentUser) {
+  return user.userType === "GUARDIAN";
 }
 
 function LandingPage() {
@@ -173,6 +263,11 @@ export default function App() {
   const [location, setLocation] = useState(getCurrentLocation);
   const { pathname } = location;
   const routeKey = getRouteKey(location);
+  const [facilityProfileReady, setFacilityProfileReady] = useState(() => isFacilityProfileReady());
+  const [facilityProfileState, setFacilityProfileState] = useState<FacilityProfileState>({
+    status: "idle",
+    routeKey: "",
+  });
   const [adminAuth, setAdminAuth] = useState<AdminAuthState>({
     status: "idle",
     routeKey: "",
@@ -213,6 +308,53 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const refreshFacilityProfile = () => setFacilityProfileReady(isFacilityProfileReady());
+    window.addEventListener("storage", refreshFacilityProfile);
+    window.addEventListener(FACILITY_PROFILE_CHANGE_EVENT, refreshFacilityProfile);
+    return () => {
+      window.removeEventListener("storage", refreshFacilityProfile);
+      window.removeEventListener(FACILITY_PROFILE_CHANGE_EVENT, refreshFacilityProfile);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (
+      !requiresAdminAuth ||
+      adminAuth.status !== "authenticated" ||
+      adminAuth.routeKey !== routeKey
+    ) {
+      setFacilityProfileState({ status: "idle", routeKey: "" });
+      return;
+    }
+
+    let cancelled = false;
+    const checkingRouteKey = routeKey;
+    setFacilityProfileState({ status: "checking", routeKey: checkingRouteKey });
+
+    getFacility()
+      .then((facility) => {
+        if (cancelled) return;
+        if (isFacilityDetailReady(facility)) {
+          saveFacilityProfile(facility);
+          setFacilityProfileReady(true);
+          setFacilityProfileState({ status: "ready", routeKey: checkingRouteKey });
+        } else {
+          setFacilityProfileReady(false);
+          setFacilityProfileState({ status: "required", routeKey: checkingRouteKey });
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setFacilityProfileReady(false);
+        setFacilityProfileState({ status: "required", routeKey: checkingRouteKey });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [adminAuth.routeKey, adminAuth.status, requiresAdminAuth, routeKey]);
+
+  useEffect(() => {
     if (!requiresAdminAuth) {
       setAdminAuth({ status: "idle", routeKey: "" });
       return;
@@ -223,9 +365,13 @@ export default function App() {
     setAdminAuth({ status: "checking", routeKey: checkingRouteKey });
 
     getCurrentUser()
-      .then(() => {
+      .then((user) => {
         if (!cancelled) {
-          setAdminAuth({ status: "authenticated", routeKey: checkingRouteKey });
+          if (isFacilityUser(user)) {
+            setAdminAuth({ status: "authenticated", routeKey: checkingRouteKey });
+            return;
+          }
+          window.location.href = "/admin/login";
         }
       })
       .catch(() => {
@@ -250,9 +396,13 @@ export default function App() {
     setGuardianAuth({ status: "checking", routeKey: checkingRouteKey });
 
     getCurrentUser()
-      .then(() => {
+      .then((user) => {
         if (!cancelled) {
-          setGuardianAuth({ status: "authenticated", routeKey: checkingRouteKey });
+          if (isGuardianUser(user)) {
+            setGuardianAuth({ status: "authenticated", routeKey: checkingRouteKey });
+            return;
+          }
+          setGuardianAuth({ status: "failed", routeKey: checkingRouteKey });
         }
       })
       .catch(() => {
@@ -288,6 +438,32 @@ export default function App() {
     return <GuardianRouteFallback />;
   }
 
+  if (
+    requiresAdminAuth &&
+    adminAuth.status === "authenticated" &&
+    adminAuth.routeKey === routeKey &&
+    facilityProfileState.routeKey !== routeKey
+  ) {
+    return <AdminRouteFallback />;
+  }
+
+  if (
+    requiresAdminAuth &&
+    facilityProfileState.status === "checking" &&
+    facilityProfileState.routeKey === routeKey
+  ) {
+    return <AdminRouteFallback />;
+  }
+
+  if (
+    requiresAdminAuth &&
+    !facilityProfileReady &&
+    facilityProfileState.routeKey === routeKey &&
+    pathname !== "/admin/mypage"
+  ) {
+    return <FacilityProfileRequiredPage />;
+  }
+
   if (pathname === "/admin/login") {
     return (
       <Suspense fallback={<AdminRouteFallback />}>
@@ -308,6 +484,14 @@ export default function App() {
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <GuardianSignupPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/guardian/portal") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <GuardianPortalPage />
       </Suspense>
     );
   }

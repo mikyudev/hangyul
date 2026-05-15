@@ -3,6 +3,7 @@ package com.ssafy.k14f207.backend.management.controller;
 import com.ssafy.k14f207.backend.auth.security.CurrentUser;
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
 import com.ssafy.k14f207.backend.global.response.ApiResponse;
+import com.ssafy.k14f207.backend.management.dto.response.FacilityDetailResponse;
 import com.ssafy.k14f207.backend.management.dto.response.GuardianDetailResponse;
 import com.ssafy.k14f207.backend.management.dto.response.GuardianListResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentDetailResponse;
@@ -24,6 +25,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class ManagementQueryController {
 
     private final ManagementQueryService managementQueryService;
+
+    @GetMapping("/facility")
+    public ApiResponse<FacilityDetailResponse> getFacilityDetail(
+            @CurrentUser UserPrincipal userPrincipal
+    ) {
+        FacilityDetailResponse response = managementQueryService.getFacilityDetail(userPrincipal);
+        return ApiResponse.success("Facility profile fetched successfully.", response);
+    }
 
     @GetMapping("/guardians")
     public ApiResponse<GuardianListResponse> listGuardians(

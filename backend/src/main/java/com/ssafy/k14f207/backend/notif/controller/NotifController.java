@@ -37,7 +37,7 @@ public class NotifController {
             @CurrentUser UserPrincipal userPrincipal,
             @Valid @RequestBody NotifSendRequest request
     ) {
-        NotifSendResponse response = notifSendOrchestrator.send(userPrincipal, request.getRefinedRecordIds());
+        NotifSendResponse response = notifSendOrchestrator.send(userPrincipal, request);
         return ApiResponse.success("알림톡 발송 처리 완료", response);
     }
 

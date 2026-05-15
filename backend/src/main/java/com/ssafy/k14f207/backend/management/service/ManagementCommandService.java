@@ -290,7 +290,7 @@ public class ManagementCommandService {
         /*
         String normalized = PhoneNumbers.normalizeKorean(phone);
         if (normalized == null || !GUARDIAN_PHONE_PATTERN.matcher(normalized).matches()) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "?꾪솕踰덊샇 ?뺤떇???щ컮瑜댁? ?딆뒿?덈떎.");
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "전화번호 형식이 올바르지 않습니다.");
         }
         return normalized;
         */

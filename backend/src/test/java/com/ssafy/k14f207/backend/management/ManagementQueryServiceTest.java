@@ -17,6 +17,7 @@ import com.ssafy.k14f207.backend.records.domain.ProgramPhoto;
 import com.ssafy.k14f207.backend.records.domain.RawRecord;
 import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
 import com.ssafy.k14f207.backend.records.domain.Resident;
+import com.ssafy.k14f207.backend.management.dto.response.FacilityDetailResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalPhotoPageResponse;
@@ -83,6 +84,33 @@ class ManagementQueryServiceTest {
 
     @InjectMocks
     private ManagementQueryService managementQueryService;
+
+    @Test
+    @DisplayName("facility profile query succeeds")
+    void getFacilityDetail_success() {
+        Facility facility = Facility.create(
+                10L,
+                "Test Facility",
+                "02-1111-2222",
+                "facility@test.com",
+                OffsetDateTime.parse("2026-01-01T00:00:00+09:00"),
+                OffsetDateTime.parse("2026-12-31T23:59:59+09:00"),
+                java.time.LocalTime.of(18, 0)
+        );
+        ReflectionTestUtils.setField(facility, "id", 50L);
+
+        given(facilityRepository.findByUserId(10L)).willReturn(Optional.of(facility));
+
+        FacilityDetailResponse response = managementQueryService.getFacilityDetail(UserPrincipal.create(10L));
+
+        assertThat(response.getFacilityId()).isEqualTo(50L);
+        assertThat(response.getName()).isEqualTo("Test Facility");
+        assertThat(response.getContactPhone()).isEqualTo("02-1111-2222");
+        assertThat(response.getContactEmail()).isEqualTo("facility@test.com");
+        assertThat(response.getContractStartedAt()).isEqualTo(OffsetDateTime.parse("2026-01-01T00:00:00+09:00"));
+        assertThat(response.getContractEndedAt()).isEqualTo(OffsetDateTime.parse("2026-12-31T23:59:59+09:00"));
+        assertThat(response.getSendTime()).isEqualTo(java.time.LocalTime.of(18, 0));
+    }
 
     @Test
     @DisplayName("facility resident detail list query succeeds")

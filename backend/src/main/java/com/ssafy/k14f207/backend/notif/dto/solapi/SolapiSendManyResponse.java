@@ -13,6 +13,7 @@ import lombok.Setter;
 public class SolapiSendManyResponse {
 
     private GroupInfo groupInfo;
+    private List<SolapiMessageResult> messageList;
     private List<SolapiMessageResult> failedMessageList;
 
     @Getter

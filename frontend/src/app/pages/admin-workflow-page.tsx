@@ -28,13 +28,21 @@ import {
   Loader2,
   MessageCircle,
   Send,
+  Trash2,
   UploadCloud,
   X,
 } from "lucide-react";
 import { EvergreenLogoMark } from "../components/logo-text";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import {
+  formatScheduledAtLabel,
+  formatScheduledSendLabel,
+  getScheduledSendOffsetDateTime,
   getScheduledSendSettings,
+  getTodayDateString,
+  isScheduledSendInPast,
+  normalizeScheduledSendSettings,
+  saveScheduledReservationSummary,
   saveScheduledSendSettings,
   type ScheduledSendSettings,
 } from "../lib/notification-settings";
@@ -50,6 +58,7 @@ import {
   type WorkflowStage,
 } from "../components/admin-workflow/workflow-cache";
 import { listGuardians, listResidents } from "../lib/management-api";
+import { ApiError } from "../lib/api-client";
 import { sendNotifs } from "../lib/notif-api";
 import {
   approveDecision,
@@ -74,6 +83,13 @@ import {
 import kakaoSquare from "../../assets/kakao/kakao-square.svg";
 
 type ReviewStatus = "정상" | "특이사항" | "오류";
+type SendMode = "immediate" | "scheduled";
+type SendPhotoSummary = {
+  id: string;
+  programName: string;
+  targetCount: number;
+  photoCount: number;
+};
 
 const SECTION_KEYS = ["health", "activity"] as const;
 type SectionKey = (typeof SECTION_KEYS)[number];
@@ -589,11 +605,11 @@ function UploadHero({
                 }
               }}
               disabled={programUploading}
-              className="mt-3 inline-flex h-10 items-center justify-center gap-2 border border-[#C9D1DC] bg-white px-4 text-[13px] text-[#263247] transition hover:bg-[#F4F6F8] disabled:cursor-not-allowed disabled:opacity-50"
+              className="mt-3 inline-flex h-10 items-center justify-center gap-2 bg-[#263247] px-4 text-[13px] text-white transition hover:bg-[#172033] disabled:cursor-not-allowed disabled:opacity-50"
               style={{ fontWeight: 760 }}
             >
               <UploadCloud className="h-4 w-4" />
-              {programUploadDone ? "다시 업로드" : "엑셀 파일 선택"}
+              {programUploadDone ? "파일 변경" : "파일 선택"}
             </button>
           </div>
         </div>
@@ -957,6 +973,7 @@ function ResultPanel({
   onBulkPhotoChange,
   onTogglePhotoHistory,
   onTogglePhotoUpload,
+  onDeletePhotoUpload,
   onDeletePhotoFile,
   photoUploadEnabled,
   photoError,
@@ -991,6 +1008,7 @@ function ResultPanel({
   onBulkPhotoChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onTogglePhotoHistory: () => void;
   onTogglePhotoUpload: (uploadId: string) => void;
+  onDeletePhotoUpload: (uploadId: string) => void;
   onDeletePhotoFile: (uploadId: string, fileId: string) => void;
   photoUploadEnabled: boolean;
   photoError: string | null;
@@ -1095,53 +1113,72 @@ function ResultPanel({
                 const uploadFiles = upload.files ?? [];
                 const visiblePhotoCount = uploadFiles.length || upload.photoCount;
                 const uploadOpen = expandedPhotoUploadIds.has(upload.id);
+                const uploadDeleting = uploadFiles.some((file) => photoDeletingIds.has(`${upload.id}:${file.id}`));
                 return (
                   <li key={upload.id} className="border-b border-[#E3E7EE] last:border-b-0 text-[12px] text-[#263247]">
-                    <button
-                      type="button"
-                      onClick={() => onTogglePhotoUpload(upload.id)}
-                      className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-3 py-1.5 text-left transition hover:bg-[#F7FAFE]"
-                      aria-expanded={uploadOpen}
-                    >
-                      <span className="min-w-0 truncate" style={{ fontWeight: 720 }}>
-                        {upload.programName}
-                      </span>
-                      <span className="shrink-0 whitespace-nowrap text-[#687383]">
-                        {upload.targetCount}명 · 사진 {visiblePhotoCount}장
-                      </span>
-                      {uploadOpen ? (
-                        <ChevronUp className="h-3 w-3 shrink-0 text-[#7A8898]" />
-                      ) : (
-                        <ChevronDown className="h-3 w-3 shrink-0 text-[#7A8898]" />
-                      )}
-                    </button>
+                    <div className="flex items-center gap-1 px-3 py-1.5 transition hover:bg-[#F7FAFE]">
+                      <button
+                        type="button"
+                        onClick={() => onTogglePhotoUpload(upload.id)}
+                        className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 text-left"
+                        aria-expanded={uploadOpen}
+                      >
+                        <span className="min-w-0 truncate" style={{ fontWeight: 720 }}>
+                          {upload.programName}
+                        </span>
+                        <span className="shrink-0 whitespace-nowrap text-[#687383]">
+                          {upload.targetCount}명 · 사진 {visiblePhotoCount}장
+                        </span>
+                        {uploadOpen ? (
+                          <ChevronUp className="h-3 w-3 shrink-0 text-[#7A8898]" />
+                        ) : (
+                          <ChevronDown className="h-3 w-3 shrink-0 text-[#7A8898]" />
+                        )}
+                      </button>
+                    </div>
                     {uploadOpen ? (
-                      <ul className="flex flex-wrap gap-1.5 border-t border-[#EEF1F5] bg-[#FAFBFC] px-3 py-1.5">
-                        {uploadFiles.map((file) => {
-                          const deletingKey = `${upload.id}:${file.id}`;
-                          const deleting = photoDeletingIds.has(deletingKey);
-                          return (
-                            <li
-                              key={file.id}
-                              className="inline-flex h-6 max-w-full items-center gap-1 border border-[#D8DEE8] bg-white pl-2 pr-1 text-[11.5px] text-[#4E5866]"
+                      <div className="border-t border-[#EEF1F5] bg-[#FAFBFC] px-3 py-1.5">
+                        {uploadFiles.length > 1 ? (
+                          <div className="mb-1 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => onDeletePhotoUpload(upload.id)}
+                              disabled={uploadDeleting}
+                              className="inline-flex h-5 items-center gap-1 border border-[#E5B8B8] bg-white px-1.5 text-[10.5px] text-[#B23A3A] transition hover:bg-[#FFF5F5] disabled:cursor-not-allowed disabled:opacity-50"
+                              title="이 첨부 내역의 사진 전체 삭제"
                             >
-                              <span className="max-w-[180px] truncate" title={file.fileName}>
-                                {file.fileName}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => onDeletePhotoFile(upload.id, file.id)}
-                                disabled={deleting}
-                                className="inline-flex h-4 w-4 items-center justify-center text-[#B23A3A] transition hover:bg-[#FFF5F5] disabled:cursor-not-allowed disabled:opacity-50"
-                                aria-label={`${file.fileName} 삭제`}
-                                title="첨부 사진 삭제"
+                              {uploadDeleting ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <Trash2 className="h-2.5 w-2.5" />}
+                              전체삭제
+                            </button>
+                          </div>
+                        ) : null}
+                        <ul className="flex flex-wrap gap-1.5">
+                          {uploadFiles.map((file) => {
+                            const deletingKey = `${upload.id}:${file.id}`;
+                            const deleting = photoDeletingIds.has(deletingKey);
+                            return (
+                              <li
+                                key={file.id}
+                                className="inline-flex h-6 max-w-full items-center gap-1 border border-[#D8DEE8] bg-white pl-2 pr-1 text-[11.5px] text-[#4E5866]"
                               >
-                                {deleting ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3" />}
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
+                                <span className="max-w-[180px] truncate" title={file.fileName}>
+                                  {file.fileName}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => onDeletePhotoFile(upload.id, file.id)}
+                                  disabled={deleting}
+                                  className="inline-flex h-4 w-4 items-center justify-center text-[#B23A3A] transition hover:bg-[#FFF5F5] disabled:cursor-not-allowed disabled:opacity-50"
+                                  aria-label={`${file.fileName} 삭제`}
+                                  title="첨부 사진 삭제"
+                                >
+                                  {deleting ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3" />}
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
                     ) : null}
                   </li>
                 );
@@ -1608,33 +1645,267 @@ function ProgramDuplicateWarningModal({
   );
 }
 
+type TimePeriod = "AM" | "PM";
+
+function clampNumber(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function parseScheduledTime(value: string) {
+  const [rawHour, rawMinute] = value.split(":");
+  const hour24 = clampNumber(Number(rawHour) || 0, 0, 23);
+  const minute = clampNumber(Number(rawMinute) || 0, 0, 59);
+  const period: TimePeriod = hour24 >= 12 ? "PM" : "AM";
+  const hour12 = hour24 % 12 || 12;
+
+  return { hour12, minute, period };
+}
+
+function toScheduledTime(hour12: number, minute: number, period: TimePeriod) {
+  const safeHour = clampNumber(hour12, 1, 12);
+  const safeMinute = clampNumber(minute, 0, 59);
+  const hour24 = period === "PM" ? (safeHour % 12) + 12 : safeHour % 12;
+
+  return `${String(hour24).padStart(2, "0")}:${String(safeMinute).padStart(2, "0")}`;
+}
+
+function shiftDateString(value: string, offset: number) {
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return getTodayDateString();
+  date.setDate(date.getDate() + offset);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function TimeWheelNumberInput({
+  value,
+  ariaLabel,
+  onIncrease,
+  onDecrease,
+  onChange,
+}: {
+  value: number;
+  ariaLabel: string;
+  onIncrease: () => void;
+  onDecrease: () => void;
+  onChange: (value: number) => void;
+}) {
+  const displayValue = String(value).padStart(2, "0");
+
+  return (
+    <div className="grid min-w-0 gap-1">
+      <button
+        type="button"
+        onClick={onIncrease}
+        aria-label={`${ariaLabel} 올리기`}
+        className="flex h-8 min-w-0 items-center justify-center border border-[#D8DEE8] bg-[#F8FAFC] text-[#4E5866] transition hover:bg-[#EEF2F7]"
+      >
+        <ChevronUp className="h-4 w-4" />
+      </button>
+      <div className="relative h-10 min-w-0 overflow-hidden border border-[#CAD3DF] bg-white">
+        <input
+          value={displayValue}
+          onFocus={(event) => event.currentTarget.select()}
+          onChange={(event) => {
+            const next = Number(event.target.value.replace(/\D/g, ""));
+            if (Number.isFinite(next)) onChange(next);
+          }}
+          inputMode="numeric"
+          aria-label={ariaLabel}
+          className="peer absolute inset-0 z-10 h-full w-full bg-white text-center text-[16px] text-[#172033] opacity-0 outline-none transition-opacity focus:opacity-100"
+          style={{ fontWeight: 760 }}
+        />
+        <span
+          key={displayValue}
+          className="pointer-events-none absolute inset-0 flex items-center justify-center text-[16px] text-[#172033] peer-focus:opacity-0 [animation:hangyeol-time-roll_180ms_ease-out]"
+          style={{ fontWeight: 760 }}
+        >
+          {displayValue}
+        </span>
+      </div>
+      <button
+        type="button"
+        onClick={onDecrease}
+        aria-label={`${ariaLabel} 내리기`}
+        className="flex h-8 min-w-0 items-center justify-center border border-[#D8DEE8] bg-[#F8FAFC] text-[#4E5866] transition hover:bg-[#EEF2F7]"
+      >
+        <ChevronDown className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+function TimeWheelPeriodButton({
+  period,
+  onToggle,
+}: {
+  period: TimePeriod;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="grid min-w-0 gap-1">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label="오전 오후 변경"
+        className="flex h-8 min-w-0 items-center justify-center border border-[#D8DEE8] bg-[#F8FAFC] text-[#4E5866] transition hover:bg-[#EEF2F7]"
+      >
+        <ChevronUp className="h-4 w-4" />
+      </button>
+      <button
+        type="button"
+        onClick={onToggle}
+        className="relative h-10 min-w-0 overflow-hidden border border-[#CAD3DF] bg-white text-[14px] text-[#172033] outline-none transition hover:bg-[#F8FAFC] focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
+        style={{ fontWeight: 760 }}
+      >
+        <span
+          key={period}
+          className="flex h-full items-center justify-center [animation:hangyeol-time-roll_180ms_ease-out]"
+        >
+          {period}
+        </span>
+      </button>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label="오전 오후 변경"
+        className="flex h-8 min-w-0 items-center justify-center border border-[#D8DEE8] bg-[#F8FAFC] text-[#4E5866] transition hover:bg-[#EEF2F7]"
+      >
+        <ChevronDown className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+function ScheduleDateTimePicker({
+  settings,
+  errorMessage,
+  onChange,
+}: {
+  settings: ScheduledSendSettings;
+  errorMessage: string | null;
+  onChange: (next: ScheduledSendSettings) => void;
+}) {
+  const { hour12, minute, period } = parseScheduledTime(settings.sendTime);
+  const updateTime = (nextHour: number, nextMinute: number, nextPeriod: TimePeriod) => {
+    onChange({
+      ...settings,
+      enabled: true,
+      sendTime: toScheduledTime(nextHour, nextMinute, nextPeriod),
+    });
+  };
+  const updateDate = (nextDate: string) => {
+    onChange({ ...settings, enabled: true, sendDate: nextDate });
+  };
+  const dateLabel = settings.sendDate.replaceAll("-", ".");
+  const dateCannotGoPrev = settings.sendDate <= getTodayDateString();
+
+  return (
+    <div className="mt-3 space-y-3">
+      <style>
+        {`@keyframes hangyeol-time-roll {
+          from { opacity: 0; transform: translateY(12px); }
+          to { opacity: 1; transform: translateY(0); }
+        }`}
+      </style>
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,230px)]">
+        <div className="min-w-0 border border-[#D8DEE8] bg-white p-3">
+          <p className="text-[12px] text-[#677180]" style={{ fontWeight: 720 }}>
+            발송 날짜
+          </p>
+          <div className="mt-2 grid min-w-0 grid-cols-[40px_minmax(0,1fr)_40px] gap-2">
+            <button
+              type="button"
+              onClick={() => updateDate(shiftDateString(settings.sendDate, -1))}
+              disabled={dateCannotGoPrev}
+              aria-label="전날"
+              className="flex h-9 w-9 items-center justify-center border border-[#D8DEE8] bg-[#F8FAFC] text-[#4E5866] transition hover:bg-[#EEF2F7] disabled:cursor-not-allowed disabled:text-[#C7D0DC]"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <input
+              type="date"
+              min={getTodayDateString()}
+              value={settings.sendDate}
+              onChange={(event) => updateDate(event.target.value)}
+              className="h-9 min-w-0 w-full border border-[#CAD3DF] bg-white px-2 text-center text-[13px] text-[#172033] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
+            />
+            <button
+              type="button"
+              onClick={() => updateDate(shiftDateString(settings.sendDate, 1))}
+              aria-label="다음날"
+              className="flex h-9 w-9 items-center justify-center border border-[#D8DEE8] bg-[#F8FAFC] text-[#4E5866] transition hover:bg-[#EEF2F7]"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+          <p className="mt-2 text-[11.5px] text-[#7A8898]">{dateLabel} 발송으로 설정됩니다.</p>
+        </div>
+
+        <div className="min-w-0 border border-[#D8DEE8] bg-white p-3">
+          <p className="text-[12px] text-[#677180]" style={{ fontWeight: 720 }}>
+            발송 시간
+          </p>
+          <div className="mt-2 grid min-w-0 grid-cols-3 gap-2">
+            <TimeWheelNumberInput
+              value={hour12}
+              ariaLabel="예약 시"
+              onIncrease={() => updateTime(hour12 >= 12 ? 1 : hour12 + 1, minute, period)}
+              onDecrease={() => updateTime(hour12 <= 1 ? 12 : hour12 - 1, minute, period)}
+              onChange={(next) => updateTime(next, minute, period)}
+            />
+            <TimeWheelNumberInput
+              value={minute}
+              ariaLabel="예약 분"
+              onIncrease={() => updateTime(hour12, minute >= 59 ? 0 : minute + 1, period)}
+              onDecrease={() => updateTime(hour12, minute <= 0 ? 59 : minute - 1, period)}
+              onChange={(next) => updateTime(hour12, next, period)}
+            />
+            <TimeWheelPeriodButton
+              period={period}
+              onToggle={() => updateTime(hour12, minute, period === "AM" ? "PM" : "AM")}
+            />
+          </div>
+        </div>
+      </div>
+      {errorMessage ? (
+        <p className="border border-[#F2C8C4] bg-[#FFF3F1] px-3 py-2 text-[12.5px] text-[#B23A3A]" style={{ fontWeight: 720 }}>
+          {errorMessage}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function SendConfirmModal({
   open,
-  totalCount,
-  normalCount,
-  notableCount,
-  errorCount,
+  mode,
   targetCount,
-  scheduleEnabled,
-  scheduleSendTime,
+  selectedNames,
+  photoSummaries,
+  scheduleSettings,
+  scheduleError,
   confirming,
   onScheduleChange,
   onCancel,
   onConfirm,
 }: {
   open: boolean;
-  totalCount: number;
-  normalCount: number;
-  notableCount: number;
-  errorCount: number;
+  mode: SendMode;
   targetCount: number;
-  scheduleEnabled: boolean;
-  scheduleSendTime: string;
+  selectedNames: string[];
+  photoSummaries: SendPhotoSummary[];
+  scheduleSettings: ScheduledSendSettings;
+  scheduleError: string | null;
   confirming: boolean;
   onScheduleChange: (next: ScheduledSendSettings) => void;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const [targetsExpanded, setTargetsExpanded] = useState(false);
+
   useEffect(() => {
     if (!open) return;
     const handleKey = (event: KeyboardEvent) => {
@@ -1644,25 +1915,37 @@ function SendConfirmModal({
     return () => document.removeEventListener("keydown", handleKey);
   }, [open, onCancel]);
 
+  useEffect(() => {
+    if (open) setTargetsExpanded(false);
+  }, [open]);
+
   if (!open) return null;
 
   const sendCount = targetCount;
-  const headerTitle = scheduleEnabled ? "선택 예약 발송 확인" : "선택 발송 확인";
+  const scheduleEnabled = mode === "scheduled";
+  const scheduledLabel = formatScheduledSendLabel(scheduleSettings);
+  const headerTitle = scheduleEnabled ? "예약 발송 확인" : "즉시 발송 확인";
+  const visibleNames = targetsExpanded ? selectedNames : selectedNames.slice(0, 8);
+  const hiddenNameCount = Math.max(0, selectedNames.length - 8);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(20,35,58,0.42)] px-4"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-[rgba(20,35,58,0.48)] px-4"
       onClick={onCancel}
       role="dialog"
       aria-modal="true"
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-[560px] border border-[#D8DEE8] bg-white shadow-[0_36px_80px_-32px_rgba(20,35,58,0.55)]"
+        className="max-h-[calc(100vh-48px)] w-full max-w-[720px] overflow-y-auto overflow-x-hidden border border-[#D8DEE8] bg-white shadow-[0_36px_80px_-32px_rgba(20,35,58,0.55)]"
       >
         <header className="flex items-center justify-between border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-4">
           <div className="flex items-center gap-2">
-            <Send className="h-4 w-4 text-[#263247]" />
+            {scheduleEnabled ? (
+              <CalendarClock className="h-4 w-4 text-[#263247]" />
+            ) : (
+              <Send className="h-4 w-4 text-[#263247]" />
+            )}
             <h2 className="text-[16px] text-[#172033]" style={{ fontWeight: 780 }}>
               {headerTitle}
             </h2>
@@ -1681,7 +1964,7 @@ function SendConfirmModal({
           <p className="text-[13.5px] leading-relaxed text-[#4E5866]">
             선택한{" "}
             <span className="text-[#172033]" style={{ fontWeight: 800 }}>{sendCount}명</span>
-            의 보호자에게 알림톡이 발송됩니다.
+            의 보호자에게 알림톡이 {scheduleEnabled ? `${scheduledLabel}에 예약됩니다.` : "즉시 발송됩니다."}
           </p>
           <div className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3.5 py-3 text-[13px] text-[#374151]">
             <p style={{ fontWeight: 680 }}>중복 발송 주의</p>
@@ -1690,89 +1973,70 @@ function SendConfirmModal({
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            <div className="border border-[#D8DEE8] bg-white px-3 py-2.5">
-              <p className="flex items-center gap-1.5 text-[11px] text-[#687383]" style={{ fontWeight: 720 }}>
-                <span aria-hidden className="inline-block h-2 w-2 rounded-full bg-[#16A34A]" />
-                정상
+          <div className="border border-[#D8DEE8] bg-white px-3.5 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[12px] text-[#677180]" style={{ fontWeight: 760 }}>
+                발송 대상
               </p>
-              <p className="mt-0.5 text-[18px] text-[#16A34A]" style={{ fontWeight: 800 }}>
-                {normalCount}명
-              </p>
+              {hiddenNameCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setTargetsExpanded((current) => !current)}
+                  className="inline-flex h-7 items-center border border-[#D8DEE8] bg-[#F8FAFC] px-2 text-[12px] text-[#263247] transition hover:bg-[#EEF2F7]"
+                  style={{ fontWeight: 760 }}
+                >
+                  {targetsExpanded ? "접기" : `+${hiddenNameCount}`}
+                </button>
+              ) : null}
             </div>
-            <div className="border border-[#D8DEE8] bg-white px-3 py-2.5">
-              <p className="flex items-center gap-1.5 text-[11px] text-[#687383]" style={{ fontWeight: 720 }}>
-                <span aria-hidden className="inline-block h-2 w-2 rounded-full bg-[#F59E0B]" />
-                특이사항
-              </p>
-              <p className="mt-0.5 text-[18px] text-[#F59E0B]" style={{ fontWeight: 800 }}>
-                {notableCount}명
-              </p>
-            </div>
-            <div className="border border-[#263247] bg-[#F4F6F8] px-3 py-2.5">
-              <p className="flex items-center gap-1.5 text-[11px] text-[#4E5866]" style={{ fontWeight: 720 }}>
-                <span aria-hidden className="inline-block h-2 w-2 rounded-full bg-[#263247]" />
-                선택 발송
-              </p>
-              <p className="mt-0.5 text-[18px] text-[#172033]" style={{ fontWeight: 800 }}>
-                {sendCount}명
-              </p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {visibleNames.map((name, index) => (
+                <span key={`${name}-${index}`} className="border border-[#D8DEE8] bg-[#F8FAFC] px-2 py-1 text-[12px] text-[#172033]">
+                  {name}
+                </span>
+              ))}
             </div>
           </div>
 
-          <div className="border border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[13px] text-[#172033]" style={{ fontWeight: 720 }}>
-                    예약 발송
-                  </p>
-                  <p className="mt-0.5 text-[11.5px] text-[#677180]">
-                    켜두면 매일 정해진 시각에 자동 발송됩니다.
-                  </p>
-                </div>
-                <label className="inline-flex items-center gap-2 shrink-0">
-                  <span className="text-[12px] text-[#4E5866]">
-                    {scheduleEnabled ? "사용" : "사용 안 함"}
-                  </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={scheduleEnabled}
-                    onClick={() =>
-                      onScheduleChange({ enabled: !scheduleEnabled, sendTime: scheduleSendTime })
-                    }
-                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247] ${
-                      scheduleEnabled ? "bg-[#263247]" : "bg-[#C4CCD8]"
-                    }`}
+          <div className="border border-[#D8DEE8] bg-white px-3.5 py-3">
+            <p className="text-[12px] text-[#677180]" style={{ fontWeight: 760 }}>
+              첨부 사진 확인
+            </p>
+            {photoSummaries.length > 0 ? (
+              <div className="mt-2 space-y-1.5">
+                {photoSummaries.map((summary) => (
+                  <div
+                    key={summary.id}
+                    className="flex flex-wrap items-center justify-between gap-2 border border-[#E5E7EB] bg-[#FAFBFC] px-3 py-2 text-[12.5px]"
                   >
-                    <span
-                      className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform duration-200 ${
-                        scheduleEnabled ? "translate-x-[22px]" : "translate-x-[2px]"
-                      }`}
-                    />
-                  </button>
-                </label>
+                    <span className="text-[#172033]" style={{ fontWeight: 760 }}>
+                      {summary.programName}
+                    </span>
+                    <span className="text-[#4E5866]">
+                      {summary.targetCount}명 · 사진 {summary.photoCount}장
+                    </span>
+                  </div>
+                ))}
               </div>
+            ) : (
+              <p className="mt-2 text-[12.5px] text-[#7A8898]">이번 발송에 첨부된 프로그램 사진은 없습니다.</p>
+            )}
+          </div>
 
-              {scheduleEnabled ? (
-                <div className="mt-3 flex items-center gap-2.5">
-                  <span className="text-[12px] text-[#677180]" style={{ fontWeight: 720 }}>
-                    발송 시각
-                  </span>
-                  <input
-                    type="time"
-                    value={scheduleSendTime}
-                    onChange={(event) =>
-                      onScheduleChange({ enabled: true, sendTime: event.target.value })
-                    }
-                    className="h-9 border border-[#CAD3DF] bg-white px-3 text-[13px] text-[#172033] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
-                  />
-                </div>
-              ) : (
-                <p className="mt-2 text-[11.5px] text-[#7A8898]">
-                  사용 안 함 상태에서 발송하면 즉시 알림톡이 보호자에게 발송됩니다.
-                </p>
-              )}
+          <div className="border border-[#D8DEE8] bg-[#FAFBFC] px-4 py-3">
+            <p className="text-[13px] text-[#172033]" style={{ fontWeight: 760 }}>
+              {scheduleEnabled ? "예약" : "즉시 발송"}
+            </p>
+
+            {scheduleEnabled ? (
+              <ScheduleDateTimePicker
+                settings={scheduleSettings}
+                errorMessage={scheduleError}
+                onChange={onScheduleChange}
+              />
+            ) : (
+              <p className="mt-2 text-[11.5px] text-[#7A8898]">확인 후 바로 보호자에게 알림톡이 발송됩니다.</p>
+            )}
           </div>
         </div>
 
@@ -1816,71 +2080,84 @@ function SendConfirmModal({
 }
 
 function ActionBar({
-  scheduleEnabled,
-  scheduleSendTime,
+  activeMode,
   selectedCount,
   sendableCount,
-  onSendSelected,
+  onImmediateSend,
+  onScheduledSend,
   onClearSelection,
 }: {
-  scheduleEnabled: boolean;
-  scheduleSendTime: string;
+  activeMode: SendMode | null;
   selectedCount: number;
   sendableCount: number;
-  onSendSelected: () => void;
+  onImmediateSend: () => void;
+  onScheduledSend: () => void;
   onClearSelection: () => void;
 }) {
   const hasSelection = selectedCount > 0;
+  const immediateActive = activeMode === "immediate";
+  const scheduledActive = activeMode === "scheduled";
 
   return (
-    <div className="pointer-events-none fixed bottom-0 left-[84px] right-0 z-[60] bg-transparent px-4 py-3 sm:px-6 lg:px-7">
+    <div className="pointer-events-none fixed bottom-0 left-[84px] right-0 z-40 bg-transparent px-4 py-3 sm:px-6 lg:px-7">
       <div className="pointer-events-none mx-auto flex w-full max-w-[1840px] flex-wrap items-center justify-between gap-2">
-        <div className="pointer-events-auto min-w-0 flex-1">
-        {hasSelection ? (
-          <div className="flex flex-1 flex-wrap items-center gap-2 border border-[#CAD3DF] bg-[#F4F6F8] px-3 py-2 text-[12.5px] text-[#172033]">
-            <span style={{ fontWeight: 760 }}>
-              <span className="text-[#263247]">{selectedCount}명</span> 선택됨
-            </span>
-            <span className="text-[#7A8898]">/ 발송 가능 {sendableCount}명</span>
-            <button
-              type="button"
-              onClick={onClearSelection}
-              className="ml-auto whitespace-nowrap text-[12px] text-[#4E5866] underline-offset-2 hover:underline"
-              style={{ fontWeight: 720 }}
-            >
-              선택 해제
-            </button>
-          </div>
-        ) : scheduleEnabled ? (
-          <div className="flex flex-1 items-start gap-2 border border-[#D7E5D8] bg-[#F1F7F2] px-3 py-2 text-[12.5px] text-[#3F7251]">
-            <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
-            <p>
-              예약 발송이 켜져 있어{" "}
-              <span style={{ fontWeight: 760 }}>매일 {scheduleSendTime}</span>에 알림톡이 자동 발송됩니다.{" "}
-              <a href="/admin/mypage" className="underline hover:text-[#2F6B48]">
-                마이페이지
-              </a>
-            </p>
-          </div>
-        ) : (
-          <div className="flex flex-1 items-center gap-2 border border-[#D8DEE8] bg-[#FAFBFC] px-3 py-2 text-[12.5px] text-[#4E5866]">
-            <span style={{ fontWeight: 720 }}>발송할 입소자를 선택해 주세요</span>
-            <span className="text-[#7A8898]">/ 발송 가능 {sendableCount}명</span>
-          </div>
-        )}
+        <div className="pointer-events-auto flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          {hasSelection ? (
+            <div className="flex min-w-[240px] flex-1 flex-wrap items-center gap-2 border border-[#CAD3DF] bg-[#F4F6F8] px-3 py-2 text-[12.5px] text-[#172033]">
+              <span style={{ fontWeight: 760 }}>
+                <span className="text-[#263247]">{selectedCount}명</span> 선택됨
+              </span>
+              <span className="text-[#7A8898]">/ 발송 가능 {sendableCount}명</span>
+              <button
+                type="button"
+                onClick={onClearSelection}
+                className="ml-auto whitespace-nowrap text-[12px] text-[#4E5866] underline-offset-2 hover:underline"
+                style={{ fontWeight: 720 }}
+              >
+                선택 해제
+              </button>
+            </div>
+          ) : (
+            <div className="flex min-w-[240px] flex-1 items-center gap-2 border border-[#D8DEE8] bg-[#FAFBFC] px-3 py-2 text-[12.5px] text-[#4E5866]">
+              <span style={{ fontWeight: 720 }}>발송할 입소자를 선택해 주세요</span>
+              <span className="text-[#7A8898]">/ 발송 가능 {sendableCount}명</span>
+            </div>
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={onSendSelected}
-          disabled={!hasSelection}
-          className="pointer-events-auto inline-flex h-12 shrink-0 items-center gap-2 bg-[#263247] px-6 text-[14px] text-white shadow-[0_14px_28px_-18px_rgba(20,35,58,0.55)] transition hover:bg-[#172033] hover:shadow-[0_18px_32px_-18px_rgba(20,35,58,0.65)] disabled:cursor-not-allowed disabled:bg-[#9AA5B3] disabled:shadow-none"
-          style={{ fontWeight: 800 }}
-        >
-          {scheduleEnabled ? <CalendarClock className="h-4 w-4" /> : <Send className="h-4 w-4" />}
-          선택한 {selectedCount}명 발송
-          <ArrowRight className="h-4 w-4" />
-        </button>
+        <div className="pointer-events-auto flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onImmediateSend}
+            disabled={!hasSelection}
+            className={`group relative inline-flex h-12 items-center gap-2 overflow-hidden border border-[#263247] px-5 text-[14px] shadow-[0_14px_28px_-18px_rgba(20,35,58,0.35)] transition disabled:cursor-not-allowed disabled:border-[#C7D0DC] disabled:text-[#9AA5B3] disabled:shadow-none ${
+              immediateActive ? "bg-[#263247] text-white" : "bg-white text-[#263247]"
+            }`}
+            style={{ fontWeight: 800 }}
+          >
+            <span aria-hidden className={`absolute inset-x-0 bottom-0 bg-[#263247] transition-all duration-300 ease-out group-hover:h-full ${immediateActive ? "h-full" : "h-0"}`} />
+            <span className="relative z-10 inline-flex items-center gap-2 transition-colors group-hover:text-white">
+              <Send className="h-4 w-4" />
+              즉시 발송
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={onScheduledSend}
+            disabled={!hasSelection}
+            className={`group relative inline-flex h-12 items-center gap-2 overflow-hidden border border-[#263247] px-5 text-[14px] shadow-[0_14px_28px_-18px_rgba(20,35,58,0.35)] transition disabled:cursor-not-allowed disabled:border-[#C7D0DC] disabled:text-[#9AA5B3] disabled:shadow-none ${
+              scheduledActive ? "bg-[#263247] text-white" : "bg-white text-[#263247]"
+            }`}
+            style={{ fontWeight: 800 }}
+          >
+            <span aria-hidden className={`absolute inset-x-0 bottom-0 bg-[#263247] transition-all duration-300 ease-out group-hover:h-full ${scheduledActive ? "h-full" : "h-0"}`} />
+            <span className="relative z-10 inline-flex items-center gap-2 transition-colors group-hover:text-white">
+              <CalendarClock className="h-4 w-4" />
+              예약 발송
+              <ArrowRight className="h-4 w-4" />
+            </span>
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -1981,18 +2258,22 @@ export function AdminWorkflowPage() {
   const [programUploadResult, setProgramUploadResult] = useState<ProgramUploadSnapshot | null>(null);
   const programUploadInputRef = useRef<HTMLInputElement | null>(null);
   const [scheduleSettings, setScheduleSettings] = useState(() => getScheduledSendSettings());
+  const [confirmMode, setConfirmMode] = useState<SendMode | null>(null);
+  const [confirmScheduleError, setConfirmScheduleError] = useState<string | null>(null);
 
   const updateScheduleSettings = (next: ScheduledSendSettings) => {
-    setScheduleSettings(next);
-    saveScheduledSendSettings(next);
+    const normalized = normalizeScheduledSendSettings(next);
+    setScheduleSettings(normalized);
+    saveScheduledSendSettings(normalized);
+    setConfirmScheduleError(null);
   };
-  const [confirmOpen, setConfirmOpen] = useState(false);
   const [sendingNotifs, setSendingNotifs] = useState(false);
   const [sentSummary, setSentSummary] = useState<{
     totalSent: number;
     skipped: number;
     failed: number;
     scheduled: boolean;
+    scheduledAtLabel: string | null;
   } | null>(null);
   // pendingUploadId: 중복 업로드 결정 대기 중인 ID
   const [duplicateWarning, setDuplicateWarning] = useState<{
@@ -2823,7 +3104,7 @@ export function AdminWorkflowPage() {
     setLastPhotoUpload(null);
     setPage(1);
     setSentSummary(null);
-    setConfirmOpen(false);
+    setConfirmMode(null);
     setActivityFilter("전체");
     setProgramParticipantIds(null);
     setProgramParticipantsLoading(false);
@@ -2836,8 +3117,14 @@ export function AdminWorkflowPage() {
   const errorCount = rows.filter((row) => row.status === "오류").length;
   const selectedCount = rows.filter((row) => row.selected).length;
   const sendableCount = rows.filter((row) => row.status !== "오류").length;
-  const selectedNormalCount = rows.filter((row) => row.selected && derivedStatus(row) === "정상").length;
-  const selectedNotableCount = rows.filter((row) => row.selected && derivedStatus(row) === "특이사항").length;
+  const selectedSendRows = rows.filter((row) => row.selected && row.status !== "오류");
+  const selectedRecipientNames = selectedSendRows.map((row) => row.name);
+  const sendPhotoSummaries: SendPhotoSummary[] = photoUploadHistory.map((upload) => ({
+    id: upload.id,
+    programName: upload.programName,
+    targetCount: upload.targetCount,
+    photoCount: (upload.files ?? []).length || upload.photoCount,
+  }));
   const toggleRowChecked = (id: string) => {
     setRows((current) =>
       current.map((row) => {
@@ -3056,25 +3343,39 @@ export function AdminWorkflowPage() {
   // ─── Send flow (발송 단계) ───────────────────────────────────────────────────
   // 선택한 row만 발송 대상으로 삼는다. 오류 row는 선택할 수 없으므로 제외된다.
 
-  const handleOpenSendSelected = () => {
+  const handleOpenSendSelected = (mode: SendMode) => {
     if (selectedCount === 0 || sendingNotifs) return;
-    setConfirmOpen(true);
+    setConfirmScheduleError(null);
+    setConfirmMode(mode);
   };
 
-  const handleSend = async () => {
+  const handleSend = async (mode: SendMode) => {
     if (sendInFlightRef.current) return;
     const targetRows = rows.filter((r) => r.selected && r.status !== "오류");
     const draftIds = targetRows.map((r) => r.draftId).filter((id): id is number => Number.isFinite(id) && id > 0);
 
     if (draftIds.length === 0) {
       setUploadError("발송할 입소자를 선택해 주세요.");
-      setConfirmOpen(false);
+      setConfirmMode(null);
+      return;
+    }
+
+    const isScheduledSend = mode === "scheduled";
+    const effectiveScheduleSettings = normalizeScheduledSendSettings({
+      ...scheduleSettings,
+      enabled: isScheduledSend,
+    });
+
+    if (isScheduledSend && isScheduledSendInPast(effectiveScheduleSettings)) {
+      setConfirmScheduleError("현재 시간보다 이전 시간은 예약할 수 없습니다. 현재 이후의 날짜와 시간을 선택해 주세요.");
       return;
     }
 
     setUploadError(null);
+    setConfirmScheduleError(null);
     sendInFlightRef.current = true;
     setSendingNotifs(true);
+    let notifRequestStarted = false;
     try {
       const draftIdsToApprove = targetRows
         .filter((row) => row.approvalStatus !== "APPROVED" && row.approvalStatus !== "PUBLISHED")
@@ -3089,7 +3390,7 @@ export function AdminWorkflowPage() {
 
         if (!approveResult.processed) {
           setUploadError("선택한 입소자 기록을 발송 가능한 상태로 처리하지 못했습니다. 다시 시도해 주세요.");
-          setConfirmOpen(false);
+          setConfirmMode(null);
           return;
         }
 
@@ -3106,20 +3407,30 @@ export function AdminWorkflowPage() {
         );
       }
 
-      const notifResult = await sendNotifs(draftIds);
-      setConfirmOpen(false);
-      const dispatchedRecordIds = new Set(
+      notifRequestStarted = true;
+      const notifResult = await sendNotifs(draftIds, {
+        deliveryMode: isScheduledSend ? "SCHEDULED" : "IMMEDIATE",
+        sendTime: isScheduledSend ? effectiveScheduleSettings.sendTime : undefined,
+        scheduledAt: isScheduledSend ? getScheduledSendOffsetDateTime(effectiveScheduleSettings) : undefined,
+      });
+      setConfirmMode(null);
+      if (isScheduledSend) {
+        setScheduleSettings(effectiveScheduleSettings);
+        saveScheduledSendSettings(effectiveScheduleSettings);
+      }
+      const successfulRecordIds = new Set(
         notifResult.perRecord
-          .filter((record) => record.dispatched > 0)
+          .filter((record) => (isScheduledSend ? record.scheduled : record.dispatched) > 0)
           .map((record) => record.refinedRecordId),
       );
+      const processedCount = isScheduledSend ? notifResult.scheduled : notifResult.dispatched;
 
       // 백엔드는 dispatched/skipped/failed 3개 카운트를 모두 반환한다.
       // - dispatched: 실제 보호자에게 전송된 건수
       // - skipped: 보호자 수신 동의(ConsentStatus.CONSENTED)가 없어 건너뛴 record 수
       // - failed: SOLAPI 호출 후 실패 처리된 건수
       // dispatched=0이면 사용자가 "왜 발송 안 됐지" 정확히 알 수 있도록 원인을 분기 안내.
-      if (notifResult.dispatched === 0) {
+      if (processedCount === 0) {
         if (notifResult.skipped > 0 && notifResult.failed === 0) {
           setUploadError(
             `${draftIds.length}명을 발송 시도했지만 모두 보호자 수신 동의가 없어 발송되지 않았습니다. ` +
@@ -3144,19 +3455,35 @@ export function AdminWorkflowPage() {
         if (notifResult.skipped > 0) parts.push(`미동의로 건너뜀 ${notifResult.skipped}건`);
         if (notifResult.failed > 0) parts.push(`실패 ${notifResult.failed}건`);
         setUploadError(
-          `발송 ${notifResult.dispatched}건 성공 / ${parts.join(", ")}. 자세한 내역은 [발송 내역]에서 확인해 주세요.`,
+          `${isScheduledSend ? "예약" : "발송"} ${processedCount}건 성공 / ${parts.join(", ")}. 자세한 내역은 [발송 내역]에서 확인해 주세요.`,
         );
       }
 
+      const scheduledAt = isScheduledSend
+        ? notifResult.scheduledAt ?? getScheduledSendOffsetDateTime(effectiveScheduleSettings)
+        : null;
+      const scheduledAtLabel = isScheduledSend
+        ? formatScheduledAtLabel(scheduledAt) ?? formatScheduledSendLabel(effectiveScheduleSettings)
+        : null;
+
+      if (isScheduledSend && scheduledAt && scheduledAtLabel) {
+        saveScheduledReservationSummary({
+          recipientCount: processedCount,
+          scheduledAt,
+          scheduledAtLabel,
+        });
+      }
+
       setSentSummary({
-        totalSent: notifResult.dispatched,
+        totalSent: processedCount,
         skipped: notifResult.skipped,
         failed: notifResult.failed,
-        scheduled: scheduleSettings.enabled,
+        scheduled: isScheduledSend,
+        scheduledAtLabel,
       });
       setRows((current) =>
         current.map((row) =>
-          dispatchedRecordIds.has(row.draftId)
+          successfulRecordIds.has(row.draftId)
             ? {
                 ...row,
                 approvalStatus: "PUBLISHED",
@@ -3166,9 +3493,45 @@ export function AdminWorkflowPage() {
       );
       setStage("completed");
     } catch (err) {
+      if (
+        isScheduledSend &&
+        notifRequestStarted &&
+        err instanceof ApiError &&
+        err.status === 409 &&
+        /데이터 상태가 변경/.test(err.message)
+      ) {
+        setConfirmMode(null);
+        setUploadError(null);
+        setScheduleSettings(effectiveScheduleSettings);
+        saveScheduledSendSettings(effectiveScheduleSettings);
+        saveScheduledReservationSummary({
+          recipientCount: draftIds.length,
+          scheduledAt: getScheduledSendOffsetDateTime(effectiveScheduleSettings),
+          scheduledAtLabel: formatScheduledSendLabel(effectiveScheduleSettings),
+        });
+        setSentSummary({
+          totalSent: draftIds.length,
+          skipped: 0,
+          failed: 0,
+          scheduled: true,
+          scheduledAtLabel: formatScheduledSendLabel(effectiveScheduleSettings),
+        });
+        setRows((current) =>
+          current.map((row) =>
+            draftIds.includes(row.draftId)
+              ? {
+                  ...row,
+                  approvalStatus: "PUBLISHED",
+                }
+              : row,
+          ),
+        );
+        setStage("completed");
+        return;
+      }
       const msg = err instanceof Error ? err.message : "알림톡 발송 중 오류가 발생했습니다.";
       setUploadError(msg);
-      setConfirmOpen(false);
+      setConfirmMode(null);
     } finally {
       sendInFlightRef.current = false;
       setSendingNotifs(false);
@@ -3238,6 +3601,54 @@ export function AdminWorkflowPage() {
       setPhotoDeletingIds((current) => {
         const next = new Set(current);
         next.delete(deletingKey);
+        return next;
+      });
+    }
+  };
+
+  const deletePhotoUpload = async (uploadId: string) => {
+    const upload = photoUploadHistory.find((item) => item.id === uploadId);
+    const files = upload?.files ?? [];
+    if (!upload || files.length === 0) return;
+
+    const deletingKeys = files.map((file) => `${uploadId}:${file.id}`);
+    setPhotoDeletingIds((current) => {
+      const next = new Set(current);
+      deletingKeys.forEach((key) => next.add(key));
+      return next;
+    });
+    setPhotoError(null);
+
+    try {
+      await Promise.all(
+        files.flatMap((file) =>
+          typeof file.photoId === "number" ? [deleteProgramPhoto(upload.programId, file.photoId)] : [],
+        ),
+      );
+
+      setPhotoUploadHistory((current) => {
+        const next = current.filter((item) => item.id !== uploadId);
+        setLastPhotoUpload((lastUpload) => {
+          if (!lastUpload) return null;
+          return next.find((item) => item.id === lastUpload.id) ?? next.at(-1) ?? null;
+        });
+        setExpandedPhotoUploadIds((currentOpen) => {
+          const nextOpen = new Set(currentOpen);
+          nextOpen.delete(uploadId);
+          return nextOpen;
+        });
+        if (next.length === 0) {
+          setPhotoHistoryOpen(false);
+        }
+        return next;
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "첨부 사진 전체 삭제에 실패했습니다.";
+      setPhotoError(msg);
+    } finally {
+      setPhotoDeletingIds((current) => {
+        const next = new Set(current);
+        deletingKeys.forEach((key) => next.delete(key));
         return next;
       });
     }
@@ -3524,6 +3935,9 @@ export function AdminWorkflowPage() {
                     onBulkPhotoChange={handleBulkPhotoChange}
                     onTogglePhotoHistory={() => setPhotoHistoryOpen((current) => !current)}
                     onTogglePhotoUpload={togglePhotoUpload}
+                    onDeletePhotoUpload={(uploadId) => {
+                      void deletePhotoUpload(uploadId);
+                    }}
                     onDeletePhotoFile={(uploadId, fileId) => {
                       void deletePhotoFile(uploadId, fileId);
                     }}
@@ -3545,11 +3959,11 @@ export function AdminWorkflowPage() {
                 </div>
 
                 <ActionBar
-                  scheduleEnabled={scheduleSettings.enabled}
-                  scheduleSendTime={scheduleSettings.sendTime}
+                  activeMode={confirmMode}
                   selectedCount={selectedCount}
                   sendableCount={sendableCount}
-                  onSendSelected={handleOpenSendSelected}
+                  onImmediateSend={() => handleOpenSendSelected("immediate")}
+                  onScheduledSend={() => handleOpenSendSelected("scheduled")}
                   onClearSelection={clearSelection}
                 />
               </div>
@@ -3581,7 +3995,7 @@ export function AdminWorkflowPage() {
                   <p className="mt-2 text-[13.5px] leading-relaxed text-[#4E5866]">
                     <span className="text-[#172033]" style={{ fontWeight: 760 }}>{sentSummary.totalSent}명</span>
                     {sentSummary.scheduled
-                      ? `의 보호자에게 매일 ${scheduleSettings.sendTime}에 자동 발송되도록 예약되었습니다.`
+                      ? `의 보호자에게 ${sentSummary.scheduledAtLabel ?? formatScheduledSendLabel(scheduleSettings)}에 발송되도록 예약되었습니다.`
                       : sentSummary.totalSent > 0
                         ? "의 보호자에게 알림톡이 정상적으로 발송되었습니다."
                         : "의 보호자에게 알림톡이 발송되었습니다. 미동의/실패 사유를 아래에서 확인해 주세요."}
@@ -3637,20 +4051,21 @@ export function AdminWorkflowPage() {
           </div>
 
           <SendConfirmModal
-            open={confirmOpen}
-            totalCount={selectedCount}
-            normalCount={selectedNormalCount}
-            notableCount={selectedNotableCount}
-            errorCount={0}
+            open={confirmMode !== null}
+            mode={confirmMode ?? "immediate"}
             targetCount={selectedCount}
-            scheduleEnabled={scheduleSettings.enabled}
-            scheduleSendTime={scheduleSettings.sendTime}
+            selectedNames={selectedRecipientNames}
+            photoSummaries={sendPhotoSummaries}
+            scheduleSettings={scheduleSettings}
+            scheduleError={confirmScheduleError}
             confirming={sendingNotifs}
             onScheduleChange={updateScheduleSettings}
             onCancel={() => {
-              if (!sendingNotifs) setConfirmOpen(false);
+              if (!sendingNotifs) setConfirmMode(null);
             }}
-            onConfirm={() => { void handleSend(); }}
+            onConfirm={() => {
+              if (confirmMode) void handleSend(confirmMode);
+            }}
           />
 
           <DuplicateUploadWarningModal

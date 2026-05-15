@@ -3,6 +3,7 @@ package com.ssafy.k14f207.backend.user.dto;
 
 import com.ssafy.k14f207.backend.user.entity.AuthProvider;
 import com.ssafy.k14f207.backend.user.entity.User;
+import com.ssafy.k14f207.backend.user.entity.UserType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -18,6 +19,7 @@ public class UserInfoResponse {
     private String nickname;
     private String profileImageUrl;
     private AuthProvider provider;
+    private UserType userType;
 
     public static UserInfoResponse from(User user) {
         return UserInfoResponse.builder()
@@ -27,6 +29,7 @@ public class UserInfoResponse {
                 .nickname(user.getNickname())
                 .profileImageUrl(user.getProfileImageUrl())
                 .provider(user.getProvider())
+                .userType(user.getUserType())
                 .build();
     }
 }

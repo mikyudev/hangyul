@@ -285,6 +285,8 @@ export type GuardianPortalDetail = {
   residentId: number;
   residentName: string;
   recordDate: string;
+  facilityName?: string | null;
+  facilityContactPhone?: string | null;
   currentText: unknown;
   rawData: unknown;
   programs: GuardianPortalProgramItem[];
@@ -485,6 +487,7 @@ export async function deleteProgramPhoto(programId: number, photoId: number): Pr
 
 export type GuardianPortalResident = {
   residentId: number;
+  facilityId: number;
   residentName: string;
   room: string | null;
 };

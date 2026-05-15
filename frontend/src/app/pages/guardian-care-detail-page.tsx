@@ -9,6 +9,7 @@ import {
   Dumbbell,
   HeartPulse,
   Home,
+  MessageCircle,
   Phone,
   ShieldCheck,
   Thermometer,
@@ -29,6 +30,7 @@ import {
   type ManagementCareDetailPhoto,
 } from "../lib/management-api";
 import { ApiError } from "../lib/api-client";
+import { getSavedFacilityProfile } from "../lib/facility-profile";
 
 type MealRecord = {
   label: string;
@@ -79,6 +81,7 @@ type GuardianCareDetail = {
   guardianName: string;
   recordDate: string;
   facilityName: string;
+  facilityContactPhone: string | null;
   resident: {
     birthDate: string;
     careGrade: string;
@@ -105,15 +108,18 @@ type DetailSectionKey =
 function TinyIconButton({
   label,
   children,
+  onClick,
 }: {
   label: string;
   children: ReactNode;
+  onClick?: () => void;
 }) {
   return (
     <button
       type="button"
+      onClick={onClick}
       aria-label={label}
-      className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#374151] shadow-[0_10px_26px_-22px_rgba(17,24,39,0.45)]"
+      className="flex h-12 w-12 items-center justify-center rounded-[8px] border border-[#D8DEE8] bg-white text-[#263247] shadow-[0_10px_26px_-22px_rgba(17,24,39,0.45)] transition hover:border-[#263247]"
     >
       {children}
     </button>
@@ -150,18 +156,18 @@ function SummaryCard({
   largeText?: boolean;
 }) {
   return (
-    <div className="rounded-[8px] border border-[#E5E7EB] bg-white p-4">
-      <div className="flex items-center gap-2 text-[#6B7280]">
-        <Icon className="h-4 w-4" />
+    <div className="min-h-[112px] rounded-[8px] border border-[#D8DEE8] bg-white p-4 shadow-[0_14px_32px_-30px_rgba(17,24,39,0.35)]">
+      <div className="flex items-center gap-2 text-[#687386]">
+        <Icon className="h-5 w-5" />
         <span className={largeText ? "text-[14px]" : "text-[13px]"}>
           {label}
         </span>
       </div>
       <p
-        className={`mt-2 break-keep leading-snug text-[#111827] ${
+        className={`mt-3 break-keep leading-snug text-[#172033] ${
           largeText ? "text-[17px]" : "text-[16px]"
         }`}
-        style={{ fontWeight: 760 }}
+        style={{ fontWeight: 820 }}
       >
         {value}
       </p>
@@ -183,15 +189,13 @@ function SectionCard({
   largeText?: boolean;
 }) {
   return (
-    <section className="rounded-[8px] border border-[#E5E7EB] bg-white p-5 shadow-[0_18px_44px_-36px_rgba(17,24,39,0.24)]">
+    <section className="rounded-[8px] border border-[#D8DEE8] bg-white p-5 shadow-[0_18px_44px_-36px_rgba(17,24,39,0.24)]">
       <div className="flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] bg-[#F3F4F6] text-[#374151]">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[8px] bg-[#EEF6F1] text-[#3F7251]">
           <Icon className="h-5 w-5" />
         </span>
         <div className="min-w-0">
-          <p
-            className={`text-[#6B7280] ${largeText ? "text-[14px]" : "text-[13px]"}`}
-          >
+          <p className={`text-[#687386] ${largeText ? "text-[14px]" : "text-[13px]"}`}>
             {eyebrow}
           </p>
           <h2
@@ -221,11 +225,11 @@ function NoteList({
       {notes.filter(Boolean).map((note) => (
         <li
           key={note}
-          className={`flex gap-2 break-keep leading-relaxed text-[#374151] ${
+          className={`flex gap-2 break-keep leading-relaxed text-[#303A49] ${
             largeText ? "text-[17px]" : "text-[15px]"
           }`}
         >
-          <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-[#4B5563]" />
+          <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-[#3F7251]" />
           <span>{note}</span>
         </li>
       ))}
@@ -243,19 +247,19 @@ function CheckRow({
   largeText?: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-[8px] bg-[#F4F4F5] px-3 py-2.5">
+    <div className="flex min-h-12 items-center justify-between gap-3 rounded-[8px] border border-[#E1E6ED] bg-[#F8FAFC] px-3 py-2.5">
       <span
-        className={`break-keep text-[#4B5563] ${largeText ? "text-[16px]" : "text-[14px]"}`}
+        className={`break-keep text-[#303A49] ${largeText ? "text-[16px]" : "text-[14px]"}`}
       >
         {label}
       </span>
       <span
         className={`shrink-0 rounded-full px-2.5 py-1 ${largeText ? "text-[14px]" : "text-[12px]"} ${
-          checked ? "bg-[#111827] text-white" : "bg-[#E5E7EB] text-[#6B7280]"
+          checked ? "bg-[#3F7251] text-white" : "bg-[#E5E9F0] text-[#687386]"
         }`}
         style={{ fontWeight: 760 }}
       >
-        {checked ? "진행" : "미진행"}
+        {checked ? "진행" : "해당 없음"}
       </span>
     </div>
   );
@@ -392,6 +396,11 @@ function formatRecordDate(dateText: string): string {
   return `${year}년 ${month}월 ${day}일 ${weekday}`;
 }
 
+function toTelHref(phone: string): string | null {
+  const digits = phone.replace(/[^+\d]/g, "");
+  return digits ? `tel:${digits}` : null;
+}
+
 function resolveWalkOuting(physicalSupport: unknown, inOuting: string): string {
   const direct = textValue(child(physicalSupport, "walkOuting"), "");
   if (direct) return direct;
@@ -431,6 +440,7 @@ function mapGuardianPortalDetail(
   const recoveryTraining = child(sections, "functionalRecovery");
   const inOuting = textValue(child(source, "inOuting"), "외출 없음");
   const walkOuting = resolveWalkOuting(physicalSupport, inOuting);
+  const savedFacility = getSavedFacilityProfile();
 
   return {
     detailId: String(response.detailId),
@@ -438,7 +448,25 @@ function mapGuardianPortalDetail(
     residentName: response.residentName,
     guardianName: "보호자",
     recordDate: formatRecordDate(response.recordDate),
-    facilityName: textValue(child(resident, "facilityName"), "시설"),
+    facilityName:
+      savedFacility?.name ??
+      textValue(
+        response.facilityName ??
+          child(source, "facilityName") ??
+          child(raw, "facilityName") ??
+          child(resident, "facilityName"),
+        "시설",
+      ),
+    facilityContactPhone:
+      savedFacility?.contactPhone ??
+      (textValue(
+        response.facilityContactPhone ??
+          child(source, "facilityContactPhone") ??
+          child(source, "contactPhone") ??
+          child(raw, "facilityContactPhone") ??
+          child(raw, "contactPhone"),
+        "",
+      ) || null),
     resident: {
       birthDate: textValue(child(resident, "birthDate")),
       careGrade: textValue(child(resident, "careGrade")),
@@ -861,25 +889,34 @@ export function GuardianCareDetailPage({
   );
   const shouldShowSection = (key: DetailSectionKey) =>
     showAllSections || activeSection === key;
+  const inquiryTelHref = toTelHref(detailData.facilityContactPhone);
+  const inquiryDisabled = isAdminPreview || !inquiryTelHref;
+  const handleBack = () => {
+    window.location.href = isAdminPreview ? "/admin/care-details" : "/guardian/portal";
+  };
+  const primaryNote =
+    physical.note && physical.note !== "기록 없음"
+      ? physical.note
+      : "오늘 어르신의 케어 기록을 확인했습니다.";
 
   return (
-    <div className="min-h-[var(--app-vh)] bg-[#F7F7F8] text-[#111827]">
-      <header className="sticky top-0 z-20 border-b border-[#E5E7EB] bg-[#F7F7F8]/95 backdrop-blur">
-        <div className="mx-auto flex h-16 w-full max-w-[520px] items-center justify-between px-4">
-          <TinyIconButton label="뒤로가기">
+    <div className="min-h-[var(--app-vh)] bg-[#F3F6F8] text-[#172033]">
+      <header className="sticky top-0 z-20 border-b border-[#D8DEE8] bg-white/95 backdrop-blur">
+        <div className="mx-auto flex h-[72px] w-full max-w-[640px] items-center justify-between px-4">
+          <TinyIconButton label="뒤로가기" onClick={handleBack}>
             <ArrowLeft className="h-5 w-5" />
           </TinyIconButton>
-          <div className="min-w-0 flex-1 px-2 text-center">
+          <div className="min-w-0 flex-1 px-3 text-center">
             <p
-              className={`truncate text-[#6B7280] ${largeText ? "text-[13px]" : "text-[12px]"}`}
+              className={`truncate text-[#687386] ${largeText ? "text-[14px]" : "text-[13px]"}`}
             >
-              한결 알림톡 상세 정보
+              한결 어르신 안부톡
             </p>
             <p
-              className={`truncate text-[#111827] ${largeText ? "text-[17px]" : "text-[16px]"}`}
-              style={{ fontWeight: 800 }}
+              className={`truncate text-[#172033] ${largeText ? "text-[18px]" : "text-[17px]"}`}
+              style={{ fontWeight: 840 }}
             >
-              오늘 어르신 소식
+              {detailData.residentName} 어르신 소식
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
@@ -888,10 +925,10 @@ export function GuardianCareDetailPage({
               onClick={() => setLargeText((current) => !current)}
               aria-label={largeText ? "기본 글자 크기" : "큰 글자 크기"}
               aria-pressed={largeText}
-              className={`flex h-10 w-10 items-center justify-center rounded-full border text-[14px] transition ${
+              className={`flex h-11 w-11 items-center justify-center rounded-[8px] border text-[14px] transition ${
                 largeText
-                  ? "border-[#111827] bg-[#111827] text-white"
-                  : "border-[#E5E7EB] bg-white text-[#374151]"
+                  ? "border-[#263247] bg-[#263247] text-white"
+                  : "border-[#D8DEE8] bg-white text-[#263247]"
               }`}
               style={{ fontWeight: 840 }}
             >
@@ -900,10 +937,10 @@ export function GuardianCareDetailPage({
             <button
               type="button"
               onClick={() => setShowAllSections((current) => !current)}
-              className={`flex h-10 items-center justify-center rounded-full border px-3 text-[12px] transition ${
+              className={`flex h-11 items-center justify-center rounded-[8px] border px-3 text-[13px] transition ${
                 showAllSections
-                  ? "border-[#111827] bg-[#111827] text-white"
-                  : "border-[#E5E7EB] bg-white text-[#374151]"
+                  ? "border-[#263247] bg-[#263247] text-white"
+                  : "border-[#D8DEE8] bg-white text-[#263247]"
               }`}
               style={{ fontWeight: 780 }}
             >
@@ -913,47 +950,51 @@ export function GuardianCareDetailPage({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[520px] px-4 pb-10 pt-4">
-        <section className="overflow-hidden rounded-[8px] bg-[#1F2937] text-white shadow-[0_24px_60px_-40px_rgba(17,24,39,0.72)]">
-          <div className="p-5">
-            <div className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1.5 text-[13px] text-[#E5E7EB]">
+      <main className="mx-auto w-full max-w-[640px] px-4 pb-24 pt-4">
+        <section className="overflow-hidden rounded-[8px] border border-[#D8DEE8] bg-white shadow-[0_24px_58px_-44px_rgba(17,24,39,0.42)]">
+          <div className="border-b border-[#E1E6ED] bg-[#263247] p-5 text-white">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-white/12 px-3 py-1.5 text-[14px] text-white">
                 <CalendarDays className="h-3.5 w-3.5" />
                 {detailData.recordDate}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-white/12 px-3 py-1.5 text-[14px] text-white">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                시설 승인 기록
               </span>
             </div>
 
             <h1
-              className={`mt-4 break-keep leading-tight text-white ${largeText ? "text-[31px]" : "text-[28px]"}`}
-              style={{ fontWeight: 860 }}
+              className={`mt-5 break-keep leading-tight text-white ${largeText ? "text-[32px]" : "text-[29px]"}`}
+              style={{ fontWeight: 880 }}
             >
-              {detailData.guardianName}님,
-              <br />
-              {detailData.residentName} 어르신의 오늘 케어 기록입니다.
+              오늘 {detailData.residentName} 어르신은
+              <br className="hidden min-[430px]:block" />
+              이렇게 지내셨어요.
             </h1>
 
             <p
-              className={`mt-4 break-keep leading-relaxed text-[#D1D5DB] ${largeText ? "text-[16px]" : "text-[15px]"}`}
+              className={`mt-4 break-keep leading-relaxed text-[#E6EBF1] ${largeText ? "text-[18px]" : "text-[16px]"}`}
             >
-              {physical.note}
+              {primaryNote}
             </p>
           </div>
 
-          <div className="grid grid-cols-2 border-t border-white/10">
+          <div className="grid grid-cols-2 bg-white min-[520px]:grid-cols-4">
             {statusItems.map((item) => (
               <div
                 key={item.label}
-                className="border-r border-t border-white/10 p-4 first:border-t-0 even:border-r-0"
+                className="min-h-[108px] border-r border-t border-[#E1E6ED] p-4 first:border-t-0 even:border-r-0 min-[520px]:border-t-0"
               >
                 <div
-                  className={`flex items-center gap-2 text-[#D1D5DB] ${largeText ? "text-[13px]" : "text-[12px]"}`}
+                  className={`flex items-center gap-2 text-[#687386] ${largeText ? "text-[14px]" : "text-[13px]"}`}
                 >
-                  <item.icon className="h-4 w-4" />
+                  <item.icon className="h-5 w-5" />
                   {item.label}
                 </div>
                 <p
-                  className={`mt-1 break-keep text-white ${largeText ? "text-[15px]" : "text-[14px]"}`}
-                  style={{ fontWeight: 760 }}
+                  className={`mt-2 break-keep leading-snug text-[#172033] ${largeText ? "text-[17px]" : "text-[16px]"}`}
+                  style={{ fontWeight: 820 }}
                 >
                   {item.value}
                 </p>
@@ -962,23 +1003,34 @@ export function GuardianCareDetailPage({
           </div>
         </section>
 
-        <section className="mt-4 rounded-[8px] border border-[#E5E7EB] bg-white p-4 shadow-[0_18px_44px_-38px_rgba(17,24,39,0.22)]">
+        {inquiryTelHref && !isAdminPreview ? (
+          <a
+            href={inquiryTelHref}
+            className={`mt-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-[8px] border border-[#263247] bg-white px-4 text-[#263247] shadow-[0_18px_42px_-36px_rgba(17,24,39,0.42)] ${largeText ? "text-[17px]" : "text-[16px]"}`}
+            style={{ fontWeight: 840 }}
+          >
+            <MessageCircle className="h-5 w-5" />
+            시설에 바로 문의하기
+          </a>
+        ) : null}
+
+        <section className="mt-4 rounded-[8px] border border-[#D8DEE8] bg-white p-4 shadow-[0_18px_44px_-38px_rgba(17,24,39,0.22)]">
           <div className="flex items-end justify-between gap-3">
             <div>
               <p
-                className={`text-[#6B7280] ${largeText ? "text-[13px]" : "text-[12px]"}`}
+                className={`text-[#687386] ${largeText ? "text-[14px]" : "text-[13px]"}`}
               >
-                오늘 기록 요약
+                자세히 볼 내용
               </p>
               <h2
-                className={`mt-1 text-[#111827] ${largeText ? "text-[21px]" : "text-[20px]"}`}
-                style={{ fontWeight: 820 }}
+                className={`mt-1 text-[#172033] ${largeText ? "text-[22px]" : "text-[21px]"}`}
+                style={{ fontWeight: 860 }}
               >
-                확인가능 항목
+                궁금한 항목을 눌러 주세요
               </h2>
             </div>
             <span
-              className={`shrink-0 rounded-full bg-[#F3F4F6] px-3 py-1.5 text-[#4B5563] ${largeText ? "text-[13px]" : "text-[12px]"}`}
+              className={`shrink-0 rounded-[8px] bg-[#EEF6F1] px-3 py-1.5 text-[#3F7251] ${largeText ? "text-[14px]" : "text-[13px]"}`}
               style={{ fontWeight: 760 }}
             >
               {showAllSections ? "전체" : (selectedSection?.label ?? "선택 전")}
@@ -996,24 +1048,22 @@ export function GuardianCareDetailPage({
                   key={section.key}
                   type="button"
                   onClick={() => {
-                    setActiveSection((current) =>
-                      current === section.key ? null : section.key,
-                    );
+                    setActiveSection(section.key);
                     setShowAllSections(false);
                   }}
                   aria-pressed={selected}
-                  className={`min-h-[84px] rounded-[8px] border p-3 text-left transition ${
+                  className={`min-h-[96px] rounded-[8px] border p-3 text-left transition ${
                     selected
-                      ? "border-[#111827] bg-[#F3F4F6] text-[#111827] shadow-[0_12px_30px_-26px_rgba(17,24,39,0.5)]"
-                      : "border-[#E5E7EB] bg-white text-[#4B5563]"
+                      ? "border-[#263247] bg-[#F4F7FA] text-[#172033] shadow-[0_12px_30px_-26px_rgba(17,24,39,0.5)]"
+                      : "border-[#D8DEE8] bg-white text-[#4E5866] hover:border-[#263247]"
                   }`}
                 >
                   <div className="flex items-center gap-2">
                     <span
                       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] ${
                         selected
-                          ? "bg-[#111827] text-white"
-                          : "bg-[#F3F4F6] text-[#6B7280]"
+                          ? "bg-[#263247] text-white"
+                          : "bg-[#F4F7FA] text-[#687386]"
                       }`}
                     >
                       <Icon className="h-4 w-4" />
@@ -1026,7 +1076,7 @@ export function GuardianCareDetailPage({
                     </span>
                   </div>
                   <p
-                    className={`mt-2 line-clamp-2 break-keep leading-snug text-[#6B7280] ${largeText ? "text-[13px]" : "text-[12px]"}`}
+                    className={`mt-2 line-clamp-2 break-keep leading-snug text-[#687386] ${largeText ? "text-[14px]" : "text-[13px]"}`}
                   >
                     {section.summary}
                   </p>
@@ -1372,16 +1422,39 @@ export function GuardianCareDetailPage({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            className={`mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-[8px] bg-white text-[#111827] ${
-              largeText ? "text-[16px]" : "text-[15px]"
-            }`}
-            style={{ fontWeight: 800 }}
-          >
-            <Phone className="h-4 w-4" />
-            시설에 문의하기
-          </button>
+          {inquiryDisabled ? (
+            <button
+              type="button"
+              disabled
+              className={`mt-5 flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-[8px] bg-white/65 text-[#6B7280] ${
+                largeText ? "text-[16px]" : "text-[15px]"
+              }`}
+              style={{ fontWeight: 800 }}
+            >
+              <Phone className="h-4 w-4" />
+              시설에 문의하기
+            </button>
+          ) : (
+            <a
+              href={inquiryTelHref ?? "#"}
+              className={`mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-[8px] bg-white text-[#111827] ${
+                largeText ? "text-[16px]" : "text-[15px]"
+              }`}
+              style={{ fontWeight: 800 }}
+            >
+              <Phone className="h-4 w-4" />
+              시설에 문의하기
+            </a>
+          )}
+          {inquiryDisabled ? (
+            <p
+              className={`mt-2 text-center text-[#D1D5DB] ${largeText ? "text-[13px]" : "text-[12px]"}`}
+            >
+              {isAdminPreview
+                ? "관리자 미리보기에서는 문의 기능이 비활성화됩니다."
+                : "시설 연락처가 등록되지 않아 문의하기를 사용할 수 없습니다."}
+            </p>
+          ) : null}
         </section>
 
         <p
