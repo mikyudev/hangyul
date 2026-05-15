@@ -7,6 +7,7 @@ import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
 import com.ssafy.k14f207.backend.global.storage.ObjectStorageService;
 import com.ssafy.k14f207.backend.management.dto.response.GuardianDetailResponse;
+import com.ssafy.k14f207.backend.management.dto.response.FacilityDetailResponse;
 import com.ssafy.k14f207.backend.management.dto.response.GuardianListResponse;
 import com.ssafy.k14f207.backend.management.dto.response.GuardianResidentSummaryResponse;
 import com.ssafy.k14f207.backend.management.dto.response.GuardianSummaryResponse;
@@ -14,6 +15,7 @@ import com.ssafy.k14f207.backend.management.dto.response.ResidentDetailResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentGuardianSummaryResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentListResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentSummaryResponse;
+import com.ssafy.k14f207.backend.management.entity.Facility;
 import com.ssafy.k14f207.backend.management.entity.Guardian;
 import com.ssafy.k14f207.backend.management.entity.ResidentGuardian;
 import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
@@ -70,6 +72,17 @@ public class ManagementQueryService {
     private final ProgramPhotoRepository programPhotoRepository;
     private final ObjectStorageService objectStorageService;
     private final ObjectMapper objectMapper;
+
+    @Transactional(readOnly = true)
+    public FacilityDetailResponse getFacilityDetail(UserPrincipal userPrincipal) {
+        if (userPrincipal == null || userPrincipal.getId() == null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+
+        Facility facility = facilityRepository.findByUserId(userPrincipal.getId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "Facility account not found."));
+        return FacilityDetailResponse.from(facility);
+    }
 
     @Transactional(readOnly = true)
     public ResidentListResponse listResidents(UserPrincipal userPrincipal, String keyword) {
