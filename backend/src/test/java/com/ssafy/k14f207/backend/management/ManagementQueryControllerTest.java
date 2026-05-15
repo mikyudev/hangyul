@@ -2,6 +2,7 @@ package com.ssafy.k14f207.backend.management;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.k14f207.backend.management.controller.ManagementQueryController;
+import com.ssafy.k14f207.backend.management.dto.response.FacilityDetailResponse;
 import com.ssafy.k14f207.backend.management.service.ManagementQueryService;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailListItemResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailListResponse;
@@ -38,6 +39,33 @@ class ManagementQueryControllerTest {
 
     @MockBean
     private JpaMetamodelMappingContext jpaMetamodelMappingContext;
+
+    @Test
+    @DisplayName("facility profile endpoint works")
+    void getFacilityDetail_success() throws Exception {
+        FacilityDetailResponse response = FacilityDetailResponse.builder()
+                .facilityId(50L)
+                .name("Test Facility")
+                .contactPhone("02-1111-2222")
+                .contactEmail("facility@test.com")
+                .contractStartedAt(java.time.OffsetDateTime.parse("2026-01-01T00:00:00+09:00"))
+                .contractEndedAt(java.time.OffsetDateTime.parse("2026-12-31T23:59:59+09:00"))
+                .sendTime(java.time.LocalTime.of(18, 0))
+                .build();
+
+        given(managementQueryService.getFacilityDetail(
+                nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class)
+        )).willReturn(response);
+
+        mockMvc.perform(get("/api/management/facility"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.facilityId").value(50))
+                .andExpect(jsonPath("$.data.name").value("Test Facility"))
+                .andExpect(jsonPath("$.data.contactPhone").value("02-1111-2222"))
+                .andExpect(jsonPath("$.data.contactEmail").value("facility@test.com"))
+                .andExpect(jsonPath("$.data.sendTime").value("18:00:00"));
+    }
 
     @Test
     @DisplayName("facility resident detail list endpoint works")
