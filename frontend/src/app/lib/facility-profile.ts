@@ -15,6 +15,11 @@ export type SavedFacilityProfile = {
   savedAt: number;
 };
 
+type FacilityProfileReadinessTarget = Pick<
+  FacilityDetail,
+  "name" | "contactPhone" | "contactEmail" | "contractStartedAt"
+>;
+
 function normalizeText(value: unknown) {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
@@ -52,13 +57,14 @@ export function getSavedFacilityProfile(): SavedFacilityProfile | null {
 
     const parsed = JSON.parse(raw) as Partial<SavedFacilityProfile>;
     const name = normalizeText(parsed.name);
+    const contactPhone = normalizeText(parsed.contactPhone);
     const contractStartedAt = normalizeText(parsed.contractStartedAt);
-    if (!name || !contractStartedAt) return null;
+    if (!name || !contactPhone || !contractStartedAt) return null;
 
     return {
       facilityId: typeof parsed.facilityId === "number" ? parsed.facilityId : null,
       name,
-      contactPhone: normalizeText(parsed.contactPhone),
+      contactPhone,
       contactEmail: normalizeText(parsed.contactEmail),
       contractStartedAt,
       contractEndedAt: normalizeText(parsed.contractEndedAt),
@@ -68,6 +74,15 @@ export function getSavedFacilityProfile(): SavedFacilityProfile | null {
   } catch {
     return null;
   }
+}
+
+export function isFacilityDetailReady(profile: FacilityProfileReadinessTarget | null) {
+  if (!profile) return false;
+  return Boolean(
+    normalizeText(profile.name) &&
+      normalizeText(profile.contactPhone) &&
+      normalizeText(profile.contractStartedAt),
+  );
 }
 
 export function isFacilityProfileReady() {
