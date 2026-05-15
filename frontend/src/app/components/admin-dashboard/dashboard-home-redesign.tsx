@@ -131,7 +131,7 @@ const heroCards: HeroCardConfig[] = [
   },
   {
     id: "schedule",
-    title: "프로젝트 일정",
+    title: "프로그램 일정",
     desc: "이번 달 운영 일정을 정리합니다.",
     required: "월간 프로그램 달력 양식: YYYY년 M월, 날짜별 프로그램명/시간",
     icon: CalendarDays,
@@ -650,28 +650,18 @@ function UploadStat({
   );
 }
 
-function getClosestScheduleEvents(events: CalendarEvent[], limit = 3) {
+function getTodayScheduleEvents(events: CalendarEvent[]) {
   const todayKey = formatDateKey(new Date());
-  const upcomingEvents = events
-    .filter((event) => event.date >= todayKey)
-    .sort(compareCalendarEvents);
-
-  if (upcomingEvents.length > 0) {
-    return upcomingEvents.slice(0, limit);
-  }
-
-  return [...events]
-    .sort((a, b) => compareCalendarEvents(b, a))
-    .slice(0, limit);
+  return events.filter((event) => event.date === todayKey).sort(compareCalendarEvents);
 }
 
 function ScheduleMiniState({ events, animationKey }: { events: CalendarEvent[]; animationKey: number }) {
-  const upcomingEvents = getClosestScheduleEvents(events, 3);
+  const todayEvents = getTodayScheduleEvents(events);
 
   return (
     <div key={animationKey} className="hangyeol-stat-enter mt-4 space-y-3">
-      {upcomingEvents.length ? (
-        upcomingEvents.map((event) => (
+      {todayEvents.length ? (
+        todayEvents.map((event) => (
           <div
             key={event.id}
             className="grid grid-cols-[58px_1fr_auto] items-center gap-3 rounded-lg bg-slate-50 px-3 py-2"
@@ -683,7 +673,7 @@ function ScheduleMiniState({ events, animationKey }: { events: CalendarEvent[]; 
         ))
       ) : (
         <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-sm text-slate-500">
-          아직 등록된 프로젝트 일정이 없습니다.
+          오늘 등록된 프로그램 일정이 없습니다.
         </div>
       )}
     </div>
@@ -1162,7 +1152,7 @@ function ScheduleDuplicateDecisionModal({
             <span className="text-[#111827]" style={{ fontWeight: 700 }}>교체</span>할지 확인이 필요합니다.
           </p>
           <div className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3.5 py-3 text-[13px] text-[#374151]">
-            <p style={{ fontWeight: 680 }}>수락하면 해당 월의 프로젝트 일정이 새 엑셀 내용으로 바뀝니다.</p>
+            <p style={{ fontWeight: 680 }}>수락하면 해당 월의 프로그램 일정이 새 엑셀 내용으로 바뀝니다.</p>
             <p className="mt-1 text-[#6B7280]">취소하면 기존 달력 일정이 그대로 유지됩니다.</p>
           </div>
         </div>
@@ -1219,7 +1209,7 @@ function ScheduleDeleteConfirmModal({
           <div className="flex items-center gap-2 text-[#9F3A3A]">
             <Trash2 className="h-5 w-5" />
             <h2 className="text-[15px]" style={{ fontWeight: 760 }}>
-              프로젝트 일정 삭제
+              프로그램 일정 삭제
             </h2>
           </div>
           <button
@@ -1234,7 +1224,7 @@ function ScheduleDeleteConfirmModal({
         </header>
         <div className="space-y-3 px-5 py-5 text-[13.5px] leading-relaxed text-[#4B5563]">
           <p>
-            <span className="text-[#111827]" style={{ fontWeight: 700 }}>{monthTitle}</span> 프로젝트 일정을 삭제할까요?
+            <span className="text-[#111827]" style={{ fontWeight: 700 }}>{monthTitle}</span> 프로그램 일정을 삭제할까요?
           </p>
           <div className="rounded-lg border border-[#F0D1D1] bg-[#FFF8F8] px-3.5 py-3 text-[13px] text-[#5C3131]">
             <p style={{ fontWeight: 680 }}>삭제하면 대시보드 일정 카드와 달력에서 해당 월 일정이 사라집니다.</p>
@@ -2395,7 +2385,7 @@ export function DashboardHomeRedesign() {
       setScheduleEvents([]);
       setScheduleDeleteConfirmOpen(false);
     } catch (error) {
-      setScheduleError(getErrorMessage(error, "프로젝트 일정을 삭제하지 못했습니다."));
+      setScheduleError(getErrorMessage(error, "프로그램 일정을 삭제하지 못했습니다."));
       setScheduleDeleteConfirmOpen(false);
     } finally {
       setScheduleDeleteBusy(false);

@@ -589,11 +589,11 @@ function UploadHero({
                 }
               }}
               disabled={programUploading}
-              className="mt-3 inline-flex h-10 items-center justify-center gap-2 border border-[#C9D1DC] bg-white px-4 text-[13px] text-[#263247] transition hover:bg-[#F4F6F8] disabled:cursor-not-allowed disabled:opacity-50"
+              className="mt-3 inline-flex h-10 items-center justify-center gap-2 bg-[#263247] px-4 text-[13px] text-white transition hover:bg-[#172033] disabled:cursor-not-allowed disabled:opacity-50"
               style={{ fontWeight: 760 }}
             >
               <UploadCloud className="h-4 w-4" />
-              {programUploadDone ? "다시 업로드" : "엑셀 파일 선택"}
+              {programUploadDone ? "파일 변경" : "파일 선택"}
             </button>
           </div>
         </div>

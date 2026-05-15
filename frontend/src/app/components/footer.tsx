@@ -1,4 +1,5 @@
 import { LogoText } from "./logo-text";
+import { EmailCopyButton } from "./email-copy-button";
 
 const policyLinks = [
   { label: "이용약관", href: "#terms" },
@@ -101,12 +102,7 @@ export function Footer() {
             <div className="mt-4 space-y-3 text-[14px] leading-relaxed text-[#626860]">
               <p>
                 이메일{" "}
-                <a
-                  href="mailto:pyokyungbo@gmail.com"
-                  className="text-[#111813] underline underline-offset-4 transition-colors hover:text-[#4F7A6A]"
-                >
-                  pyokyungbo@gmail.com
-                </a>
+                <EmailCopyButton />
               </p>
               <p>
                 운영시간: 평일 10:00~18:00
