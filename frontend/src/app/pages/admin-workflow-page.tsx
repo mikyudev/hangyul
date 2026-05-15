@@ -28,6 +28,7 @@ import {
   Loader2,
   MessageCircle,
   Send,
+  Trash2,
   UploadCloud,
   X,
 } from "lucide-react";
@@ -957,6 +958,7 @@ function ResultPanel({
   onBulkPhotoChange,
   onTogglePhotoHistory,
   onTogglePhotoUpload,
+  onDeletePhotoUpload,
   onDeletePhotoFile,
   photoUploadEnabled,
   photoError,
@@ -991,6 +993,7 @@ function ResultPanel({
   onBulkPhotoChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onTogglePhotoHistory: () => void;
   onTogglePhotoUpload: (uploadId: string) => void;
+  onDeletePhotoUpload: (uploadId: string) => void;
   onDeletePhotoFile: (uploadId: string, fileId: string) => void;
   photoUploadEnabled: boolean;
   photoError: string | null;
@@ -1095,53 +1098,72 @@ function ResultPanel({
                 const uploadFiles = upload.files ?? [];
                 const visiblePhotoCount = uploadFiles.length || upload.photoCount;
                 const uploadOpen = expandedPhotoUploadIds.has(upload.id);
+                const uploadDeleting = uploadFiles.some((file) => photoDeletingIds.has(`${upload.id}:${file.id}`));
                 return (
                   <li key={upload.id} className="border-b border-[#E3E7EE] last:border-b-0 text-[12px] text-[#263247]">
-                    <button
-                      type="button"
-                      onClick={() => onTogglePhotoUpload(upload.id)}
-                      className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-3 py-1.5 text-left transition hover:bg-[#F7FAFE]"
-                      aria-expanded={uploadOpen}
-                    >
-                      <span className="min-w-0 truncate" style={{ fontWeight: 720 }}>
-                        {upload.programName}
-                      </span>
-                      <span className="shrink-0 whitespace-nowrap text-[#687383]">
-                        {upload.targetCount}명 · 사진 {visiblePhotoCount}장
-                      </span>
-                      {uploadOpen ? (
-                        <ChevronUp className="h-3 w-3 shrink-0 text-[#7A8898]" />
-                      ) : (
-                        <ChevronDown className="h-3 w-3 shrink-0 text-[#7A8898]" />
-                      )}
-                    </button>
+                    <div className="flex items-center gap-1 px-3 py-1.5 transition hover:bg-[#F7FAFE]">
+                      <button
+                        type="button"
+                        onClick={() => onTogglePhotoUpload(upload.id)}
+                        className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 text-left"
+                        aria-expanded={uploadOpen}
+                      >
+                        <span className="min-w-0 truncate" style={{ fontWeight: 720 }}>
+                          {upload.programName}
+                        </span>
+                        <span className="shrink-0 whitespace-nowrap text-[#687383]">
+                          {upload.targetCount}명 · 사진 {visiblePhotoCount}장
+                        </span>
+                        {uploadOpen ? (
+                          <ChevronUp className="h-3 w-3 shrink-0 text-[#7A8898]" />
+                        ) : (
+                          <ChevronDown className="h-3 w-3 shrink-0 text-[#7A8898]" />
+                        )}
+                      </button>
+                    </div>
                     {uploadOpen ? (
-                      <ul className="flex flex-wrap gap-1.5 border-t border-[#EEF1F5] bg-[#FAFBFC] px-3 py-1.5">
-                        {uploadFiles.map((file) => {
-                          const deletingKey = `${upload.id}:${file.id}`;
-                          const deleting = photoDeletingIds.has(deletingKey);
-                          return (
-                            <li
-                              key={file.id}
-                              className="inline-flex h-6 max-w-full items-center gap-1 border border-[#D8DEE8] bg-white pl-2 pr-1 text-[11.5px] text-[#4E5866]"
+                      <div className="border-t border-[#EEF1F5] bg-[#FAFBFC] px-3 py-1.5">
+                        {uploadFiles.length > 1 ? (
+                          <div className="mb-1 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => onDeletePhotoUpload(upload.id)}
+                              disabled={uploadDeleting}
+                              className="inline-flex h-5 items-center gap-1 border border-[#E5B8B8] bg-white px-1.5 text-[10.5px] text-[#B23A3A] transition hover:bg-[#FFF5F5] disabled:cursor-not-allowed disabled:opacity-50"
+                              title="이 첨부 내역의 사진 전체 삭제"
                             >
-                              <span className="max-w-[180px] truncate" title={file.fileName}>
-                                {file.fileName}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => onDeletePhotoFile(upload.id, file.id)}
-                                disabled={deleting}
-                                className="inline-flex h-4 w-4 items-center justify-center text-[#B23A3A] transition hover:bg-[#FFF5F5] disabled:cursor-not-allowed disabled:opacity-50"
-                                aria-label={`${file.fileName} 삭제`}
-                                title="첨부 사진 삭제"
+                              {uploadDeleting ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <Trash2 className="h-2.5 w-2.5" />}
+                              전체삭제
+                            </button>
+                          </div>
+                        ) : null}
+                        <ul className="flex flex-wrap gap-1.5">
+                          {uploadFiles.map((file) => {
+                            const deletingKey = `${upload.id}:${file.id}`;
+                            const deleting = photoDeletingIds.has(deletingKey);
+                            return (
+                              <li
+                                key={file.id}
+                                className="inline-flex h-6 max-w-full items-center gap-1 border border-[#D8DEE8] bg-white pl-2 pr-1 text-[11.5px] text-[#4E5866]"
                               >
-                                {deleting ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3" />}
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
+                                <span className="max-w-[180px] truncate" title={file.fileName}>
+                                  {file.fileName}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => onDeletePhotoFile(upload.id, file.id)}
+                                  disabled={deleting}
+                                  className="inline-flex h-4 w-4 items-center justify-center text-[#B23A3A] transition hover:bg-[#FFF5F5] disabled:cursor-not-allowed disabled:opacity-50"
+                                  aria-label={`${file.fileName} 삭제`}
+                                  title="첨부 사진 삭제"
+                                >
+                                  {deleting ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3" />}
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
                     ) : null}
                   </li>
                 );
@@ -3243,6 +3265,54 @@ export function AdminWorkflowPage() {
     }
   };
 
+  const deletePhotoUpload = async (uploadId: string) => {
+    const upload = photoUploadHistory.find((item) => item.id === uploadId);
+    const files = upload?.files ?? [];
+    if (!upload || files.length === 0) return;
+
+    const deletingKeys = files.map((file) => `${uploadId}:${file.id}`);
+    setPhotoDeletingIds((current) => {
+      const next = new Set(current);
+      deletingKeys.forEach((key) => next.add(key));
+      return next;
+    });
+    setPhotoError(null);
+
+    try {
+      await Promise.all(
+        files.flatMap((file) =>
+          typeof file.photoId === "number" ? [deleteProgramPhoto(upload.programId, file.photoId)] : [],
+        ),
+      );
+
+      setPhotoUploadHistory((current) => {
+        const next = current.filter((item) => item.id !== uploadId);
+        setLastPhotoUpload((lastUpload) => {
+          if (!lastUpload) return null;
+          return next.find((item) => item.id === lastUpload.id) ?? next.at(-1) ?? null;
+        });
+        setExpandedPhotoUploadIds((currentOpen) => {
+          const nextOpen = new Set(currentOpen);
+          nextOpen.delete(uploadId);
+          return nextOpen;
+        });
+        if (next.length === 0) {
+          setPhotoHistoryOpen(false);
+        }
+        return next;
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "첨부 사진 전체 삭제에 실패했습니다.";
+      setPhotoError(msg);
+    } finally {
+      setPhotoDeletingIds((current) => {
+        const next = new Set(current);
+        deletingKeys.forEach((key) => next.delete(key));
+        return next;
+      });
+    }
+  };
+
   const handleBulkPhotoChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
     if (!files || files.length === 0) return;
@@ -3524,6 +3594,9 @@ export function AdminWorkflowPage() {
                     onBulkPhotoChange={handleBulkPhotoChange}
                     onTogglePhotoHistory={() => setPhotoHistoryOpen((current) => !current)}
                     onTogglePhotoUpload={togglePhotoUpload}
+                    onDeletePhotoUpload={(uploadId) => {
+                      void deletePhotoUpload(uploadId);
+                    }}
                     onDeletePhotoFile={(uploadId, fileId) => {
                       void deletePhotoFile(uploadId, fileId);
                     }}
