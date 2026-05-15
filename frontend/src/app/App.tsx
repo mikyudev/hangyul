@@ -8,6 +8,11 @@ import { FinalCta } from "./components/final-cta";
 import { Footer } from "./components/footer";
 import { useLandingMotion } from "./hooks/use-landing-motion";
 import { getCurrentUser } from "./lib/auth-api";
+import { AdminSidebar } from "./components/admin-dashboard/admin-sidebar";
+import {
+  FACILITY_PROFILE_CHANGE_EVENT,
+  isFacilityProfileReady,
+} from "./lib/facility-profile";
 
 const AdminLoginPage = lazy(() =>
   import("./pages/admin-login-page").then((module) => ({
@@ -125,6 +130,45 @@ function GuardianRouteFallback() {
   );
 }
 
+function FacilityProfileRequiredPage() {
+  const goToMypage = () => {
+    window.history.pushState(null, "", "/admin/mypage");
+    window.dispatchEvent(new Event(ROUTE_CHANGE_EVENT));
+  };
+
+  return (
+    <div className="bg-white text-[#172033]">
+      <div className="flex min-h-[var(--app-vh)] items-start">
+        <AdminSidebar />
+        <main className="flex-1 min-w-0">
+          <div className="mx-auto flex min-h-[var(--app-vh)] max-w-[980px] items-center px-5 py-10 sm:px-8">
+            <section className="w-full border border-[#D8DEE8] bg-white px-6 py-8 shadow-[0_24px_54px_-36px_rgba(20,35,58,0.45)]">
+              <p className="text-[13px] text-[#6E7786]" style={{ fontWeight: 720 }}>
+                시설 정보 등록 필요
+              </p>
+              <h1 className="mt-2 text-[26px] leading-tight text-[#172033]" style={{ fontWeight: 820 }}>
+                한결을 사용하기 전에 시설 정보를 먼저 저장해 주세요.
+              </h1>
+              <p className="mt-3 max-w-[680px] text-[14px] leading-relaxed text-[#5D6B7B]">
+                알림톡 발송 문구와 보호자 상세 화면에는 시설명과 대표 연락처가 함께 사용됩니다.
+                마이페이지의 시설 정보 등록·수정 항목을 한 번 저장하면 모든 기능을 이용할 수 있습니다.
+              </p>
+              <button
+                type="button"
+                onClick={goToMypage}
+                className="mt-6 inline-flex h-11 items-center justify-center bg-[#263247] px-5 text-[14px] text-white transition hover:bg-[#172033]"
+                style={{ fontWeight: 780 }}
+              >
+                시설 정보 등록하러 가기
+              </button>
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
 function GuardianAuthFailure() {
   return (
     <div className="flex min-h-[var(--app-vh)] flex-col items-center justify-center gap-2 bg-white px-6 text-center">
@@ -180,6 +224,7 @@ export default function App() {
   const [location, setLocation] = useState(getCurrentLocation);
   const { pathname } = location;
   const routeKey = getRouteKey(location);
+  const [facilityProfileReady, setFacilityProfileReady] = useState(() => isFacilityProfileReady());
   const [adminAuth, setAdminAuth] = useState<AdminAuthState>({
     status: "idle",
     routeKey: "",
@@ -216,6 +261,16 @@ export default function App() {
       window.removeEventListener("popstate", syncLocation);
       window.removeEventListener(ADMIN_NAVIGATION_EVENT, syncLocation);
       window.removeEventListener(ROUTE_CHANGE_EVENT, syncLocation);
+    };
+  }, []);
+
+  useEffect(() => {
+    const refreshFacilityProfile = () => setFacilityProfileReady(isFacilityProfileReady());
+    window.addEventListener("storage", refreshFacilityProfile);
+    window.addEventListener(FACILITY_PROFILE_CHANGE_EVENT, refreshFacilityProfile);
+    return () => {
+      window.removeEventListener("storage", refreshFacilityProfile);
+      window.removeEventListener(FACILITY_PROFILE_CHANGE_EVENT, refreshFacilityProfile);
     };
   }, []);
 
@@ -293,6 +348,10 @@ export default function App() {
     (guardianAuth.status !== "authenticated" || guardianAuth.routeKey !== routeKey)
   ) {
     return <GuardianRouteFallback />;
+  }
+
+  if (requiresAdminAuth && !facilityProfileReady && pathname !== "/admin/mypage") {
+    return <FacilityProfileRequiredPage />;
   }
 
   if (pathname === "/admin/login") {

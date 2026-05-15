@@ -6,6 +6,7 @@ import {
   type FacilityUpsertRequest,
 } from "../../lib/management-api";
 import { ApiError } from "../../lib/api-client";
+import { getSavedFacilityProfile, saveFacilityProfile } from "../../lib/facility-profile";
 
 const cardClass =
   "border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]";
@@ -30,6 +31,28 @@ const emptyDraft: DraftState = {
   contractEndedAt: "",
   sendTime: "18:00",
 };
+
+function toDateInputValue(value: string | null | undefined) {
+  return value ? value.slice(0, 10) : "";
+}
+
+function toTimeInputValue(value: string | null | undefined) {
+  return value ? value.slice(0, 5) : "18:00";
+}
+
+function getInitialDraft(): DraftState {
+  const saved = getSavedFacilityProfile();
+  if (!saved) return emptyDraft;
+
+  return {
+    name: saved.name,
+    contactPhone: saved.contactPhone ?? "",
+    contactEmail: saved.contactEmail ?? "",
+    contractStartedAt: toDateInputValue(saved.contractStartedAt),
+    contractEndedAt: toDateInputValue(saved.contractEndedAt),
+    sendTime: toTimeInputValue(saved.sendTime),
+  };
+}
 
 /** YYYY-MM-DD 형식의 날짜를 ISO OffsetDateTime(자정 기준)으로 변환 */
 function toIsoOffsetDateTime(value: string): string | null {
@@ -57,7 +80,7 @@ function normalizeSendTime(value: string): string | null {
  * PATCH가 실패할 수 있으므로 그 경우에 한해 POST(등록)로 폴백한다.
  */
 export function FacilityFormSection() {
-  const [draft, setDraft] = useState<DraftState>(emptyDraft);
+  const [draft, setDraft] = useState<DraftState>(() => getInitialDraft());
   const [saving, setSaving] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -99,11 +122,13 @@ export function FacilityFormSection() {
     // PATCH 우선 시도 (이미 시설이 등록되어 있는 일반적 케이스).
     // 시설 미등록이면 백엔드가 4xx로 응답할 수 있어 그땐 POST로 폴백.
     try {
-      await updateFacility(body);
+      const saved = await updateFacility(body);
+      saveFacilityProfile(saved);
       setShowSuccess(true);
     } catch (patchErr) {
       try {
-        await createFacility(body);
+        const saved = await createFacility(body);
+        saveFacilityProfile(saved);
         setShowSuccess(true);
       } catch (postErr) {
         const err = postErr;
@@ -127,8 +152,7 @@ export function FacilityFormSection() {
           시설 정보 등록·수정
         </h2>
         <p className="mt-0.5 text-[12.5px] text-[#677180]">
-          시설명·연락처·계약 기간·기본 발송 시각을 한 번에 저장합니다. (현재 등록된 값을 자동으로 불러오지 못하므로
-          전체 값을 입력해 주세요.)
+          시설명·연락처·계약 기간·기본 발송 시각을 한 번에 저장합니다. 처음 이용 전 반드시 한 번 저장해 주세요.
         </p>
       </header>
 
