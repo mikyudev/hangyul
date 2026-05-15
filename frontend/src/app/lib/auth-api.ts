@@ -13,6 +13,7 @@ export type CurrentUser = {
   nickname?: string | null;
   profileImageUrl?: string | null;
   provider: string;
+  userType: "FACILITY" | "GUARDIAN";
 };
 
 export async function login(credentials: LoginCredentials) {

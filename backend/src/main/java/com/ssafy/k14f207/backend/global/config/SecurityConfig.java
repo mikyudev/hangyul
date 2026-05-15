@@ -93,6 +93,8 @@ public class SecurityConfig {
                                 "/**.js"
                         ).permitAll()
                         .requestMatchers("/api/auth/**", "/api/oauth2/**", "/actuator/**", "/api/admin/users/**").permitAll()
+                        .requestMatchers("/api/management/**").hasRole("FACILITY")
+                        .requestMatchers("/api/guardian/**").hasRole("GUARDIAN")
                         .anyRequest().authenticated()
                 )
                 .oauth2Login(oauth2 -> oauth2

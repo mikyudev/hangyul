@@ -217,7 +217,7 @@ public class NotifSendService {
 
             String to = plan.message().getTo();
             if (failedTos.contains(to)) {
-                String reason = failureReasonByTo.getOrDefault(to, "諛쒖넚 ?ㅽ뙣");
+                String reason = failureReasonByTo.getOrDefault(to, "발송 실패");
                 notification.markFailed(reason);
                 failedPerRecord.merge(plan.refinedRecordId(), 1, Integer::sum);
                 scheduledPerRecord.merge(plan.refinedRecordId(), -1, Integer::sum);
