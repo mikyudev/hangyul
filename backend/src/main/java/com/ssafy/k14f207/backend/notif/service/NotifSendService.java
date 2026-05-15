@@ -1,6 +1,7 @@
 package com.ssafy.k14f207.backend.notif.service;
 
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
+import com.ssafy.k14f207.backend.global.common.KoreaTime;
 import com.ssafy.k14f207.backend.global.common.PhoneNumbers;
 import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
@@ -169,10 +170,14 @@ public class NotifSendService {
             DispatchPreparation preparation,
             java.util.Set<String> failedTos,
             java.util.Map<String, String> failureReasonByTo,
+            java.util.Map<String, String> messageIdByTo,
+            String solapiGroupId,
             UserPrincipal userPrincipal
     ) {
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = KoreaTime.now();
         Map<Long, Integer> failedPerRecord = initializedCounter(preparation.recordIds());
+        Map<Long, Integer> dispatchedPerRecord = new LinkedHashMap<>(preparation.dispatchedPerRecord());
+        Map<Long, Integer> scheduledPerRecord = initializedCounter(preparation.recordIds());
 
         for (DispatchPlan plan : preparation.plans()) {
             AppNotification notification = appNotificationRepository.findById(plan.notificationId())
@@ -183,13 +188,45 @@ public class NotifSendService {
                 String reason = failureReasonByTo.getOrDefault(to, "발송 실패");
                 notification.markFailed(reason);
                 failedPerRecord.merge(plan.refinedRecordId(), 1, Integer::sum);
-                preparation.dispatchedPerRecord().merge(plan.refinedRecordId(), -1, Integer::sum);
+                dispatchedPerRecord.merge(plan.refinedRecordId(), -1, Integer::sum);
             } else {
-                notification.markSent(now);
+                notification.markSent(now, solapiGroupId, messageIdByTo.get(to));
             }
         }
 
-        return finalizeAndAudit(preparation, failedPerRecord, userPrincipal);
+        return finalizeAndAudit(preparation, dispatchedPerRecord, scheduledPerRecord, failedPerRecord, null, userPrincipal);
+    }
+
+    @Transactional
+    public NotifSendResponse persistScheduledAndAudit(
+            DispatchPreparation preparation,
+            java.util.Set<String> failedTos,
+            java.util.Map<String, String> failureReasonByTo,
+            java.util.Map<String, String> messageIdByTo,
+            String solapiGroupId,
+            OffsetDateTime scheduledAt,
+            UserPrincipal userPrincipal
+    ) {
+        Map<Long, Integer> dispatchedPerRecord = initializedCounter(preparation.recordIds());
+        Map<Long, Integer> scheduledPerRecord = new LinkedHashMap<>(preparation.dispatchedPerRecord());
+        Map<Long, Integer> failedPerRecord = initializedCounter(preparation.recordIds());
+
+        for (DispatchPlan plan : preparation.plans()) {
+            AppNotification notification = appNotificationRepository.findById(plan.notificationId())
+                    .orElseThrow(() -> new IllegalStateException("AppNotification not found id=" + plan.notificationId()));
+
+            String to = plan.message().getTo();
+            if (failedTos.contains(to)) {
+                String reason = failureReasonByTo.getOrDefault(to, "諛쒖넚 ?ㅽ뙣");
+                notification.markFailed(reason);
+                failedPerRecord.merge(plan.refinedRecordId(), 1, Integer::sum);
+                scheduledPerRecord.merge(plan.refinedRecordId(), -1, Integer::sum);
+            } else {
+                notification.markScheduled(scheduledAt, solapiGroupId, messageIdByTo.get(to));
+            }
+        }
+
+        return finalizeAndAudit(preparation, dispatchedPerRecord, scheduledPerRecord, failedPerRecord, scheduledAt, userPrincipal);
     }
 
     @Transactional
@@ -199,24 +236,30 @@ public class NotifSendService {
             UserPrincipal userPrincipal
     ) {
         Map<Long, Integer> failedPerRecord = initializedCounter(preparation.recordIds());
+        Map<Long, Integer> dispatchedPerRecord = new LinkedHashMap<>(preparation.dispatchedPerRecord());
+        Map<Long, Integer> scheduledPerRecord = initializedCounter(preparation.recordIds());
 
         for (DispatchPlan plan : preparation.plans()) {
             AppNotification notification = appNotificationRepository.findById(plan.notificationId())
                     .orElseThrow(() -> new IllegalStateException("AppNotification not found id=" + plan.notificationId()));
             notification.markFailed(reason);
             failedPerRecord.merge(plan.refinedRecordId(), 1, Integer::sum);
-            preparation.dispatchedPerRecord().merge(plan.refinedRecordId(), -1, Integer::sum);
+            dispatchedPerRecord.merge(plan.refinedRecordId(), -1, Integer::sum);
         }
 
-        return finalizeAndAudit(preparation, failedPerRecord, userPrincipal);
+        return finalizeAndAudit(preparation, dispatchedPerRecord, scheduledPerRecord, failedPerRecord, null, userPrincipal);
     }
 
     private NotifSendResponse finalizeAndAudit(
             DispatchPreparation preparation,
+            Map<Long, Integer> dispatchedPerRecord,
+            Map<Long, Integer> scheduledPerRecord,
             Map<Long, Integer> failedPerRecord,
+            OffsetDateTime scheduledAt,
             UserPrincipal userPrincipal
     ) {
-        int totalDispatched = preparation.dispatchedPerRecord().values().stream().mapToInt(Integer::intValue).sum();
+        int totalDispatched = dispatchedPerRecord.values().stream().mapToInt(Integer::intValue).sum();
+        int totalScheduled = scheduledPerRecord.values().stream().mapToInt(Integer::intValue).sum();
         int totalSkipped = preparation.skippedPerRecord().values().stream().mapToInt(Integer::intValue).sum();
         int totalFailed = failedPerRecord.values().stream().mapToInt(Integer::intValue).sum();
 
@@ -226,18 +269,22 @@ public class NotifSendService {
             perRecord.add(NotifSendResponse.RecordResult.builder()
                     .refinedRecordId(id)
                     .residentId(record.getResident().getId())
-                    .dispatched(Math.max(0, preparation.dispatchedPerRecord().getOrDefault(id, 0)))
+                    .dispatched(Math.max(0, dispatchedPerRecord.getOrDefault(id, 0)))
+                    .scheduled(Math.max(0, scheduledPerRecord.getOrDefault(id, 0)))
                     .skipped(preparation.skippedPerRecord().getOrDefault(id, 0))
                     .failed(failedPerRecord.getOrDefault(id, 0))
                     .build());
         }
 
         Facility facilityRef = facilityRepository.findById(preparation.facilityId()).orElse(null);
+        String scheduledAtJson = scheduledAt == null ? "null" : "\"" + KoreaTime.format(scheduledAt) + "\"";
         String afterValueJson = String.format(
-                "{\"dispatched\":%d,\"skipped\":%d,\"failed\":%d,\"refinedRecordIds\":%s}",
+                "{\"dispatched\":%d,\"scheduled\":%d,\"skipped\":%d,\"failed\":%d,\"scheduledAt\":%s,\"refinedRecordIds\":%s}",
                 totalDispatched,
+                totalScheduled,
                 totalSkipped,
                 totalFailed,
+                scheduledAtJson,
                 preparation.recordIds().toString()
         );
         auditLogRepository.save(AuditLog.forFacilityAction(
@@ -252,8 +299,10 @@ public class NotifSendService {
 
         return NotifSendResponse.builder()
                 .dispatched(totalDispatched)
+                .scheduled(totalScheduled)
                 .skipped(totalSkipped)
                 .failed(totalFailed)
+                .scheduledAt(KoreaTime.format(scheduledAt))
                 .perRecord(perRecord)
                 .build();
     }

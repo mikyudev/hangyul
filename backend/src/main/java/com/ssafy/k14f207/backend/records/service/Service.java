@@ -227,7 +227,11 @@ public class Service {
     private List<ApproveDuplicateTargetResponse> findDuplicateSendTargets(Long facilityId, List<RefinedRecord> records) {
         List<Long> draftIds = records.stream().map(RefinedRecord::getId).toList();
         List<ApprovalDuplicateTargetProjection> rows = appNotificationRepository
-                .findDuplicateSendTargetsByFacilityAndDraftIds(facilityId, NotificationStatus.SENT, draftIds);
+                .findDuplicateSendTargetsByFacilityAndDraftIds(
+                        facilityId,
+                        List.of(NotificationStatus.SENT, NotificationStatus.SCHEDULED),
+                        draftIds
+                );
 
         List<ApproveDuplicateTargetResponse> targets = new ArrayList<>();
         for (ApprovalDuplicateTargetProjection row : rows) {

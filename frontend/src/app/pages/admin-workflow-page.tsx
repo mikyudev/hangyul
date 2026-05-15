@@ -1749,7 +1749,7 @@ function SendConfirmModal({
                     예약 발송
                   </p>
                   <p className="mt-0.5 text-[11.5px] text-[#677180]">
-                    켜두면 매일 정해진 시각에 자동 발송됩니다.
+                    켜두면 선택한 알림톡을 지정한 시각에 예약 발송합니다.
                   </p>
                 </div>
                 <label className="inline-flex items-center gap-2 shrink-0">
@@ -1878,7 +1878,7 @@ function ActionBar({
             <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
             <p>
               예약 발송이 켜져 있어{" "}
-              <span style={{ fontWeight: 760 }}>매일 {scheduleSendTime}</span>에 알림톡이 자동 발송됩니다.{" "}
+              <span style={{ fontWeight: 760 }}>{scheduleSendTime}</span>에 선택한 알림톡이 예약 발송됩니다.{" "}
               <a href="/admin/mypage" className="underline hover:text-[#2F6B48]">
                 마이페이지
               </a>
@@ -3128,20 +3128,25 @@ export function AdminWorkflowPage() {
         );
       }
 
-      const notifResult = await sendNotifs(draftIds);
+      const isScheduledSend = scheduleSettings.enabled;
+      const notifResult = await sendNotifs(draftIds, {
+        deliveryMode: isScheduledSend ? "SCHEDULED" : "IMMEDIATE",
+        sendTime: isScheduledSend ? scheduleSettings.sendTime : undefined,
+      });
       setConfirmOpen(false);
-      const dispatchedRecordIds = new Set(
+      const successfulRecordIds = new Set(
         notifResult.perRecord
-          .filter((record) => record.dispatched > 0)
+          .filter((record) => (isScheduledSend ? record.scheduled : record.dispatched) > 0)
           .map((record) => record.refinedRecordId),
       );
+      const processedCount = isScheduledSend ? notifResult.scheduled : notifResult.dispatched;
 
       // 백엔드는 dispatched/skipped/failed 3개 카운트를 모두 반환한다.
       // - dispatched: 실제 보호자에게 전송된 건수
       // - skipped: 보호자 수신 동의(ConsentStatus.CONSENTED)가 없어 건너뛴 record 수
       // - failed: SOLAPI 호출 후 실패 처리된 건수
       // dispatched=0이면 사용자가 "왜 발송 안 됐지" 정확히 알 수 있도록 원인을 분기 안내.
-      if (notifResult.dispatched === 0) {
+      if (processedCount === 0) {
         if (notifResult.skipped > 0 && notifResult.failed === 0) {
           setUploadError(
             `${draftIds.length}명을 발송 시도했지만 모두 보호자 수신 동의가 없어 발송되지 않았습니다. ` +
@@ -3166,19 +3171,19 @@ export function AdminWorkflowPage() {
         if (notifResult.skipped > 0) parts.push(`미동의로 건너뜀 ${notifResult.skipped}건`);
         if (notifResult.failed > 0) parts.push(`실패 ${notifResult.failed}건`);
         setUploadError(
-          `발송 ${notifResult.dispatched}건 성공 / ${parts.join(", ")}. 자세한 내역은 [발송 내역]에서 확인해 주세요.`,
+          `${isScheduledSend ? "예약" : "발송"} ${processedCount}건 성공 / ${parts.join(", ")}. 자세한 내역은 [발송 내역]에서 확인해 주세요.`,
         );
       }
 
       setSentSummary({
-        totalSent: notifResult.dispatched,
+        totalSent: processedCount,
         skipped: notifResult.skipped,
         failed: notifResult.failed,
-        scheduled: scheduleSettings.enabled,
+        scheduled: isScheduledSend,
       });
       setRows((current) =>
         current.map((row) =>
-          dispatchedRecordIds.has(row.draftId)
+          successfulRecordIds.has(row.draftId)
             ? {
                 ...row,
                 approvalStatus: "PUBLISHED",
@@ -3654,7 +3659,7 @@ export function AdminWorkflowPage() {
                   <p className="mt-2 text-[13.5px] leading-relaxed text-[#4E5866]">
                     <span className="text-[#172033]" style={{ fontWeight: 760 }}>{sentSummary.totalSent}명</span>
                     {sentSummary.scheduled
-                      ? `의 보호자에게 매일 ${scheduleSettings.sendTime}에 자동 발송되도록 예약되었습니다.`
+                      ? `의 보호자에게 ${scheduleSettings.sendTime}에 발송되도록 예약되었습니다.`
                       : sentSummary.totalSent > 0
                         ? "의 보호자에게 알림톡이 정상적으로 발송되었습니다."
                         : "의 보호자에게 알림톡이 발송되었습니다. 미동의/실패 사유를 아래에서 확인해 주세요."}

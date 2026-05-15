@@ -8,7 +8,7 @@ import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.Where;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
 
 @Entity
@@ -64,7 +64,7 @@ public class User extends BaseEntity {
     private Boolean emailVerified = false;
 
     @Column(name = "deleted_at")
-    private LocalDateTime deletedAt;
+    private OffsetDateTime deletedAt;
 
     @Builder
     public User(String email, String name, String nickname, AuthProvider provider, String providerId, String profileImageUrl, UserType userType, String password, LocalDate birthDate, String phone) {
