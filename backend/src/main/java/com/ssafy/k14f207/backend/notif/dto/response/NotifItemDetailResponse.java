@@ -1,7 +1,7 @@
 package com.ssafy.k14f207.backend.notif.dto.response;
 
 import com.ssafy.k14f207.backend.records.domain.AppNotification;
-import java.time.format.DateTimeFormatter;
+import com.ssafy.k14f207.backend.global.common.KoreaTime;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -40,8 +40,8 @@ public class NotifItemDetailResponse {
                 .status(notification.getStatus().name())
                 .sentAt(notification.getSentAt() == null
                         ? null
-                        : notification.getSentAt().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
-                .createdAt(notification.getCreatedAt().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
+                        : KoreaTime.format(notification.getSentAt()))
+                .createdAt(KoreaTime.format(notification.getCreatedAt()))
                 .failReason(notification.getFailReason())
                 .sentTextSnapshot(notification.getSentTextSnapshot())
                 .build();

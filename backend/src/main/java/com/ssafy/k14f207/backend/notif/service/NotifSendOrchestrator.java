@@ -1,12 +1,19 @@
 package com.ssafy.k14f207.backend.notif.service;
 
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
+import com.ssafy.k14f207.backend.global.common.KoreaTime;
 import com.ssafy.k14f207.backend.global.exception.BusinessException;
+import com.ssafy.k14f207.backend.global.exception.ErrorCode;
+import com.ssafy.k14f207.backend.notif.dto.request.NotifDeliveryMode;
+import com.ssafy.k14f207.backend.notif.dto.request.NotifSendRequest;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifSendResponse;
 import com.ssafy.k14f207.backend.notif.dto.solapi.SolapiMessage;
 import com.ssafy.k14f207.backend.notif.dto.solapi.SolapiMessageResult;
 import com.ssafy.k14f207.backend.notif.dto.solapi.SolapiSendManyResponse;
 import com.ssafy.k14f207.backend.notif.service.NotifSendService.DispatchPreparation;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -16,10 +23,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-/**
- * 트랜잭션 외부에서 솔라피를 호출하기 위한 오케스트레이터.
- * Tx-A(prepareDispatch) → Solapi 호출(외부) → Tx-B(persistAndAudit) 흐름을 조립한다.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -28,40 +31,107 @@ public class NotifSendOrchestrator {
     private final NotifSendService notifSendService;
     private final SolapiClient solapiClient;
 
-    public NotifSendResponse send(UserPrincipal userPrincipal, List<Long> refinedRecordIds) {
+    public NotifSendResponse send(UserPrincipal userPrincipal, NotifSendRequest request) {
+        boolean scheduled = request.getDeliveryMode() == NotifDeliveryMode.SCHEDULED;
+        OffsetDateTime scheduledAt = scheduled ? resolveScheduledAt(request.getSendTime()) : null;
+
         Long facilityId = notifSendService.resolveFacilityId(userPrincipal);
-        DispatchPreparation preparation = notifSendService.prepareDispatch(facilityId, refinedRecordIds);
+        DispatchPreparation preparation = notifSendService.prepareDispatch(facilityId, request.getRefinedRecordIds());
 
         if (preparation.plans().isEmpty()) {
-            return notifSendService.persistAndAudit(preparation, Set.of(), Map.of(), userPrincipal);
+            return scheduled
+                    ? notifSendService.persistScheduledAndAudit(
+                            preparation,
+                            Set.of(),
+                            Map.of(),
+                            Map.of(),
+                            null,
+                            scheduledAt,
+                            userPrincipal
+                    )
+                    : notifSendService.persistAndAudit(preparation, Set.of(), Map.of(), Map.of(), null, userPrincipal);
         }
 
         List<SolapiMessage> messages = preparation.plans().stream()
-                .map(plan -> plan.message())
+                .map(NotifSendService.DispatchPlan::message)
                 .toList();
 
         SolapiSendManyResponse response;
         try {
-            response = solapiClient.sendMany(messages);
+            response = scheduled ? solapiClient.sendMany(messages, scheduledAt) : solapiClient.sendMany(messages);
         } catch (BusinessException e) {
             log.warn("Solapi call failed entirely: {}", e.getMessage());
             return notifSendService.markAllFailedAndAudit(preparation, e.getMessage(), userPrincipal);
         }
 
+        FailureSummary failureSummary = resolveFailures(response);
+        Map<String, String> messageIdByTo = resolveMessageIds(response);
+        String groupId = response.getGroupInfo() == null ? null : response.getGroupInfo().getGroupId();
+
+        return scheduled
+                ? notifSendService.persistScheduledAndAudit(
+                        preparation,
+                        failureSummary.failedTos(),
+                        failureSummary.reasonByTo(),
+                        messageIdByTo,
+                        groupId,
+                        scheduledAt,
+                        userPrincipal
+                )
+                : notifSendService.persistAndAudit(
+                        preparation,
+                        failureSummary.failedTos(),
+                        failureSummary.reasonByTo(),
+                        messageIdByTo,
+                        groupId,
+                        userPrincipal
+                );
+    }
+
+    private OffsetDateTime resolveScheduledAt(String sendTime) {
+        if (sendTime == null || sendTime.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "예약 발송 시간은 필수입니다.");
+        }
+        try {
+            return KoreaTime.nextOccurrence(LocalTime.parse(sendTime));
+        } catch (DateTimeParseException e) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "예약 발송 시간 형식은 HH:mm 이어야 합니다.");
+        }
+    }
+
+    private FailureSummary resolveFailures(SolapiSendManyResponse response) {
         Set<String> failedTos = new HashSet<>();
         Map<String, String> reasonByTo = new HashMap<>();
-        if (response.getFailedMessageList() != null) {
-            for (SolapiMessageResult failed : response.getFailedMessageList()) {
-                if (failed.getTo() != null) {
-                    failedTos.add(failed.getTo());
-                    String reason = failed.getStatusCode() != null
-                            ? failed.getStatusCode() + ":" + (failed.getStatusMessage() == null ? "" : failed.getStatusMessage())
-                            : (failed.getReason() == null ? "발송 실패" : failed.getReason());
-                    reasonByTo.put(failed.getTo(), reason);
-                }
-            }
+        if (response.getFailedMessageList() == null) {
+            return new FailureSummary(failedTos, reasonByTo);
         }
 
-        return notifSendService.persistAndAudit(preparation, failedTos, reasonByTo, userPrincipal);
+        for (SolapiMessageResult failed : response.getFailedMessageList()) {
+            if (failed.getTo() == null) {
+                continue;
+            }
+            failedTos.add(failed.getTo());
+            String reason = failed.getStatusCode() != null
+                    ? failed.getStatusCode() + ":" + (failed.getStatusMessage() == null ? "" : failed.getStatusMessage())
+                    : (failed.getReason() == null ? "SEND_FAILED" : failed.getReason());
+            reasonByTo.put(failed.getTo(), reason);
+        }
+        return new FailureSummary(failedTos, reasonByTo);
+    }
+
+    private Map<String, String> resolveMessageIds(SolapiSendManyResponse response) {
+        Map<String, String> messageIdByTo = new HashMap<>();
+        if (response.getMessageList() == null) {
+            return messageIdByTo;
+        }
+        for (SolapiMessageResult result : response.getMessageList()) {
+            if (result.getTo() != null && result.getMessageId() != null) {
+                messageIdByTo.put(result.getTo(), result.getMessageId());
+            }
+        }
+        return messageIdByTo;
+    }
+
+    private record FailureSummary(Set<String> failedTos, Map<String, String> reasonByTo) {
     }
 }

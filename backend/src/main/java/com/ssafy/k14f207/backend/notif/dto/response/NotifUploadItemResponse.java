@@ -1,7 +1,7 @@
 package com.ssafy.k14f207.backend.notif.dto.response;
 
 import com.ssafy.k14f207.backend.records.repository.NotifUploadItemProjection;
-import java.time.format.DateTimeFormatter;
+import com.ssafy.k14f207.backend.global.common.KoreaTime;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -35,8 +35,8 @@ public class NotifUploadItemResponse {
                 .status(projection.getStatus().name())
                 .sentAt(projection.getSentAt() == null
                         ? null
-                        : projection.getSentAt().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
-                .createdAt(projection.getCreatedAt().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
+                        : KoreaTime.format(projection.getSentAt()))
+                .createdAt(KoreaTime.format(projection.getCreatedAt()))
                 .failReason(projection.getFailReason())
                 .build();
     }
