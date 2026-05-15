@@ -29,6 +29,7 @@ import {
   type ManagementCareDetailPhoto,
 } from "../lib/management-api";
 import { ApiError } from "../lib/api-client";
+import { getSavedFacilityProfile } from "../lib/facility-profile";
 
 type MealRecord = {
   label: string;
@@ -79,6 +80,7 @@ type GuardianCareDetail = {
   guardianName: string;
   recordDate: string;
   facilityName: string;
+  facilityPhone: string | null;
   resident: {
     birthDate: string;
     careGrade: string;
@@ -431,6 +433,7 @@ function mapGuardianPortalDetail(
   const recoveryTraining = child(sections, "functionalRecovery");
   const inOuting = textValue(child(source, "inOuting"), "외출 없음");
   const walkOuting = resolveWalkOuting(physicalSupport, inOuting);
+  const savedFacility = getSavedFacilityProfile();
 
   return {
     detailId: String(response.detailId),
@@ -438,7 +441,25 @@ function mapGuardianPortalDetail(
     residentName: response.residentName,
     guardianName: "보호자",
     recordDate: formatRecordDate(response.recordDate),
-    facilityName: textValue(child(resident, "facilityName"), "시설"),
+    facilityName:
+      savedFacility?.name ??
+      textValue(
+        response.facilityName ??
+          child(source, "facilityName") ??
+          child(raw, "facilityName") ??
+          child(resident, "facilityName"),
+        "시설",
+      ),
+    facilityPhone:
+      savedFacility?.contactPhone ??
+      (textValue(
+        response.facilityContactPhone ??
+          child(source, "facilityContactPhone") ??
+          child(source, "contactPhone") ??
+          child(raw, "facilityContactPhone") ??
+          child(raw, "contactPhone"),
+        "",
+      ) || null),
     resident: {
       birthDate: textValue(child(resident, "birthDate")),
       careGrade: textValue(child(resident, "careGrade")),
@@ -1374,9 +1395,15 @@ export function GuardianCareDetailPage({
           </div>
           <button
             type="button"
+            disabled={!detailData.facilityPhone}
+            onClick={() => {
+              if (detailData.facilityPhone) {
+                window.location.href = `tel:${detailData.facilityPhone}`;
+              }
+            }}
             className={`mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-[8px] bg-white text-[#111827] ${
               largeText ? "text-[16px]" : "text-[15px]"
-            }`}
+            } disabled:cursor-not-allowed disabled:bg-[#E5E7EB] disabled:text-[#6B7280]`}
             style={{ fontWeight: 800 }}
           >
             <Phone className="h-4 w-4" />
