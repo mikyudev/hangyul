@@ -17,6 +17,7 @@ public class GuardianPortalDetailResponse {
     private Long residentId;
     private String residentName;
     private String recordDate;
+    private String facilityContactPhone;
     private JsonNode currentText;
     private JsonNode rawData;
     private List<GuardianPortalProgramItemResponse> programs;
