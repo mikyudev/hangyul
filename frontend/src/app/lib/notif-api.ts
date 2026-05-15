@@ -24,6 +24,7 @@ export type NotifDeliveryMode = "IMMEDIATE" | "SCHEDULED";
 export type SendNotifsOptions = {
   deliveryMode?: NotifDeliveryMode;
   sendTime?: string;
+  scheduledAt?: string;
 };
 
 async function parseData<T>(response: Response): Promise<T> {
@@ -45,6 +46,7 @@ export async function sendNotifs(
       refinedRecordIds,
       deliveryMode: options.deliveryMode ?? "IMMEDIATE",
       sendTime: options.sendTime,
+      scheduledAt: options.scheduledAt,
     },
   });
   return parseData(res);

@@ -3,6 +3,8 @@ import { CheckCircle2 } from "lucide-react";
 import {
   DEFAULT_SEND_TIME,
   getScheduledSendSettings,
+  getTodayDateString,
+  normalizeScheduledSendSettings,
   saveScheduledSendSettings,
   type ScheduledSendSettings,
 } from "../../lib/notification-settings";
@@ -19,7 +21,7 @@ export function SendTimeSection() {
   const [showSuccess, setShowSuccess] = useState(false);
 
   const dirty = useMemo(
-    () => draft.enabled !== saved.enabled || draft.sendTime !== saved.sendTime,
+    () => draft.enabled !== saved.enabled || draft.sendDate !== saved.sendDate || draft.sendTime !== saved.sendTime,
     [draft, saved],
   );
 
@@ -31,8 +33,10 @@ export function SendTimeSection() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!dirty) return;
-    saveScheduledSendSettings(draft);
-    setSaved(draft);
+    const normalized = normalizeScheduledSendSettings(draft);
+    saveScheduledSendSettings(normalized);
+    setDraft(normalized);
+    setSaved(normalized);
     setShowSuccess(true);
   }
 
@@ -79,7 +83,20 @@ export function SendTimeSection() {
           </label>
         </div>
 
-        <div className="mt-4 grid gap-4 sm:grid-cols-[200px_1fr] sm:items-end">
+        <div className="mt-4 grid gap-4 sm:grid-cols-[200px_200px_1fr] sm:items-end">
+          <label className="flex flex-col gap-1.5">
+            <span className={labelClass}>예약 발송 날짜</span>
+            <input
+              type="date"
+              min={getTodayDateString()}
+              className={inputClass}
+              value={draft.sendDate}
+              onChange={(event) => update("sendDate", event.target.value)}
+              disabled={!draft.enabled}
+              required={draft.enabled}
+            />
+          </label>
+
           <label className="flex flex-col gap-1.5">
             <span className={labelClass}>예약 발송 시각</span>
             <input
