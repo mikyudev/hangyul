@@ -7,7 +7,7 @@ import { Faq } from "./components/faq";
 import { FinalCta } from "./components/final-cta";
 import { Footer } from "./components/footer";
 import { useLandingMotion } from "./hooks/use-landing-motion";
-import { getCurrentUser } from "./lib/auth-api";
+import { getCurrentUser, type CurrentUser } from "./lib/auth-api";
 
 const AdminLoginPage = lazy(() =>
   import("./pages/admin-login-page").then((module) => ({
@@ -158,6 +158,14 @@ function getRouteKey(location: AppLocation) {
   return `${location.pathname}${location.search}`;
 }
 
+function isFacilityUser(user: CurrentUser) {
+  return user.userType === "FACILITY";
+}
+
+function isGuardianUser(user: CurrentUser) {
+  return user.userType === "GUARDIAN";
+}
+
 function LandingPage() {
   useLandingMotion();
 
@@ -230,9 +238,13 @@ export default function App() {
     setAdminAuth({ status: "checking", routeKey: checkingRouteKey });
 
     getCurrentUser()
-      .then(() => {
+      .then((user) => {
         if (!cancelled) {
-          setAdminAuth({ status: "authenticated", routeKey: checkingRouteKey });
+          if (isFacilityUser(user)) {
+            setAdminAuth({ status: "authenticated", routeKey: checkingRouteKey });
+            return;
+          }
+          window.location.href = "/admin/login";
         }
       })
       .catch(() => {
@@ -257,9 +269,13 @@ export default function App() {
     setGuardianAuth({ status: "checking", routeKey: checkingRouteKey });
 
     getCurrentUser()
-      .then(() => {
+      .then((user) => {
         if (!cancelled) {
-          setGuardianAuth({ status: "authenticated", routeKey: checkingRouteKey });
+          if (isGuardianUser(user)) {
+            setGuardianAuth({ status: "authenticated", routeKey: checkingRouteKey });
+            return;
+          }
+          setGuardianAuth({ status: "failed", routeKey: checkingRouteKey });
         }
       })
       .catch(() => {

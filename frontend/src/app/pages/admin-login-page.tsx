@@ -13,7 +13,7 @@ export function AdminLoginPage() {
     let cancelled = false;
     getCurrentUserOrNull().then((user) => {
       if (cancelled) return;
-      if (user) {
+      if (user?.userType === "FACILITY") {
         window.location.href = getPostLoginDestination();
       } else {
         setAuthChecked(true);

@@ -13,7 +13,7 @@ export function GuardianSignupPage() {
     let cancelled = false;
     getCurrentUserOrNull().then((user) => {
       if (cancelled) return;
-      if (user) {
+      if (user?.userType === "GUARDIAN") {
         window.location.href = GUARDIAN_POST_LOGIN_DESTINATION;
       } else {
         setAuthChecked(true);
