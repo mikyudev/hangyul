@@ -239,7 +239,7 @@ export function Hero() {
 
           <div data-hero-reveal className="mt-8 flex flex-wrap items-center justify-center gap-5">
             <a
-              href="#guardian"
+              href="/guardian/signup"
               className="inline-flex h-[clamp(54px,6.4svh,64px)] items-center justify-center rounded-full bg-[#1F2A21] px-9 text-[clamp(19px,2.35svh,22px)] text-white shadow-[0_18px_34px_-24px_rgba(31,42,33,0.78)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#141A15] active:translate-y-0 sm:px-10"
               style={{ fontWeight: 700 }}
             >
