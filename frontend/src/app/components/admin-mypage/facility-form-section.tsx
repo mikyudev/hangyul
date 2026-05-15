@@ -17,6 +17,7 @@ import {
 import { ApiError } from "../../lib/api-client";
 import {
   getSavedFacilityProfile,
+  isFacilityDetailReady,
   isFacilityProfileReady,
   saveFacilityProfile,
 } from "../../lib/facility-profile";
@@ -327,7 +328,10 @@ export function FacilityFormSection() {
   const userEditedRef = useRef(false);
 
   const canSubmit = useMemo(
-    () => draft.name.trim().length > 0 && draft.contractStartedAt.trim().length > 0,
+    () =>
+      draft.name.trim().length > 0 &&
+      draft.contactPhone.trim().length > 0 &&
+      draft.contractStartedAt.trim().length > 0,
     [draft],
   );
   const formDisabled = !isEditing || loadingExisting || saving;
@@ -404,6 +408,10 @@ export function FacilityFormSection() {
     // 시설 미등록이면 백엔드가 4xx로 응답할 수 있어 그땐 POST로 폴백.
     try {
       const saved = await updateFacility(body);
+      if (!isFacilityDetailReady(saved)) {
+        setSaveError("시설명, 대표 연락처, 계약 시작일을 모두 입력해 주세요.");
+        return;
+      }
       saveFacilityProfile(saved);
       setShowFirstSavePulse(false);
       setIsEditing(false);
@@ -411,6 +419,10 @@ export function FacilityFormSection() {
     } catch (patchErr) {
       try {
         const saved = await createFacility(body);
+        if (!isFacilityDetailReady(saved)) {
+          setSaveError("시설명, 대표 연락처, 계약 시작일을 모두 입력해 주세요.");
+          return;
+        }
         saveFacilityProfile(saved);
         setShowFirstSavePulse(false);
         setIsEditing(false);
@@ -501,13 +513,14 @@ export function FacilityFormSection() {
           </label>
 
           <label className="flex flex-col gap-1.5">
-            <span className={labelClass}>대표 연락처</span>
+            <span className={labelClass}>대표 연락처 *</span>
             <input
               className={inputClass}
               value={draft.contactPhone}
               onChange={(event) => update("contactPhone", event.target.value)}
               disabled={formDisabled}
               maxLength={20}
+              required
               placeholder="02-0000-0000"
             />
           </label>
