@@ -6,7 +6,11 @@ import {
   type FacilityUpsertRequest,
 } from "../../lib/management-api";
 import { ApiError } from "../../lib/api-client";
-import { getSavedFacilityProfile, saveFacilityProfile } from "../../lib/facility-profile";
+import {
+  getSavedFacilityProfile,
+  isFacilityProfileReady,
+  saveFacilityProfile,
+} from "../../lib/facility-profile";
 
 const cardClass =
   "border border-[#D8DEE8] bg-white shadow-[0_14px_34px_-32px_rgba(20,35,58,0.45)]";
@@ -81,6 +85,9 @@ function normalizeSendTime(value: string): string | null {
  */
 export function FacilityFormSection() {
   const [draft, setDraft] = useState<DraftState>(() => getInitialDraft());
+  const [showFirstSavePulse, setShowFirstSavePulse] = useState(
+    () => !isFacilityProfileReady(),
+  );
   const [saving, setSaving] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -124,11 +131,13 @@ export function FacilityFormSection() {
     try {
       const saved = await updateFacility(body);
       saveFacilityProfile(saved);
+      setShowFirstSavePulse(false);
       setShowSuccess(true);
     } catch (patchErr) {
       try {
         const saved = await createFacility(body);
         saveFacilityProfile(saved);
+        setShowFirstSavePulse(false);
         setShowSuccess(true);
       } catch (postErr) {
         const err = postErr;
@@ -146,7 +155,33 @@ export function FacilityFormSection() {
   }
 
   return (
-    <section className={cardClass}>
+    <>
+      <style>{`
+        @keyframes hangyeolFacilityPulse {
+          0%, 100% {
+            border-color: #D8DEE8;
+            box-shadow: 0 14px 34px -32px rgba(20, 35, 58, 0.45), 0 0 0 0 rgba(82, 170, 111, 0.26);
+            transform: scale(1);
+          }
+          50% {
+            border-color: #72BF86;
+            box-shadow: 0 18px 42px -28px rgba(20, 35, 58, 0.42), 0 0 0 5px rgba(82, 170, 111, 0.13), 0 0 28px rgba(82, 170, 111, 0.28);
+            transform: scale(1.004);
+          }
+        }
+        .hangyeol-facility-first-save-pulse {
+          animation: hangyeolFacilityPulse 1.65s ease-in-out infinite;
+          transform-origin: center;
+        }
+      `}</style>
+      <section
+        className={`${cardClass} transition ${
+          showFirstSavePulse ? "hangyeol-facility-first-save-pulse" : ""
+        }`}
+        onPointerDownCapture={() => {
+          if (showFirstSavePulse) setShowFirstSavePulse(false);
+        }}
+      >
       <header className="border-b border-[#E1E6ED] px-5 py-4">
         <h2 className="text-[16px] text-[#14233A]" style={{ fontWeight: 760 }}>
           시설 정보 등록·수정
@@ -249,6 +284,7 @@ export function FacilityFormSection() {
           </button>
         </div>
       </form>
-    </section>
+      </section>
+    </>
   );
 }
