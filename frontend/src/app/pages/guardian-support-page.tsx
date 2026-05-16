@@ -1,7 +1,5 @@
 import {
-  Bell,
   CalendarDays,
-  ChevronDown,
   ChevronLeft,
   Clock,
   FileText,
@@ -10,6 +8,8 @@ import {
   UserRound,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { GuardianNotificationButton } from "../components/guardian-notification";
+import { GuardianUserMenu } from "../components/guardian-user-menu";
 import { getCurrentUser } from "../lib/auth-api";
 import {
   getGuardianPortalDetail,
@@ -40,17 +40,6 @@ function HangyeolTreeLogo({ className = "" }: { className?: string }) {
         d="M64 116C42.5 91.5 20 91.5 4.5 100C18 130 40.5 143 64 140.5C87.5 143 110 130 123.5 100C108 91.5 85.5 91.5 64 116Z"
       />
     </svg>
-  );
-}
-
-function NotificationBell() {
-  return (
-    <span className="relative inline-flex h-10 w-10 items-center justify-center">
-      <Bell className="h-6 w-6 text-[#0B1D38]" />
-      <span className="absolute right-1 top-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#F04452] px-1 text-[11px] leading-none text-white">
-        3
-      </span>
-    </span>
   );
 }
 
@@ -225,11 +214,8 @@ export function GuardianSupportPage() {
             </a>
           </nav>
           <div className="ml-auto flex items-center gap-3 md:ml-8">
-            <NotificationBell />
-            <button type="button" className="hidden items-center gap-2 text-[15px] text-[#17233C] md:flex" style={{ fontWeight: 820 }}>
-              {guardianName}님
-              <ChevronDown className="h-4 w-4" />
-            </button>
+            <GuardianNotificationButton />
+            <GuardianUserMenu name={guardianName} className="hidden md:block" />
           </div>
         </div>
       </header>
@@ -241,15 +227,11 @@ export function GuardianSupportPage() {
         </a>
 
         <section className="border-b border-[#D8E1EC] pb-5">
-          <p className="flex items-center gap-2 text-[14px] text-[#23734F]" style={{ fontWeight: 850 }}>
-            <Phone className="h-4 w-4" />
+          <h1 className="break-keep text-[34px] leading-tight text-[#07162E] md:text-[46px]" style={{ fontWeight: 940 }}>
             전화 문의
-          </p>
-          <h1 className="mt-2 break-keep text-[34px] leading-tight text-[#07162E] md:text-[46px]" style={{ fontWeight: 940 }}>
-            시설 대표 번호로 바로 문의하세요
           </h1>
           <p className="mt-3 max-w-[720px] break-keep text-[16px] leading-relaxed text-[#526072]">
-            어르신 생활, 기록, 사진에 대해 궁금한 점이 있으면 시설로 연락하실 수 있습니다.
+            궁금한 점은 시설로 문의할 수 있어요.
           </p>
         </section>
 

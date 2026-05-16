@@ -1,8 +1,6 @@
 import {
   Activity,
-  Bell,
   CalendarDays,
-  ChevronDown,
   ClipboardList,
   FileText,
   HeartPulse,
@@ -10,9 +8,10 @@ import {
   LoaderCircle,
   Sparkles,
   Thermometer,
-  TrendingUp,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { GuardianNotificationButton } from "../components/guardian-notification";
+import { GuardianUserMenu } from "../components/guardian-user-menu";
 import { getCurrentUser } from "../lib/auth-api";
 import {
   getGuardianPortalDetail,
@@ -69,17 +68,6 @@ function HangyeolTreeLogo({ className = "" }: { className?: string }) {
       <path fill="currentColor" d="M64 79C46.5 60.5 29.5 60 15.5 66.5C25 91 43.5 102 64 101C84.5 102 103 91 112.5 66.5C98.5 60 81.5 60.5 64 79Z" />
       <path fill="currentColor" d="M64 116C42.5 91.5 20 91.5 4.5 100C18 130 40.5 143 64 140.5C87.5 143 110 130 123.5 100C108 91.5 85.5 91.5 64 116Z" />
     </svg>
-  );
-}
-
-function NotificationBell() {
-  return (
-    <span className="relative inline-flex h-10 w-10 items-center justify-center">
-      <Bell className="h-6 w-6 text-[#0B1D38]" />
-      <span className="absolute right-1 top-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#F04452] px-1 text-[11px] leading-none text-white">
-        3
-      </span>
-    </span>
   );
 }
 
@@ -427,8 +415,8 @@ function WeekVitalChart({
         </p>
       ) : null}
 
-      <div className="mt-7 overflow-x-auto">
-        <svg viewBox={`-62 -20 ${CHART_W + 124} ${CHART_H + 96}`} className="h-[430px] min-w-[940px] overflow-visible">
+      <div className="mt-7 overflow-hidden">
+        <svg viewBox={`-62 -20 ${CHART_W + 124} ${CHART_H + 96}`} className="h-[300px] w-full overflow-visible sm:h-[360px] md:h-[430px]">
           <defs>
             <linearGradient id="bpGlow" x1="0" x2="1" y1="0" y2="0">
               <stop offset="0%" stopColor="#8EC7FF" />
@@ -809,7 +797,7 @@ export function GuardianInsightPage() {
   const isLoading = loadState === "loading";
 
   return (
-    <div className="min-h-[var(--app-vh)] bg-white text-[#101A2E]">
+    <div className="min-h-[var(--app-vh)] overflow-x-hidden bg-white text-[#101A2E]">
       <style>
         {`
           @keyframes report-line { from { stroke-dashoffset: 1180; } to { stroke-dashoffset: 0; } }
@@ -852,28 +840,21 @@ export function GuardianInsightPage() {
             </a>
           </nav>
           <div className="ml-auto flex items-center gap-3 md:ml-8">
-            <NotificationBell />
-            <a href="/guardian/portal/mypage" className="hidden items-center gap-2 text-[15px] text-[#17233C] md:flex" style={{ fontWeight: 820 }}>
-              {guardianName}님
-              <ChevronDown className="h-4 w-4" />
-            </a>
+            <GuardianNotificationButton />
+            <GuardianUserMenu name={guardianName} className="hidden md:block" />
           </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1440px] px-5 py-7 md:py-9">
+      <main className="mx-auto w-full max-w-[1440px] overflow-x-hidden px-5 py-7 md:py-9">
         <section className="report-fade-up pb-7">
           <div className="flex flex-wrap items-end justify-between gap-5">
             <div>
-              <p className="flex items-center gap-2 text-[16px] text-[#23734F]" style={{ fontWeight: 900 }}>
-                <TrendingUp className="h-5 w-5" />
+              <h1 className="break-keep text-[34px] leading-tight text-[#07162E] md:text-[56px]" style={{ fontWeight: 950 }}>
                 변화 리포트
-              </p>
-              <h1 className="mt-4 break-keep text-[34px] leading-tight text-[#07162E] md:text-[56px]" style={{ fontWeight: 950 }}>
-                이번 주 변화부터 한 달 흐름까지 확인해요
               </h1>
               <p className="mt-4 max-w-[820px] break-keep text-[17px] leading-relaxed text-[#526072]">
-                오늘 기준 최근 7일의 혈압과 체온을 한 그래프에 모았습니다. 아래에는 이번 달 4주 평균과 활동 참여 기록을 함께 보여드립니다.
+                혈압, 체온, 활동 흐름을 볼 수 있어요.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">

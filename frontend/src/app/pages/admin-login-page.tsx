@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, ChevronLeft } from "lucide-react";
 import { LoginCard } from "../components/admin-login/login-card";
 import { getCurrentUserOrNull, login, type LoginCredentials } from "../lib/auth-api";
 import { getPostLoginDestination } from "../lib/setup-state";
@@ -29,6 +29,14 @@ export function AdminLoginPage() {
     window.location.href = getPostLoginDestination();
   };
 
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      window.history.back();
+      return;
+    }
+    window.location.href = "/";
+  };
+
   if (!authChecked) {
     return (
       <div className="flex min-h-svh items-center justify-center bg-white text-[#5D6B7B]">
@@ -39,6 +47,15 @@ export function AdminLoginPage() {
 
   return (
     <div className="min-h-svh bg-white text-[#172033]">
+      <button
+        type="button"
+        onClick={handleBack}
+        className="fixed left-5 top-5 z-20 inline-flex h-11 items-center gap-2 rounded-[10px] border border-[#D8DEE8] bg-white px-4 text-[14px] text-[#263247] shadow-[0_14px_34px_-28px_rgba(20,35,58,0.45)] transition hover:border-[#BFDCC8] hover:bg-[#F8FAFC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#72BF86]"
+        style={{ fontWeight: 780 }}
+      >
+        <ChevronLeft className="h-4 w-4" />
+        뒤로가기
+      </button>
       <main className="admin-login-enter flex min-h-svh items-center justify-center px-5 py-8 sm:px-8">
         <section className="flex w-full max-w-[430px] flex-col items-center text-center">
           <div className="mb-7">

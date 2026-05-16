@@ -1,5 +1,4 @@
 import {
-  Bell,
   CalendarDays,
   ChevronDown,
   ChevronLeft,
@@ -10,6 +9,8 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { GuardianNotificationButton } from "../components/guardian-notification";
+import { GuardianUserMenu } from "../components/guardian-user-menu";
 import { getCurrentUser } from "../lib/auth-api";
 import {
   listGuardianPortalDetails,
@@ -181,14 +182,16 @@ function MonthNavigator({
 function formatDateParts(dateText: string) {
   const date = new Date(`${dateText}T00:00:00`);
   if (Number.isNaN(date.getTime())) {
-    return { monthDay: dateText, weekday: "", display: dateText };
+    return { monthDay: dateText, weekday: "", display: dateText, documentTitle: `${dateText} 어르신 소식` };
   }
+  const year = date.getFullYear();
   const monthDay = `${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}`;
   const weekday = WEEKDAY_LABELS[date.getDay()];
   return {
     monthDay,
     weekday,
     display: `${monthDay} (${weekday})`,
+    documentTitle: `${year}.${monthDay} (${weekday}) 어르신 소식`,
   };
 }
 
@@ -228,17 +231,6 @@ function getCalendarDays(monthValue: string) {
     days.push({ date: "", day: 0, currentMonth: false });
   }
   return days;
-}
-
-function NotificationBell() {
-  return (
-    <span className="relative inline-flex h-10 w-10 items-center justify-center">
-      <Bell className="h-6 w-6 text-[#0B1D38]" />
-      <span className="absolute right-1 top-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#F04452] px-1 text-[11px] leading-none text-white">
-        3
-      </span>
-    </span>
-  );
 }
 
 function ResidentTabs({
@@ -421,16 +413,13 @@ function RecordList({
                 <li key={detail.detailId}>
                   <a
                     href={buildDetailHref(selectedResident, detail)}
-                    className="group flex min-h-[56px] items-center gap-3 rounded-[10px] border border-[#E2E8F0] bg-white px-3 py-2 transition hover:border-[#23734F] hover:bg-[#F8FCFA]"
+                    className="group flex min-h-[52px] items-center gap-3 rounded-[8px] border border-[#E2E8F0] bg-white px-4 py-2.5 transition hover:border-[#23734F] hover:bg-[#F8FCFA]"
                   >
-                    <span className="flex w-[96px] shrink-0 items-center justify-center border-r border-[#E1E7EF] pr-3">
-                      <span className="text-[16px] leading-tight text-[#07162E]" style={{ fontWeight: 900 }}>
-                        {date.display}
-                      </span>
+                    <span className="min-w-0 flex-1 truncate text-[16px] text-[#07162E]" style={{ fontWeight: 860 }}>
+                      {date.documentTitle}
                     </span>
-                    <span className="min-w-0 flex-1" />
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#D8E1EC] text-[#526072] transition group-hover:border-[#23734F] group-hover:text-[#23734F]">
-                      <ChevronRight className="h-5 w-5" />
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#D8E1EC] text-[#526072] transition group-hover:border-[#23734F] group-hover:text-[#23734F]">
+                      <ChevronRight className="h-4 w-4" />
                     </span>
                   </a>
                 </li>
@@ -479,7 +468,7 @@ export function GuardianRecordsPage() {
   const [detailState, setDetailState] = useState<LoadState>("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [monthValue, setMonthValue] = useState(() => getMonthValue());
-  const [selectedDate, setSelectedDate] = useState(() => formatDateKey());
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -568,7 +557,7 @@ export function GuardianRecordsPage() {
   }, [selectedDetails]);
 
   const calendarDays = useMemo(() => getCalendarDays(monthValue), [monthValue]);
-  const selectedDateDetails = detailsByDate.get(selectedDate) ?? [];
+  const selectedDateDetails = selectedDate ? detailsByDate.get(selectedDate) ?? [] : [];
   const isLoading = residentState === "loading" || detailState === "loading";
 
   return (
@@ -602,10 +591,8 @@ export function GuardianRecordsPage() {
           </nav>
 
           <div className="ml-4 flex items-center gap-3">
-            <NotificationBell />
-            <span className="hidden text-[15px] text-[#17233C] sm:inline" style={{ fontWeight: 820 }}>
-              {guardianName}님
-            </span>
+            <GuardianNotificationButton />
+            <GuardianUserMenu name={guardianName} className="hidden sm:block" />
           </div>
         </div>
       </header>
@@ -621,14 +608,11 @@ export function GuardianRecordsPage() {
         </a>
 
         <section className="border-b border-[#DDE5EE] pb-5">
-          <p className="text-[16px] text-[#23734F]" style={{ fontWeight: 850 }}>
+          <h1 className="break-keep text-[34px] leading-tight text-[#07162E] md:text-[44px]" style={{ fontWeight: 930 }}>
             기록 보기
-          </p>
-          <h1 className="mt-2 break-keep text-[34px] leading-tight text-[#07162E] md:text-[44px]" style={{ fontWeight: 930 }}>
-            어르신 기록을 날짜별로 확인하세요
           </h1>
           <p className="mt-3 max-w-[760px] break-keep text-[16px] leading-relaxed text-[#526072]">
-            기록이 있는 날짜는 달력에 표시됩니다. 날짜를 누르면 해당 일자의 기록을 바로 확인할 수 있어요.
+            기록이 있는 날짜를 달력에서 확인할 수 있어요.
           </p>
         </section>
 
@@ -640,13 +624,16 @@ export function GuardianRecordsPage() {
           </p>
         ) : null}
 
-        <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
+        <section className={`grid gap-6 ${selectedDate ? "xl:grid-cols-[minmax(0,1fr)_420px]" : ""}`}>
           <section className="rounded-[12px] border border-[#C6D1DE] bg-white p-3 md:p-7">
             <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <MonthNavigator
                 monthValue={monthValue}
                 recordCount={selectedDetails.length}
-                onChange={setMonthValue}
+                onChange={(nextMonth) => {
+                  setMonthValue(nextMonth);
+                  setSelectedDate(null);
+                }}
               />
             </div>
 
@@ -680,9 +667,13 @@ export function GuardianRecordsPage() {
                     type="button"
                     disabled={!day.currentMonth}
                     onClick={() => {
-                      if (day.date) setSelectedDate(day.date);
+                      if (day.date) {
+                        setSelectedDate((current) => (current === day.date ? null : day.date));
+                      }
                     }}
-                    className={`flex min-h-[58px] flex-col items-start border-b border-r border-[#D8E1EC] p-1.5 text-left transition sm:min-h-[92px] sm:p-3 md:min-h-[118px] md:p-4 xl:min-h-[128px] ${
+                    className={`flex min-h-[58px] flex-col items-start border-b border-r border-[#D8E1EC] p-1.5 text-left transition sm:min-h-[92px] sm:p-3 md:min-h-[118px] md:p-4 ${
+                      selectedDate ? "xl:min-h-[128px]" : "xl:min-h-[176px] min-[1500px]:min-h-[190px]"
+                    } ${
                       day.currentMonth ? "bg-white hover:bg-[#F7FAF8]" : "bg-[#F7F9FC]"
                     } ${selected ? "bg-[#E9F5EF] ring-2 ring-inset ring-[#23734F]" : ""}`}
                   >
@@ -709,13 +700,15 @@ export function GuardianRecordsPage() {
               })}
             </div>
           </section>
-          <RecordList
-            title="선택한 날짜 기록"
-            description="달력에서 선택한 날짜의 기록입니다."
-            details={selectedDateDetails}
-            selectedResident={selectedResident}
-            emptyText="이 날짜에는 등록된 기록이 없습니다."
-          />
+          {selectedDate ? (
+            <RecordList
+              title="선택한 날짜 기록"
+              description="달력에서 선택한 날짜의 기록입니다."
+              details={selectedDateDetails}
+              selectedResident={selectedResident}
+              emptyText="이 날짜에는 등록된 기록이 없습니다."
+            />
+          ) : null}
         </section>
 
         <div className="mt-6">
