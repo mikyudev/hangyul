@@ -1,6 +1,8 @@
 package com.ssafy.k14f207.backend.records.repository;
 
 import com.ssafy.k14f207.backend.records.domain.GuardianReference;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -20,6 +22,18 @@ public interface GuardianReferenceRepository extends JpaRepository<GuardianRefer
     boolean existsByFacilityIdAndResidentId(
             @Param("facilityId") Long facilityId,
             @Param("residentId") Long residentId
+    );
+
+    @Query(value = """
+            SELECT DISTINCT rg.resident_id
+              FROM resident_guardian rg
+              JOIN facility_guardian fg ON fg.guardian_id = rg.guardian_id
+             WHERE fg.facility_id = :facilityId
+               AND rg.resident_id IN (:residentIds)
+            """, nativeQuery = true)
+    List<Long> findResidentIdsWithGuardianByFacilityIdAndResidentIdIn(
+            @Param("facilityId") Long facilityId,
+            @Param("residentIds") Collection<Long> residentIds
     );
 
     @Query(value = """
