@@ -1,23 +1,19 @@
 import {
-  BarChart3,
   CalendarDays,
   Camera,
   ChevronLeft,
   ChevronRight,
-  FileText,
-  Home,
   Image as ImageIcon,
-  UserRound,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { GuardianNotificationButton } from "../components/guardian-notification";
-import { GuardianUserMenu } from "../components/guardian-user-menu";
-import { getCurrentUser } from "../lib/auth-api";
+import { GuardianBottomNav } from "../components/guardian-bottom-nav";
+import { GuardianHeader } from "../components/guardian-header";
+import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
+import { useGuardianResidentDetails } from "../hooks/use-guardian-resident-details";
+import { formatDateLabel } from "../lib/guardian-date-utils";
 import {
   listGuardianPortalDetailPhotos,
-  listGuardianPortalDetails,
-  listGuardianPortalResidents,
   type GuardianPortalDetailSummary,
   type GuardianPortalPhotoItem,
   type GuardianPortalResident,
@@ -33,35 +29,6 @@ type GalleryPhoto = GuardianPortalPhotoItem & {
   detailHref: string;
 };
 
-const BRAND_NAME = "한결";
-const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
-
-function HangyeolTreeLogo({ className = "" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 128 178" aria-hidden="true" focusable="false">
-      <path d="M64 160V16" stroke="currentColor" strokeWidth="8" strokeLinecap="round" fill="none" />
-      <path
-        fill="currentColor"
-        d="M64 44C51.5 30.5 38.5 30.5 26.5 34.5C33 53.5 48.5 62 64 61.5C79.5 62 95 53.5 101.5 34.5C89.5 30.5 76.5 30.5 64 44Z"
-      />
-      <path
-        fill="currentColor"
-        d="M64 79C46.5 60.5 29.5 60 15.5 66.5C25 91 43.5 102 64 101C84.5 102 103 91 112.5 66.5C98.5 60 81.5 60.5 64 79Z"
-      />
-      <path
-        fill="currentColor"
-        d="M64 116C42.5 91.5 20 91.5 4.5 100C18 130 40.5 143 64 140.5C87.5 143 110 130 123.5 100C108 91.5 85.5 91.5 64 116Z"
-      />
-    </svg>
-  );
-}
-
-function formatDateLabel(dateText: string) {
-  const date = new Date(`${dateText}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return dateText;
-  return `${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")} (${WEEKDAY_LABELS[date.getDay()]})`;
-}
-
 function formatUploadedAt(uploadedAt: string) {
   if (!uploadedAt) return "";
   const date = new Date(uploadedAt);
@@ -74,14 +41,6 @@ function buildDetailHref(resident: GuardianPortalResident, detail: GuardianPorta
   return `/guardian/portal/residents/${detail.residentId}/details/${detail.detailId}?${search.toString()}`;
 }
 
-function sortDetails(details: GuardianPortalDetailSummary[]) {
-  return [...details].sort((a, b) => {
-    const dateCompare = b.recordDate.localeCompare(a.recordDate);
-    if (dateCompare !== 0) return dateCompare;
-    return b.detailId - a.detailId;
-  });
-}
-
 function sortPhotos(photos: GalleryPhoto[]) {
   return [...photos].sort((a, b) => {
     const dateCompare = b.recordDate.localeCompare(a.recordDate);
@@ -90,40 +49,6 @@ function sortPhotos(photos: GalleryPhoto[]) {
     if (uploadCompare !== 0) return uploadCompare;
     return b.photoId - a.photoId;
   });
-}
-
-function ResidentTabs({
-  residents,
-  selectedResidentId,
-  onSelect,
-}: {
-  residents: GuardianPortalResident[];
-  selectedResidentId: number | null;
-  onSelect: (residentId: number) => void;
-}) {
-  return (
-    <div className="flex gap-2.5 overflow-x-auto py-3">
-      {residents.map((resident) => {
-        const selected = resident.residentId === selectedResidentId;
-        return (
-          <button
-            key={resident.residentId}
-            type="button"
-            onClick={() => onSelect(resident.residentId)}
-            className={`min-h-[52px] shrink-0 rounded-[10px] border px-6 text-[16px] transition ${
-              selected
-                ? "border-[#23734F] bg-[#23734F] text-white shadow-[0_14px_24px_-20px_rgba(35,115,79,0.8)]"
-                : "border-[#C7D1DE] bg-white text-[#2D3A4D] hover:border-[#23734F]"
-            }`}
-            style={{ fontWeight: 840 }}
-          >
-            {resident.residentName}
-            {resident.room ? <span className={selected ? "ml-2 text-white/78" : "ml-2 text-[#66758A]"}>{resident.room}</span> : null}
-          </button>
-        );
-      })}
-    </div>
-  );
 }
 
 function GalleryEmpty({ state }: { state: LoadState }) {
@@ -146,91 +71,59 @@ function GalleryEmpty({ state }: { state: LoadState }) {
 }
 
 export function GuardianPhotosPage() {
-  const [guardianName, setGuardianName] = useState("보호자");
-  const [residents, setResidents] = useState<GuardianPortalResident[]>([]);
-  const [selectedResidentId, setSelectedResidentId] = useState<number | null>(null);
-  const [residentState, setResidentState] = useState<LoadState>("idle");
   const [photoState, setPhotoState] = useState<LoadState>("idle");
-  const [errorMessage, setErrorMessage] = useState("");
+  const [photoErrorMessage, setPhotoErrorMessage] = useState("");
   const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    getCurrentUser()
-      .then((user) => {
-        if (cancelled) return;
-        const nextName = user.nickname?.trim() || user.name.trim();
-        if (nextName) setGuardianName(nextName);
-      })
-      .catch(() => undefined);
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    setResidentState("loading");
-    setErrorMessage("");
-
-    listGuardianPortalResidents()
-      .then((response) => {
-        if (cancelled) return;
-        setResidents(response.residents);
-        setSelectedResidentId(response.residents[0]?.residentId ?? null);
-        setResidentState("ready");
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setResidentState("error");
-        setErrorMessage("연결된 어르신 정보를 불러오지 못했습니다.");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const selectedResident = useMemo(
-    () => residents.find((resident) => resident.residentId === selectedResidentId) ?? null,
-    [residents, selectedResidentId],
-  );
+  const {
+    guardianName,
+    residents,
+    selectedResident,
+    selectedResidentId,
+    selectedDetails,
+    loadState: residentDetailState,
+    errorMessage: residentErrorMessage,
+    setSelectedResidentId,
+  } = useGuardianResidentDetails({
+    detailErrorMessage: "사진과 연결된 기록 목록을 불러오지 못했습니다.",
+  });
 
   useEffect(() => {
     if (!selectedResident) {
       setPhotos([]);
-      setPhotoState(residentState === "ready" ? "ready" : "idle");
+      setPhotoState(residentDetailState === "ready" ? "ready" : "idle");
+      return;
+    }
+
+    if (residentDetailState !== "ready") {
+      setPhotos([]);
+      setPhotoState("idle");
       return;
     }
 
     let cancelled = false;
     setPhotoState("loading");
-    setErrorMessage("");
+    setPhotoErrorMessage("");
     setPhotos([]);
     setSelectedPhotoIndex(null);
 
-    listGuardianPortalDetails(selectedResident.residentId)
-      .then(async (response) => {
-        const details = sortDetails(response.details);
-        const photoGroups = await Promise.all(
-          details.map((detail) =>
-            listGuardianPortalDetailPhotos(selectedResident.residentId, detail.detailId, selectedResident.facilityId, 0, 80)
-              .then((page) =>
-                page.photos.map((photo) => ({
-                  ...photo,
-                  detailId: detail.detailId,
-                  residentId: detail.residentId,
-                  residentName: detail.residentName,
-                  recordDate: detail.recordDate,
-                  detailHref: buildDetailHref(selectedResident, detail),
-                })),
-              )
-              .catch(() => [] as GalleryPhoto[]),
-          ),
-        );
-
+    Promise.all(
+      selectedDetails.map((detail) =>
+        listGuardianPortalDetailPhotos(selectedResident.residentId, detail.detailId, selectedResident.facilityId, 0, 80)
+          .then((page) =>
+            page.photos.map((photo) => ({
+              ...photo,
+              detailId: detail.detailId,
+              residentId: detail.residentId,
+              residentName: detail.residentName,
+              recordDate: detail.recordDate,
+              detailHref: buildDetailHref(selectedResident, detail),
+            })),
+          )
+          .catch(() => [] as GalleryPhoto[]),
+      ),
+    )
+      .then((photoGroups) => {
         if (cancelled) return;
         setPhotos(sortPhotos(photoGroups.flat()));
         setPhotoState("ready");
@@ -238,13 +131,13 @@ export function GuardianPhotosPage() {
       .catch(() => {
         if (cancelled) return;
         setPhotoState("error");
-        setErrorMessage("사진 목록을 불러오지 못했습니다.");
+        setPhotoErrorMessage("사진 목록을 불러오지 못했습니다.");
       });
 
     return () => {
       cancelled = true;
     };
-  }, [residentState, selectedResident]);
+  }, [residentDetailState, selectedDetails, selectedResident]);
 
   const groupedPhotos = useMemo(() => {
     const groups = new Map<string, GalleryPhoto[]>();
@@ -257,6 +150,7 @@ export function GuardianPhotosPage() {
   }, [photos]);
 
   const selectedPhoto = selectedPhotoIndex === null ? null : photos[selectedPhotoIndex] ?? null;
+  const errorMessage = residentErrorMessage || photoErrorMessage;
 
   const showPreviousPhoto = () => {
     setSelectedPhotoIndex((current) => {
@@ -272,41 +166,11 @@ export function GuardianPhotosPage() {
     });
   };
 
-  const isLoading = residentState === "loading" || photoState === "loading";
+  const isLoading = residentDetailState === "loading" || photoState === "loading";
 
   return (
     <div className="min-h-[var(--app-vh)] bg-white text-[#101A2E]">
-      <header className="sticky top-0 z-30 border-b border-[#C8D3DF] bg-white">
-        <div className="mx-auto flex min-h-[78px] w-full max-w-[1440px] items-center px-5">
-          <a href="/guardian/portal" className="flex items-center gap-3">
-            <HangyeolTreeLogo className="h-9 w-7 text-[#10241D]" />
-            <span className="text-[25px] text-[#0C1E39]" style={{ fontWeight: 900 }}>
-              {BRAND_NAME}
-            </span>
-          </a>
-          <nav className="ml-auto hidden h-[78px] items-center gap-8 whitespace-nowrap text-[16px] text-[#17233C] md:flex" style={{ fontWeight: 820 }}>
-            <a href="/guardian/portal" className="flex items-center gap-2">
-              <Home className="h-5 w-5 text-[#5A6880]" />홈
-            </a>
-            <a href="/guardian/portal/records" className="flex items-center gap-2">
-              <FileText className="h-5 w-5 text-[#5A6880]" />
-              기록
-            </a>
-            <a href="/guardian/portal/programs" className="flex items-center gap-2">
-              <CalendarDays className="h-5 w-5 text-[#5A6880]" />
-              프로그램 일정
-            </a>
-            <a href="/guardian/portal/insights" className="flex items-center gap-2">
-              <BarChart3 className="h-5 w-5 text-[#5A6880]" />
-              변화 리포트
-            </a>
-          </nav>
-          <div className="ml-auto flex items-center gap-3 md:ml-8">
-            <GuardianNotificationButton />
-            <GuardianUserMenu name={guardianName} className="hidden md:block" />
-          </div>
-        </div>
-      </header>
+      <GuardianHeader guardianName={guardianName} />
 
       <main className="mx-auto w-full max-w-[1440px] px-5 py-6 pb-24 md:pb-10">
         <section className="border-b border-[#D8E1EC] pb-5">
@@ -335,9 +199,9 @@ export function GuardianPhotosPage() {
           </div>
         </section>
 
-        <ResidentTabs residents={residents} selectedResidentId={selectedResidentId} onSelect={setSelectedResidentId} />
+        <GuardianResidentTabs residents={residents} selectedResidentId={selectedResidentId} onSelect={setSelectedResidentId} />
 
-        {residentState === "error" || photoState === "error" ? (
+        {residentDetailState === "error" || photoState === "error" ? (
           <p className="mb-5 rounded-[10px] border border-[#F5C7C7] bg-[#FFF5F5] p-5 text-[15px] text-[#C03434]">
             {errorMessage}
           </p>
@@ -388,23 +252,7 @@ export function GuardianPhotosPage() {
         )}
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-[#D8E1EC] bg-white/96 px-5 pb-4 pt-3 shadow-[0_-14px_34px_-28px_rgba(17,24,39,0.45)] backdrop-blur md:hidden">
-        <div className="mx-auto grid max-w-[430px] grid-cols-3 text-center text-[12px] text-[#243247]">
-          {[
-            { icon: Home, label: "홈", href: "/guardian/portal" },
-            { icon: CalendarDays, label: "일정", href: "/guardian/portal/programs" },
-            { icon: UserRound, label: "마이", href: "/guardian/portal/mypage" },
-          ].map((item) => {
-            const Icon = item.icon;
-            return (
-              <a key={item.label} href={item.href} className="flex flex-col items-center gap-1">
-                <Icon className={`h-7 w-7 ${item.active ? "text-[#23734F]" : "text-[#6B7789]"}`} />
-                <span style={{ fontWeight: item.active ? 840 : 720 }}>{item.label}</span>
-              </a>
-            );
-          })}
-        </div>
-      </nav>
+      <GuardianBottomNav />
 
       {selectedPhoto ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#06172B]/92 p-4 text-white">

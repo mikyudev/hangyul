@@ -489,6 +489,7 @@ export type GuardianPortalResident = {
   residentId: number;
   facilityId: number;
   residentName: string;
+  facilityName?: string | null;
   room: string | null;
 };
 

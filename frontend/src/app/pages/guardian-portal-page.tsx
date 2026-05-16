@@ -5,30 +5,40 @@ import {
   ClipboardList,
   FileText,
   Heart,
-  Home,
   ImageIcon,
   Leaf,
-  MessageCircle,
   Megaphone,
   Phone,
   UserRound,
-  X,
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ComponentType, type TouchEvent } from "react";
+import { GuardianBottomNav } from "../components/guardian-bottom-nav";
+import { GuardianHeader } from "../components/guardian-header";
+import { GuardianBrandLink } from "../components/guardian-logo";
 import { GuardianNotificationButton } from "../components/guardian-notification";
-import { GuardianUserMenu } from "../components/guardian-user-menu";
-import { getCurrentUser } from "../lib/auth-api";
+import {
+  useGuardianResidentDetails,
+  type GuardianResidentDetailLoadState,
+} from "../hooks/use-guardian-resident-details";
+import {
+  formatDateKey,
+  formatLongDateLabel as formatSelectedDate,
+  formatMonthTitle,
+  formatRecordDateParts as formatRecordDate,
+  formatTodayFull as formatToday,
+  getMonthCalendarDays,
+  getMonthValue,
+} from "../lib/guardian-date-utils";
+import { getResidentFacilityLabel } from "../lib/guardian-resident-utils";
 import {
   getMonthlyProgram,
-  listGuardianPortalDetails,
-  listGuardianPortalResidents,
   type GuardianPortalDetailSummary,
   type GuardianPortalResident,
   type MonthlyProgramRawDay,
   type MonthlyProgramRawProgram,
 } from "../lib/records-api";
 
-type DetailLoadState = "idle" | "loading" | "ready" | "error";
+type DetailLoadState = GuardianResidentDetailLoadState;
 type IconType = ComponentType<{ className?: string }>;
 type ProgramLoadState = "idle" | "loading" | "ready" | "error";
 type PortalProgramSchedule = {
@@ -39,9 +49,6 @@ type PortalProgramSchedule = {
   category: string;
   groupName: string;
 };
-type ComingSoonFeature = "방문 예약" | "1:1 문의" | "즐겨찾기";
-
-const BRAND_NAME = "한결";
 const HERO_ROTATE_MS = 5000;
 
 const UI_TEXT = {
@@ -73,50 +80,6 @@ function TodayRecordNotice({ message }: { message: string }) {
   );
 }
 
-function formatRecordDate(dateText: string) {
-  const date = new Date(`${dateText}T00:00:00`);
-  if (Number.isNaN(date.getTime())) {
-    return { compact: dateText, weekday: "", display: dateText, full: dateText, documentTitle: `${dateText} 어르신 소식` };
-  }
-
-  const weekday = new Intl.DateTimeFormat("ko-KR", { weekday: "short" }).format(date);
-  const full = new Intl.DateTimeFormat("ko-KR", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    weekday: "short",
-  })
-    .format(date)
-    .replace(/\s/g, "");
-
-  const compact = `${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}`;
-
-  return {
-    compact,
-    weekday,
-    display: `${compact} (${weekday})`,
-    full,
-    documentTitle: `${date.getFullYear()}.${compact} (${weekday}) 어르신 소식`,
-  };
-}
-
-function formatToday() {
-  const today = new Date();
-  return new Intl.DateTimeFormat("ko-KR", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    weekday: "short",
-  })
-    .format(today)
-    .replace(/\s/g, "");
-}
-
-function getTodayRecordDate() {
-  const today = new Date();
-  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-}
-
 function buildDetailHref(resident: GuardianPortalResident, detail: GuardianPortalDetailSummary) {
   const search = new URLSearchParams({ facilityId: String(resident.facilityId) });
   return `/guardian/portal/residents/${detail.residentId}/details/${detail.detailId}?${search.toString()}`;
@@ -126,65 +89,6 @@ function getGuardianLabel(name: string) {
   const trimmed = name.trim();
   if (!trimmed || trimmed === "보호자") return "보호자님";
   return `${trimmed} 보호자님`;
-}
-
-function sortDetails(details: GuardianPortalDetailSummary[]) {
-  return [...details].sort((a, b) => {
-    const dateCompare = b.recordDate.localeCompare(a.recordDate);
-    if (dateCompare !== 0) return dateCompare;
-    return b.detailId - a.detailId;
-  });
-}
-
-function getMonthInputValue(date = new Date()) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function formatMonthTitle(monthValue: string) {
-  const [year, month] = monthValue.split("-");
-  if (!year || !month) return monthValue;
-  return `${year}년 ${Number(month)}월`;
-}
-
-function getMonthCalendarDays(monthValue: string) {
-  const [yearText, monthText] = monthValue.split("-");
-  const year = Number(yearText);
-  const month = Number(monthText);
-  if (!Number.isFinite(year) || !Number.isFinite(month)) return [];
-
-  const firstDay = new Date(year, month - 1, 1);
-  const lastDate = new Date(year, month, 0).getDate();
-  const leadingEmptyCount = firstDay.getDay();
-  const days: Array<{ date: string; day: number; currentMonth: boolean }> = [];
-
-  for (let index = 0; index < leadingEmptyCount; index += 1) {
-    days.push({ date: "", day: 0, currentMonth: false });
-  }
-
-  for (let day = 1; day <= lastDate; day += 1) {
-    days.push({
-      date: `${yearText}-${monthText}-${String(day).padStart(2, "0")}`,
-      day,
-      currentMonth: true,
-    });
-  }
-
-  while (days.length % 7 !== 0) {
-    days.push({ date: "", day: 0, currentMonth: false });
-  }
-
-  return days;
-}
-
-function formatSelectedDate(dateValue: string) {
-  if (!dateValue) return "날짜를 선택해 주세요";
-  const date = new Date(`${dateValue}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return dateValue;
-  return new Intl.DateTimeFormat("ko-KR", {
-    month: "long",
-    day: "numeric",
-    weekday: "short",
-  }).format(date);
 }
 
 function getProgramTitle(program: MonthlyProgramRawProgram) {
@@ -226,32 +130,6 @@ function mapPortalPrograms(day: MonthlyProgramRawDay): PortalProgramSchedule[] {
     category: program.category?.trim() || "일정",
     groupName: program.groupName?.trim() || "",
   }));
-}
-
-function HangyeolTreeLogo({ className = "" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 128 178" aria-hidden="true" focusable="false">
-      <path d="M64 160V16" stroke="currentColor" strokeWidth="8" strokeLinecap="round" fill="none" />
-      <path
-        fill="currentColor"
-        d="M64 44C51.5 30.5 38.5 30.5 26.5 34.5C33 53.5 48.5 62 64 61.5C79.5 62 95 53.5 101.5 34.5C89.5 30.5 76.5 30.5 64 44Z"
-      />
-      <path
-        fill="currentColor"
-        d="M64 79C46.5 60.5 29.5 60 15.5 66.5C25 91 43.5 102 64 101C84.5 102 103 91 112.5 66.5C98.5 60 81.5 60.5 64 79Z"
-      />
-      <path
-        fill="currentColor"
-        d="M64 116C42.5 91.5 20 91.5 4.5 100C18 130 40.5 143 64 140.5C87.5 143 110 130 123.5 100C108 91.5 85.5 91.5 64 116Z"
-      />
-    </svg>
-  );
-}
-
-function LogoMark({ dark = false }: { dark?: boolean }) {
-  return (
-    <HangyeolTreeLogo className={`h-9 w-7 shrink-0 ${dark ? "text-white" : "text-[#10241D]"}`} />
-  );
 }
 
 function ResidentSelector({
@@ -325,7 +203,9 @@ function ResidentSwitchBar({
                 style={{ fontWeight: 820 }}
               >
                 {resident.residentName}
-                {resident.room ? <span className={selected ? "ml-2 text-white/80" : "ml-2 text-[#66758A]"}>{resident.room}</span> : null}
+                <span className={selected ? "ml-2 text-white/80" : "ml-2 text-[#66758A]"}>
+                  {getResidentFacilityLabel(resident)}
+                </span>
               </button>
             );
           })
@@ -372,7 +252,7 @@ function MobileResidentPicker({
             {selectedResident?.residentName ?? "어르신 선택"}
           </span>
           <span className="mt-0.5 block truncate text-[13px] text-[#6B7585]">
-            {selectedResident?.room ?? "연결된 어르신 정보를 확인 중입니다"}
+            {selectedResident ? getResidentFacilityLabel(selectedResident) : "연결된 어르신 정보를 확인 중입니다"}
           </span>
         </span>
         {canSelect ? (
@@ -400,11 +280,9 @@ function MobileResidentPicker({
                 style={{ fontWeight: selected ? 880 : 760 }}
               >
                 <span className="text-[17px]">{resident.residentName}</span>
-                {resident.room ? (
-                  <span className={`text-[13px] ${selected ? "text-white/78" : "text-[#66758A]"}`}>
-                    {resident.room}
-                  </span>
-                ) : null}
+                <span className={`text-[13px] ${selected ? "text-white/78" : "text-[#66758A]"}`}>
+                  {getResidentFacilityLabel(resident)}
+                </span>
               </button>
             );
           })}
@@ -589,12 +467,12 @@ function RecentRecords({
 }
 
 function ProgramCalendarPanel() {
-  const [monthValue, setMonthValue] = useState(getMonthInputValue());
+  const [monthValue, setMonthValue] = useState(getMonthValue());
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(() => Number(monthValue.split("-")[0]));
   const [selectedDate, setSelectedDate] = useState(() => {
     const today = new Date();
-    return `${getMonthInputValue(today)}-${String(today.getDate()).padStart(2, "0")}`;
+    return formatDateKey(today);
   });
   const [programState, setProgramState] = useState<ProgramLoadState>("idle");
   const [programSchedules, setProgramSchedules] = useState<PortalProgramSchedule[]>([]);
@@ -820,46 +698,6 @@ function ProgramCalendarPanel() {
   );
 }
 
-function ComingSoonModal({
-  feature,
-  onClose,
-}: {
-  feature: ComingSoonFeature | null;
-  onClose: () => void;
-}) {
-  if (!feature) return null;
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#07162E]/45 px-4 backdrop-blur-sm">
-      <div className="w-full max-w-[380px] rounded-[16px] border border-[#D6DEE8] bg-white p-6 text-center shadow-[0_30px_90px_-45px_rgba(0,0,0,0.6)]">
-        <button
-          type="button"
-          onClick={onClose}
-          className="ml-auto flex h-9 w-9 items-center justify-center rounded-[8px] border border-[#DDE5EE] text-[#526072]"
-          aria-label="닫기"
-        >
-          <X className="h-5 w-5" />
-        </button>
-        <img src="/icons/hangyeol-bow.png" alt="" className="mx-auto mt-1 h-24 w-24 object-contain" />
-        <h2 className="mt-3 text-[22px] text-[#0B1D38]" style={{ fontWeight: 900 }}>
-          아직 개발중인 기능입니다
-        </h2>
-        <p className="mt-2 break-keep text-[15px] leading-relaxed text-[#526072]">
-          {feature} 기능은 더 편하게 이용하실 수 있도록 준비하고 있어요.
-        </p>
-        <button
-          type="button"
-          onClick={onClose}
-          className="mt-5 h-11 w-full rounded-[9px] bg-[#23734F] text-[15px] text-white"
-          style={{ fontWeight: 850 }}
-        >
-          확인
-        </button>
-      </div>
-    </div>
-  );
-}
-
 function HeroStatCards({
   selectedResident,
   selectedDetails,
@@ -894,7 +732,7 @@ function HeroStatCards({
             {selectedResident?.residentName ?? "어르신"}
           </span>
           <span className="mt-1 block text-[13px] text-[#657185]">
-            {selectedResident?.room ?? "연결 어르신"}
+            {selectedResident ? getResidentFacilityLabel(selectedResident) : "연결 어르신"}
           </span>
         </span>
       </div>
@@ -1068,11 +906,11 @@ function MobileHeroCarousel({
         style={{ transform: `translateX(-${activeSlide * 100}%)` }}
       >
         <article className="relative min-h-[240px] w-full shrink-0 overflow-hidden rounded-[12px] border border-[#B8D8C6] bg-[linear-gradient(125deg,#FBFFFC_0%,#F8FFF9_58%,#ECF8F1_100%)] px-5 pb-5 pt-6 text-[#101A2E]">
-          <div className="relative z-10 max-w-[210px]">
+          <div className="relative z-10 max-w-[calc(100%-150px)] min-[390px]:max-w-[210px]">
             <p className="text-[16px] text-[#3F8B61]" style={{ fontWeight: 760 }}>
               {guardianLabel},
             </p>
-            <h1 className="mt-2 break-keep text-[28px] leading-tight" style={{ fontWeight: 930 }}>
+            <h1 className="mt-2 break-keep text-[25px] leading-tight min-[390px]:text-[28px]" style={{ fontWeight: 930 }}>
               오늘의 어르신
               <br />
               소식이 도착했어요!
@@ -1080,7 +918,7 @@ function MobileHeroCarousel({
             <button
               type="button"
               onClick={onTodayClick}
-              className="mt-8 inline-flex h-[52px] items-center gap-3 rounded-[12px] bg-[#43A873] px-5 text-[18px] text-white shadow-[0_16px_30px_-22px_rgba(34,126,80,0.7)]"
+              className="mt-8 inline-flex h-[50px] items-center gap-2 rounded-[12px] bg-[#43A873] px-4 text-[17px] text-white shadow-[0_16px_30px_-22px_rgba(34,126,80,0.7)] min-[390px]:h-[52px] min-[390px]:gap-3 min-[390px]:px-5 min-[390px]:text-[18px]"
               style={{ fontWeight: 850 }}
             >
               오늘 기록 보기
@@ -1092,7 +930,7 @@ function MobileHeroCarousel({
           <img
             src="/icons/hangyeol-app.png"
             alt=""
-            className="absolute bottom-8 right-2 h-[160px] w-[160px] object-contain drop-shadow-[0_18px_30px_rgba(17,44,35,0.18)]"
+            className="absolute bottom-10 right-2 h-[140px] w-[140px] object-contain drop-shadow-[0_18px_30px_rgba(17,44,35,0.18)] min-[390px]:bottom-8 min-[390px]:h-[160px] min-[390px]:w-[160px]"
           />
         </article>
 
@@ -1132,7 +970,6 @@ function GuardianPortalDesktop({
   detailState,
   detailError,
   onSelectResident,
-  onOpenComingSoon,
 }: {
   guardianName: string;
   residents: GuardianPortalResident[];
@@ -1142,11 +979,10 @@ function GuardianPortalDesktop({
   detailState: DetailLoadState;
   detailError: string;
   onSelectResident: (residentId: number) => void;
-  onOpenComingSoon: (feature: ComingSoonFeature) => void;
 }) {
   const recordsHref = "/guardian/portal/records";
   const photosHref = "/guardian/portal/photos";
-  const todayDetail = selectedDetails.find((detail) => detail.recordDate === getTodayRecordDate()) ?? null;
+  const todayDetail = selectedDetails.find((detail) => detail.recordDate === formatDateKey()) ?? null;
   const insightHref = "/guardian/portal/insights";
   const supportHref = "/guardian/portal/support";
   const guardianLabel = getGuardianLabel(guardianName);
@@ -1162,40 +998,7 @@ function GuardianPortalDesktop({
   return (
     <div className="hidden min-h-[var(--app-vh)] bg-white text-[#101A2E] md:block">
       <TodayRecordNotice message={notice} />
-      <header className="sticky top-0 z-30 border-b border-[#C8D3DF] bg-white">
-        <div className="mx-auto flex min-h-[82px] w-full max-w-[1600px] items-center px-8 min-[1800px]:px-0">
-          <a href="/guardian/portal" className="flex items-center gap-3">
-            <LogoMark />
-            <span className="text-[26px] text-[#0C1E39]" style={{ fontWeight: 900 }}>
-              {BRAND_NAME}
-            </span>
-          </a>
-
-          <nav className="ml-auto flex h-[82px] items-center gap-8 whitespace-nowrap text-[16px] text-[#17233C]" style={{ fontWeight: 820 }}>
-            <a href="/guardian/portal" className="flex h-full items-center gap-2 border-b-[3px] border-[#23734F] text-[#17233C]">
-              <Home className="h-5 w-5 text-[#39A36E]" />
-              홈
-            </a>
-            <a href={recordsHref} className="flex items-center gap-2">
-              <ClipboardList className="h-5 w-5 text-[#5A6880]" />
-              기록
-            </a>
-            <a href="/guardian/portal/programs" className="flex items-center gap-2">
-              <CalendarDays className="h-5 w-5 text-[#5A6880]" />
-              프로그램 일정
-            </a>
-            <a href={insightHref} className="flex items-center gap-2">
-              <FileText className="h-5 w-5 text-[#5A6880]" />
-              변화 리포트
-            </a>
-          </nav>
-
-          <div className="ml-8 flex items-center gap-5">
-            <GuardianNotificationButton />
-            <GuardianUserMenu name={guardianName || "보호자"} />
-          </div>
-        </div>
-      </header>
+      <GuardianHeader guardianName={guardianName || "보호자"} active="home" variant="wide" />
 
       <main className="mx-auto w-full max-w-[1600px] space-y-6 px-8 py-5 min-[1800px]:px-0">
         <ResidentSwitchBar
@@ -1252,47 +1055,6 @@ function GuardianPortalDesktop({
 
             <ProgramCalendarPanel />
           </section>
-
-          <section id="support" className="rounded-[12px] bg-[#071D36] p-5 text-white shadow-[0_20px_48px_-34px_rgba(5,18,35,0.75)]">
-            <div className="grid grid-cols-4 divide-x divide-white/15">
-              <a href={supportHref} className="flex items-center justify-center gap-4 px-5">
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[12px] bg-white/14">
-                  <Phone className="h-8 w-8 text-white" />
-                </span>
-                <span>
-                  <span className="block text-[17px]" style={{ fontWeight: 880 }}>
-                    전화 문의
-                  </span>
-                  <span className="mt-1 block text-[13px] text-white/80">시설로 바로 문의하기</span>
-                </span>
-              </a>
-              {[
-                { icon: CalendarDays, title: "방문 예약", description: "준비 중", feature: "방문 예약" as const },
-                { icon: MessageCircle, title: "1:1 문의", description: "준비 중", feature: "1:1 문의" as const },
-                { icon: Heart, title: "즐겨찾기", description: "준비 중", feature: "즐겨찾기" as const },
-              ].map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.title}
-                    type="button"
-                    onClick={() => onOpenComingSoon(item.feature)}
-                    className="flex items-center justify-center gap-4 px-5 text-left transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                  >
-                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[12px] bg-white/14">
-                      <Icon className="h-8 w-8 text-white" />
-                    </span>
-                    <span>
-                      <span className="block text-[17px]" style={{ fontWeight: 880 }}>
-                        {item.title}
-                      </span>
-                      <span className="mt-1 block text-[13px] text-white/80">{item.description}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
       </main>
     </div>
   );
@@ -1319,7 +1081,7 @@ function GuardianPortalMobile({
 }) {
   const recordsHref = "/guardian/portal/records";
   const photosHref = "/guardian/portal/photos";
-  const todayDetail = selectedDetails.find((detail) => detail.recordDate === getTodayRecordDate()) ?? null;
+  const todayDetail = selectedDetails.find((detail) => detail.recordDate === formatDateKey()) ?? null;
   const insightHref = "/guardian/portal/insights";
   const supportHref = "/guardian/portal/support";
   const guardianLabel = getGuardianLabel(guardianName);
@@ -1337,12 +1099,7 @@ function GuardianPortalMobile({
       <TodayRecordNotice message={notice} />
       <main className="mx-auto min-h-[var(--app-vh)] w-full max-w-[430px] px-4 pb-28 pt-5">
         <header className="flex h-12 items-center justify-between">
-          <a href="/guardian/portal" className="flex items-center gap-2">
-            <LogoMark dark />
-            <span className="text-[24px]" style={{ fontWeight: 900 }}>
-              {BRAND_NAME}
-            </span>
-          </a>
+          <GuardianBrandLink dark className="gap-2" textClassName="text-[24px] text-white" />
           <div className="flex items-center gap-2">
             <GuardianNotificationButton dark />
           </div>
@@ -1378,115 +1135,25 @@ function GuardianPortalMobile({
         </section>
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[430px] border-t border-white/10 bg-[#071D36]/95 px-5 pb-4 pt-3 backdrop-blur">
-        <div className="grid grid-cols-3 text-center text-[12px] text-white">
-          {[
-            { icon: Home, label: "홈", href: "/guardian/portal", active: true },
-            { icon: CalendarDays, label: "일정", href: "/guardian/portal/programs" },
-            { icon: UserRound, label: "마이", href: "/guardian/portal/mypage" },
-          ].map((item) => {
-            const Icon = item.icon;
-            return (
-              <a key={item.label} href={item.href} className="flex flex-col items-center gap-1">
-                <Icon className={`h-7 w-7 ${item.active ? "fill-[#BEE6CC] text-[#BEE6CC]" : "text-white/78"}`} />
-                <span style={{ fontWeight: item.active ? 820 : 700 }}>{item.label}</span>
-              </a>
-            );
-          })}
-        </div>
-      </nav>
+      <GuardianBottomNav active="home" dark />
     </div>
   );
 }
 
 export function GuardianPortalPage() {
-  const [guardianName, setGuardianName] = useState("보호자");
-  const [residents, setResidents] = useState<GuardianPortalResident[]>([]);
-  const [selectedResidentId, setSelectedResidentId] = useState<number | null>(null);
-  const [detailState, setDetailState] = useState<DetailLoadState>("idle");
-  const [detailError, setDetailError] = useState("");
-  const [detailsByResidentId, setDetailsByResidentId] = useState<Record<number, GuardianPortalDetailSummary[]>>({});
-  const [comingSoonFeature, setComingSoonFeature] = useState<ComingSoonFeature | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    getCurrentUser()
-      .then((user) => {
-        if (cancelled) return;
-        const nextName = user.nickname?.trim() || user.name.trim();
-        if (nextName) setGuardianName(nextName);
-      })
-      .catch(() => undefined);
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    setDetailState("loading");
-    setDetailError("");
-
-    listGuardianPortalResidents()
-      .then((response) => {
-        if (cancelled) return;
-        setResidents(response.residents);
-        if (response.residents.length > 0) {
-          setSelectedResidentId(response.residents[0].residentId);
-          setDetailState("idle");
-        } else {
-          setDetailState("ready");
-        }
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setDetailState("error");
-        setDetailError(UI_TEXT.errResidents);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (selectedResidentId === null) return;
-    if (detailsByResidentId[selectedResidentId]) return;
-
-    let cancelled = false;
-    setDetailState("loading");
-    setDetailError("");
-
-    listGuardianPortalDetails(selectedResidentId)
-      .then((response) => {
-        if (cancelled) return;
-        setDetailsByResidentId((current) => ({
-          ...current,
-          [selectedResidentId]: response.details,
-        }));
-        setDetailState("ready");
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setDetailState("error");
-        setDetailError(UI_TEXT.errDetails);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [detailsByResidentId, selectedResidentId]);
-
-  const selectedResident = useMemo(
-    () => residents.find((resident) => resident.residentId === selectedResidentId) ?? null,
-    [residents, selectedResidentId],
-  );
-
-  const selectedDetails = useMemo(() => {
-    if (selectedResidentId === null) return [];
-    return sortDetails(detailsByResidentId[selectedResidentId] ?? []);
-  }, [detailsByResidentId, selectedResidentId]);
+  const {
+    guardianName,
+    residents,
+    selectedResident,
+    selectedResidentId,
+    selectedDetails,
+    loadState: detailState,
+    errorMessage: detailError,
+    setSelectedResidentId,
+  } = useGuardianResidentDetails({
+    residentErrorMessage: UI_TEXT.errResidents,
+    detailErrorMessage: UI_TEXT.errDetails,
+  });
 
   return (
     <>
@@ -1499,7 +1166,6 @@ export function GuardianPortalPage() {
         detailState={detailState}
         detailError={detailError}
         onSelectResident={setSelectedResidentId}
-        onOpenComingSoon={setComingSoonFeature}
       />
       <GuardianPortalMobile
         guardianName={guardianName}
@@ -1511,7 +1177,6 @@ export function GuardianPortalPage() {
         detailError={detailError}
         onSelectResident={setSelectedResidentId}
       />
-      <ComingSoonModal feature={comingSoonFeature} onClose={() => setComingSoonFeature(null)} />
     </>
   );
 }

@@ -1,24 +1,23 @@
 import {
   Activity,
-  CalendarDays,
-  ClipboardList,
-  FileText,
   HeartPulse,
-  Home,
   LoaderCircle,
   Sparkles,
   Thermometer,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { GuardianNotificationButton } from "../components/guardian-notification";
-import { GuardianUserMenu } from "../components/guardian-user-menu";
-import { getCurrentUser } from "../lib/auth-api";
+import { GuardianHeader } from "../components/guardian-header";
+import { useGuardianResidentDetails } from "../hooks/use-guardian-resident-details";
+import {
+  formatDateKey as dateKey,
+  formatShortDate,
+  formatWeekLabel,
+  getRecentSevenDates,
+  parseLocalDate as parseDate,
+} from "../lib/guardian-date-utils";
 import {
   getGuardianPortalDetail,
-  listGuardianPortalDetails,
-  listGuardianPortalResidents,
   type GuardianPortalDetail,
-  type GuardianPortalResident,
 } from "../lib/records-api";
 
 type LoadState = "idle" | "loading" | "ready" | "error";
@@ -55,21 +54,8 @@ type MonthWeekSummary = {
   recordCount: number;
 };
 
-const BRAND_NAME = "한결";
 const CHART_W = 920;
 const CHART_H = 360;
-const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
-
-function HangyeolTreeLogo({ className = "" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 128 178" aria-hidden="true" focusable="false">
-      <path d="M64 160V16" stroke="currentColor" strokeWidth="8" strokeLinecap="round" fill="none" />
-      <path fill="currentColor" d="M64 44C51.5 30.5 38.5 30.5 26.5 34.5C33 53.5 48.5 62 64 61.5C79.5 62 95 53.5 101.5 34.5C89.5 30.5 76.5 30.5 64 44Z" />
-      <path fill="currentColor" d="M64 79C46.5 60.5 29.5 60 15.5 66.5C25 91 43.5 102 64 101C84.5 102 103 91 112.5 66.5C98.5 60 81.5 60.5 64 79Z" />
-      <path fill="currentColor" d="M64 116C42.5 91.5 20 91.5 4.5 100C18 130 40.5 143 64 140.5C87.5 143 110 130 123.5 100C108 91.5 85.5 91.5 64 116Z" />
-    </svg>
-  );
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -104,35 +90,6 @@ function average(values: Array<number | null | undefined>) {
 function round(value: number | null | undefined, digit = 0) {
   if (typeof value !== "number" || !Number.isFinite(value)) return "-";
   return digit > 0 ? value.toFixed(digit) : `${Math.round(value)}`;
-}
-
-function dateKey(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function parseDate(dateText: string) {
-  const date = new Date(`${dateText}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-function formatShortDate(dateText: string) {
-  const date = parseDate(dateText);
-  if (!date) return dateText;
-  return `${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function formatWeekLabel(date: Date) {
-  return `${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")} (${WEEKDAY_LABELS[date.getDay()]})`;
-}
-
-function getRecentSevenDates(now = new Date()) {
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-  return Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(today);
-    date.setDate(today.getDate() - 6 + index);
-    return date;
-  });
 }
 
 function formatWeekRange(days: WeekDayPoint[]) {
@@ -719,42 +676,38 @@ function ActivityShowcase({ points }: { points: ReportPoint[] }) {
 }
 
 export function GuardianInsightPage() {
-  const [guardianName, setGuardianName] = useState("보호자");
-  const [residents, setResidents] = useState<GuardianPortalResident[]>([]);
-  const [selectedResidentId, setSelectedResidentId] = useState<number | null>(null);
   const [points, setPoints] = useState<ReportPoint[]>([]);
   const [loadState, setLoadState] = useState<LoadState>("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [selectedMetric, setSelectedMetric] = useState<MetricMode>("all");
+  const {
+    guardianName,
+    residents,
+    selectedResident,
+    selectedResidentId,
+    selectedDetails,
+    loadState: residentDetailState,
+    errorMessage: residentDetailErrorMessage,
+    setSelectedResidentId,
+  } = useGuardianResidentDetails({
+    detailErrorMessage: "변화 리포트 데이터를 불러오지 못했습니다.",
+  });
 
   useEffect(() => {
-    getCurrentUser()
-      .then((user) => {
-        const nextName = user.nickname?.trim() || user.name.trim();
-        if (nextName) setGuardianName(nextName);
-      })
-      .catch(() => undefined);
+    if (residentDetailState === "loading" || residentDetailState === "idle") {
+      setPoints([]);
+      setLoadState("loading");
+      setErrorMessage("");
+      return;
+    }
 
-    let cancelled = false;
-    setLoadState("loading");
-    listGuardianPortalResidents()
-      .then((response) => {
-        if (cancelled) return;
-        setResidents(response.residents);
-        setSelectedResidentId(response.residents[0]?.residentId ?? null);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setLoadState("error");
-        setErrorMessage("연결된 어르신 정보를 불러오지 못했습니다.");
-      });
+    if (residentDetailState === "error") {
+      setPoints([]);
+      setLoadState("error");
+      setErrorMessage(residentDetailErrorMessage);
+      return;
+    }
 
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
     if (selectedResidentId === null) {
       setPoints([]);
       setLoadState("ready");
@@ -765,16 +718,12 @@ export function GuardianInsightPage() {
     setLoadState("loading");
     setErrorMessage("");
 
-    const selectedResident = residents.find((resident) => resident.residentId === selectedResidentId);
-    listGuardianPortalDetails(selectedResidentId)
-      .then(async (response) => {
-        if (cancelled) return;
-        const ordered = [...response.details].sort((a, b) => b.recordDate.localeCompare(a.recordDate) || b.detailId - a.detailId);
-        const detailResponses = await Promise.all(
-          ordered.slice(0, 60).map((summary) =>
-            getGuardianPortalDetail(summary.residentId, summary.detailId, selectedResident?.facilityId ?? 0),
-          ),
-        );
+    Promise.all(
+      selectedDetails
+        .slice(0, 60)
+        .map((summary) => getGuardianPortalDetail(summary.residentId, summary.detailId, selectedResident?.facilityId ?? 0)),
+    )
+      .then((detailResponses) => {
         if (cancelled) return;
         setPoints(detailResponses.map(mapDetailToPoint).sort((a, b) => a.recordDate.localeCompare(b.recordDate)));
         setLoadState("ready");
@@ -789,9 +738,8 @@ export function GuardianInsightPage() {
     return () => {
       cancelled = true;
     };
-  }, [residents, selectedResidentId]);
+  }, [residentDetailErrorMessage, residentDetailState, selectedDetails, selectedResident, selectedResidentId]);
 
-  const selectedResident = residents.find((resident) => resident.residentId === selectedResidentId) ?? null;
   const weekDays = useMemo(() => mergeWeekPoints(points, getRecentSevenDates()), [points]);
   const monthSummaries = useMemo(() => getMonthWeeks(points), [points]);
   const isLoading = loadState === "loading";
@@ -814,37 +762,7 @@ export function GuardianInsightPage() {
         `}
       </style>
 
-      <header className="sticky top-0 z-30 border-b border-[#C8D3DF] bg-white">
-        <div className="mx-auto flex min-h-[78px] w-full max-w-[1440px] items-center px-5">
-          <a href="/guardian/portal" className="flex items-center gap-3">
-            <HangyeolTreeLogo className="h-9 w-7 text-[#10241D]" />
-            <span className="text-[25px] text-[#0C1E39]" style={{ fontWeight: 900 }}>
-              {BRAND_NAME}
-            </span>
-          </a>
-          <nav className="ml-auto hidden h-[78px] items-center gap-8 whitespace-nowrap text-[16px] text-[#17233C] md:flex" style={{ fontWeight: 820 }}>
-            <a href="/guardian/portal" className="flex items-center gap-2">
-              <Home className="h-5 w-5 text-[#5A6880]" />홈
-            </a>
-            <a href="/guardian/portal/records" className="flex items-center gap-2">
-              <ClipboardList className="h-5 w-5 text-[#5A6880]" />
-              기록
-            </a>
-            <a href="/guardian/portal/programs" className="flex items-center gap-2">
-              <CalendarDays className="h-5 w-5 text-[#5A6880]" />
-              프로그램 일정
-            </a>
-            <a href="/guardian/portal/insights" className="flex h-full items-center gap-2 border-b-[3px] border-[#23734F]">
-              <FileText className="h-5 w-5 text-[#23734F]" />
-              변화 리포트
-            </a>
-          </nav>
-          <div className="ml-auto flex items-center gap-3 md:ml-8">
-            <GuardianNotificationButton />
-            <GuardianUserMenu name={guardianName} className="hidden md:block" />
-          </div>
-        </div>
-      </header>
+      <GuardianHeader guardianName={guardianName} active="insights" />
 
       <main className="mx-auto w-full max-w-[1440px] overflow-x-hidden px-5 py-7 md:py-9">
         <section className="report-fade-up pb-7">

@@ -1,18 +1,16 @@
-import {
-  CalendarDays,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  FileText,
-  Home,
-  UserRound,
-  X,
-} from "lucide-react";
+import { ChevronLeft, Clock, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { GuardianNotificationButton } from "../components/guardian-notification";
-import { GuardianUserMenu } from "../components/guardian-user-menu";
-import { getCurrentUser } from "../lib/auth-api";
+import { GuardianBottomNav } from "../components/guardian-bottom-nav";
+import { GuardianHeader } from "../components/guardian-header";
+import { GuardianMonthNavigator } from "../components/guardian-month-navigator";
+import { useGuardianProfile } from "../hooks/use-guardian-profile";
+import {
+  KOREAN_WEEKDAY_LABELS,
+  formatDateKey,
+  formatDateLabel,
+  getMonthCalendarDays,
+  getMonthValue,
+} from "../lib/guardian-date-utils";
 import {
   getMonthlyProgram,
   type MonthlyProgramRawDay,
@@ -20,12 +18,6 @@ import {
 } from "../lib/records-api";
 
 type LoadState = "idle" | "loading" | "ready" | "error";
-
-type CalendarDay = {
-  date: string;
-  day: number;
-  currentMonth: boolean;
-};
 
 type ProgramSchedule = {
   id: string;
@@ -36,79 +28,6 @@ type ProgramSchedule = {
   groupName: string;
   rawText: string;
 };
-
-const BRAND_NAME = "한결";
-const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
-
-function HangyeolTreeLogo({ className = "" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 128 178" aria-hidden="true" focusable="false">
-      <path d="M64 160V16" stroke="currentColor" strokeWidth="8" strokeLinecap="round" fill="none" />
-      <path
-        fill="currentColor"
-        d="M64 44C51.5 30.5 38.5 30.5 26.5 34.5C33 53.5 48.5 62 64 61.5C79.5 62 95 53.5 101.5 34.5C89.5 30.5 76.5 30.5 64 44Z"
-      />
-      <path
-        fill="currentColor"
-        d="M64 79C46.5 60.5 29.5 60 15.5 66.5C25 91 43.5 102 64 101C84.5 102 103 91 112.5 66.5C98.5 60 81.5 60.5 64 79Z"
-      />
-      <path
-        fill="currentColor"
-        d="M64 116C42.5 91.5 20 91.5 4.5 100C18 130 40.5 143 64 140.5C87.5 143 110 130 123.5 100C108 91.5 85.5 91.5 64 116Z"
-      />
-    </svg>
-  );
-}
-
-function getMonthValue(date = new Date()) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function shiftMonth(monthValue: string, amount: number) {
-  const [yearText, monthText] = monthValue.split("-");
-  const date = new Date(Number(yearText), Number(monthText) - 1 + amount, 1);
-  return getMonthValue(date);
-}
-
-function formatMonthTitle(monthValue: string) {
-  const [year, month] = monthValue.split("-");
-  return `${year}년 ${Number(month)}월`;
-}
-
-function getMonthButtonLabel(monthValue: string) {
-  return monthValue === getMonthValue() ? "이번 달" : formatMonthTitle(monthValue);
-}
-
-function formatDateLabel(dateText: string) {
-  const date = new Date(`${dateText}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return dateText;
-  return `${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")} (${WEEKDAY_LABELS[date.getDay()]})`;
-}
-
-function getCalendarDays(monthValue: string): CalendarDay[] {
-  const [yearText, monthText] = monthValue.split("-");
-  const year = Number(yearText);
-  const month = Number(monthText);
-  const days: CalendarDay[] = [];
-  if (!Number.isFinite(year) || !Number.isFinite(month)) return days;
-
-  const firstDay = new Date(year, month - 1, 1);
-  const lastDate = new Date(year, month, 0).getDate();
-  for (let index = 0; index < firstDay.getDay(); index += 1) {
-    days.push({ date: "", day: 0, currentMonth: false });
-  }
-  for (let day = 1; day <= lastDate; day += 1) {
-    days.push({
-      date: `${yearText}-${monthText}-${String(day).padStart(2, "0")}`,
-      day,
-      currentMonth: true,
-    });
-  }
-  while (days.length % 7 !== 0) {
-    days.push({ date: "", day: 0, currentMonth: false });
-  }
-  return days;
-}
 
 function getProgramTitle(program: MonthlyProgramRawProgram) {
   return program.title?.trim() || program.rawText?.trim() || "프로그램";
@@ -149,145 +68,17 @@ function mapPrograms(day: MonthlyProgramRawDay): ProgramSchedule[] {
   }));
 }
 
-function MonthNavigator({
-  monthValue,
-  scheduleCount,
-  loading,
-  onChange,
-}: {
-  monthValue: string;
-  scheduleCount: number;
-  loading: boolean;
-  onChange: (monthValue: string) => void;
-}) {
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [yearText, monthText] = monthValue.split("-");
-  const selectedYear = Number(yearText);
-  const selectedMonth = Number(monthText);
-  const currentYear = new Date().getFullYear();
-  const [pickerYear, setPickerYear] = useState(Number.isFinite(selectedYear) ? selectedYear : currentYear);
-
-  useEffect(() => {
-    if (pickerOpen) {
-      setPickerYear(Number.isFinite(selectedYear) ? selectedYear : currentYear);
-    }
-  }, [currentYear, pickerOpen, selectedYear]);
-
-  const years = Array.from(
-    new Set([currentYear - 1, currentYear, currentYear + 1, pickerYear - 1, pickerYear, pickerYear + 1]),
-  ).sort((a, b) => a - b);
-
-  const selectMonth = (year: number, month: number) => {
-    onChange(`${year}-${String(month).padStart(2, "0")}`);
-    setPickerOpen(false);
-  };
-
-  return (
-    <div className="relative">
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => onChange(shiftMonth(monthValue, -1))}
-          className="flex h-11 w-11 items-center justify-center rounded-[8px] border border-[#C7D1DE] bg-white text-[#13233C]"
-          aria-label="이전 달"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setPickerOpen((open) => !open)}
-          className="flex h-11 min-w-[132px] items-center justify-center gap-2 rounded-[8px] border border-[#C7D1DE] bg-white px-4 text-[15px] text-[#07162E] shadow-[0_12px_24px_-22px_rgba(15,34,62,0.5)]"
-          style={{ fontWeight: 880 }}
-          aria-expanded={pickerOpen}
-        >
-          {getMonthButtonLabel(monthValue)}
-          <ChevronDown className={`h-4 w-4 transition ${pickerOpen ? "rotate-180" : ""}`} />
-        </button>
-        <button
-          type="button"
-          onClick={() => onChange(shiftMonth(monthValue, 1))}
-          className="flex h-11 w-11 items-center justify-center rounded-[8px] border border-[#C7D1DE] bg-white text-[#13233C]"
-          aria-label="다음 달"
-        >
-          <ChevronRight className="h-5 w-5" />
-        </button>
-      </div>
-      <p className="mt-2 text-[14px] text-[#66758A]">
-        {loading ? "일정을 불러오는 중입니다." : `${scheduleCount}개의 프로그램 일정이 있습니다.`}
-      </p>
-
-      {pickerOpen ? (
-        <div className="absolute left-0 top-[calc(100%+10px)] z-20 w-[308px] rounded-[12px] border border-[#C7D1DE] bg-white p-4 shadow-[0_24px_54px_-34px_rgba(15,34,62,0.45)]">
-          <div className="flex items-center justify-between gap-2">
-            {years.map((year) => (
-              <button
-                key={year}
-                type="button"
-                onClick={() => setPickerYear(year)}
-                className={`h-9 rounded-[8px] px-3 text-[14px] ${
-                  year === pickerYear ? "bg-[#071D36] text-white" : "bg-[#F3F6FA] text-[#344054]"
-                }`}
-                style={{ fontWeight: 820 }}
-              >
-                {year}
-              </button>
-            ))}
-          </div>
-          <div className="mt-3 grid grid-cols-4 gap-2">
-            {Array.from({ length: 12 }, (_, index) => index + 1).map((month) => {
-              const value = `${pickerYear}-${String(month).padStart(2, "0")}`;
-              const selected = pickerYear === selectedYear && month === selectedMonth;
-              const current = value === getMonthValue();
-              return (
-                <button
-                  key={month}
-                  type="button"
-                  onClick={() => selectMonth(pickerYear, month)}
-                  className={`h-10 rounded-[8px] border text-[14px] ${
-                    selected
-                      ? "border-[#23734F] bg-[#23734F] text-white"
-                      : current
-                        ? "border-[#BFDCC8] bg-[#EDF7F1] text-[#23734F]"
-                        : "border-[#E1E7EF] bg-white text-[#344054] hover:border-[#23734F]"
-                  }`}
-                  style={{ fontWeight: 820 }}
-                >
-                  {current ? "이번 달" : `${month}월`}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 export function GuardianProgramsPage() {
-  const [guardianName, setGuardianName] = useState("보호자");
+  const { guardianName } = useGuardianProfile();
   const [monthValue, setMonthValue] = useState(() => getMonthValue());
   const [loadState, setLoadState] = useState<LoadState>("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [schedules, setSchedules] = useState<ProgramSchedule[]>([]);
   const [selectedDate, setSelectedDate] = useState(() => {
     const today = new Date();
-    return `${getMonthValue(today)}-${String(today.getDate()).padStart(2, "0")}`;
+    return formatDateKey(today);
   });
   const [modalDate, setModalDate] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    getCurrentUser()
-      .then((user) => {
-        if (cancelled) return;
-        const nextName = user.nickname?.trim() || user.name.trim();
-        if (nextName) setGuardianName(nextName);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -323,7 +114,7 @@ export function GuardianProgramsPage() {
     return map;
   }, [schedules]);
 
-  const days = useMemo(() => getCalendarDays(monthValue), [monthValue]);
+  const days = useMemo(() => getMonthCalendarDays(monthValue), [monthValue]);
   const selectedSchedules = schedulesByDate.get(selectedDate) ?? [];
   const modalSchedules = modalDate ? schedulesByDate.get(modalDate) ?? [] : [];
   const isLoading = loadState === "loading";
@@ -334,37 +125,7 @@ export function GuardianProgramsPage() {
 
   return (
     <div className="min-h-[var(--app-vh)] bg-white text-[#101A2E]">
-      <header className="sticky top-0 z-30 border-b border-[#C8D3DF] bg-white">
-        <div className="mx-auto flex min-h-[78px] w-full max-w-[1440px] items-center px-5">
-          <a href="/guardian/portal" className="flex items-center gap-3">
-            <HangyeolTreeLogo className="h-9 w-7 text-[#10241D]" />
-            <span className="text-[25px] text-[#0C1E39]" style={{ fontWeight: 900 }}>
-              {BRAND_NAME}
-            </span>
-          </a>
-          <nav className="ml-auto hidden h-[78px] items-center gap-8 whitespace-nowrap text-[16px] text-[#17233C] md:flex" style={{ fontWeight: 820 }}>
-            <a href="/guardian/portal" className="flex items-center gap-2">
-              <Home className="h-5 w-5 text-[#5A6880]" />홈
-            </a>
-            <a href="/guardian/portal/records" className="flex items-center gap-2">
-              <FileText className="h-5 w-5 text-[#5A6880]" />
-              기록
-            </a>
-            <a href="/guardian/portal/programs" className="flex h-full items-center gap-2 border-b-[3px] border-[#23734F]">
-              <CalendarDays className="h-5 w-5 text-[#23734F]" />
-              프로그램 일정
-            </a>
-            <a href="/guardian/portal/insights" className="flex items-center gap-2">
-              <FileText className="h-5 w-5 text-[#5A6880]" />
-              변화 리포트
-            </a>
-          </nav>
-          <div className="ml-auto flex items-center gap-3 md:ml-8">
-            <GuardianNotificationButton />
-            <GuardianUserMenu name={guardianName} className="hidden md:block" />
-          </div>
-        </div>
-      </header>
+      <GuardianHeader guardianName={guardianName} active="programs" />
 
       <main className="mx-auto w-full max-w-[1440px] px-5 py-6 pb-24 md:pb-12">
         <a href="/guardian/portal" className="mb-5 inline-flex items-center gap-2 text-[14px] text-[#526072]" style={{ fontWeight: 760 }}>
@@ -393,16 +154,15 @@ export function GuardianProgramsPage() {
 
         <section className="mt-6 rounded-[12px] border border-[#C6D1DE] bg-white p-3 md:p-6">
           <div className="mb-4 flex items-start justify-between gap-3 sm:items-center">
-            <MonthNavigator
+            <GuardianMonthNavigator
               monthValue={monthValue}
-              scheduleCount={schedules.length}
-              loading={isLoading}
+              description={isLoading ? "일정을 불러오는 중입니다." : `${schedules.length}개의 프로그램 일정이 있습니다.`}
               onChange={changeMonth}
             />
           </div>
 
           <div className="grid grid-cols-7 overflow-hidden rounded-[10px] border border-[#D8E1EC]">
-            {WEEKDAY_LABELS.map((label) => (
+            {KOREAN_WEEKDAY_LABELS.map((label) => (
               <div
                 key={label}
                 className={`border-b border-r border-[#D8E1EC] bg-[#F3F6FA] py-3.5 text-center text-[14px] last:border-r-0 ${
@@ -417,7 +177,7 @@ export function GuardianProgramsPage() {
               const daySchedules = day.date ? schedulesByDate.get(day.date) ?? [] : [];
               const selected = day.date === selectedDate;
               const weekdayIndex = index % 7;
-              const today = day.date === `${getMonthValue()}-${String(new Date().getDate()).padStart(2, "0")}`;
+              const today = day.date === formatDateKey();
               const dayColor = today
                 ? "bg-[#071D36] text-white"
                 : weekdayIndex === 0
@@ -496,23 +256,7 @@ export function GuardianProgramsPage() {
         </section>
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-[#D8E1EC] bg-white/96 px-5 pb-4 pt-3 shadow-[0_-14px_34px_-28px_rgba(17,24,39,0.45)] backdrop-blur md:hidden">
-        <div className="mx-auto grid max-w-[430px] grid-cols-3 text-center text-[12px] text-[#243247]">
-          {[
-            { icon: Home, label: "홈", href: "/guardian/portal" },
-            { icon: CalendarDays, label: "일정", href: "/guardian/portal/programs", active: true },
-            { icon: UserRound, label: "마이", href: "/guardian/portal/mypage" },
-          ].map((item) => {
-            const Icon = item.icon;
-            return (
-              <a key={item.label} href={item.href} className="flex flex-col items-center gap-1">
-                <Icon className={`h-7 w-7 ${item.active ? "text-[#23734F]" : "text-[#6B7789]"}`} />
-                <span style={{ fontWeight: item.active ? 840 : 720 }}>{item.label}</span>
-              </a>
-            );
-          })}
-        </div>
-      </nav>
+      <GuardianBottomNav active="programs" />
 
       {modalDate ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#06172B]/55 px-4 backdrop-blur-sm">
