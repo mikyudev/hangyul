@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronRight, Loader2, X } from "lucide-react";
+import { useGuardianConsentActions } from "./use-guardian-consent-actions";
 import { useResidentManagementData } from "./use-resident-management-data";
 import { useResidentManagementDelete } from "./use-resident-management-delete";
 import { useResidentManagementLists } from "./use-resident-management-lists";
@@ -14,7 +15,6 @@ import {
   isValidDateText,
   mapResident,
   toIsoDate,
-  type GuardianConsentToggleValue,
   type GuardianCountFilter,
   type GuardianSortKey,
   type GuardianStatusFilter,
@@ -27,7 +27,6 @@ import {
   createGuardian,
   createResident,
   updateGuardian,
-  updateGuardianConsent,
   updateResident,
 } from "../../lib/management-api";
 export function ResidentManagementView() {
@@ -118,6 +117,15 @@ export function ResidentManagementView() {
     setEditingGuardianId,
     setEditingGuardianDraft,
     loadAll,
+    setLoadError,
+  });
+
+  const {
+    handleToggleGuardianConsent,
+    handleBulkGuardianConsent,
+  } = useGuardianConsentActions({
+    guardians,
+    setGuardians,
     setLoadError,
   });
 
@@ -285,78 +293,6 @@ export function ResidentManagementView() {
     setEditingResidentDraft((current) =>
       current && current.id === residentId ? { ...current, ...patch } : current,
     );
-  }
-
-  function handleToggleGuardianConsent(
-    residentId: string,
-    guardianId: string,
-    next: GuardianConsentToggleValue,
-  ) {
-    const previous = guardians.find((guardian) => guardian.id === guardianId);
-    setGuardians((current) =>
-      current.map((guardian) =>
-        guardian.id === guardianId ? { ...guardian, consentStatus: next } : guardian,
-      ),
-    );
-
-    const residentIdNum = Number(residentId);
-    const guardianIdNum = Number(guardianId);
-    if (!Number.isFinite(residentIdNum) || !Number.isFinite(guardianIdNum)) return;
-
-    void updateGuardianConsent(residentIdNum, guardianIdNum, next).catch((err) => {
-      if (previous) {
-        setGuardians((current) =>
-          current.map((guardian) =>
-            guardian.id === guardianId ? { ...guardian, consentStatus: previous.consentStatus } : guardian,
-          ),
-        );
-      }
-      const msg = err instanceof Error ? err.message : "보호자 수신 상태 변경 실패";
-      setLoadError(msg);
-    });
-  }
-
-  function handleBulkGuardianConsent(
-    targetGuardians: Guardian[],
-    next: GuardianConsentToggleValue,
-  ) {
-    const targets = targetGuardians.filter((guardian) => guardian.consentStatus !== next);
-    if (targets.length === 0) return;
-
-    const previousById = new Map(targets.map((guardian) => [guardian.id, guardian.consentStatus]));
-    const targetIds = new Set(targets.map((guardian) => guardian.id));
-    setGuardians((current) =>
-      current.map((guardian) =>
-        targetIds.has(guardian.id) ? { ...guardian, consentStatus: next } : guardian,
-      ),
-    );
-
-    void Promise.allSettled(
-      targets.map((guardian) => {
-        const residentIdNum = Number(guardian.residentId);
-        const guardianIdNum = Number(guardian.id);
-        if (!Number.isFinite(residentIdNum) || !Number.isFinite(guardianIdNum)) {
-          return Promise.reject(new Error("보호자 연결 정보가 올바르지 않습니다."));
-        }
-        return updateGuardianConsent(residentIdNum, guardianIdNum, next).then(() => guardian.id);
-      }),
-    ).then((results) => {
-      const failedIds = new Set<string>();
-      results.forEach((result, index) => {
-        if (result.status === "rejected") failedIds.add(targets[index].id);
-      });
-      if (failedIds.size === 0) return;
-
-      setGuardians((current) =>
-        current.map((guardian) => {
-          const previous = previousById.get(guardian.id);
-          return previous && failedIds.has(guardian.id)
-            ? { ...guardian, consentStatus: previous }
-            : guardian;
-        }),
-      );
-      setLoadError("일부 보호자 수신 상태 변경에 실패했습니다.");
-    });
   }
 
   function handleEditGuardian(guardianId?: string) {
