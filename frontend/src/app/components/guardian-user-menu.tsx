@@ -1,6 +1,7 @@
 import { ChevronDown, LogOut, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { logout as requestLogout } from "../lib/auth-api";
+import { GUARDIAN_ROUTES } from "../lib/guardian-routes";
 
 type GuardianUserMenuProps = {
   name: string;
@@ -31,7 +32,7 @@ export function GuardianUserMenu({ name, className = "" }: GuardianUserMenuProps
     } catch {
       // 로그아웃 요청이 실패해도 보호자 화면에서는 세션 종료 흐름을 계속 진행한다.
     }
-    window.location.href = "/guardian/signup";
+    window.location.href = GUARDIAN_ROUTES.signup;
   };
 
   return (
@@ -54,7 +55,7 @@ export function GuardianUserMenu({ name, className = "" }: GuardianUserMenuProps
           className="absolute right-0 top-[calc(100%+10px)] z-50 w-[172px] overflow-hidden rounded-[10px] border border-[#C7D1DE] bg-white p-1.5 shadow-[0_20px_44px_-28px_rgba(15,34,62,0.55)]"
         >
           <a
-            href="/guardian/portal/mypage"
+            href={GUARDIAN_ROUTES.mypage}
             role="menuitem"
             onClick={() => setOpen(false)}
             className="flex h-11 items-center gap-2 rounded-[8px] px-3 text-[14px] text-[#13233C] transition hover:bg-[#F3F7FA]"

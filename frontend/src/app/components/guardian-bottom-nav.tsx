@@ -1,4 +1,5 @@
 import { CalendarDays, Home, UserRound } from "lucide-react";
+import { GUARDIAN_ROUTES } from "../lib/guardian-routes";
 
 export type GuardianBottomNavActive = "home" | "programs" | "mypage";
 
@@ -8,9 +9,9 @@ type GuardianBottomNavProps = {
 };
 
 const ITEMS = [
-  { key: "home", label: "홈", href: "/guardian/portal", icon: Home },
-  { key: "programs", label: "일정", href: "/guardian/portal/programs", icon: CalendarDays },
-  { key: "mypage", label: "마이", href: "/guardian/portal/mypage", icon: UserRound },
+  { key: "home", label: "홈", href: GUARDIAN_ROUTES.home, icon: Home },
+  { key: "programs", label: "일정", href: GUARDIAN_ROUTES.programs, icon: CalendarDays },
+  { key: "mypage", label: "마이", href: GUARDIAN_ROUTES.mypage, icon: UserRound },
 ] as const;
 
 export function GuardianBottomNav({ active = null, dark = false }: GuardianBottomNavProps) {
