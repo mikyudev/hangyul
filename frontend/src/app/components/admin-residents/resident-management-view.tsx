@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronRight, Loader2, X } from "lucide-react";
 import { useResidentManagementData } from "./use-resident-management-data";
+import { useResidentManagementDelete } from "./use-resident-management-delete";
 import { useResidentManagementLists } from "./use-resident-management-lists";
 import type { Guardian, Resident } from "./types";
 import { GuardianFilters, ResidentFilters } from "./resident-management-filters";
@@ -13,7 +14,6 @@ import {
   isValidDateText,
   mapResident,
   toIsoDate,
-  type DeleteTarget,
   type GuardianConsentToggleValue,
   type GuardianCountFilter,
   type GuardianSortKey,
@@ -26,8 +26,6 @@ import {
 import {
   createGuardian,
   createResident,
-  deleteGuardian as apiDeleteGuardian,
-  deleteResident as apiDeleteResident,
   updateGuardian,
   updateGuardianConsent,
   updateResident,
@@ -62,8 +60,6 @@ export function ResidentManagementView() {
   const [modalMode, setModalMode] = useState<ResidentModalMode>(null);
   const [residentDraft, setResidentDraft] = useState(emptyResidentDraft);
   const [guardianDraft, setGuardianDraft] = useState(() => emptyGuardianDraft(""));
-  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
   const {
     residents,
     setResidents,
@@ -102,6 +98,27 @@ export function ResidentManagementView() {
     guardianSortDirection,
     residentPage,
     guardianPage,
+  });
+
+  const {
+    deleteTarget,
+    deleteBusy,
+    handleDeleteResident,
+    handleDeleteGuardian,
+    handleConfirmDelete,
+    closeDeleteConfirm,
+  } = useResidentManagementDelete({
+    residents,
+    guardians,
+    setSelectedResidentIds,
+    editingResidentId,
+    setEditingResidentId,
+    setEditingResidentDraft,
+    editingGuardianId,
+    setEditingGuardianId,
+    setEditingGuardianDraft,
+    loadAll,
+    setLoadError,
   });
 
   function handleResidentSort(key: ResidentSortKey) {
@@ -163,15 +180,6 @@ export function ResidentManagementView() {
     }
   }
 
-  function handleDeleteResident(residentId: string) {
-    const target = residents.find((resident) => resident.id === residentId);
-    setDeleteTarget({
-      kind: "resident",
-      id: residentId,
-      name: target?.name ?? "선택한 입소자",
-    });
-  }
-
   function handleAddGuardian() {
     const linkedResident = selectedResident ?? residents[0];
     if (!linkedResident) {
@@ -206,55 +214,6 @@ export function ResidentManagementView() {
     } catch (err) {
       const msg = err instanceof Error ? err.message : "보호자 등록 중 오류가 발생했습니다.";
       setLoadError(msg);
-    }
-  }
-
-  function handleDeleteGuardian(guardianId: string) {
-    const target = guardians.find((guardian) => guardian.id === guardianId);
-    setDeleteTarget({
-      kind: "guardian",
-      id: guardianId,
-      name: target?.name ?? "선택한 보호자",
-    });
-  }
-
-  async function handleConfirmDelete() {
-    if (!deleteTarget || deleteBusy) return;
-
-    const idNum = Number(deleteTarget.id);
-    if (!Number.isFinite(idNum)) {
-      setDeleteTarget(null);
-      return;
-    }
-
-    setDeleteBusy(true);
-    try {
-      if (deleteTarget.kind === "resident") {
-        await apiDeleteResident(idNum);
-        setSelectedResidentIds((current) => current.filter((id) => id !== deleteTarget.id));
-        if (editingResidentId === deleteTarget.id) {
-          setEditingResidentId(undefined);
-          setEditingResidentDraft(null);
-        }
-      } else {
-        await apiDeleteGuardian(idNum);
-        if (editingGuardianId === deleteTarget.id) {
-          setEditingGuardianId(undefined);
-          setEditingGuardianDraft(null);
-        }
-      }
-
-      setDeleteTarget(null);
-      await loadAll();
-    } catch (err) {
-      const fallback =
-        deleteTarget.kind === "resident"
-          ? "입소자 삭제 중 오류가 발생했습니다."
-          : "보호자 삭제 중 오류가 발생했습니다.";
-      const msg = err instanceof Error ? err.message : fallback;
-      setLoadError(msg);
-    } finally {
-      setDeleteBusy(false);
     }
   }
 
@@ -642,9 +601,7 @@ export function ResidentManagementView() {
         <DeleteConfirmModal
           target={deleteTarget}
           busy={deleteBusy}
-          onClose={() => {
-            if (!deleteBusy) setDeleteTarget(null);
-          }}
+          onClose={closeDeleteConfirm}
           onConfirm={handleConfirmDelete}
         />
       ) : null}
