@@ -80,7 +80,6 @@ export function AdminWorkflowPage() {
   const [activeCareRecordUploadId, setActiveCareRecordUploadId] = useState<number | null>(null);
   const [progress, setProgress] = useState(0);
   const [fileName, setFileName] = useState<string>();
-  const [selectedCareRecordFile, setSelectedCareRecordFile] = useState<File | null>(null);
   const [sortField, setSortField] = useState<SortField>("status");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [activityFilter, setActivityFilter] = useState("전체");
@@ -451,70 +450,8 @@ export function AdminWorkflowPage() {
     };
   };
 
-  const startUpload = async (file: File) => {
-    // 입소자/보호자 미등록 시 업로드를 진행하지 않고 경고 모달 표시
-    try {
-      const [resResult, guaResult] = await Promise.all([listResidents(), listGuardians()]);
-      if (resResult.totalCount === 0 || guaResult.totalCount === 0) {
-        setSetupRequiredOpen(true);
-        return;
-      }
-    } catch {
-      // API 호출 실패 시 체크를 건너뛰고 업로드 진행
-    }
-
-    if (sseRef.current) sseRef.current.close();
-
-    setFileName(file.name);
-    setStage("loading");
-    setProgress(8);
-    setRows([]);
-    setSelectedId(undefined);
-    setPage(1);
-    setActivityFilter("전체");
-    setProgramParticipantIds(null);
-    setProgramParticipantsLoading(false);
-    clearLastPhotoUpload();
-
-    setUploadError(null);
-    try {
-      const result = await uploadCareRecords(file);
-
-      if (result.requiresDecision && result.pendingUploadId != null) {
-        setDuplicateWarning({
-          pendingFileName: file.name,
-          targetPeriod: result.targetPeriod ?? "",
-          pendingUploadId: result.pendingUploadId,
-        });
-        setStage("idle");
-        return;
-      }
-
-      if (result.uploadId == null) {
-        setUploadError("업로드 처리 응답이 올바르지 않습니다. 다시 시도해 주세요.");
-        setStage("idle");
-        return;
-      }
-
-      if (result.processed && result.matchedResidentCount === 0) {
-        setUploadError(
-          "제공기록지의 어르신 이름이 입소자 명단과 매칭되지 않아 발송 대상을 만들지 못했습니다. 입소자 명단과 제공기록지 이름을 확인해 주세요.",
-        );
-        setStage("idle");
-        return;
-      }
-
-      subscribeToSse(result.uploadId);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "업로드 중 오류가 발생했습니다.";
-      setUploadError(msg);
-      setStage("idle");
-    }
-  };
-
   const prepareCareRecordFile = async (file: File) => {
     if (!/\.(xlsx|xls|pdf)$/i.test(file.name)) {
-      setSelectedCareRecordFile(null);
       setCareRecordFileName(undefined);
       setCareRecordPrecheckResult(null);
       setCareRecordDuplicateConfirmed(false);
@@ -524,7 +461,6 @@ export function AdminWorkflowPage() {
       return;
     }
 
-    setSelectedCareRecordFile(file);
     setCareRecordFileName(file.name);
     setCareRecordPrechecking(true);
     setCareRecordPrecheckResult(null);
@@ -535,7 +471,6 @@ export function AdminWorkflowPage() {
     try {
       const [resResult, guaResult] = await Promise.all([listResidents(), listGuardians()]);
       if (resResult.totalCount === 0 || guaResult.totalCount === 0) {
-        setSelectedCareRecordFile(null);
         setCareRecordFileName(undefined);
         setCareRecordPrecheckResult(null);
         setCareRecordDuplicateConfirmed(false);
@@ -566,7 +501,6 @@ export function AdminWorkflowPage() {
       }
 
       if (result.uploadId == null) {
-        setSelectedCareRecordFile(null);
         setCareRecordFileName(undefined);
         setCareRecordPrecheckResult(null);
         setActiveCareRecordUploadId(null);
@@ -575,7 +509,6 @@ export function AdminWorkflowPage() {
       }
 
       if (result.processed && result.matchedResidentCount === 0) {
-        setSelectedCareRecordFile(null);
         setCareRecordFileName(undefined);
         setCareRecordPrecheckResult(null);
         setActiveCareRecordUploadId(null);
@@ -585,7 +518,6 @@ export function AdminWorkflowPage() {
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "돌봄기록 확인에 실패했습니다.";
-      setSelectedCareRecordFile(null);
       setCareRecordFileName(undefined);
       setCareRecordPrecheckResult(null);
       setCareRecordDuplicateConfirmed(false);
@@ -683,7 +615,7 @@ export function AdminWorkflowPage() {
   };
 
   const handleStartPreparedUpload = () => {
-    const preparedCareRecordFileName = careRecordFileName ?? selectedCareRecordFile?.name ?? fileName;
+    const preparedCareRecordFileName = careRecordFileName ?? fileName;
     if (!preparedCareRecordFileName) {
       setUploadError("장기요양급여 제공기록지를 먼저 선택해 주세요.");
       return;
@@ -747,7 +679,6 @@ export function AdminWorkflowPage() {
     setDuplicateWarning(null);
     setCareRecordDuplicateConfirmed(false);
     setCareRecordPrecheckResult(null);
-    setSelectedCareRecordFile(null);
     setCareRecordFileName(undefined);
     setActiveCareRecordUploadId(null);
     setUploadError(null);
@@ -801,7 +732,6 @@ export function AdminWorkflowPage() {
     setStage("idle");
     setProgress(0);
     setFileName(undefined);
-    setSelectedCareRecordFile(null);
     setCareRecordFileName(undefined);
     setCareRecordPrecheckResult(null);
     setCareRecordDuplicateConfirmed(false);
