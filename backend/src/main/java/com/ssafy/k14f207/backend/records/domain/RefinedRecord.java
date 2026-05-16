@@ -8,6 +8,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -22,6 +23,16 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Table(
         name = "refined_record",
+        indexes = {
+                @Index(
+                        name = "idx_refined_record_resident_status_date_id",
+                        columnList = "resident_id, approval_status, record_date, id"
+                ),
+                @Index(
+                        name = "idx_refined_record_facility_status_updated",
+                        columnList = "facility_id, approval_status, updated_at"
+                )
+        },
         uniqueConstraints = @UniqueConstraint(columnNames = {"resident_id", "record_date"})
 )
 @Getter

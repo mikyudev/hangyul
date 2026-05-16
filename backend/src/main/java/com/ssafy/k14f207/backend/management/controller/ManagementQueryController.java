@@ -6,12 +6,14 @@ import com.ssafy.k14f207.backend.global.response.ApiResponse;
 import com.ssafy.k14f207.backend.management.dto.response.FacilityDetailResponse;
 import com.ssafy.k14f207.backend.management.dto.response.GuardianDetailResponse;
 import com.ssafy.k14f207.backend.management.dto.response.GuardianListResponse;
+import com.ssafy.k14f207.backend.management.dto.response.ManagementCareDetailsSummaryResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentDetailResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentGuardianLinkListResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentListResponse;
+import com.ssafy.k14f207.backend.management.dto.response.ResidentManagementSummaryResponse;
 import com.ssafy.k14f207.backend.management.service.ManagementQueryService;
-import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailListResponse;
+import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalPhotoPageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,10 +40,13 @@ public class ManagementQueryController {
     @GetMapping("/guardians")
     public ApiResponse<GuardianListResponse> listGuardians(
             @CurrentUser UserPrincipal userPrincipal,
-            @RequestParam(required = false) String keyword
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String sort
     ) {
-        GuardianListResponse response = managementQueryService.listGuardians(userPrincipal, keyword);
-        return ApiResponse.success("보호자 목록 조회 성공", response);
+        GuardianListResponse response = managementQueryService.listGuardians(userPrincipal, keyword, page, size, sort);
+        return ApiResponse.success("Guardian list fetched successfully.", response);
     }
 
     @GetMapping("/guardians/{guardianId}")
@@ -50,16 +55,45 @@ public class ManagementQueryController {
             @PathVariable Long guardianId
     ) {
         GuardianDetailResponse response = managementQueryService.getGuardianDetail(userPrincipal, guardianId);
-        return ApiResponse.success("보호자 상세 조회 성공", response);
+        return ApiResponse.success("Guardian detail fetched successfully.", response);
     }
 
     @GetMapping("/residents")
     public ApiResponse<ResidentListResponse> listResidents(
             @CurrentUser UserPrincipal userPrincipal,
-            @RequestParam(required = false) String keyword
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String sort
     ) {
-        ResidentListResponse response = managementQueryService.listResidents(userPrincipal, keyword);
-        return ApiResponse.success("어르신 목록 조회 성공", response);
+        ResidentListResponse response = managementQueryService.listResidents(userPrincipal, keyword, page, size, sort);
+        return ApiResponse.success("Resident list fetched successfully.", response);
+    }
+
+    @GetMapping("/residents/summary")
+    public ApiResponse<ResidentManagementSummaryResponse> listResidentManagementSummary(
+            @CurrentUser UserPrincipal userPrincipal,
+            @RequestParam(defaultValue = "0") Integer page,
+            @RequestParam(defaultValue = "20") Integer size,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "admittedAt,desc") String sort
+    ) {
+        ResidentManagementSummaryResponse response = managementQueryService.listResidentManagementSummary(
+                userPrincipal,
+                page,
+                size,
+                keyword,
+                sort
+        );
+        return ApiResponse.success("Resident management summary fetched successfully.", response);
+    }
+
+    @GetMapping("/care-details/summary")
+    public ApiResponse<ManagementCareDetailsSummaryResponse> getCareDetailsSummary(
+            @CurrentUser UserPrincipal userPrincipal
+    ) {
+        ManagementCareDetailsSummaryResponse response = managementQueryService.getCareDetailsSummary(userPrincipal);
+        return ApiResponse.success("Care details summary fetched successfully.", response);
     }
 
     @GetMapping("/resident-guardians")
@@ -67,7 +101,7 @@ public class ManagementQueryController {
             @CurrentUser UserPrincipal userPrincipal
     ) {
         ResidentGuardianLinkListResponse response = managementQueryService.listResidentGuardianLinks(userPrincipal);
-        return ApiResponse.success("입소자-보호자 연결 조회 성공", response);
+        return ApiResponse.success("Resident guardian links fetched successfully.", response);
     }
 
     @GetMapping("/residents/{residentId}")
@@ -76,7 +110,7 @@ public class ManagementQueryController {
             @PathVariable Long residentId
     ) {
         ResidentDetailResponse response = managementQueryService.getResidentDetail(userPrincipal, residentId);
-        return ApiResponse.success("어르신 상세 조회 성공", response);
+        return ApiResponse.success("Resident detail fetched successfully.", response);
     }
 
     @GetMapping("/residents/{residentId}/details")

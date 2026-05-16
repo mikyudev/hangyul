@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -12,7 +13,13 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "resident")
+@Table(
+        name = "resident",
+        indexes = {
+                @Index(name = "idx_resident_facility_admitted_id", columnList = "facility_id, admitted_at, id"),
+                @Index(name = "idx_resident_facility_name", columnList = "facility_id, name")
+        }
+)
 @Getter
 @NoArgsConstructor
 public class Resident {

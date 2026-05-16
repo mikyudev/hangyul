@@ -11,9 +11,17 @@ import com.ssafy.k14f207.backend.management.dto.response.FacilityDetailResponse;
 import com.ssafy.k14f207.backend.management.dto.response.GuardianListResponse;
 import com.ssafy.k14f207.backend.management.dto.response.GuardianResidentSummaryResponse;
 import com.ssafy.k14f207.backend.management.dto.response.GuardianSummaryResponse;
+import com.ssafy.k14f207.backend.management.dto.response.ManagementCareDetailsRecordResponse;
+import com.ssafy.k14f207.backend.management.dto.response.ManagementCareDetailsResidentResponse;
+import com.ssafy.k14f207.backend.management.dto.response.ManagementCareDetailsSendHistoryResponse;
+import com.ssafy.k14f207.backend.management.dto.response.ManagementCareDetailsSummaryResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentDetailResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentGuardianLinkItemResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentGuardianLinkListResponse;
+import com.ssafy.k14f207.backend.management.dto.response.ResidentManagementSummaryGuardianResponse;
+import com.ssafy.k14f207.backend.management.dto.response.ResidentManagementSummaryResidentGuardianResponse;
+import com.ssafy.k14f207.backend.management.dto.response.ResidentManagementSummaryResidentResponse;
+import com.ssafy.k14f207.backend.management.dto.response.ResidentManagementSummaryResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentGuardianSummaryResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentListResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentSummaryResponse;
@@ -39,12 +47,18 @@ import com.ssafy.k14f207.backend.records.repository.ProgramPhotoRepository;
 import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
 import com.ssafy.k14f207.backend.records.repository.Repository;
 import com.ssafy.k14f207.backend.records.repository.ResidentRepository;
+import com.ssafy.k14f207.backend.records.repository.AppNotificationRepository;
+import com.ssafy.k14f207.backend.records.repository.ManagementCareDetailSummaryProjection;
+import com.ssafy.k14f207.backend.records.repository.NotifResidentSummaryProjection;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -63,6 +77,8 @@ public class ManagementQueryService {
     private static final LocalDate DEFAULT_TO = LocalDate.of(2999, 12, 31);
     private static final int DEFAULT_PHOTO_PAGE_SIZE = 20;
     private static final int MAX_PHOTO_PAGE_SIZE = 50;
+    private static final int DEFAULT_LIST_PAGE_SIZE = 20;
+    private static final int MAX_LIST_PAGE_SIZE = 200;
 
     private final FacilityRepository facilityRepository;
     private final ResidentRepository residentRepository;
@@ -72,6 +88,7 @@ public class ManagementQueryService {
     private final RawRecordRepository rawRecordRepository;
     private final ProgramParticipantRepository programParticipantRepository;
     private final ProgramPhotoRepository programPhotoRepository;
+    private final AppNotificationRepository appNotificationRepository;
     private final ObjectStorageService objectStorageService;
     private final ObjectMapper objectMapper;
 
@@ -87,13 +104,30 @@ public class ManagementQueryService {
     }
 
     @Transactional(readOnly = true)
-    public ResidentListResponse listResidents(UserPrincipal userPrincipal, String keyword) {
+    public ResidentListResponse listResidents(
+            UserPrincipal userPrincipal,
+            String keyword,
+            Integer page,
+            Integer size,
+            String sort
+    ) {
         Long facilityId = resolveFacilityId(userPrincipal);
         String normalizedKeyword = normalizeKeyword(keyword);
 
-        List<Resident> residents = residentRepository.searchByFacilityId(facilityId, normalizedKeyword);
-        List<Long> residentIds = residents.stream().map(Resident::getId).toList();
+        List<Resident> residents;
+        Page<Resident> residentPage = null;
+        if (page == null && size == null) {
+            residents = residentRepository.searchByFacilityId(facilityId, normalizedKeyword);
+        } else {
+            int resolvedPage = page == null ? 0 : page;
+            int resolvedSize = size == null ? DEFAULT_LIST_PAGE_SIZE : size;
+            validateListPagination(resolvedPage, resolvedSize);
+            PageRequest pageable = PageRequest.of(resolvedPage, resolvedSize, resolveResidentSort(sort));
+            residentPage = residentRepository.searchPageByFacilityId(facilityId, normalizedKeyword, pageable);
+            residents = residentPage.getContent();
+        }
 
+        List<Long> residentIds = residents.stream().map(Resident::getId).toList();
         Map<Long, Integer> guardianCountByResidentId = countGuardiansByResidentIds(residentIds);
 
         List<ResidentSummaryResponse> items = residents.stream()
@@ -102,7 +136,16 @@ public class ManagementQueryService {
                         guardianCountByResidentId.getOrDefault(resident.getId(), 0)
                 ))
                 .toList();
-
+        if (residentPage != null) {
+            return ResidentListResponse.fromPage(
+                    items,
+                    residentPage.getTotalElements(),
+                    residentPage.getNumber(),
+                    residentPage.getSize(),
+                    residentPage.getTotalPages(),
+                    residentPage.hasNext()
+            );
+        }
         return ResidentListResponse.from(items);
     }
 
@@ -146,11 +189,29 @@ public class ManagementQueryService {
     }
 
     @Transactional(readOnly = true)
-    public GuardianListResponse listGuardians(UserPrincipal userPrincipal, String keyword) {
+    public GuardianListResponse listGuardians(
+            UserPrincipal userPrincipal,
+            String keyword,
+            Integer page,
+            Integer size,
+            String sort
+    ) {
         Long facilityId = resolveFacilityId(userPrincipal);
         String normalizedKeyword = normalizeKeyword(keyword);
 
-        List<Guardian> guardians = guardianRepository.searchByFacilityId(facilityId, normalizedKeyword);
+        List<Guardian> guardians;
+        Page<Guardian> guardianPage = null;
+        if (page == null && size == null) {
+            guardians = guardianRepository.searchByFacilityId(facilityId, normalizedKeyword);
+        } else {
+            int resolvedPage = page == null ? 0 : page;
+            int resolvedSize = size == null ? DEFAULT_LIST_PAGE_SIZE : size;
+            validateListPagination(resolvedPage, resolvedSize);
+            PageRequest pageable = PageRequest.of(resolvedPage, resolvedSize, resolveGuardianSort(sort));
+            guardianPage = guardianRepository.searchPageByFacilityId(facilityId, normalizedKeyword, pageable);
+            guardians = guardianPage.getContent();
+        }
+
         List<Long> guardianIds = guardians.stream().map(Guardian::getId).toList();
         Map<Long, Integer> residentCountByGuardianId = countResidentsByGuardianIds(guardianIds, facilityId);
 
@@ -161,7 +222,117 @@ public class ManagementQueryService {
                 ))
                 .toList();
 
+        if (guardianPage != null) {
+            return GuardianListResponse.fromPage(
+                    items,
+                    guardianPage.getTotalElements(),
+                    guardianPage.getNumber(),
+                    guardianPage.getSize(),
+                    guardianPage.getTotalPages(),
+                    guardianPage.hasNext()
+            );
+        }
         return GuardianListResponse.from(items);
+    }
+
+    @Transactional(readOnly = true)
+    public ResidentManagementSummaryResponse listResidentManagementSummary(
+            UserPrincipal userPrincipal,
+            Integer page,
+            Integer size,
+            String keyword,
+            String sort
+    ) {
+        Long facilityId = resolveFacilityId(userPrincipal);
+        String normalizedKeyword = normalizeKeyword(keyword);
+        int resolvedPage = page == null ? 0 : page;
+        int resolvedSize = size == null ? DEFAULT_LIST_PAGE_SIZE : size;
+        validateListPagination(resolvedPage, resolvedSize);
+
+        PageRequest pageable = PageRequest.of(resolvedPage, resolvedSize, resolveResidentSort(sort));
+        Page<Resident> residentPage = residentRepository.searchPageByFacilityId(facilityId, normalizedKeyword, pageable);
+        List<Resident> residents = residentPage.getContent();
+        List<Long> residentIds = residents.stream().map(Resident::getId).toList();
+
+        Map<Long, List<ResidentGuardian>> linksByResidentId = residentIds.isEmpty()
+                ? Collections.emptyMap()
+                : residentGuardianRepository.findByResidentIdIn(residentIds).stream()
+                        .collect(Collectors.groupingBy(ResidentGuardian::getResidentId));
+        List<Long> linkedGuardianIds = linksByResidentId.values().stream()
+                .flatMap(List::stream)
+                .map(ResidentGuardian::getGuardianId)
+                .distinct()
+                .toList();
+        Map<Long, Guardian> guardianById = linkedGuardianIds.isEmpty()
+                ? Collections.emptyMap()
+                : guardianRepository.findAllById(linkedGuardianIds).stream()
+                        .collect(Collectors.toMap(Guardian::getId, Function.identity()));
+
+        List<ResidentManagementSummaryResidentResponse> residentRows = residents.stream()
+                .map(resident -> {
+                    List<ResidentManagementSummaryResidentGuardianResponse> guardians = linksByResidentId
+                            .getOrDefault(resident.getId(), List.of())
+                            .stream()
+                            .map(link -> toResidentManagementGuardian(link, guardianById))
+                            .filter(Objects::nonNull)
+                            .sorted(Comparator.comparing(ResidentManagementSummaryResidentGuardianResponse::getGuardianId))
+                            .toList();
+                    return ResidentManagementSummaryResidentResponse.from(resident, guardians);
+                })
+                .toList();
+
+        List<ResidentManagementSummaryGuardianResponse> guardianRows = buildResidentManagementGuardianRows(
+                facilityId,
+                normalizedKeyword
+        );
+
+        return ResidentManagementSummaryResponse.of(
+                residentRows,
+                guardianRows,
+                residentPage.getTotalElements(),
+                residentPage.getNumber(),
+                residentPage.getSize(),
+                residentPage.getTotalPages(),
+                residentPage.hasNext()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public ManagementCareDetailsSummaryResponse getCareDetailsSummary(UserPrincipal userPrincipal) {
+        Long facilityId = resolveFacilityId(userPrincipal);
+
+        List<Resident> residents = residentRepository.findByFacilityIdOrderByAdmittedAtDescIdDesc(facilityId);
+        Map<Long, List<ManagementCareDetailsRecordResponse>> detailsByResidentId = new LinkedHashMap<>();
+        for (ManagementCareDetailSummaryProjection projection
+                : refinedRecordRepository.findApprovedDetailSummariesByFacilityId(facilityId)) {
+            List<ManagementCareDetailsRecordResponse> records = detailsByResidentId.computeIfAbsent(
+                    projection.getResidentId(),
+                    ignored -> new ArrayList<>()
+            );
+            records.add(ManagementCareDetailsRecordResponse.builder()
+                    .detailId(projection.getDetailId())
+                    .recordDate(projection.getRecordDate())
+                    .updatedAt(projection.getUpdatedAt())
+                    .status("ready")
+                    .build());
+        }
+
+        List<ManagementCareDetailsResidentResponse> residentRows = residents.stream()
+                .map(resident -> ManagementCareDetailsResidentResponse.builder()
+                        .residentId(resident.getId())
+                        .name(resident.getName())
+                        .room(resident.getRoom())
+                        .details(detailsByResidentId.getOrDefault(resident.getId(), List.of()))
+                        .build())
+                .toList();
+
+        List<ManagementCareDetailsSendHistoryResponse> sendHistories = appNotificationRepository
+                .findResidentSummariesByFacilityIdAndTargetDateRange(facilityId, null, null)
+                .stream()
+                .map(this::toCareDetailsSendHistory)
+                .toList();
+
+        return ManagementCareDetailsSummaryResponse.of(residentRows, sendHistories);
     }
 
     @Transactional(readOnly = true)
@@ -373,6 +544,136 @@ public class ManagementQueryService {
                 ));
     }
 
+    private Sort resolveResidentSort(String sort) {
+        String[] tokens = sort == null ? new String[0] : sort.split(",", 2);
+        String property = tokens.length > 0 ? tokens[0].trim() : "";
+        String direction = tokens.length > 1 ? tokens[1].trim() : "";
+
+        String mappedProperty = switch (property) {
+            case "name" -> "name";
+            case "id" -> "id";
+            case "admittedAt" -> "admittedAt";
+            default -> "admittedAt";
+        };
+        Sort.Direction mappedDirection = "asc".equalsIgnoreCase(direction)
+                ? Sort.Direction.ASC
+                : Sort.Direction.DESC;
+        return Sort.by(new Sort.Order(mappedDirection, mappedProperty), new Sort.Order(Sort.Direction.DESC, "id"));
+    }
+
+    private Sort resolveGuardianSort(String sort) {
+        String[] tokens = sort == null ? new String[0] : sort.split(",", 2);
+        String property = tokens.length > 0 ? tokens[0].trim() : "";
+        String direction = tokens.length > 1 ? tokens[1].trim() : "";
+
+        String mappedProperty = switch (property) {
+            case "phone" -> "phone";
+            case "id" -> "id";
+            case "name" -> "name";
+            default -> "name";
+        };
+        Sort.Direction mappedDirection = "desc".equalsIgnoreCase(direction)
+                ? Sort.Direction.DESC
+                : Sort.Direction.ASC;
+        return Sort.by(new Sort.Order(mappedDirection, mappedProperty), new Sort.Order(Sort.Direction.DESC, "id"));
+    }
+
+    private void validateListPagination(int page, int size) {
+        if (page < 0) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "page must be zero or greater.");
+        }
+        if (size <= 0 || size > MAX_LIST_PAGE_SIZE) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_REQUEST,
+                    "size must be between 1 and " + MAX_LIST_PAGE_SIZE + "."
+            );
+        }
+    }
+
+    private ResidentManagementSummaryResidentGuardianResponse toResidentManagementGuardian(
+            ResidentGuardian link,
+            Map<Long, Guardian> guardianById
+    ) {
+        Guardian guardian = guardianById.get(link.getGuardianId());
+        if (guardian == null) {
+            return null;
+        }
+        return ResidentManagementSummaryResidentGuardianResponse.from(guardian, link);
+    }
+
+    private List<ResidentManagementSummaryGuardianResponse> buildResidentManagementGuardianRows(
+            Long facilityId,
+            String keyword
+    ) {
+        List<Guardian> guardians = guardianRepository.searchByFacilityId(facilityId, keyword);
+        if (guardians.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> guardianIds = guardians.stream().map(Guardian::getId).toList();
+        Map<Long, List<ResidentGuardian>> linksByGuardianId = residentGuardianRepository.findByGuardianIdIn(guardianIds)
+                .stream()
+                .collect(Collectors.groupingBy(ResidentGuardian::getGuardianId));
+
+        Set<Long> linkedResidentIds = linksByGuardianId.values().stream()
+                .flatMap(List::stream)
+                .map(ResidentGuardian::getResidentId)
+                .collect(Collectors.toSet());
+        Map<Long, Resident> residentById = linkedResidentIds.isEmpty()
+                ? Collections.emptyMap()
+                : residentRepository.findAllById(linkedResidentIds).stream()
+                        .filter(resident -> resident.getFacilityId().equals(facilityId))
+                        .collect(Collectors.toMap(Resident::getId, Function.identity()));
+
+        List<ResidentManagementSummaryGuardianResponse> rows = new ArrayList<>();
+        for (Guardian guardian : guardians) {
+            List<ResidentGuardian> links = linksByGuardianId.getOrDefault(guardian.getId(), List.of());
+            ResidentGuardian selectedLink = links.stream()
+                    .filter(link -> residentById.containsKey(link.getResidentId()))
+                    .sorted(Comparator.comparing(ResidentGuardian::getResidentId))
+                    .findFirst()
+                    .orElse(null);
+            if (selectedLink == null) {
+                rows.add(ResidentManagementSummaryGuardianResponse.unmatchedFrom(guardian));
+                continue;
+            }
+
+            Resident resident = residentById.get(selectedLink.getResidentId());
+            rows.add(ResidentManagementSummaryGuardianResponse.builder()
+                    .guardianId(guardian.getId())
+                    .name(guardian.getName())
+                    .birthDate(guardian.getBirthDate())
+                    .phone(guardian.getPhone())
+                    .residentId(resident.getId())
+                    .residentName(resident.getName())
+                    .residentRoom(resident.getRoom())
+                    .relationship(selectedLink.getRelationship())
+                    .consentStatus(selectedLink.getConsentStatus() == null ? null : selectedLink.getConsentStatus().name())
+                    .build());
+        }
+
+        return rows.stream()
+                .sorted(Comparator.comparing(ResidentManagementSummaryGuardianResponse::getGuardianId))
+                .toList();
+    }
+
+    private ManagementCareDetailsSendHistoryResponse toCareDetailsSendHistory(NotifResidentSummaryProjection projection) {
+        return ManagementCareDetailsSendHistoryResponse.builder()
+                .notificationId(projection.getNotificationId())
+                .uploadId(projection.getUploadId())
+                .refinedRecordId(projection.getRefinedRecordId())
+                .residentId(projection.getResidentId())
+                .residentName(projection.getResidentName())
+                .guardianName(projection.getGuardianName())
+                .templateCode(projection.getTemplateCode())
+                .targetDate(projection.getTargetDate())
+                .status(projection.getStatus().name())
+                .sentAt(projection.getSentAt())
+                .createdAt(projection.getCreatedAt())
+                .failReason(projection.getFailReason())
+                .build();
+    }
+
     private ResidentGuardianSummaryResponse toResidentGuardianSummary(
             ResidentGuardian link,
             Map<Long, Guardian> guardianById
@@ -393,19 +694,6 @@ public class ManagementQueryService {
             return null;
         }
         return GuardianResidentSummaryResponse.from(resident, link);
-    }
-
-    private ResidentGuardianLinkItemResponse toResidentGuardianLink(
-            ResidentGuardian link,
-            Map<Long, Resident> residentById,
-            Map<Long, Guardian> guardianById
-    ) {
-        Resident resident = residentById.get(link.getResidentId());
-        Guardian guardian = guardianById.get(link.getGuardianId());
-        if (resident == null || guardian == null) {
-            return null;
-        }
-        return ResidentGuardianLinkItemResponse.from(resident, guardian, link);
     }
 
     private String normalizeKeyword(String keyword) {

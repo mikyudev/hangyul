@@ -4,6 +4,8 @@ import com.ssafy.k14f207.backend.management.entity.Guardian;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -81,6 +83,23 @@ public interface GuardianRepository extends JpaRepository<Guardian, Long> {
     List<Guardian> searchByFacilityId(
             @Param("facilityId") Long facilityId,
             @Param("keyword") String keyword
+    );
+
+    @Query(value = """
+            SELECT g
+              FROM Guardian g
+              JOIN FacilityGuardian fg ON fg.guardian = g
+             WHERE fg.facility.id = :facilityId
+               AND (
+                    :keyword IS NULL
+                    OR :keyword = ''
+                    OR LOWER(g.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+               )
+            """)
+    Page<Guardian> searchPageByFacilityId(
+            @Param("facilityId") Long facilityId,
+            @Param("keyword") String keyword,
+            Pageable pageable
     );
 
     @Query(value = """

@@ -7,6 +7,7 @@ import com.ssafy.k14f207.backend.management.entity.Facility;
 import com.ssafy.k14f207.backend.management.entity.Guardian;
 import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifItemDetailResponse;
+import com.ssafy.k14f207.backend.notif.dto.response.NotifResidentSummaryListResponse;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifUploadItemListResponse;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifUploadListResponse;
 import com.ssafy.k14f207.backend.notif.service.NotifHistoryQueryService;
@@ -17,6 +18,7 @@ import com.ssafy.k14f207.backend.records.domain.Resident;
 import com.ssafy.k14f207.backend.records.domain.UploadHistory;
 import com.ssafy.k14f207.backend.records.repository.AppNotificationRepository;
 import com.ssafy.k14f207.backend.records.repository.NotifUploadItemProjection;
+import com.ssafy.k14f207.backend.records.repository.NotifResidentSummaryProjection;
 import com.ssafy.k14f207.backend.records.repository.NotifUploadSummaryProjection;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -152,6 +154,43 @@ class NotifHistoryQueryServiceTest {
         assertThat(response.getUploadId()).isEqualTo(801L);
         assertThat(response.getTotalCount()).isEqualTo(1);
         assertThat(response.getItems().get(0).getNotificationId()).isEqualTo(9001L);
+    }
+
+    @Test
+    @DisplayName("resident summary query succeeds")
+    void listResidentSummaries_success() {
+        given(appNotificationRepository.findResidentSummariesByFacilityIdAndTargetDateRange(
+                77L,
+                LocalDate.parse("2026-05-01"),
+                LocalDate.parse("2026-05-31")
+        )).willReturn(List.of(
+                new NotifResidentSummaryProjection(
+                        9001L,
+                        801L,
+                        101L,
+                        11L,
+                        "Kim Resident",
+                        "101",
+                        21L,
+                        "Guardian A",
+                        "TPL-A",
+                        LocalDate.parse("2026-05-05"),
+                        NotificationStatus.SENT,
+                        OffsetDateTime.parse("2026-05-05T18:00:00+09:00"),
+                        OffsetDateTime.parse("2026-05-05T17:59:00+09:00"),
+                        null
+                )
+        ));
+
+        NotifResidentSummaryListResponse response = notifHistoryQueryService.listResidentSummaries(
+                UserPrincipal.create(10L),
+                LocalDate.parse("2026-05-01"),
+                LocalDate.parse("2026-05-31")
+        );
+
+        assertThat(response.getTotalCount()).isEqualTo(1);
+        assertThat(response.getItems().get(0).getResidentRoom()).isEqualTo("101");
+        assertThat(response.getItems().get(0).getStatus()).isEqualTo("SENT");
     }
 
     @Test

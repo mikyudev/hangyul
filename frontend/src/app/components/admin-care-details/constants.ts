@@ -17,6 +17,10 @@ export const sendStatusMeta: Record<NotifUploadItem["status"], { label: string; 
     label: "실패",
     className: "border-[#E8C1C1] bg-[#FFF5F5] text-[#B94242]",
   },
+  SCHEDULED: {
+    label: "예약",
+    className: "border-[#D8DEE8] bg-white text-[#6B7785]",
+  },
   QUEUED: {
     label: "대기",
     className: "border-[#D8DEE8] bg-white text-[#6B7785]",
@@ -32,4 +36,3 @@ export type StatusFilterValue = (typeof statusFilterOptions)[number]["value"];
 
 export const RESIDENTS_PER_PAGE = 10;
 export const PHOTOS_PER_PAGE = 20;
-export const DETAIL_LIST_CONCURRENCY = 6;

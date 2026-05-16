@@ -1,22 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  getCareDetailsSummary,
   getResidentCareDetail,
   listResidentCareDetailPhotos,
-  listResidentCareDetails,
-  listResidents,
 } from "../../lib/management-api";
-import {
-  getNotifItemDetail,
-  listNotifUploadItems,
-  listNotifUploads,
-  type NotifUploadSummary,
-} from "../../lib/notif-history-api";
-import {
-  DETAIL_LIST_CONCURRENCY,
-  PHOTOS_PER_PAGE,
-  RESIDENTS_PER_PAGE,
-  type StatusFilterValue,
-} from "./constants";
+import { getNotifItemDetail } from "../../lib/notif-history-api";
+import { PHOTOS_PER_PAGE, RESIDENTS_PER_PAGE, type StatusFilterValue } from "./constants";
 import type {
   DetailLoadState,
   DetailSendHistory,
@@ -29,15 +18,117 @@ import {
   getRecordKey,
   getSendHistoryRecordKey,
   isAbortError,
-  isResidentCareDetail,
-  mapWithConcurrency,
   mergeCareDetailRecords,
   normalizeResidentName,
   parseIsoTime,
   parsePositiveId,
   sortCareDetailRecords,
-  toResidentCareDetail,
 } from "./utils";
+
+const READY_STATUS = "ready" as const;
+
+function toResidentFromSummary(resident: {
+  residentId: number;
+  name: string;
+  room: string | null;
+  details: Array<{ detailId: number; recordDate: string; updatedAt: string | null }>;
+}): ResidentCareDetail {
+  const details = sortCareDetailRecords(
+    resident.details.map((detail) => ({
+      detailId: String(detail.detailId),
+      recordDate: formatDate(detail.recordDate),
+      updatedAt: detail.updatedAt,
+      status: READY_STATUS,
+      source: "management" as const,
+    })),
+  );
+
+  return {
+    residentId: String(resident.residentId),
+    name: resident.name,
+    room: resident.room?.trim() || "호실 미등록",
+    latestSent: details[0]?.recordDate ?? "-",
+    details,
+  };
+}
+
+function buildSendHistoryMaps(
+  sendHistories: Array<{
+    notificationId: number;
+    uploadId: number | null;
+    refinedRecordId: number;
+    residentId: number;
+    residentName: string;
+    guardianName: string;
+    templateCode: string;
+    targetDate: string | null;
+    status: "QUEUED" | "SCHEDULED" | "SENT" | "FAILED";
+    sentAt: string | null;
+    createdAt: string;
+    failReason: string | null;
+  }>,
+) {
+  const nextHistoryByDetailId: Record<string, DetailSendHistory[]> = {};
+  const nextHistoryByRecordKey: Record<string, DetailSendHistory[]> = {};
+  const nextHistoryResidentsById: Record<string, ResidentCareDetail> = {};
+
+  for (const item of sendHistories) {
+    const detailId = String(item.refinedRecordId);
+    const residentId = String(item.residentId);
+    const sentAt = item.sentAt ?? item.createdAt;
+    const history: DetailSendHistory = {
+      notificationId: String(item.notificationId),
+      uploadId: String(item.uploadId ?? ""),
+      date: formatDateTime(sentAt),
+      sortAt: parseIsoTime(sentAt),
+      guardianName: item.guardianName,
+      status: item.status === "SCHEDULED" ? "QUEUED" : item.status,
+      templateCode: item.templateCode || "템플릿 미정",
+      failReason: item.failReason,
+    };
+
+    const detailHistories = nextHistoryByDetailId[detailId] ?? [];
+    detailHistories.push(history);
+    nextHistoryByDetailId[detailId] = detailHistories;
+
+    const recordKey = getSendHistoryRecordKey(item.residentId, item.targetDate);
+    const recordHistories = nextHistoryByRecordKey[recordKey] ?? [];
+    recordHistories.push(history);
+    nextHistoryByRecordKey[recordKey] = recordHistories;
+
+    const historyResident = nextHistoryResidentsById[residentId] ?? {
+      residentId,
+      name: item.residentName?.trim() || `입소자 ${residentId}`,
+      room: "발송 이력",
+      latestSent: "-",
+      details: [],
+    };
+    historyResident.details = mergeCareDetailRecords(historyResident.details, [
+      {
+        detailId,
+        recordDate: formatDate(item.targetDate),
+        updatedAt: sentAt,
+        status: READY_STATUS,
+        source: "history",
+      },
+    ]);
+    historyResident.latestSent = historyResident.details[0]?.recordDate ?? "-";
+    nextHistoryResidentsById[residentId] = historyResident;
+  }
+
+  for (const histories of Object.values(nextHistoryByDetailId)) {
+    histories.sort((a, b) => b.sortAt - a.sortAt || Number(b.notificationId) - Number(a.notificationId));
+  }
+  for (const histories of Object.values(nextHistoryByRecordKey)) {
+    histories.sort((a, b) => b.sortAt - a.sortAt || Number(b.notificationId) - Number(a.notificationId));
+  }
+
+  return {
+    nextHistoryByDetailId,
+    nextHistoryByRecordKey,
+    nextHistoryResidentsById,
+  };
+}
 
 export function useAdminCareDetails() {
   const [residents, setResidents] = useState<ResidentCareDetail[]>([]);
@@ -58,10 +149,6 @@ export function useAdminCareDetails() {
   const [sendHistoryError, setSendHistoryError] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const requestControllersRef = useRef<Set<AbortController>>(new Set());
-  const componentMountedRef = useRef(true);
-  const sendHistoryUploadsRef = useRef<NotifUploadSummary[] | null>(null);
-  const sendHistoryScannedRef = useRef(false);
-  const sendHistoryScanInFlightRef = useRef(false);
 
   const createTrackedController = useCallback(() => {
     const controller = new AbortController();
@@ -75,7 +162,6 @@ export function useAdminCareDetails() {
 
   useEffect(() => {
     return () => {
-      componentMountedRef.current = false;
       requestControllersRef.current.forEach((controller) => controller.abort());
       requestControllersRef.current.clear();
     };
@@ -88,46 +174,44 @@ export function useAdminCareDetails() {
     void (async () => {
       setIsLoading(true);
       setLoadError("");
+      setSendHistoryError("");
+      setIsLoadingSendHistory(true);
 
       try {
-        const residentData = await listResidents(undefined, { signal: controller.signal });
-        const rows = await mapWithConcurrency(
-          residentData.residents,
-          DETAIL_LIST_CONCURRENCY,
-          async (resident) => {
-            if (controller.signal.aborted) return null;
-            try {
-              const detailData = await listResidentCareDetails(
-                resident.residentId,
-                {},
-                { signal: controller.signal },
-              );
-              return toResidentCareDetail(resident, detailData.details);
-            } catch (error) {
-              if (isAbortError(error)) return null;
-              return null;
-            }
-          },
-        );
+        const summary = await getCareDetailsSummary({ signal: controller.signal });
+        if (cancelled || controller.signal.aborted) return;
 
-        if (cancelled) return;
+        const nextResidents = summary.residents.map(toResidentFromSummary);
+        const {
+          nextHistoryByDetailId,
+          nextHistoryByRecordKey,
+          nextHistoryResidentsById,
+        } = buildSendHistoryMaps(summary.sendHistories);
 
-        const nextResidents = rows.filter(isResidentCareDetail);
         setResidents(nextResidents);
         setDetailStates({});
         setSelectedResidentId(nextResidents[0]?.residentId ?? "");
         setActiveDetailId("");
+        setSendHistoryByDetailId(nextHistoryByDetailId);
+        setSendHistoryByRecordKey(nextHistoryByRecordKey);
+        setHistoryResidentsById(nextHistoryResidentsById);
       } catch (error) {
-        if (cancelled) return;
-        if (isAbortError(error)) return;
+        if (cancelled || isAbortError(error)) return;
         setResidents([]);
         setDetailStates({});
         setSelectedResidentId("");
         setActiveDetailId("");
+        setSendHistoryByDetailId({});
+        setSendHistoryByRecordKey({});
+        setHistoryResidentsById({});
         setLoadError("상세 기록 목록을 불러오지 못했습니다.");
+        setSendHistoryError("발송 이력을 불러오지 못했습니다.");
       } finally {
         releaseTrackedController(controller);
-        if (!cancelled) setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+          setIsLoadingSendHistory(false);
+        }
       }
     })();
 
@@ -138,146 +222,45 @@ export function useAdminCareDetails() {
     };
   }, [createTrackedController, releaseTrackedController]);
 
-  const loadSendHistories = useCallback(() => {
-    if (sendHistoryScannedRef.current || sendHistoryScanInFlightRef.current) return;
+  const loadSendDetail = useCallback(
+    (notificationIdValue: string) => {
+      const notificationId = parsePositiveId(notificationIdValue);
+      if (!notificationId) return;
 
-    sendHistoryScanInFlightRef.current = true;
-    setIsLoadingSendHistory(true);
-    setSendHistoryError("");
+      const existing = sendDetailStates[notificationIdValue];
+      if (existing?.detail || existing?.isLoading) return;
 
-    void (async () => {
-      try {
-        let uploads = sendHistoryUploadsRef.current;
-        if (!uploads) {
-          const uploadData = await listNotifUploads();
-          uploads = uploadData.uploads;
-          sendHistoryUploadsRef.current = uploads;
-        }
+      setSendDetailStates((current) => ({
+        ...current,
+        [notificationIdValue]: {
+          isLoading: true,
+          error: null,
+        },
+      }));
 
-        const itemResults = await mapWithConcurrency(
-          uploads,
-          DETAIL_LIST_CONCURRENCY,
-          async (upload) => {
-            try {
-              const itemData = await listNotifUploadItems(upload.uploadId);
-              return itemData.items.map((item) => ({ item, uploadId: upload.uploadId }));
-            } catch {
-              return [];
-            }
-          },
-        );
-
-        if (!componentMountedRef.current) return;
-
-        const nextHistory: Record<string, DetailSendHistory[]> = {};
-        const nextHistoryByRecordKey: Record<string, DetailSendHistory[]> = {};
-        const nextHistoryResidentsById: Record<string, ResidentCareDetail> = {};
-        for (const result of itemResults) {
-          for (const { item, uploadId } of result) {
-            const detailId = String(item.refinedRecordId);
-            const residentId = String(item.residentId);
-            const sentAt = item.sentAt ?? item.createdAt;
-            const history: DetailSendHistory = {
-              notificationId: String(item.notificationId),
-              uploadId: String(uploadId),
-              date: formatDateTime(sentAt),
-              sortAt: parseIsoTime(sentAt),
-              guardianName: item.guardianName,
-              status: item.status,
-              templateCode: item.templateCode || "템플릿 미정",
-              failReason: item.failReason,
-            };
-            const histories = nextHistory[detailId] ?? [];
-            histories.push(history);
-            nextHistory[detailId] = histories;
-
-            const recordKey = getSendHistoryRecordKey(item.residentId, item.targetDate);
-            const recordHistories = nextHistoryByRecordKey[recordKey] ?? [];
-            recordHistories.push(history);
-            nextHistoryByRecordKey[recordKey] = recordHistories;
-
-            const historyResident = nextHistoryResidentsById[residentId] ?? {
-              residentId,
-              name: item.residentName?.trim() || `입소자 ${residentId}`,
-              room: "발송 이력",
-              latestSent: "-",
-              details: [],
-            };
-            historyResident.details = mergeCareDetailRecords(historyResident.details, [
-              {
-                detailId,
-                recordDate: formatDate(item.targetDate),
-                updatedAt: sentAt,
-                status: "ready",
-                source: "history",
-              },
-            ]);
-            historyResident.latestSent = historyResident.details[0]?.recordDate ?? "-";
-            nextHistoryResidentsById[residentId] = historyResident;
-          }
-        }
-
-        for (const histories of Object.values(nextHistory)) {
-          histories.sort((a, b) => b.sortAt - a.sortAt || Number(b.notificationId) - Number(a.notificationId));
-        }
-        for (const histories of Object.values(nextHistoryByRecordKey)) {
-          histories.sort((a, b) => b.sortAt - a.sortAt || Number(b.notificationId) - Number(a.notificationId));
-        }
-
-        sendHistoryScannedRef.current = true;
-        setSendHistoryByDetailId(nextHistory);
-        setSendHistoryByRecordKey(nextHistoryByRecordKey);
-        setHistoryResidentsById(nextHistoryResidentsById);
-      } catch {
-        if (componentMountedRef.current) {
-          setSendHistoryByDetailId({});
-          setSendHistoryByRecordKey({});
-          setHistoryResidentsById({});
-          setSendHistoryError("발송 이력을 불러오지 못했습니다.");
-        }
-      } finally {
-        sendHistoryScanInFlightRef.current = false;
-        if (componentMountedRef.current) setIsLoadingSendHistory(false);
-      }
-    })();
-  }, []);
-
-  const loadSendDetail = useCallback((notificationIdValue: string) => {
-    const notificationId = parsePositiveId(notificationIdValue);
-    if (!notificationId) return;
-
-    const existing = sendDetailStates[notificationIdValue];
-    if (existing?.detail || existing?.isLoading) return;
-
-    setSendDetailStates((current) => ({
-      ...current,
-      [notificationIdValue]: {
-        isLoading: true,
-        error: null,
-      },
-    }));
-
-    void getNotifItemDetail(notificationId)
-      .then((detail) => {
-        setSendDetailStates((current) => ({
-          ...current,
-          [notificationIdValue]: {
-            isLoading: false,
-            error: null,
-            detail,
-          },
-        }));
-      })
-      .catch(() => {
-        setSendDetailStates((current) => ({
-          ...current,
-          [notificationIdValue]: {
-            isLoading: false,
-            error: "발송 당시 내용을 불러오지 못했습니다.",
-          },
-        }));
-      });
-  }, [sendDetailStates]);
+      void getNotifItemDetail(notificationId)
+        .then((detail) => {
+          setSendDetailStates((current) => ({
+            ...current,
+            [notificationIdValue]: {
+              isLoading: false,
+              error: null,
+              detail,
+            },
+          }));
+        })
+        .catch(() => {
+          setSendDetailStates((current) => ({
+            ...current,
+            [notificationIdValue]: {
+              isLoading: false,
+              error: "발송 상세 내용을 불러오지 못했습니다.",
+            },
+          }));
+        });
+    },
+    [sendDetailStates],
+  );
 
   const residentsWithHistory = useMemo(() => {
     const nextResidents = residents.map((resident) => ({
@@ -285,9 +268,7 @@ export function useAdminCareDetails() {
       details: [...resident.details],
     }));
     const byId = new Map(nextResidents.map((resident) => [resident.residentId, resident]));
-    const byName = new Map(
-      nextResidents.map((resident) => [normalizeResidentName(resident.name), resident]),
-    );
+    const byName = new Map(nextResidents.map((resident) => [normalizeResidentName(resident.name), resident]));
 
     for (const historyResident of Object.values(historyResidentsById)) {
       const target =
@@ -324,7 +305,6 @@ export function useAdminCareDetails() {
           .toLowerCase()
           .includes(normalized);
       const matchesStatus = statusFilter === "all" || latest?.status === statusFilter;
-
       return matchesSearch && matchesStatus;
     });
   }, [query, residentsWithHistory, statusFilter]);
@@ -349,11 +329,9 @@ export function useAdminCareDetails() {
       Math.min(currentPage - Math.floor(maxVisiblePages / 2), pageCount - maxVisiblePages + 1),
     );
     const endPage = Math.min(pageCount, startPage + maxVisiblePages - 1);
-
     return Array.from({ length: endPage - startPage + 1 }, (_, index) => startPage + index);
   }, [currentPage, pageCount]);
-  const firstVisibleIndex =
-    filteredResidents.length === 0 ? 0 : (currentPage - 1) * RESIDENTS_PER_PAGE + 1;
+  const firstVisibleIndex = filteredResidents.length === 0 ? 0 : (currentPage - 1) * RESIDENTS_PER_PAGE + 1;
   const lastVisibleIndex = Math.min(currentPage * RESIDENTS_PER_PAGE, filteredResidents.length);
   const totalDetails = residentsWithHistory.reduce((sum, resident) => sum + resident.details.length, 0);
   const readyCount = totalDetails;
@@ -366,7 +344,6 @@ export function useAdminCareDetails() {
 
       const residentId = parsePositiveId(residentIdValue);
       const detailId = parsePositiveId(detailIdValue);
-
       if (!residentId || !detailId) {
         setDetailStates((current) => ({
           ...current,
@@ -506,7 +483,7 @@ export function useAdminCareDetails() {
               [key]: {
                 ...currentState,
                 isLoadingPhotos: false,
-                photosError: "사진을 더 불러오지 못했습니다.",
+                photosError: "사진 목록을 불러오지 못했습니다.",
               },
             };
           });
@@ -546,20 +523,11 @@ export function useAdminCareDetails() {
   }, [activeDetailId, loadDetail, selectedResident]);
 
   useEffect(() => {
-    if (isLoading) return;
-    loadSendHistories();
-  }, [isLoading, loadSendHistories]);
-
-  useEffect(() => {
     if (!activeDetailId) return;
     const selectedSendId = expandedSendIdByDetailId[activeDetailId];
     if (!selectedSendId) return;
     loadSendDetail(selectedSendId);
-  }, [
-    activeDetailId,
-    expandedSendIdByDetailId,
-    loadSendDetail,
-  ]);
+  }, [activeDetailId, expandedSendIdByDetailId, loadSendDetail]);
 
   return {
     residentsWithHistory,

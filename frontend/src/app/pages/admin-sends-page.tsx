@@ -19,9 +19,8 @@ import {
   type SortDirection,
   type SortKey,
 } from "../components/admin-sends/send-history-utils";
-import { listNotifUploadItems, listNotifUploads } from "../lib/notif-history-api";
+import { listNotifResidentSummaries, listNotifUploads } from "../lib/notif-history-api";
 import { ApiError } from "../lib/api-client";
-import { listResidents } from "../lib/management-api";
 
 function SendsView() {
   const [activeTab, setActiveTab] = useState<InnerTab>("batch");
@@ -152,16 +151,12 @@ function SendsView() {
     setLoadError(null);
     void (async () => {
       try {
-        const [uploadResult, residentResult] = await Promise.all([
-          listNotifUploads(residentDateFrom || undefined, residentDateTo || undefined),
-          listResidents(),
-        ]);
-        const itemResults = await Promise.all(
-          uploadResult.uploads.map((upload) => listNotifUploadItems(upload.uploadId)),
+        const summary = await listNotifResidentSummaries(
+          residentDateFrom || undefined,
+          residentDateTo || undefined,
         );
-        const items = itemResults.flatMap((result) => result.items);
         if (!cancelled) {
-          setResidentRecords(buildResidentSendRecords(items, residentResult.residents));
+          setResidentRecords(buildResidentSendRecords(summary.items));
         }
       } catch (err) {
         if (cancelled) return;

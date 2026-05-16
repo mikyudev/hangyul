@@ -33,6 +33,8 @@ export const API_PATHS = {
   },
   management: {
     residents: "/api/management/residents",
+    residentSummary: "/api/management/residents/summary",
+    careDetailsSummary: "/api/management/care-details/summary",
     guardians: "/api/management/guardians",
     facility: "/api/management/facility",
     residentGuardians: "/api/management/resident-guardians",
@@ -40,6 +42,7 @@ export const API_PATHS = {
   notif: {
     send: "/api/notif/send",
     uploads: "/api/notif/uploads",
+    residentSummary: "/api/notif/residents/summary",
   },
 } as const;
 
