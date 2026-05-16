@@ -140,20 +140,9 @@ type AppLocation = {
   search: string;
 };
 
-type AdminAuthState = {
-  status: "idle" | "checking" | "authenticated";
-  routeKey: string;
-};
-
-type GuardianAuthState = {
-  status: "idle" | "checking" | "authenticated" | "failed";
-  routeKey: string;
-};
-
-type FacilityProfileState = {
-  status: "idle" | "checking" | "ready" | "required" | "unavailable";
-  routeKey: string;
-};
+type AdminAuthStatus = "idle" | "checking" | "authenticated";
+type GuardianAuthStatus = "idle" | "checking" | "authenticated" | "failed";
+type FacilityProfileStatus = "idle" | "checking" | "ready" | "required" | "unavailable";
 
 function AdminRouteFallback() {
   return (
@@ -322,18 +311,9 @@ export default function App() {
   const { pathname } = location;
   const routeKey = getRouteKey(location);
   const [facilityProfileReady, setFacilityProfileReady] = useState(() => isFacilityProfileReady());
-  const [facilityProfileState, setFacilityProfileState] = useState<FacilityProfileState>({
-    status: "idle",
-    routeKey: "",
-  });
-  const [adminAuth, setAdminAuth] = useState<AdminAuthState>({
-    status: "idle",
-    routeKey: "",
-  });
-  const [guardianAuth, setGuardianAuth] = useState<GuardianAuthState>({
-    status: "idle",
-    routeKey: "",
-  });
+  const [facilityProfileState, setFacilityProfileState] = useState<FacilityProfileStatus>("idle");
+  const [adminAuth, setAdminAuth] = useState<AdminAuthStatus>("idle");
+  const [guardianAuth, setGuardianAuth] = useState<GuardianAuthStatus>("idle");
   const requiresAdminAuth = pathname.startsWith("/admin") && pathname !== "/admin/login";
   const requiresGuardianAuth = isGuardianProtectedPath(pathname);
 
@@ -377,44 +357,36 @@ export default function App() {
 
   useEffect(() => {
     if (!requiresAdminAuth) {
-      if (facilityProfileState.status !== "idle" || facilityProfileState.routeKey !== "") {
-        setFacilityProfileState({ status: "idle", routeKey: "" });
+      if (facilityProfileState !== "idle") {
+        setFacilityProfileState("idle");
       }
       return;
     }
-    if (adminAuth.status !== "authenticated") {
-      if (facilityProfileState.status !== "idle" || facilityProfileState.routeKey !== "") {
-        setFacilityProfileState({ status: "idle", routeKey: "" });
+    if (adminAuth !== "authenticated") {
+      if (facilityProfileState !== "idle") {
+        setFacilityProfileState("idle");
       }
       return;
     }
-    if (facilityProfileState.status === "checking") {
-      return;
-    }
-    if (facilityProfileState.status === "ready") {
-      if (facilityProfileState.routeKey !== routeKey) {
-        setFacilityProfileState({ status: "ready", routeKey });
-      }
-      return;
-    }
-    if (facilityProfileState.status === "required" || facilityProfileState.status === "unavailable") {
-      if (facilityProfileState.routeKey !== routeKey) {
-        setFacilityProfileState({ ...facilityProfileState, routeKey });
-      }
-      return;
-    }
-
-    if (isFacilityProfileReady()) {
+    if (facilityProfileReady || isFacilityProfileReady()) {
       if (!facilityProfileReady) {
         setFacilityProfileReady(true);
       }
-      setFacilityProfileState({ status: "ready", routeKey });
+      if (facilityProfileState !== "ready") {
+        setFacilityProfileState("ready");
+      }
+      return;
+    }
+    if (
+      facilityProfileState === "checking" ||
+      facilityProfileState === "required" ||
+      facilityProfileState === "unavailable"
+    ) {
       return;
     }
 
     let cancelled = false;
-    const checkingRouteKey = routeKey;
-    setFacilityProfileState({ status: "checking", routeKey: checkingRouteKey });
+    setFacilityProfileState("checking");
 
     getFacility()
       .then((facility) => {
@@ -422,61 +394,54 @@ export default function App() {
         if (isFacilityDetailReady(facility)) {
           saveFacilityProfile(facility);
           setFacilityProfileReady(true);
-          setFacilityProfileState({ status: "ready", routeKey: checkingRouteKey });
+          setFacilityProfileState("ready");
         } else {
           setFacilityProfileReady(false);
-          setFacilityProfileState({ status: "required", routeKey: checkingRouteKey });
+          setFacilityProfileState("required");
         }
       })
       .catch((error) => {
         if (cancelled) return;
         if (isFacilityProfileRequiredError(error)) {
           setFacilityProfileReady(false);
-          setFacilityProfileState({ status: "required", routeKey: checkingRouteKey });
+          setFacilityProfileState("required");
           return;
         }
 
         if (isFacilityProfileReady()) {
           setFacilityProfileReady(true);
-          setFacilityProfileState({ status: "ready", routeKey: checkingRouteKey });
+          setFacilityProfileState("ready");
           return;
         }
 
         setFacilityProfileReady(false);
-        setFacilityProfileState({ status: "unavailable", routeKey: checkingRouteKey });
+        setFacilityProfileState("unavailable");
       });
 
     return () => {
       cancelled = true;
     };
-  }, [adminAuth.status, facilityProfileState, requiresAdminAuth, routeKey]);
+  }, [adminAuth, facilityProfileReady, requiresAdminAuth]);
 
   useEffect(() => {
     if (!requiresAdminAuth) {
-      if (adminAuth.status !== "idle" || adminAuth.routeKey !== "") {
-        setAdminAuth({ status: "idle", routeKey: "" });
+      if (adminAuth !== "idle") {
+        setAdminAuth("idle");
       }
       return;
     }
-    if (adminAuth.status === "authenticated") {
-      if (adminAuth.routeKey !== routeKey) {
-        setAdminAuth({ status: "authenticated", routeKey });
-      }
-      return;
-    }
-    if (adminAuth.status === "checking") {
+    if (adminAuth === "authenticated" || adminAuth === "checking") {
       return;
     }
 
     let cancelled = false;
-    const checkingRouteKey = routeKey;
-    setAdminAuth({ status: "checking", routeKey: checkingRouteKey });
+    setAdminAuth("checking");
 
     getCurrentUser()
       .then((user) => {
         if (!cancelled) {
           if (isFacilityUser(user)) {
-            setAdminAuth({ status: "authenticated", routeKey: checkingRouteKey });
+            setAdminAuth("authenticated");
             return;
           }
           window.location.href = "/admin/login";
@@ -491,70 +456,63 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [adminAuth, requiresAdminAuth, routeKey]);
+  }, [requiresAdminAuth]);
 
   useEffect(() => {
     if (!requiresGuardianAuth) {
-      if (guardianAuth.status !== "idle" || guardianAuth.routeKey !== "") {
-        setGuardianAuth({ status: "idle", routeKey: "" });
+      if (guardianAuth !== "idle") {
+        setGuardianAuth("idle");
       }
       return;
     }
-    if (guardianAuth.status === "authenticated" || guardianAuth.status === "failed") {
-      if (guardianAuth.routeKey !== routeKey) {
-        setGuardianAuth({ ...guardianAuth, routeKey });
-      }
-      return;
-    }
-    if (guardianAuth.status === "checking") {
+    if (guardianAuth === "authenticated" || guardianAuth === "failed" || guardianAuth === "checking") {
       return;
     }
 
     let cancelled = false;
-    const checkingRouteKey = routeKey;
-    setGuardianAuth({ status: "checking", routeKey: checkingRouteKey });
+    setGuardianAuth("checking");
 
     getCurrentUser()
       .then((user) => {
         if (!cancelled) {
           if (isGuardianUser(user)) {
-            setGuardianAuth({ status: "authenticated", routeKey: checkingRouteKey });
+            setGuardianAuth("authenticated");
             return;
           }
-          setGuardianAuth({ status: "failed", routeKey: checkingRouteKey });
+          setGuardianAuth("failed");
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setGuardianAuth({ status: "failed", routeKey: checkingRouteKey });
+          setGuardianAuth("failed");
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [guardianAuth, requiresGuardianAuth, routeKey]);
+  }, [requiresGuardianAuth]);
 
-  if (requiresAdminAuth && adminAuth.status !== "authenticated") {
+  if (requiresAdminAuth && adminAuth !== "authenticated") {
     return <AdminRouteFallback />;
   }
 
-  if (requiresGuardianAuth && guardianAuth.status === "failed") {
+  if (requiresGuardianAuth && guardianAuth === "failed") {
     return <GuardianAuthFailure />;
   }
 
-  if (requiresGuardianAuth && guardianAuth.status !== "authenticated") {
+  if (requiresGuardianAuth && guardianAuth !== "authenticated") {
     return <GuardianRouteFallback />;
   }
 
-  if (requiresAdminAuth && (facilityProfileState.status === "idle" || facilityProfileState.status === "checking")) {
+  if (requiresAdminAuth && (facilityProfileState === "idle" || facilityProfileState === "checking")) {
     return <AdminRouteFallback />;
   }
 
   if (
     requiresAdminAuth &&
     !facilityProfileReady &&
-    facilityProfileState.status === "unavailable" &&
+    facilityProfileState === "unavailable" &&
     pathname !== "/admin/mypage"
   ) {
     return <FacilityProfileUnavailablePage />;
@@ -563,7 +521,7 @@ export default function App() {
   if (
     requiresAdminAuth &&
     !facilityProfileReady &&
-    facilityProfileState.status === "required" &&
+    facilityProfileState === "required" &&
     pathname !== "/admin/mypage"
   ) {
     return <FacilityProfileRequiredPage />;
