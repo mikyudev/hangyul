@@ -8,17 +8,6 @@ import {
 } from "react";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import {
-  formatScheduledAtLabel,
-  formatScheduledSendLabel,
-  getScheduledSendOffsetDateTime,
-  getScheduledSendSettings,
-  isScheduledSendInPast,
-  normalizeScheduledSendSettings,
-  saveScheduledReservationSummary,
-  saveScheduledSendSettings,
-  type ScheduledSendSettings,
-} from "../lib/notification-settings";
-import {
   clearWorkflowResultCache,
   readWorkflowResultCache,
   writeWorkflowResultCache,
@@ -43,9 +32,9 @@ import {
   WorkflowPageHeader,
   WorkflowSetupRequiredModal,
   WorkflowUploadErrorBanner,
-  type WorkflowSentSummary,
 } from "../components/admin-workflow/workflow-page-shell";
 import { useWorkflowPhotoUploads } from "../components/admin-workflow/use-workflow-photo-uploads";
+import { useWorkflowSendFlow } from "../components/admin-workflow/use-workflow-send-flow";
 import {
   buildNotablePatch,
   derivedStatus,
@@ -54,16 +43,11 @@ import {
   type ProgramFilterOption,
   type ReviewStatus,
   type SectionKey,
-  type SendMode,
   type SendPhotoSummary,
   type UploadRow,
 } from "../components/admin-workflow/workflow-row-utils";
 import { listGuardians, listResidents } from "../lib/management-api";
-import { ApiError } from "../lib/api-client";
-import { sendNotifs } from "../lib/notif-api";
 import {
-  approveDecision,
-  approveDrafts,
   careRecordsDecision,
   getCareRecordsSseUrl,
   getDraftPreview,
@@ -90,7 +74,6 @@ export function AdminWorkflowPage() {
   const loadedDraftIds = useRef<Set<string>>(new Set());
   const workflowCacheReady = useRef(false);
   const workflowRestoringFromCache = useRef(false);
-  const sendInFlightRef = useRef(false);
   const [stage, setStage] = useState<WorkflowStage>("idle");
   const [rows, setRows] = useState<UploadRow[]>([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -134,18 +117,6 @@ export function AdminWorkflowPage() {
   const [programFileName, setProgramFileName] = useState<string>();
   const [programUploadResult, setProgramUploadResult] = useState<ProgramUploadSnapshot | null>(null);
   const programUploadInputRef = useRef<HTMLInputElement | null>(null);
-  const [scheduleSettings, setScheduleSettings] = useState(() => getScheduledSendSettings());
-  const [confirmMode, setConfirmMode] = useState<SendMode | null>(null);
-  const [confirmScheduleError, setConfirmScheduleError] = useState<string | null>(null);
-
-  const updateScheduleSettings = (next: ScheduledSendSettings) => {
-    const normalized = normalizeScheduledSendSettings(next);
-    setScheduleSettings(normalized);
-    saveScheduledSendSettings(normalized);
-    setConfirmScheduleError(null);
-  };
-  const [sendingNotifs, setSendingNotifs] = useState(false);
-  const [sentSummary, setSentSummary] = useState<WorkflowSentSummary | null>(null);
   // pendingUploadId: 중복 업로드 결정 대기 중인 ID
   const [duplicateWarning, setDuplicateWarning] = useState<{
     pendingFileName: string;
@@ -971,8 +942,7 @@ export function AdminWorkflowPage() {
     setSelectedId(undefined);
     clearLastPhotoUpload();
     setPage(1);
-    setSentSummary(null);
-    setConfirmMode(null);
+    resetSendFlow();
     setActivityFilter("전체");
     setProgramParticipantIds(null);
     setProgramParticipantsLoading(false);
@@ -993,6 +963,24 @@ export function AdminWorkflowPage() {
     targetCount: upload.targetCount,
     photoCount: (upload.files ?? []).length || upload.photoCount,
   }));
+  const {
+    scheduleSettings,
+    confirmMode,
+    confirmScheduleError,
+    sendingNotifs,
+    sentSummary,
+    updateScheduleSettings,
+    resetSendFlow,
+    setConfirmMode,
+    handleOpenSendSelected,
+    handleSend,
+  } = useWorkflowSendFlow({
+    rows,
+    selectedCount,
+    setRows,
+    setStage,
+    setUploadError,
+  });
   const toggleRowChecked = (id: string) => {
     setRows((current) =>
       current.map((row) => {
@@ -1209,203 +1197,6 @@ export function AdminWorkflowPage() {
   };
 
   // ─── Send flow (발송 단계) ───────────────────────────────────────────────────
-  // 선택한 row만 발송 대상으로 삼는다. 오류 row는 선택할 수 없으므로 제외된다.
-
-  const handleOpenSendSelected = (mode: SendMode) => {
-    if (selectedCount === 0 || sendingNotifs) return;
-    setConfirmScheduleError(null);
-    setConfirmMode(mode);
-  };
-
-  const handleSend = async (mode: SendMode) => {
-    if (sendInFlightRef.current) return;
-    const targetRows = rows.filter((r) => r.selected && r.status !== "오류");
-    const draftIds = targetRows.map((r) => r.draftId).filter((id): id is number => Number.isFinite(id) && id > 0);
-
-    if (draftIds.length === 0) {
-      setUploadError("발송할 입소자를 선택해 주세요.");
-      setConfirmMode(null);
-      return;
-    }
-
-    const isScheduledSend = mode === "scheduled";
-    const effectiveScheduleSettings = normalizeScheduledSendSettings({
-      ...scheduleSettings,
-      enabled: isScheduledSend,
-    });
-
-    if (isScheduledSend && isScheduledSendInPast(effectiveScheduleSettings)) {
-      setConfirmScheduleError("현재 시간보다 이전 시간은 예약할 수 없습니다. 현재 이후의 날짜와 시간을 선택해 주세요.");
-      return;
-    }
-
-    setUploadError(null);
-    setConfirmScheduleError(null);
-    sendInFlightRef.current = true;
-    setSendingNotifs(true);
-    let notifRequestStarted = false;
-    try {
-      const draftIdsToApprove = targetRows
-        .filter((row) => row.approvalStatus !== "APPROVED" && row.approvalStatus !== "PUBLISHED")
-        .map((row) => row.draftId);
-
-      if (draftIdsToApprove.length > 0) {
-        let approveResult = await approveDrafts(draftIdsToApprove);
-
-        if (approveResult.requiresDecision && approveResult.pendingApprovalId != null) {
-          approveResult = await approveDecision(approveResult.pendingApprovalId, "ACCEPT");
-        }
-
-        if (!approveResult.processed) {
-          setUploadError("선택한 입소자 기록을 발송 가능한 상태로 처리하지 못했습니다. 다시 시도해 주세요.");
-          setConfirmMode(null);
-          return;
-        }
-
-        const approvedIds = new Set(approveResult.approvedDraftIds);
-        setRows((current) =>
-          current.map((row) =>
-            approvedIds.has(row.draftId)
-              ? {
-                  ...row,
-                  approvalStatus: "APPROVED",
-                }
-              : row,
-          ),
-        );
-      }
-
-      notifRequestStarted = true;
-      const notifResult = await sendNotifs(draftIds, {
-        deliveryMode: isScheduledSend ? "SCHEDULED" : "IMMEDIATE",
-        sendTime: isScheduledSend ? effectiveScheduleSettings.sendTime : undefined,
-        scheduledAt: isScheduledSend ? getScheduledSendOffsetDateTime(effectiveScheduleSettings) : undefined,
-      });
-      setConfirmMode(null);
-      if (isScheduledSend) {
-        setScheduleSettings(effectiveScheduleSettings);
-        saveScheduledSendSettings(effectiveScheduleSettings);
-      }
-      const successfulRecordIds = new Set(
-        notifResult.perRecord
-          .filter((record) => (isScheduledSend ? record.scheduled : record.dispatched) > 0)
-          .map((record) => record.refinedRecordId),
-      );
-      const processedCount = isScheduledSend ? notifResult.scheduled : notifResult.dispatched;
-
-      // 백엔드는 dispatched/skipped/failed 3개 카운트를 모두 반환한다.
-      // - dispatched: 실제 보호자에게 전송된 건수
-      // - skipped: 보호자 수신 동의(ConsentStatus.CONSENTED)가 없어 건너뛴 record 수
-      // - failed: SOLAPI 호출 후 실패 처리된 건수
-      // dispatched=0이면 사용자가 "왜 발송 안 됐지" 정확히 알 수 있도록 원인을 분기 안내.
-      if (processedCount === 0) {
-        if (notifResult.skipped > 0 && notifResult.failed === 0) {
-          setUploadError(
-            `${draftIds.length}명을 발송 시도했지만 모두 보호자 수신 동의가 없어 발송되지 않았습니다. ` +
-              `[입소자 관리]에서 각 입소자의 보호자 수신 상태를 "수신 승인"으로 변경한 뒤 다시 시도해 주세요.`,
-          );
-        } else if (notifResult.failed > 0 && notifResult.skipped === 0) {
-          setUploadError(
-            `발송 ${notifResult.failed}건 모두 실패했습니다. 보호자 연락처 형식 또는 알림톡 발송 설정을 확인해 주세요.`,
-          );
-        } else if (notifResult.skipped > 0 && notifResult.failed > 0) {
-          setUploadError(
-            `발송 0건. 미동의 ${notifResult.skipped}건, 실패 ${notifResult.failed}건. 보호자 수신 동의 및 발송 설정을 확인해 주세요.`,
-          );
-        } else {
-          setUploadError("발송 대상이 없습니다. 입소자/보호자 등록 상태를 확인해 주세요.");
-        }
-        setSentSummary(null);
-        return;
-      } else if (notifResult.failed > 0 || notifResult.skipped > 0) {
-        // 부분 성공 시 어떤 건이 빠졌는지 요약 안내
-        const parts: string[] = [];
-        if (notifResult.skipped > 0) parts.push(`미동의로 건너뜀 ${notifResult.skipped}건`);
-        if (notifResult.failed > 0) parts.push(`실패 ${notifResult.failed}건`);
-        setUploadError(
-          `${isScheduledSend ? "예약" : "발송"} ${processedCount}건 성공 / ${parts.join(", ")}. 자세한 내역은 [발송 내역]에서 확인해 주세요.`,
-        );
-      }
-
-      const scheduledAt = isScheduledSend
-        ? notifResult.scheduledAt ?? getScheduledSendOffsetDateTime(effectiveScheduleSettings)
-        : null;
-      const scheduledAtLabel = isScheduledSend
-        ? formatScheduledAtLabel(scheduledAt) ?? formatScheduledSendLabel(effectiveScheduleSettings)
-        : null;
-
-      if (isScheduledSend && scheduledAt && scheduledAtLabel) {
-        saveScheduledReservationSummary({
-          recipientCount: processedCount,
-          scheduledAt,
-          scheduledAtLabel,
-        });
-      }
-
-      setSentSummary({
-        totalSent: processedCount,
-        skipped: notifResult.skipped,
-        failed: notifResult.failed,
-        scheduled: isScheduledSend,
-        scheduledAtLabel,
-      });
-      setRows((current) =>
-        current.map((row) =>
-          successfulRecordIds.has(row.draftId)
-            ? {
-                ...row,
-                approvalStatus: "PUBLISHED",
-              }
-            : row,
-        ),
-      );
-      setStage("completed");
-    } catch (err) {
-      if (
-        isScheduledSend &&
-        notifRequestStarted &&
-        err instanceof ApiError &&
-        err.status === 409 &&
-        /데이터 상태가 변경/.test(err.message)
-      ) {
-        setConfirmMode(null);
-        setUploadError(null);
-        setScheduleSettings(effectiveScheduleSettings);
-        saveScheduledSendSettings(effectiveScheduleSettings);
-        saveScheduledReservationSummary({
-          recipientCount: draftIds.length,
-          scheduledAt: getScheduledSendOffsetDateTime(effectiveScheduleSettings),
-          scheduledAtLabel: formatScheduledSendLabel(effectiveScheduleSettings),
-        });
-        setSentSummary({
-          totalSent: draftIds.length,
-          skipped: 0,
-          failed: 0,
-          scheduled: true,
-          scheduledAtLabel: formatScheduledSendLabel(effectiveScheduleSettings),
-        });
-        setRows((current) =>
-          current.map((row) =>
-            draftIds.includes(row.draftId)
-              ? {
-                  ...row,
-                  approvalStatus: "PUBLISHED",
-                }
-              : row,
-          ),
-        );
-        setStage("completed");
-        return;
-      }
-      const msg = err instanceof Error ? err.message : "알림톡 발송 중 오류가 발생했습니다.";
-      setUploadError(msg);
-      setConfirmMode(null);
-    } finally {
-      sendInFlightRef.current = false;
-      setSendingNotifs(false);
-    }
-  };
-
   const bulkPhotoTargetCount = filteredRows.filter((row) => row.status !== "오류").length;
   const photoUploadEnabled = selectedProgramId !== null && !photoUploading && !programParticipantsLoading;
   const careRecordUploadReady = Boolean(
