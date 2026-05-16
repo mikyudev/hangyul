@@ -1,5 +1,5 @@
 import type { Guardian, Resident } from "./types";
-import type { ConsentStatus, GuardianSummary, ResidentSummary } from "../../lib/management-api";
+import type { ConsentStatus, ResidentSummary } from "../../lib/management-api";
 // ─── 백엔드 ↔ UI 타입 매퍼 ──────────────────────────────────────────────────────
 
 function deriveFloor(room: string | null | undefined): string {
@@ -28,22 +28,6 @@ export function mapResident(r: ResidentSummary, guardianIds: string[]): Resident
     birthDate: r.birthDate ? dotDate(r.birthDate) : "1900.01.01",
     admissionDate: dotDate(r.admittedAt),
     guardianIds,
-  };
-}
-
-export function mapGuardian(
-  g: GuardianSummary,
-  residentId: string,
-  relationship: string | null,
-  consentStatus: ConsentStatus,
-): Guardian {
-  return {
-    id: String(g.guardianId),
-    name: g.name,
-    relation: relationship ?? "가족",
-    phone: g.phone,
-    residentId,
-    consentStatus,
   };
 }
 

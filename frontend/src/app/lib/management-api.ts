@@ -39,7 +39,7 @@ export type ResidentSummary = {
   guardianCount: number;
 };
 
-export type ResidentGuardianSummary = {
+type ResidentGuardianSummary = {
   guardianId: number;
   name: string;
   phone: string;
@@ -95,7 +95,7 @@ export type GuardianDetail = {
   residentCount: number;
 };
 
-export type ResidentManagementSummaryResidentGuardian = {
+type ResidentManagementSummaryResidentGuardian = {
   guardianId: number;
   name: string;
   birthDate: string | null;
@@ -104,7 +104,7 @@ export type ResidentManagementSummaryResidentGuardian = {
   consentStatus: ConsentStatus | null;
 };
 
-export type ResidentManagementSummaryResident = {
+type ResidentManagementSummaryResident = {
   residentId: number;
   name: string;
   birthDate: string | null;
@@ -138,21 +138,21 @@ export type ResidentManagementSummaryResponse = {
   hasNext: boolean;
 };
 
-export type CareDetailsSummaryResidentRecord = {
+type CareDetailsSummaryResidentRecord = {
   detailId: number;
   recordDate: string;
   updatedAt: string | null;
   status: "ready";
 };
 
-export type CareDetailsSummaryResident = {
+type CareDetailsSummaryResident = {
   residentId: number;
   name: string;
   room: string | null;
   details: CareDetailsSummaryResidentRecord[];
 };
 
-export type CareDetailsSummarySendHistory = {
+type CareDetailsSummarySendHistory = {
   notificationId: number;
   uploadId: number | null;
   refinedRecordId: number;
@@ -171,14 +171,6 @@ export type CareDetailsSummaryResponse = {
   residents: CareDetailsSummaryResident[];
   sendHistories: CareDetailsSummarySendHistory[];
   totalResidentCount: number;
-};
-
-export type ManagementCareDetailSummary = {
-  detailId: number;
-  residentId: number;
-  residentName: string;
-  recordDate: string;
-  updatedAt: string | null;
 };
 
 type ManagementCareProgram = {
@@ -305,23 +297,6 @@ export async function getResidentDetail(
   options: ApiRequestOptions = {},
 ): Promise<ResidentDetail> {
   const res = await apiFetch(API_PATH_FNS.resident(residentId), { signal: options.signal });
-  return parseData(res);
-}
-
-export async function listResidentCareDetails(
-  residentId: number,
-  params: { from?: string; to?: string } = {},
-  options: ApiRequestOptions = {},
-): Promise<{ details: ManagementCareDetailSummary[]; totalCount: number }> {
-  const query = new URLSearchParams();
-  if (params.from) query.set("from", params.from);
-  if (params.to) query.set("to", params.to);
-
-  const suffix = query.toString();
-  const url = suffix
-    ? `${API_PATH_FNS.managementResidentDetails(residentId)}?${suffix}`
-    : API_PATH_FNS.managementResidentDetails(residentId);
-  const res = await apiFetch(url, { signal: options.signal });
   return parseData(res);
 }
 
