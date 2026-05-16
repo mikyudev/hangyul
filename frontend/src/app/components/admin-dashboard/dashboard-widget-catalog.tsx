@@ -1,5 +1,14 @@
-import type { ReactNode } from "react";
-import { Bell } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  AlertTriangle,
+  Bell,
+  CheckCircle2,
+  Clock,
+  HeartPulse,
+  MoreVertical,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -12,7 +21,6 @@ import {
   YAxis,
 } from "recharts";
 import { categoryDotColor, initialNotices } from "../../lib/notices";
-import { useCountUp } from "./dashboard-count-up";
 
 type WidgetSpan = "col-span-3" | "col-span-4" | "col-span-6" | "col-span-12";
 const ratioData = [
