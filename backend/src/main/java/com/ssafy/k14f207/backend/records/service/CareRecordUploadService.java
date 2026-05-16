@@ -27,9 +27,12 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.multipart.MultipartFile;
@@ -304,12 +307,14 @@ public class CareRecordUploadService {
         int createdRawRecords = 0;
         int createdRefinedRecords = 0;
         List<RefineRequestItem> refineItems = new ArrayList<>();
+        Map<String, Resident> residentsByName = loadResidentsByName(facilityId, parsedSheets);
+        Set<Long> residentIdsWithGuardian = loadResidentIdsWithGuardian(facilityId, residentsByName.values());
 
         for (CareRecordParsedSheet sheet : parsedSheets) {
-            Resident resident = residentRepository.findByFacilityIdAndName(facilityId, sheet.residentName()).orElse(null);
+            Resident resident = residentsByName.get(sheet.residentName());
             boolean residentMatched = resident != null;
             boolean guardianMatched = residentMatched
-                    && guardianReferenceRepository.existsByFacilityIdAndResidentId(facilityId, resident.getId());
+                    && residentIdsWithGuardian.contains(resident.getId());
 
             Map<String, Object> rawData = cloneMap(sheet.rawData());
             rawData.put("match", Map.of(
@@ -374,6 +379,42 @@ public class CareRecordUploadService {
                 createdRefinedRecords,
                 refineItems
         );
+    }
+
+    private Map<String, Resident> loadResidentsByName(Long facilityId, Collection<CareRecordParsedSheet> parsedSheets) {
+        Set<String> residentNames = new LinkedHashSet<>();
+        for (CareRecordParsedSheet sheet : parsedSheets) {
+            String residentName = sheet.residentName();
+            if (residentName != null) {
+                residentNames.add(residentName);
+            }
+        }
+        if (residentNames.isEmpty()) {
+            return Map.of();
+        }
+
+        Map<String, Resident> residentsByName = new LinkedHashMap<>();
+        for (Resident resident : residentRepository.findAllByFacilityIdAndNameInOrderByNameAscIdAsc(
+                facilityId,
+                List.copyOf(residentNames)
+        )) {
+            residentsByName.putIfAbsent(resident.getName(), resident);
+        }
+        return residentsByName;
+    }
+
+    private Set<Long> loadResidentIdsWithGuardian(Long facilityId, Collection<Resident> residents) {
+        Set<Long> residentIds = new LinkedHashSet<>();
+        for (Resident resident : residents) {
+            residentIds.add(resident.getId());
+        }
+        if (residentIds.isEmpty()) {
+            return Set.of();
+        }
+        return new LinkedHashSet<>(guardianReferenceRepository.findResidentIdsWithGuardianByFacilityIdAndResidentIdIn(
+                facilityId,
+                residentIds
+        ));
     }
 
     private Map<String, Object> buildRefinePayload(Map<String, Object> rawData) {
