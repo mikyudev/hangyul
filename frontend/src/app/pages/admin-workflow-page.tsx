@@ -11,7 +11,6 @@ import {
   clearWorkflowResultCache,
   readWorkflowResultCache,
   writeWorkflowResultCache,
-  type ProgramUploadSnapshot,
   type SortDirection,
   type SortField,
   type WorkflowResultCache,
@@ -33,15 +32,16 @@ import {
   WorkflowSetupRequiredModal,
   WorkflowUploadErrorBanner,
 } from "../components/admin-workflow/workflow-page-shell";
+import { useWorkflowCareRecordSse } from "../components/admin-workflow/use-workflow-care-record-sse";
 import { useWorkflowPhotoUploads } from "../components/admin-workflow/use-workflow-photo-uploads";
+import { useWorkflowProgramFilter } from "../components/admin-workflow/use-workflow-program-filter";
+import { useWorkflowProgramUpload } from "../components/admin-workflow/use-workflow-program-upload";
+import { useWorkflowReviewTable } from "../components/admin-workflow/use-workflow-review-table";
 import { useWorkflowSendFlow } from "../components/admin-workflow/use-workflow-send-flow";
 import {
   buildNotablePatch,
   derivedStatus,
   mapDraftToRow,
-  pageSize,
-  type ProgramFilterOption,
-  type ReviewStatus,
   type SectionKey,
   type SendPhotoSummary,
   type UploadRow,
@@ -49,18 +49,11 @@ import {
 import { listGuardians, listResidents } from "../lib/management-api";
 import {
   careRecordsDecision,
-  getCareRecordsSseUrl,
   getDraftPreview,
   getDrafts,
-  getProgramDetail,
-  listPrograms,
-  programUploadDecision,
   updateDraftText,
   uploadCareRecords,
-  uploadPrograms,
   type CareRecordUploadResult,
-  type ProgramListItem,
-  type ProgramUploadResult,
 } from "../lib/records-api";
 
 // ─── Page component ───────────────────────────────────────────────────────────
@@ -68,7 +61,6 @@ import {
 export function AdminWorkflowPage() {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const bulkPhotoInputRef = useRef<HTMLInputElement | null>(null);
-  const sseRef = useRef<EventSource | null>(null);
   const draftSaveTimers = useRef<Record<string, number>>({});
   const pendingDraftSaves = useRef<Record<string, { draftId: number; payload: string }>>({});
   const loadedDraftIds = useRef<Set<string>>(new Set());
@@ -85,7 +77,6 @@ export function AdminWorkflowPage() {
   const [activeCareRecordUploadId, setActiveCareRecordUploadId] = useState<number | null>(null);
   const [progress, setProgress] = useState(0);
   const [fileName, setFileName] = useState<string>();
-  const [selectedCareRecordFile, setSelectedCareRecordFile] = useState<File | null>(null);
   const [sortField, setSortField] = useState<SortField>("status");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [activityFilter, setActivityFilter] = useState("전체");
@@ -108,25 +99,71 @@ export function AdminWorkflowPage() {
     deletePhotoUpload,
     handleBulkPhotoChange,
   } = useWorkflowPhotoUploads();
-  const [programs, setPrograms] = useState<ProgramListItem[]>([]);
-  const [uploadedProgramDates, setUploadedProgramDates] = useState<string[]>([]);
   const [programParticipantIds, setProgramParticipantIds] = useState<Set<number> | null>(null);
   const [programParticipantsLoading, setProgramParticipantsLoading] = useState(false);
-  const [programUploading, setProgramUploading] = useState(false);
-  const [programUploadError, setProgramUploadError] = useState<string | null>(null);
-  const [programFileName, setProgramFileName] = useState<string>();
-  const [programUploadResult, setProgramUploadResult] = useState<ProgramUploadSnapshot | null>(null);
-  const programUploadInputRef = useRef<HTMLInputElement | null>(null);
+  const {
+    programs,
+    uploadedProgramDates,
+    programUploading,
+    programUploadError,
+    setProgramUploadError,
+    programFileName,
+    programUploadResult,
+    programUploadInputRef,
+    programDuplicateWarning,
+    refreshPrograms,
+    restoreProgramUpload,
+    resetProgramUpload,
+    uploadProgramFile,
+    handleProgramFileChange,
+    handleProgramDuplicateConfirm,
+    cancelProgramDuplicateWarning,
+  } = useWorkflowProgramUpload({
+    stage,
+    setActivityFilter,
+    setProgramParticipantIds,
+    setProgramParticipantsLoading,
+  });
+  const {
+    activityOptions,
+    selectedProgramId,
+    filteredRows,
+  } = useWorkflowProgramFilter({
+    programs,
+    rows,
+    stage,
+    activityFilter,
+    programParticipantIds,
+    sortField,
+    sortDirection,
+    setPhotoError,
+    setProgramParticipantIds,
+    setProgramParticipantsLoading,
+  });
+  const {
+    pageCount,
+    currentPage,
+    pagedRows,
+    filteredSendableCount,
+    filteredSelectedCount,
+    toggleRowChecked,
+    clearSelection,
+    toggleAllChecked,
+    updateSort,
+  } = useWorkflowReviewTable({
+    filteredRows,
+    page,
+    sortField,
+    sortDirection,
+    setPage,
+    setRows,
+    setSortField,
+    setSortDirection,
+  });
   // pendingUploadId: 중복 업로드 결정 대기 중인 ID
   const [duplicateWarning, setDuplicateWarning] = useState<{
     pendingFileName: string;
     targetPeriod: string;
-    pendingUploadId: number | null;
-  } | null>(null);
-  const [programDuplicateWarning, setProgramDuplicateWarning] = useState<{
-    pendingFileName: string;
-    targetPeriod: string;
-    overlappingDates: string[];
     pendingUploadId: number | null;
   } | null>(null);
   // 업로드/API 오류 메시지
@@ -160,9 +197,6 @@ export function AdminWorkflowPage() {
 
   useEffect(() => {
     return () => {
-      if (sseRef.current) {
-        sseRef.current.close();
-      }
       for (const [residentId, timer] of Object.entries(draftSaveTimers.current)) {
         window.clearTimeout(timer);
         const pending = pendingDraftSaves.current[residentId];
@@ -174,132 +208,6 @@ export function AdminWorkflowPage() {
       draftSaveTimers.current = {};
     };
   }, []);
-
-  const refreshPrograms = async (targetDates = uploadedProgramDates) => {
-    const dates = Array.from(new Set(targetDates)).sort();
-    if (dates.length === 0) {
-      setPrograms([]);
-      return;
-    }
-
-    const targetDateSet = new Set(dates);
-    try {
-      const result = await listPrograms({ from: dates[0], to: dates[dates.length - 1] });
-      setPrograms(result.programs.filter((program) => targetDateSet.has(program.targetDate)));
-    } catch {
-      setPrograms([]);
-    }
-  };
-
-  const completeProgramUpload = async (result: ProgramUploadResult) => {
-    const targetDates = result.targetDates ?? [];
-    setProgramUploadResult({
-      createdCount: result.createdProgramCount,
-      matched: result.matchedParticipantCount,
-      unmatched: result.unmatchedParticipantCount,
-    });
-    setUploadedProgramDates(targetDates);
-    setActivityFilter("전체");
-    setProgramParticipantIds(null);
-    setProgramUploadError(null);
-    await refreshPrograms(targetDates);
-  };
-
-  useEffect(() => {
-    if (stage !== "results") return;
-    void refreshPrograms(uploadedProgramDates);
-  }, [stage, uploadedProgramDates]);
-
-  const uploadProgramFile = async (file: File) => {
-    if (!/\.(xlsx|xls)$/i.test(file.name)) {
-      setProgramFileName(file.name);
-      setProgramUploadResult(null);
-      setUploadedProgramDates([]);
-      setPrograms([]);
-      setActivityFilter("전체");
-      setProgramParticipantIds(null);
-      setProgramParticipantsLoading(false);
-      setProgramDuplicateWarning(null);
-      setProgramUploadError("프로그램 등록 파일은 .xlsx 또는 .xls 파일만 업로드할 수 있습니다.");
-      return;
-    }
-
-    setProgramFileName(file.name);
-    setProgramUploading(true);
-    setProgramUploadError(null);
-    setProgramUploadResult(null);
-    setUploadedProgramDates([]);
-    setPrograms([]);
-    setActivityFilter("전체");
-    setProgramParticipantIds(null);
-    setProgramParticipantsLoading(false);
-    setProgramDuplicateWarning(null);
-    try {
-      const result = await uploadPrograms(file);
-      if (result.requiresDecision) {
-        setProgramDuplicateWarning({
-          pendingFileName: file.name,
-          targetPeriod: result.targetPeriod,
-          overlappingDates: result.overlappingDates,
-          pendingUploadId: result.pendingUploadId,
-        });
-        return;
-      }
-      if (!result.processed) {
-        setProgramUploadError("업로드 처리가 완료되지 않았습니다.");
-      } else {
-        await completeProgramUpload(result);
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "프로그램 업로드에 실패했습니다.";
-      setProgramUploadError(msg);
-    } finally {
-      setProgramUploading(false);
-    }
-  };
-
-  const handleProgramFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    await uploadProgramFile(file);
-  };
-
-  // 단일 row의 preview를 백엔드에서 받아 sections에 적용 (selectRow와 자동 로드 양쪽에서 공유)
-  const handleProgramDuplicateConfirm = async () => {
-    if (!programDuplicateWarning) return;
-    const { pendingUploadId, pendingFileName } = programDuplicateWarning;
-    setProgramDuplicateWarning(null);
-
-    if (pendingUploadId === null) {
-      setProgramUploadError("중복 처리 대기 정보를 찾을 수 없습니다. 파일을 다시 선택해 주세요.");
-      return;
-    }
-
-    setProgramFileName(pendingFileName);
-    setProgramUploading(true);
-    setProgramUploadError(null);
-    setProgramUploadResult(null);
-    setUploadedProgramDates([]);
-    setPrograms([]);
-    setActivityFilter("전체");
-    setProgramParticipantIds(null);
-    setProgramParticipantsLoading(false);
-
-    try {
-      const result = await programUploadDecision(pendingUploadId, "ACCEPT");
-      if (!result.processed) {
-        setProgramUploadError("프로그램 중복 업로드 처리가 완료되지 않았습니다.");
-        return;
-      }
-      await completeProgramUpload(result);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "프로그램 중복 처리에 실패했습니다.";
-      setProgramUploadError(msg);
-    } finally {
-      setProgramUploading(false);
-    }
-  };
 
   const loadPreviewForRow = (id: string, draftId: number) => {
     if (loadedDraftIds.current.has(id)) return;
@@ -395,6 +303,14 @@ export function AdminWorkflowPage() {
     }
   };
 
+  const { closeCareRecordSse, subscribeToSse } = useWorkflowCareRecordSse({
+    fetchDraftsAndSetRows,
+    setActiveCareRecordUploadId,
+    setProgress,
+    setStage,
+    setUploadError,
+  });
+
   useEffect(() => {
     if (workflowCacheReady.current) return;
     workflowCacheReady.current = true;
@@ -408,9 +324,7 @@ export function AdminWorkflowPage() {
     setCareRecordPrecheckResult(cache.careRecordPrecheckResult ?? null);
     setCareRecordDuplicateConfirmed(cache.careRecordDuplicateConfirmed ?? false);
     setActiveCareRecordUploadId(restoredUploadId);
-    setProgramFileName(cache.programFileName);
-    setProgramUploadResult(cache.programUploadResult);
-    setUploadedProgramDates(cache.uploadedProgramDates);
+    restoreProgramUpload(cache.programFileName, cache.programUploadResult, cache.uploadedProgramDates);
     restorePhotoUploads(cache.lastPhotoUpload ?? null, cache.photoUploadHistory ?? []);
     setActivityFilter(cache.activityFilter);
     setSelectedId(cache.selectedId);
@@ -418,7 +332,6 @@ export function AdminWorkflowPage() {
     setSortField(cache.sortField);
     setSortDirection(cache.sortDirection);
     setProgress(cache.progress ?? (cache.stage === "results" ? 100 : 0));
-    void refreshPrograms(cache.uploadedProgramDates);
 
     if (cache.stage === "results") {
       workflowRestoringFromCache.current = true;
@@ -507,138 +420,8 @@ export function AdminWorkflowPage() {
     uploadedProgramDates,
   ]);
 
-  // SSE 구독: 백엔드(CareRecordUploadSseService)가 실제로 발행하는 이벤트 이름을 기준으로 진행 상태/완료를 처리한다.
-  // 이전 구현은 "progress"/"complete"를 listen 했지만 백엔드는 그런 이름의 이벤트를 보내지 않아서
-  // 정제 결과가 도착해도 프론트가 받지 못해 로딩이 멈추던 병목을 발생시켰다. 이를 다음 이벤트로 교정.
-  // - UPLOAD_ACCEPTED          → 파일 수신 완료 (loadingStep "파일 검증" 통과)
-  // - REFINE_REQUEST_PUBLISHED → 매칭/섹션 분류 끝, Kafka 정제 요청 발행 ("AI 정제" 단계 진입)
-  // - REFINE_ITEM_PROCESSED    → 개별 정제 결과 도착 (processedCount/expectedCount로 비율 계산)
-  // - REFINE_COMPLETED         → 모든 정제 완료 → drafts 다시 받아 결과 화면 전환
-  // - UPLOAD_FAILED            → 업로드 실패 → 에러 표시
-  const subscribeToSse = (uploadId: number) => {
-    if (sseRef.current) sseRef.current.close();
-    setActiveCareRecordUploadId(uploadId);
-    const sse = new EventSource(getCareRecordsSseUrl(uploadId), { withCredentials: true });
-    sseRef.current = sse;
-
-    sse.addEventListener("UPLOAD_ACCEPTED", () => {
-      setProgress((p) => Math.max(p, 22));
-    });
-
-    sse.addEventListener("REFINE_REQUEST_PUBLISHED", (event) => {
-      try {
-        const data = JSON.parse(event.data) as { expectedCount?: number };
-        // expectedCount가 0이면 백엔드가 곧바로 REFINE_COMPLETED를 emit하므로 그걸 기다림
-        if (typeof data.expectedCount === "number" && data.expectedCount > 0) {
-          setProgress((p) => Math.max(p, 74));
-        }
-      } catch { /* non-JSON 이벤트 무시 */ }
-    });
-
-    sse.addEventListener("REFINE_ITEM_PROCESSED", (event) => {
-      try {
-        const data = JSON.parse(event.data) as { processedCount?: number; expectedCount?: number };
-        const processed = data.processedCount ?? 0;
-        const expected = data.expectedCount ?? 0;
-        if (expected > 0) {
-          // AI 정제 단계(74%~99%)에 정제 진행률을 비례 매핑. 마지막 1%는 REFINE_COMPLETED에서 100%로 처리.
-          const ratio = Math.min(1, processed / expected);
-          setProgress(Math.min(99, Math.round(74 + ratio * 25)));
-        }
-      } catch { /* non-JSON 이벤트 무시 */ }
-    });
-
-    sse.addEventListener("REFINE_COMPLETED", () => {
-      sse.close();
-      sseRef.current = null;
-      setProgress(100);
-      void fetchDraftsAndSetRows();
-    });
-
-    sse.addEventListener("UPLOAD_FAILED", (event) => {
-      sse.close();
-      sseRef.current = null;
-      let detail = "업로드 처리 중 오류가 발생했습니다.";
-      try {
-        const data = JSON.parse(event.data) as { detail?: string };
-        if (data.detail) detail = data.detail;
-      } catch { /* ignore */ }
-      setUploadError(detail);
-      setStage("idle");
-    });
-
-    // SSE 연결 오류 시 폴링 대신 일정 시간 후 초안 목록 직접 조회
-    sse.onerror = () => {
-      sse.close();
-      sseRef.current = null;
-      window.setTimeout(() => { void fetchDraftsAndSetRows(); }, 3000);
-    };
-  };
-
-  const startUpload = async (file: File) => {
-    // 입소자/보호자 미등록 시 업로드를 진행하지 않고 경고 모달 표시
-    try {
-      const [resResult, guaResult] = await Promise.all([listResidents(), listGuardians()]);
-      if (resResult.totalCount === 0 || guaResult.totalCount === 0) {
-        setSetupRequiredOpen(true);
-        return;
-      }
-    } catch {
-      // API 호출 실패 시 체크를 건너뛰고 업로드 진행
-    }
-
-    if (sseRef.current) sseRef.current.close();
-
-    setFileName(file.name);
-    setStage("loading");
-    setProgress(8);
-    setRows([]);
-    setSelectedId(undefined);
-    setPage(1);
-    setActivityFilter("전체");
-    setProgramParticipantIds(null);
-    setProgramParticipantsLoading(false);
-    clearLastPhotoUpload();
-
-    setUploadError(null);
-    try {
-      const result = await uploadCareRecords(file);
-
-      if (result.requiresDecision && result.pendingUploadId != null) {
-        setDuplicateWarning({
-          pendingFileName: file.name,
-          targetPeriod: result.targetPeriod ?? "",
-          pendingUploadId: result.pendingUploadId,
-        });
-        setStage("idle");
-        return;
-      }
-
-      if (result.uploadId == null) {
-        setUploadError("업로드 처리 응답이 올바르지 않습니다. 다시 시도해 주세요.");
-        setStage("idle");
-        return;
-      }
-
-      if (result.processed && result.matchedResidentCount === 0) {
-        setUploadError(
-          "제공기록지의 어르신 이름이 입소자 명단과 매칭되지 않아 발송 대상을 만들지 못했습니다. 입소자 명단과 제공기록지 이름을 확인해 주세요.",
-        );
-        setStage("idle");
-        return;
-      }
-
-      subscribeToSse(result.uploadId);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "업로드 중 오류가 발생했습니다.";
-      setUploadError(msg);
-      setStage("idle");
-    }
-  };
-
   const prepareCareRecordFile = async (file: File) => {
     if (!/\.(xlsx|xls|pdf)$/i.test(file.name)) {
-      setSelectedCareRecordFile(null);
       setCareRecordFileName(undefined);
       setCareRecordPrecheckResult(null);
       setCareRecordDuplicateConfirmed(false);
@@ -648,7 +431,6 @@ export function AdminWorkflowPage() {
       return;
     }
 
-    setSelectedCareRecordFile(file);
     setCareRecordFileName(file.name);
     setCareRecordPrechecking(true);
     setCareRecordPrecheckResult(null);
@@ -659,7 +441,6 @@ export function AdminWorkflowPage() {
     try {
       const [resResult, guaResult] = await Promise.all([listResidents(), listGuardians()]);
       if (resResult.totalCount === 0 || guaResult.totalCount === 0) {
-        setSelectedCareRecordFile(null);
         setCareRecordFileName(undefined);
         setCareRecordPrecheckResult(null);
         setCareRecordDuplicateConfirmed(false);
@@ -690,7 +471,6 @@ export function AdminWorkflowPage() {
       }
 
       if (result.uploadId == null) {
-        setSelectedCareRecordFile(null);
         setCareRecordFileName(undefined);
         setCareRecordPrecheckResult(null);
         setActiveCareRecordUploadId(null);
@@ -699,7 +479,6 @@ export function AdminWorkflowPage() {
       }
 
       if (result.processed && result.matchedResidentCount === 0) {
-        setSelectedCareRecordFile(null);
         setCareRecordFileName(undefined);
         setCareRecordPrecheckResult(null);
         setActiveCareRecordUploadId(null);
@@ -709,7 +488,6 @@ export function AdminWorkflowPage() {
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "돌봄기록 확인에 실패했습니다.";
-      setSelectedCareRecordFile(null);
       setCareRecordFileName(undefined);
       setCareRecordPrecheckResult(null);
       setCareRecordDuplicateConfirmed(false);
@@ -760,7 +538,7 @@ export function AdminWorkflowPage() {
       // API 호출 실패 시 기존 업로드 흐름처럼 업로드를 계속 진행한다.
     }
 
-    if (sseRef.current) sseRef.current.close();
+    closeCareRecordSse();
 
     setFileName(pendingFileName);
     setStage("loading");
@@ -807,7 +585,7 @@ export function AdminWorkflowPage() {
   };
 
   const handleStartPreparedUpload = () => {
-    const preparedCareRecordFileName = careRecordFileName ?? selectedCareRecordFile?.name ?? fileName;
+    const preparedCareRecordFileName = careRecordFileName ?? fileName;
     if (!preparedCareRecordFileName) {
       setUploadError("장기요양급여 제공기록지를 먼저 선택해 주세요.");
       return;
@@ -871,7 +649,6 @@ export function AdminWorkflowPage() {
     setDuplicateWarning(null);
     setCareRecordDuplicateConfirmed(false);
     setCareRecordPrecheckResult(null);
-    setSelectedCareRecordFile(null);
     setCareRecordFileName(undefined);
     setActiveCareRecordUploadId(null);
     setUploadError(null);
@@ -918,26 +695,16 @@ export function AdminWorkflowPage() {
   };
 
   const handleReupload = () => {
-    if (sseRef.current) {
-      sseRef.current.close();
-      sseRef.current = null;
-    }
+    closeCareRecordSse();
     setStage("idle");
     setProgress(0);
     setFileName(undefined);
-    setSelectedCareRecordFile(null);
     setCareRecordFileName(undefined);
     setCareRecordPrecheckResult(null);
     setCareRecordDuplicateConfirmed(false);
     setCareRecordPrechecking(false);
     setActiveCareRecordUploadId(null);
-    setProgramFileName(undefined);
-    setProgramUploadResult(null);
-    setProgramUploadError(null);
-    setProgramUploading(false);
-    setProgramDuplicateWarning(null);
-    setUploadedProgramDates([]);
-    setPrograms([]);
+    resetProgramUpload();
     setRows([]);
     setSelectedId(undefined);
     clearLastPhotoUpload();
@@ -981,129 +748,6 @@ export function AdminWorkflowPage() {
     setStage,
     setUploadError,
   });
-  const toggleRowChecked = (id: string) => {
-    setRows((current) =>
-      current.map((row) => {
-        if (row.id !== id) return row;
-        if (row.status === "오류") return row;
-        return { ...row, selected: !row.selected };
-      }),
-    );
-  };
-
-  const clearSelection = () => {
-    setRows((current) => current.map((row) => (row.selected ? { ...row, selected: false } : row)));
-  };
-
-  const activityOptions = useMemo<ProgramFilterOption[]>(() => {
-    const nameCounts = programs.reduce((counts, program) => {
-      const name = program.programName?.trim() || "이름 없는 프로그램";
-      counts.set(name, (counts.get(name) ?? 0) + 1);
-      return counts;
-    }, new Map<string, number>());
-
-    return [
-      { value: "전체", label: "전체" },
-      ...programs.map((program) => {
-        const name = program.programName?.trim() || "이름 없는 프로그램";
-        const hasDuplicateName = (nameCounts.get(name) ?? 0) > 1;
-        const details = hasDuplicateName ? [program.targetDate, program.programGroup].filter(Boolean) : [];
-        return {
-          value: String(program.programId),
-          label: details.length > 0 ? `${name} · ${details.join(" · ")}` : name,
-        };
-      }),
-    ];
-  }, [programs]);
-
-  const selectedProgramId = useMemo(() => {
-    if (activityFilter === "전체") return null;
-    const programId = Number(activityFilter);
-    if (!Number.isFinite(programId)) return null;
-    return programs.some((program) => program.programId === programId) ? programId : null;
-  }, [activityFilter, programs]);
-
-  // 프로그램 필터 변경 시 해당 프로그램의 참가자 residentId 집합을 가져온다.
-  // "전체"이면 null로 두어 모든 row가 보이게 한다.
-  useEffect(() => {
-    if (selectedProgramId === null) {
-      setProgramParticipantIds(null);
-      setProgramParticipantsLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setProgramParticipantsLoading(true);
-    setProgramParticipantIds(new Set());
-    getProgramDetail(selectedProgramId)
-      .then((detail) => {
-        if (cancelled) return;
-        const ids = new Set<number>();
-        detail.participants.forEach((participant) => {
-          if (participant.attended && participant.residentId != null) {
-            ids.add(participant.residentId);
-          }
-        });
-        setProgramParticipantIds(ids);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setProgramParticipantIds(new Set());
-        setPhotoError("프로그램 참가자 정보를 불러오지 못했습니다. 다시 선택해 주세요.");
-      })
-      .finally(() => {
-        if (!cancelled) setProgramParticipantsLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedProgramId]);
-
-  const filteredRows = useMemo(() => {
-    if (stage !== "results") return [];
-
-    const matched = rows.filter((row) => {
-      if (programParticipantIds === null) return true;
-      return programParticipantIds.has(row.residentId);
-    });
-
-    const statusOrder: Record<ReviewStatus, number> = { 특이사항: 0, 정상: 1, 오류: 2 };
-    const getSortValue = (row: UploadRow) => {
-      if (sortField === "name") return `${row.name} ${row.room}`;
-      if (sortField === "status") return statusOrder[derivedStatus(row)];
-      return row.updatedAt;
-    };
-
-    return matched.sort((a, b) => {
-      const aValue = getSortValue(a);
-      const bValue = getSortValue(b);
-      const compared =
-        typeof aValue === "number" && typeof bValue === "number"
-          ? aValue - bValue
-          : String(aValue).localeCompare(String(bValue), "ko");
-      return sortDirection === "asc" ? compared : compared * -1;
-    });
-  }, [rows, programParticipantIds, sortDirection, sortField, stage]);
-
-  const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize));
-  const currentPage = Math.min(page, pageCount);
-  const pagedRows = filteredRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const filteredSendableRows = filteredRows.filter((row) => row.status !== "오류");
-  const filteredSendableCount = filteredSendableRows.length;
-  const filteredSelectedCount = filteredSendableRows.filter((row) => row.selected).length;
-
-  const toggleAllChecked = () => {
-    const targetIds = new Set(filteredSendableRows.map((row) => row.id));
-    const allSelected =
-      filteredSendableCount > 0 && filteredSelectedCount === filteredSendableCount;
-
-    setRows((current) =>
-      current.map((row) => {
-        if (!targetIds.has(row.id)) return row;
-        return { ...row, selected: !allSelected };
-      }),
-    );
-  };
-
   const updateRowSection = (
     residentId: string,
     key: SectionKey,
@@ -1182,22 +826,8 @@ export function AdminWorkflowPage() {
     setSelectedId(notableIds[next]);
   };
 
-  const updateSort = (field: SortField) => {
-    const nextDirection =
-      sortField === field
-        ? sortDirection === "asc"
-          ? "desc"
-          : "asc"
-        : field === "updatedAt"
-          ? "desc"
-          : "asc";
-    setSortField(field);
-    setSortDirection(nextDirection);
-    setPage(1);
-  };
-
   // ─── Send flow (발송 단계) ───────────────────────────────────────────────────
-  const bulkPhotoTargetCount = filteredRows.filter((row) => row.status !== "오류").length;
+  const bulkPhotoTargetCount = filteredSendableCount;
   const photoUploadEnabled = selectedProgramId !== null && !photoUploading && !programParticipantsLoading;
   const careRecordUploadReady = Boolean(
     careRecordFileName &&
@@ -1429,10 +1059,7 @@ export function AdminWorkflowPage() {
             targetPeriod={programDuplicateWarning?.targetPeriod ?? ""}
             pendingFileName={programDuplicateWarning?.pendingFileName}
             overlappingDates={programDuplicateWarning?.overlappingDates ?? []}
-            onCancel={() => {
-              setProgramDuplicateWarning(null);
-              setProgramFileName(undefined);
-            }}
+            onCancel={cancelProgramDuplicateWarning}
             onConfirm={() => { void handleProgramDuplicateConfirm(); }}
           />
 
