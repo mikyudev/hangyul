@@ -1,23 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
-import { Loader2, X } from "lucide-react";
+import { useState } from "react";
+import { ChevronRight, Loader2, X } from "lucide-react";
+import { useGuardianConsentActions } from "./use-guardian-consent-actions";
+import { useResidentManagementData } from "./use-resident-management-data";
+import { useResidentManagementDelete } from "./use-resident-management-delete";
+import { useResidentManagementLists } from "./use-resident-management-lists";
 import type { Guardian, Resident } from "./types";
 import { GuardianFilters, ResidentFilters } from "./resident-management-filters";
 import { DeleteConfirmModal, GuardianModal, ResidentModal } from "./resident-management-modals";
 import { GuardianSheet, ResidentSheet } from "./resident-management-sheets";
-import { PageToolbar, SearchField, SelectField } from "./resident-management-ui";
+import { PageToolbar } from "./resident-management-ui";
 import {
-  compareText,
-  dateValue,
   emptyGuardianDraft,
   emptyResidentDraft,
-  getAge,
   isValidDateText,
-  mapGuardian,
   mapResident,
-  pageSize,
   toIsoDate,
-  type DeleteTarget,
-  type GuardianConsentToggleValue,
   type GuardianCountFilter,
   type GuardianSortKey,
   type GuardianStatusFilter,
@@ -29,23 +26,11 @@ import {
 import {
   createGuardian,
   createResident,
-  deleteGuardian as apiDeleteGuardian,
-  deleteResident as apiDeleteResident,
-  getResidentDetail,
-  listGuardians,
-  listResidents,
   updateGuardian,
-  updateGuardianConsent,
   updateResident,
-  type ConsentStatus,
-  type ResidentGuardianSummary,
 } from "../../lib/management-api";
 export function ResidentManagementView() {
   const [activeTab, setActiveTab] = useState<InnerTab>("residents");
-  const [residents, setResidents] = useState<Resident[]>([]);
-  const [guardians, setGuardians] = useState<Guardian[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedResidentIds, setSelectedResidentIds] = useState<string[]>([]);
   const [floorFilter, setFloorFilter] = useState("전체");
   const [guardianCountFilter, setGuardianCountFilter] =
@@ -74,211 +59,75 @@ export function ResidentManagementView() {
   const [modalMode, setModalMode] = useState<ResidentModalMode>(null);
   const [residentDraft, setResidentDraft] = useState(emptyResidentDraft);
   const [guardianDraft, setGuardianDraft] = useState(() => emptyGuardianDraft(""));
-  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
+  const {
+    residents,
+    setResidents,
+    guardians,
+    setGuardians,
+    isLoading,
+    loadError,
+    setLoadError,
+    loadAll,
+  } = useResidentManagementData();
 
-  // ─── 백엔드 데이터 로드 ───────────────────────────────────────────────────
-  const loadAll = async () => {
-    setLoadError(null);
-    try {
-      const [residentsResult, guardiansResult] = await Promise.all([
-        listResidents(),
-        listGuardians(),
-      ]);
-
-      // 각 입소자의 detail을 병렬로 가져와 보호자-입소자 연결 정보 확보
-      const residentDetails = await Promise.all(
-        residentsResult.residents.map((r) =>
-          getResidentDetail(r.residentId).catch(() => null),
-        ),
-      );
-
-      // 입소자별 보호자 링크 맵
-      const residentLinks = new Map<number, ResidentGuardianSummary[]>();
-      for (const detail of residentDetails) {
-        if (detail) residentLinks.set(detail.residentId, detail.guardians);
-      }
-      // 보호자 → (첫 번째로 발견된) 입소자/관계/동의상태 맵
-      const guardianResidentMap = new Map<
-        number,
-        { residentId: number; relationship: string | null; consentStatus: ConsentStatus }
-      >();
-      for (const [residentId, links] of residentLinks) {
-        for (const link of links) {
-          if (!guardianResidentMap.has(link.guardianId)) {
-            guardianResidentMap.set(link.guardianId, {
-              residentId,
-              relationship: link.relationship,
-              consentStatus: link.consentStatus ?? "PENDING",
-            });
-          }
-        }
-      }
-
-      const mappedResidents: Resident[] = residentsResult.residents.map((r) => {
-        const links = residentLinks.get(r.residentId) ?? [];
-        const guardianIds = links.map((g) => String(g.guardianId));
-        return mapResident(r, guardianIds);
-      });
-
-      const mappedGuardians: Guardian[] = guardiansResult.guardians.map((g) => {
-        const link = guardianResidentMap.get(g.guardianId);
-        return mapGuardian(
-          g,
-          link ? String(link.residentId) : "",
-          link?.relationship ?? null,
-          link?.consentStatus ?? "MATCHING_FAILED",
-        );
-      });
-
-      setResidents(mappedResidents);
-      setGuardians(mappedGuardians);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "입소자/보호자 정보를 불러오지 못했습니다.";
-      setLoadError(msg);
-    }
-  };
-
-  useEffect(() => {
-    void (async () => {
-      setIsLoading(true);
-      await loadAll();
-      setIsLoading(false);
-    })();
-  }, []);
-
-  const floors = useMemo(
-    () => ["전체", ...Array.from(new Set(residents.map((resident) => resident.floor)))],
-    [residents],
-  );
-
-  const guardianMap = useMemo(() => {
-    const map = new Map<string, Guardian[]>();
-    guardians.forEach((guardian) => {
-      const list = map.get(guardian.residentId) ?? [];
-      list.push(guardian);
-      map.set(guardian.residentId, list);
-    });
-    return map;
-  }, [guardians]);
-
-  const filteredResidents = useMemo(() => {
-    const keyword = residentSearch.trim();
-
-    const nextResidents = residents.filter((resident) => {
-      const linkedGuardians = guardianMap.get(resident.id) ?? [];
-      const floorMatches = floorFilter === "전체" || resident.floor === floorFilter;
-      const guardianCountMatches =
-        guardianCountFilter === "전체" ||
-        (guardianCountFilter === "0명" && linkedGuardians.length === 0) ||
-        (guardianCountFilter === "1명" && linkedGuardians.length === 1) ||
-        (guardianCountFilter === "2명 이상" && linkedGuardians.length >= 2);
-      const keywordMatches =
-        !keyword ||
-        [
-          resident.name,
-          resident.room,
-          resident.floor,
-          resident.birthDate,
-          resident.admissionDate,
-        ].some((field) => field.includes(keyword));
-
-      return floorMatches && guardianCountMatches && keywordMatches;
-    });
-
-    const direction = residentSortDirection === "asc" ? 1 : -1;
-    return [...nextResidents].sort((a, b) => {
-      let result = 0;
-
-      if (residentSortKey === "name") result = compareText(a.name, b.name);
-      if (residentSortKey === "age") result = getAge(a.birthDate) - getAge(b.birthDate);
-      if (residentSortKey === "admissionDate") result = dateValue(a.admissionDate) - dateValue(b.admissionDate);
-      if (residentSortKey === "floor") result = compareText(a.floor, b.floor);
-      if (residentSortKey === "room") result = compareText(a.room, b.room);
-      if (residentSortKey === "guardianCount") {
-        result =
-          (guardianMap.get(a.id)?.length ?? 0) -
-          (guardianMap.get(b.id)?.length ?? 0);
-      }
-
-      return result * direction;
-    });
-  }, [
+  const {
+    floors,
+    filteredResidents,
+    selectedResident,
+    filteredGuardians,
+    residentPageCount,
+    currentResidentPage,
+    pagedResidents,
+    guardianPageCount,
+    currentGuardianPage,
+    pagedGuardians,
+  } = useResidentManagementLists({
+    residents,
+    guardians,
+    selectedResidentIds,
     floorFilter,
     guardianCountFilter,
-    guardianMap,
     residentSearch,
-    residentSortDirection,
     residentSortKey,
-    residents,
-  ]);
-
-  const primarySelectedId = selectedResidentIds[selectedResidentIds.length - 1];
-  const selectedResident =
-    residents.find((resident) => resident.id === primarySelectedId) ??
-    filteredResidents[0];
-
-  const residentMap = useMemo(
-    () => new Map(residents.map((resident) => [resident.id, resident])),
-    [residents],
-  );
-
-  const filteredGuardians = useMemo(() => {
-    const keyword = guardianSearch.trim();
-    const nextGuardians = guardians.filter((guardian) => {
-      const linkedResident = residentMap.get(guardian.residentId);
-      const statusMatches =
-        guardianStatusFilter === "전체" || guardian.consentStatus === guardianStatusFilter;
-      const floorMatches =
-        guardianFloorFilter === "전체" || linkedResident?.floor === guardianFloorFilter;
-      const keywordMatches =
-        !keyword ||
-        [
-          guardian.name,
-          guardian.phone,
-          guardian.relation,
-          consentStatusLabel[guardian.consentStatus],
-          linkedResident?.name ?? "",
-          linkedResident?.floor ?? "",
-          linkedResident?.room ?? "",
-        ].some((field) => field.includes(keyword));
-
-      return statusMatches && floorMatches && keywordMatches;
-    });
-
-    const direction = guardianSortDirection === "asc" ? 1 : -1;
-
-    return [...nextGuardians].sort((a, b) => {
-      let result = 0;
-
-      if (guardianSortKey === "name") result = compareText(a.name, b.name);
-      if (guardianSortKey === "relation") result = compareText(a.relation, b.relation);
-      if (guardianSortKey === "status") result = compareText(a.consentStatus, b.consentStatus);
-
-      return result * direction;
-    });
-  }, [
-    guardianFloorFilter,
+    residentSortDirection,
     guardianSearch,
-    guardianSortDirection,
-    guardianSortKey,
     guardianStatusFilter,
-    guardians,
-    residentMap,
-  ]);
+    guardianFloorFilter,
+    guardianSortKey,
+    guardianSortDirection,
+    residentPage,
+    guardianPage,
+  });
 
-  const residentPageCount = Math.max(1, Math.ceil(filteredResidents.length / pageSize));
-  const currentResidentPage = Math.min(residentPage, residentPageCount);
-  const pagedResidents = filteredResidents.slice(
-    (currentResidentPage - 1) * pageSize,
-    currentResidentPage * pageSize,
-  );
-  const guardianPageCount = Math.max(1, Math.ceil(filteredGuardians.length / pageSize));
-  const currentGuardianPage = Math.min(guardianPage, guardianPageCount);
-  const pagedGuardians = filteredGuardians.slice(
-    (currentGuardianPage - 1) * pageSize,
-    currentGuardianPage * pageSize,
-  );
+  const {
+    deleteTarget,
+    deleteBusy,
+    handleDeleteResident,
+    handleDeleteGuardian,
+    handleConfirmDelete,
+    closeDeleteConfirm,
+  } = useResidentManagementDelete({
+    residents,
+    guardians,
+    setSelectedResidentIds,
+    editingResidentId,
+    setEditingResidentId,
+    setEditingResidentDraft,
+    editingGuardianId,
+    setEditingGuardianId,
+    setEditingGuardianDraft,
+    loadAll,
+    setLoadError,
+  });
+
+  const {
+    handleToggleGuardianConsent,
+    handleBulkGuardianConsent,
+  } = useGuardianConsentActions({
+    guardians,
+    setGuardians,
+    setLoadError,
+  });
 
   function handleResidentSort(key: ResidentSortKey) {
     if (residentSortKey === key) {
@@ -339,15 +188,6 @@ export function ResidentManagementView() {
     }
   }
 
-  function handleDeleteResident(residentId: string) {
-    const target = residents.find((resident) => resident.id === residentId);
-    setDeleteTarget({
-      kind: "resident",
-      id: residentId,
-      name: target?.name ?? "선택한 입소자",
-    });
-  }
-
   function handleAddGuardian() {
     const linkedResident = selectedResident ?? residents[0];
     if (!linkedResident) {
@@ -382,55 +222,6 @@ export function ResidentManagementView() {
     } catch (err) {
       const msg = err instanceof Error ? err.message : "보호자 등록 중 오류가 발생했습니다.";
       setLoadError(msg);
-    }
-  }
-
-  function handleDeleteGuardian(guardianId: string) {
-    const target = guardians.find((guardian) => guardian.id === guardianId);
-    setDeleteTarget({
-      kind: "guardian",
-      id: guardianId,
-      name: target?.name ?? "선택한 보호자",
-    });
-  }
-
-  async function handleConfirmDelete() {
-    if (!deleteTarget || deleteBusy) return;
-
-    const idNum = Number(deleteTarget.id);
-    if (!Number.isFinite(idNum)) {
-      setDeleteTarget(null);
-      return;
-    }
-
-    setDeleteBusy(true);
-    try {
-      if (deleteTarget.kind === "resident") {
-        await apiDeleteResident(idNum);
-        setSelectedResidentIds((current) => current.filter((id) => id !== deleteTarget.id));
-        if (editingResidentId === deleteTarget.id) {
-          setEditingResidentId(undefined);
-          setEditingResidentDraft(null);
-        }
-      } else {
-        await apiDeleteGuardian(idNum);
-        if (editingGuardianId === deleteTarget.id) {
-          setEditingGuardianId(undefined);
-          setEditingGuardianDraft(null);
-        }
-      }
-
-      setDeleteTarget(null);
-      await loadAll();
-    } catch (err) {
-      const fallback =
-        deleteTarget.kind === "resident"
-          ? "입소자 삭제 중 오류가 발생했습니다."
-          : "보호자 삭제 중 오류가 발생했습니다.";
-      const msg = err instanceof Error ? err.message : fallback;
-      setLoadError(msg);
-    } finally {
-      setDeleteBusy(false);
     }
   }
 
@@ -502,78 +293,6 @@ export function ResidentManagementView() {
     setEditingResidentDraft((current) =>
       current && current.id === residentId ? { ...current, ...patch } : current,
     );
-  }
-
-  function handleToggleGuardianConsent(
-    residentId: string,
-    guardianId: string,
-    next: GuardianConsentToggleValue,
-  ) {
-    const previous = guardians.find((guardian) => guardian.id === guardianId);
-    setGuardians((current) =>
-      current.map((guardian) =>
-        guardian.id === guardianId ? { ...guardian, consentStatus: next } : guardian,
-      ),
-    );
-
-    const residentIdNum = Number(residentId);
-    const guardianIdNum = Number(guardianId);
-    if (!Number.isFinite(residentIdNum) || !Number.isFinite(guardianIdNum)) return;
-
-    void updateGuardianConsent(residentIdNum, guardianIdNum, next).catch((err) => {
-      if (previous) {
-        setGuardians((current) =>
-          current.map((guardian) =>
-            guardian.id === guardianId ? { ...guardian, consentStatus: previous.consentStatus } : guardian,
-          ),
-        );
-      }
-      const msg = err instanceof Error ? err.message : "보호자 수신 상태 변경 실패";
-      setLoadError(msg);
-    });
-  }
-
-  function handleBulkGuardianConsent(
-    targetGuardians: Guardian[],
-    next: GuardianConsentToggleValue,
-  ) {
-    const targets = targetGuardians.filter((guardian) => guardian.consentStatus !== next);
-    if (targets.length === 0) return;
-
-    const previousById = new Map(targets.map((guardian) => [guardian.id, guardian.consentStatus]));
-    const targetIds = new Set(targets.map((guardian) => guardian.id));
-    setGuardians((current) =>
-      current.map((guardian) =>
-        targetIds.has(guardian.id) ? { ...guardian, consentStatus: next } : guardian,
-      ),
-    );
-
-    void Promise.allSettled(
-      targets.map((guardian) => {
-        const residentIdNum = Number(guardian.residentId);
-        const guardianIdNum = Number(guardian.id);
-        if (!Number.isFinite(residentIdNum) || !Number.isFinite(guardianIdNum)) {
-          return Promise.reject(new Error("보호자 연결 정보가 올바르지 않습니다."));
-        }
-        return updateGuardianConsent(residentIdNum, guardianIdNum, next).then(() => guardian.id);
-      }),
-    ).then((results) => {
-      const failedIds = new Set<string>();
-      results.forEach((result, index) => {
-        if (result.status === "rejected") failedIds.add(targets[index].id);
-      });
-      if (failedIds.size === 0) return;
-
-      setGuardians((current) =>
-        current.map((guardian) => {
-          const previous = previousById.get(guardian.id);
-          return previous && failedIds.has(guardian.id)
-            ? { ...guardian, consentStatus: previous }
-            : guardian;
-        }),
-      );
-      setLoadError("일부 보호자 수신 상태 변경에 실패했습니다.");
-    });
   }
 
   function handleEditGuardian(guardianId?: string) {
@@ -818,9 +537,7 @@ export function ResidentManagementView() {
         <DeleteConfirmModal
           target={deleteTarget}
           busy={deleteBusy}
-          onClose={() => {
-            if (!deleteBusy) setDeleteTarget(null);
-          }}
+          onClose={closeDeleteConfirm}
           onConfirm={handleConfirmDelete}
         />
       ) : null}
