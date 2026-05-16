@@ -1,5 +1,6 @@
 import { ChevronDown, LogOut, UserRound } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useClickOutside } from "../hooks/use-click-outside";
 import { logout as requestLogout } from "../lib/auth-api";
 import { GUARDIAN_ROUTES } from "../lib/guardian-routes";
 
@@ -13,18 +14,7 @@ export function GuardianUserMenu({ name, className = "" }: GuardianUserMenuProps
   const containerRef = useRef<HTMLDivElement>(null);
   const displayName = name || "보호자";
 
-  useEffect(() => {
-    if (!open) return;
-
-    function handleClickOutside(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    }
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [open]);
+  useClickOutside(containerRef, () => setOpen(false), open);
 
   const handleLogout = async () => {
     try {
