@@ -26,8 +26,6 @@ frontend/
 ├── vite.config.ts
 ├── nginx.conf
 ├── Dockerfile
-├── postcss.config.mjs
-├── default_shadcn_theme.css
 ├── guidelines/
 │   └── Guidelines.md
 └── src/
