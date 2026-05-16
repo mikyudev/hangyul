@@ -1,6 +1,7 @@
-import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, ChevronRight, ClipboardList, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { GuardianErrorAlert } from "../components/guardian-alert";
+import { GuardianBackLink } from "../components/guardian-back-link";
 import { GuardianHeader } from "../components/guardian-header";
 import { GuardianMonthNavigator } from "../components/guardian-month-navigator";
 import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
@@ -243,14 +244,7 @@ export function GuardianRecordsPage() {
       <GuardianHeader guardianName={guardianName} active="records" />
 
       <main className="mx-auto w-full max-w-[1440px] px-5 py-6">
-        <a
-          href="/guardian/portal"
-          className="mb-5 inline-flex h-10 items-center gap-2 rounded-[8px] border border-[#C7D1DE] px-3 text-[14px] text-[#13233C] md:hidden"
-          style={{ fontWeight: 820 }}
-        >
-          <ChevronLeft className="h-4 w-4" />
-          홈으로
-        </a>
+        <GuardianBackLink variant="mobileButton" />
 
         <section className="border-b border-[#DDE5EE] pb-5">
           <h1 className="break-keep text-[34px] leading-tight text-[#07162E] md:text-[44px]" style={{ fontWeight: 930 }}>

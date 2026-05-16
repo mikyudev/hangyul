@@ -1,5 +1,4 @@
 import {
-  ChevronLeft,
   Clock,
   FileText,
   Phone,
@@ -7,6 +6,7 @@ import {
 import { useEffect, useState } from "react";
 import { GuardianBottomNav } from "../components/guardian-bottom-nav";
 import { GuardianErrorAlert } from "../components/guardian-alert";
+import { GuardianBackLink } from "../components/guardian-back-link";
 import { GuardianHeader } from "../components/guardian-header";
 import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
 import { useGuardianResidentDetails } from "../hooks/use-guardian-resident-details";
@@ -88,10 +88,7 @@ export function GuardianSupportPage() {
       <GuardianHeader guardianName={guardianName} />
 
       <main className="mx-auto w-full max-w-[1180px] px-5 py-6 pb-24 md:pb-12">
-        <a href="/guardian/portal" className="mb-5 inline-flex items-center gap-2 text-[14px] text-[#526072]" style={{ fontWeight: 760 }}>
-          <ChevronLeft className="h-4 w-4" />
-          홈으로
-        </a>
+        <GuardianBackLink />
 
         <section className="border-b border-[#D8E1EC] pb-5">
           <h1 className="break-keep text-[34px] leading-tight text-[#07162E] md:text-[46px]" style={{ fontWeight: 940 }}>
