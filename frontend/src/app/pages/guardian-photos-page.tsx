@@ -1,9 +1,7 @@
 import {
   BarChart3,
-  Bell,
   CalendarDays,
   Camera,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   FileText,
@@ -13,6 +11,8 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { GuardianNotificationButton } from "../components/guardian-notification";
+import { GuardianUserMenu } from "../components/guardian-user-menu";
 import { getCurrentUser } from "../lib/auth-api";
 import {
   listGuardianPortalDetailPhotos,
@@ -90,17 +90,6 @@ function sortPhotos(photos: GalleryPhoto[]) {
     if (uploadCompare !== 0) return uploadCompare;
     return b.photoId - a.photoId;
   });
-}
-
-function NotificationBell() {
-  return (
-    <span className="relative inline-flex h-10 w-10 items-center justify-center">
-      <Bell className="h-6 w-6 text-[#0B1D38]" />
-      <span className="absolute right-1 top-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#F04452] px-1 text-[11px] leading-none text-white">
-        3
-      </span>
-    </span>
-  );
 }
 
 function ResidentTabs({
@@ -313,31 +302,24 @@ export function GuardianPhotosPage() {
             </a>
           </nav>
           <div className="ml-auto flex items-center gap-3 md:ml-8">
-            <NotificationBell />
-            <button type="button" className="hidden items-center gap-2 text-[15px] text-[#17233C] md:flex" style={{ fontWeight: 820 }}>
-              {guardianName}님
-              <ChevronDown className="h-4 w-4" />
-            </button>
+            <GuardianNotificationButton />
+            <GuardianUserMenu name={guardianName} className="hidden md:block" />
           </div>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-[1440px] px-5 py-6 pb-24 md:pb-10">
         <section className="border-b border-[#D8E1EC] pb-5">
-          <p className="flex items-center gap-2 text-[14px] text-[#23734F]" style={{ fontWeight: 850 }}>
-            <ImageIcon className="h-4 w-4" />
-            사진 모아보기
-          </p>
-          <div className="mt-2 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
               <h1 className="break-keep text-[34px] leading-tight text-[#07162E] md:text-[44px]" style={{ fontWeight: 940 }}>
-                지금까지 받은 사진을 한곳에서 확인하세요
+                사진 모아보기
               </h1>
               <p className="mt-3 max-w-[720px] break-keep text-[16px] leading-relaxed text-[#526072]">
-                시설에서 보내준 활동 사진을 날짜별로 모아 보여드립니다. 사진을 누르면 크게 볼 수 있어요.
+                날짜별 사진을 바로 확인할 수 있어요.
               </p>
             </div>
-            <div className="grid w-full grid-cols-2 gap-3 md:w-[430px]">
+            <div className="w-full md:w-[210px]">
               <div className="flex min-h-[92px] items-center gap-3 rounded-[10px] border border-[#C7D1DE] bg-white px-4 py-3 shadow-[0_16px_34px_-30px_rgba(15,34,62,0.45)]">
                 <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[8px] bg-[#EAF5EF] text-[#23734F]">
                   <ImageIcon className="h-6 w-6" />
@@ -346,17 +328,6 @@ export function GuardianPhotosPage() {
                   <span className="block text-[13px] text-[#66758A]">받은 사진</span>
                   <span className="mt-1 block text-[26px] leading-none text-[#07162E]" style={{ fontWeight: 930 }}>
                     {photos.length}장
-                  </span>
-                </span>
-              </div>
-              <div className="flex min-h-[92px] items-center gap-3 rounded-[10px] border border-[#C7D1DE] bg-white px-4 py-3 shadow-[0_16px_34px_-30px_rgba(15,34,62,0.45)]">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[8px] bg-[#EEF4FF] text-[#2D68D8]">
-                  <CalendarDays className="h-6 w-6" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-[13px] text-[#66758A]">기록 날짜</span>
-                  <span className="mt-1 block text-[26px] leading-none text-[#07162E]" style={{ fontWeight: 930 }}>
-                    {groupedPhotos.length}일
                   </span>
                 </span>
               </div>

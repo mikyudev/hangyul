@@ -1,6 +1,8 @@
-import { Bell, CalendarDays, ChevronDown, FileText, Home, UserRound } from "lucide-react";
+import { CalendarDays, FileText, Home, LogOut, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
-import { getCurrentUser, type CurrentUser } from "../lib/auth-api";
+import { GuardianNotificationButton } from "../components/guardian-notification";
+import { GuardianUserMenu } from "../components/guardian-user-menu";
+import { getCurrentUser, logout as requestLogout, type CurrentUser } from "../lib/auth-api";
 import {
   listGuardianPortalResidents,
   type GuardianPortalResident,
@@ -28,17 +30,6 @@ function HangyeolTreeLogo({ className = "" }: { className?: string }) {
   );
 }
 
-function NotificationBell() {
-  return (
-    <span className="relative inline-flex h-10 w-10 items-center justify-center">
-      <Bell className="h-6 w-6 text-[#0B1D38]" />
-      <span className="absolute right-1 top-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#F04452] px-1 text-[11px] leading-none text-white">
-        3
-      </span>
-    </span>
-  );
-}
-
 export function GuardianMypagePage() {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [residents, setResidents] = useState<GuardianPortalResident[]>([]);
@@ -51,6 +42,15 @@ export function GuardianMypagePage() {
   }, []);
 
   const displayName = user?.nickname?.trim() || user?.name.trim() || "보호자";
+
+  const handleLogout = async () => {
+    try {
+      await requestLogout();
+    } catch {
+      // 로그아웃 요청이 실패해도 보호자 화면에서는 세션 종료 흐름을 계속 진행한다.
+    }
+    window.location.href = "/guardian/signup";
+  };
 
   return (
     <div className="min-h-[var(--app-vh)] bg-white text-[#101A2E]">
@@ -80,11 +80,8 @@ export function GuardianMypagePage() {
             </a>
           </nav>
           <div className="ml-auto flex items-center gap-3 md:ml-8">
-            <NotificationBell />
-            <button type="button" className="hidden items-center gap-2 text-[15px] text-[#17233C] md:flex" style={{ fontWeight: 820 }}>
-              {displayName}님
-              <ChevronDown className="h-4 w-4" />
-            </button>
+            <GuardianNotificationButton />
+            <GuardianUserMenu name={displayName} className="hidden md:block" />
           </div>
         </div>
       </header>
@@ -131,6 +128,30 @@ export function GuardianMypagePage() {
                 </p>
               )}
             </div>
+          </div>
+        </section>
+
+        <section className="mt-6 rounded-[12px] border border-[#E7C6C2] bg-white p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-[20px] text-[#13233C]" style={{ fontWeight: 900 }}>
+                로그아웃
+              </h2>
+              <p className="mt-1 text-[14px] text-[#66758A]">
+                공용 기기에서 사용하셨다면 로그아웃해 주세요.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                void handleLogout();
+              }}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-[8px] border border-[#E7C6C2] bg-white px-4 text-[14px] text-[#B42318] transition hover:bg-[#FFF4F3]"
+              style={{ fontWeight: 850 }}
+            >
+              <LogOut className="h-4 w-4" />
+              로그아웃
+            </button>
           </div>
         </section>
       </main>
