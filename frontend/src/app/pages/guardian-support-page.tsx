@@ -12,12 +12,11 @@ import { GuardianPageMain } from "../components/guardian-page-main";
 import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
 import { useGuardianResidentDetails } from "../hooks/use-guardian-resident-details";
 import { buildTelHref, formatGuardianPhoneNumber } from "../lib/guardian-contact-utils";
+import type { GuardianLoadState as LoadState } from "../lib/guardian-ui-types";
 import {
   getGuardianPortalDetail,
   type GuardianPortalDetail,
 } from "../lib/records-api";
-
-type LoadState = "idle" | "loading" | "ready" | "error";
 
 export function GuardianSupportPage() {
   const [contactState, setContactState] = useState<LoadState>("idle");
