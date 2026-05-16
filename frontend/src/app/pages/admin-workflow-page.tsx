@@ -258,6 +258,17 @@ export function AdminWorkflowPage() {
     setUploadError,
   });
 
+  const handleProgramDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsProgramDragging(false);
+    if (programUploading) return;
+    const file = event.dataTransfer.files?.[0];
+    if (file) {
+      void uploadProgramFile(file);
+    }
+  };
+
   const handleReupload = () => {
     closeCareRecordSse();
     setStage("idle");
@@ -364,7 +375,10 @@ export function AdminWorkflowPage() {
                     programUploadError={programUploadError}
                     programUploadDone={Boolean(programUploadResult)}
                     canContinue={uploadReady}
-                    onDrop={handleDrop}
+                    onDrop={(event) => {
+                      setIsDragging(false);
+                      handleDrop(event);
+                    }}
                     onDragOver={(event) => {
                       event.preventDefault();
                       if (!careRecordPrechecking) {

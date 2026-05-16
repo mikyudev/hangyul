@@ -3,6 +3,8 @@ package com.ssafy.k14f207.backend.management;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.k14f207.backend.management.controller.ManagementQueryController;
 import com.ssafy.k14f207.backend.management.dto.response.FacilityDetailResponse;
+import com.ssafy.k14f207.backend.management.dto.response.ResidentGuardianLinkItemResponse;
+import com.ssafy.k14f207.backend.management.dto.response.ResidentGuardianLinkListResponse;
 import com.ssafy.k14f207.backend.management.service.ManagementQueryService;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailListItemResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailListResponse;
@@ -100,6 +102,35 @@ class ManagementQueryControllerTest {
                 .andExpect(jsonPath("$.data.details[0].residentId").value(101))
                 .andExpect(jsonPath("$.data.details[0].residentName").value("Hong Gil Dong"))
                 .andExpect(jsonPath("$.data.details[0].recordDate").value("2026-05-10"));
+    }
+
+    @Test
+    @DisplayName("resident-guardian links endpoint works")
+    void listResidentGuardianLinks_success() throws Exception {
+        ResidentGuardianLinkListResponse response = ResidentGuardianLinkListResponse.from(List.of(
+                ResidentGuardianLinkItemResponse.builder()
+                        .residentId(101L)
+                        .residentName("Hong Gil Dong")
+                        .room("301")
+                        .guardianId(201L)
+                        .guardianName("Guardian A")
+                        .relationship("딸")
+                        .consentStatus("CONSENTED")
+                        .build()
+        ));
+
+        given(managementQueryService.listResidentGuardianLinks(
+                nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class)
+        )).willReturn(response);
+
+        mockMvc.perform(get("/api/management/resident-guardians"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.totalCount").value(1))
+                .andExpect(jsonPath("$.data.links[0].residentId").value(101))
+                .andExpect(jsonPath("$.data.links[0].guardianId").value(201))
+                .andExpect(jsonPath("$.data.links[0].relationship").value("딸"))
+                .andExpect(jsonPath("$.data.links[0].consentStatus").value("CONSENTED"));
     }
 
     @Test

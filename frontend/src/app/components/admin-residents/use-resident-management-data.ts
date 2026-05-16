@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import type { Guardian, Resident } from "./types";
 import { mapGuardian, mapResident } from "./resident-management-utils";
 import {
-  getResidentDetail,
   listGuardians,
+  listResidentGuardianLinks,
   listResidents,
   type ConsentStatus,
-  type ResidentGuardianSummary,
+  type ResidentGuardianLinkItem,
 } from "../../lib/management-api";
 
 export function useResidentManagementData() {
@@ -18,23 +18,25 @@ export function useResidentManagementData() {
   const loadAll = useCallback(async () => {
     setLoadError(null);
     try {
-      const [residentsResult, guardiansResult] = await Promise.all([
+      const [residentsResult, guardiansResult, residentGuardianLinksResult] = await Promise.all([
         listResidents(),
         listGuardians(),
+        listResidentGuardianLinks(),
       ]);
 
-      // 각 입소자의 detail을 병렬로 가져와 보호자-입소자 연결 정보 확보
-      const residentDetails = await Promise.all(
-        residentsResult.residents.map((r) =>
-          getResidentDetail(r.residentId).catch(() => null),
-        ),
-      );
-
-      // 입소자별 보호자 링크 맵
-      const residentLinks = new Map<number, ResidentGuardianSummary[]>();
-      for (const detail of residentDetails) {
-        if (detail) residentLinks.set(detail.residentId, detail.guardians);
+      const linksByResidentId = new Map<number, ResidentGuardianLinkItem[]>();
+      for (const link of residentGuardianLinksResult.links) {
+        const links = linksByResidentId.get(link.residentId) ?? [];
+        links.push(link);
+        linksByResidentId.set(link.residentId, links);
       }
+
+      // 입소자 목록 정렬 순서를 기준으로 연결 맵을 구성해 기존 화면 동작 순서를 유지한다.
+      const residentLinks = new Map<number, ResidentGuardianLinkItem[]>();
+      for (const resident of residentsResult.residents) {
+        residentLinks.set(resident.residentId, linksByResidentId.get(resident.residentId) ?? []);
+      }
+
       // 보호자 → (첫 번째로 발견된) 입소자/관계/동의상태 맵
       const guardianResidentMap = new Map<
         number,

@@ -13,8 +13,8 @@ import {
 import { AdminFooter } from "../components/admin-dashboard/admin-footer";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import {
-  getResidentDetail,
   listGuardians,
+  listResidentGuardianLinks,
   listResidents,
 } from "../lib/management-api";
 
@@ -199,40 +199,33 @@ function relevanceScore(item: SearchItem, query: string, filters: string[]) {
 }
 
 async function loadSearchItems(): Promise<SearchItem[]> {
-  const [residentsResult, guardiansResult] = await Promise.all([
+  const [residentsResult, guardiansResult, residentGuardianLinksResult] = await Promise.all([
     listResidents(),
     listGuardians(),
+    listResidentGuardianLinks(),
   ]);
 
-  // 보호자→연결 입소자 매핑을 위해 입소자 detail을 병렬 조회
-  const details = await Promise.all(
-    residentsResult.residents.map((r) =>
-      getResidentDetail(r.residentId).catch(() => null),
-    ),
-  );
-  const residentGuardianTags = new Map<number, string[]>();
+  const residentGuardianTagSets = new Map<number, Set<string>>();
   const guardianResidentMap = new Map<
     number,
     Array<{ name: string; room: string | null; relationship: string | null; consentStatus?: string }>
   >();
 
-  for (const detail of details) {
-    if (!detail) continue;
-    residentGuardianTags.set(
-      detail.residentId,
-      uniqueValues(detail.guardians.map((guardian) => guardian.relationship)),
-    );
-
-    for (const link of detail.guardians) {
-      const links = guardianResidentMap.get(link.guardianId) ?? [];
-      links.push({
-        name: detail.name,
-        room: detail.room,
-        relationship: link.relationship,
-        consentStatus: link.consentStatus,
-      });
-      guardianResidentMap.set(link.guardianId, links);
+  for (const link of residentGuardianLinksResult.links) {
+    if (link.relationship) {
+      const tags = residentGuardianTagSets.get(link.residentId) ?? new Set<string>();
+      tags.add(link.relationship);
+      residentGuardianTagSets.set(link.residentId, tags);
     }
+
+    const links = guardianResidentMap.get(link.guardianId) ?? [];
+    links.push({
+      name: link.residentName,
+      room: link.room,
+      relationship: link.relationship,
+      consentStatus: link.consentStatus,
+    });
+    guardianResidentMap.set(link.guardianId, links);
   }
 
   const residentItems: SearchItem[] = residentsResult.residents.map((resident) => {
@@ -254,7 +247,9 @@ async function loadSearchItems(): Promise<SearchItem[]> {
         resident.name,
         ...locations,
         admission,
-        ...(residentGuardianTags.get(resident.residentId) ?? []),
+        ...(residentGuardianTagSets.has(resident.residentId)
+          ? Array.from(residentGuardianTagSets.get(resident.residentId) ?? [])
+          : []),
       ].filter(Boolean),
     };
   });

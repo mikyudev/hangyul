@@ -12,6 +12,8 @@ import com.ssafy.k14f207.backend.management.dto.response.GuardianListResponse;
 import com.ssafy.k14f207.backend.management.dto.response.GuardianResidentSummaryResponse;
 import com.ssafy.k14f207.backend.management.dto.response.GuardianSummaryResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentDetailResponse;
+import com.ssafy.k14f207.backend.management.dto.response.ResidentGuardianLinkItemResponse;
+import com.ssafy.k14f207.backend.management.dto.response.ResidentGuardianLinkListResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentGuardianSummaryResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentListResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentSummaryResponse;
@@ -102,6 +104,39 @@ public class ManagementQueryService {
                 .toList();
 
         return ResidentListResponse.from(items);
+    }
+
+    @Transactional(readOnly = true)
+    public ResidentGuardianLinkListResponse listResidentGuardianLinks(UserPrincipal userPrincipal) {
+        Long facilityId = resolveFacilityId(userPrincipal);
+
+        List<Resident> residents = residentRepository.findByFacilityIdOrderByAdmittedAtDescIdDesc(facilityId);
+        if (residents.isEmpty()) {
+            return ResidentGuardianLinkListResponse.from(List.of());
+        }
+
+        Map<Long, Resident> residentById = residents.stream()
+                .collect(Collectors.toMap(Resident::getId, Function.identity()));
+        Set<Long> residentIds = residentById.keySet();
+
+        List<ResidentGuardian> residentGuardians = residentGuardianRepository.findByResidentIdIn(residentIds);
+        if (residentGuardians.isEmpty()) {
+            return ResidentGuardianLinkListResponse.from(List.of());
+        }
+
+        Set<Long> guardianIds = residentGuardians.stream().map(ResidentGuardian::getGuardianId).collect(Collectors.toSet());
+        Map<Long, Guardian> guardianById = guardianRepository.findAllById(guardianIds).stream()
+                .collect(Collectors.toMap(Guardian::getId, Function.identity()));
+
+        List<ResidentGuardianLinkItemResponse> links = residentGuardians.stream()
+                .map(link -> toResidentGuardianLink(link, residentById, guardianById))
+                .filter(java.util.Objects::nonNull)
+                .sorted(java.util.Comparator
+                        .comparing(ResidentGuardianLinkItemResponse::getResidentId)
+                        .thenComparing(ResidentGuardianLinkItemResponse::getGuardianId))
+                .toList();
+
+        return ResidentGuardianLinkListResponse.from(links);
     }
 
     @Transactional(readOnly = true)
@@ -378,6 +413,19 @@ public class ManagementQueryService {
             return null;
         }
         return GuardianResidentSummaryResponse.from(resident, link);
+    }
+
+    private ResidentGuardianLinkItemResponse toResidentGuardianLink(
+            ResidentGuardian link,
+            Map<Long, Resident> residentById,
+            Map<Long, Guardian> guardianById
+    ) {
+        Resident resident = residentById.get(link.getResidentId());
+        Guardian guardian = guardianById.get(link.getGuardianId());
+        if (resident == null || guardian == null) {
+            return null;
+        }
+        return ResidentGuardianLinkItemResponse.from(resident, guardian, link);
     }
 
     private String normalizeKeyword(String keyword) {

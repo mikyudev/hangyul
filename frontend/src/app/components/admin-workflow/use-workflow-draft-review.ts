@@ -61,9 +61,11 @@ export function useWorkflowDraftReview({
   const draftSaveTimers = useRef<Record<string, number>>({});
   const pendingDraftSaves = useRef<Record<string, { draftId: number; payload: string }>>({});
   const loadedDraftIds = useRef<Set<string>>(new Set());
+  const previewBatchToken = useRef(0);
 
   useEffect(() => {
     return () => {
+      previewBatchToken.current += 1;
       for (const [residentId, timer] of Object.entries(draftSaveTimers.current)) {
         window.clearTimeout(timer);
         const pending = pendingDraftSaves.current[residentId];
@@ -88,7 +90,40 @@ export function useWorkflowDraftReview({
       });
   };
 
+  const hydrateDraftPreviewsInBackground = (
+    targets: Array<{ id: string; draftId: number }>,
+    batchToken: number,
+  ) => {
+    if (targets.length === 0) return;
+
+    const workerCount = Math.min(4, targets.length);
+    let cursor = 0;
+
+    const worker = async () => {
+      while (cursor < targets.length) {
+        if (previewBatchToken.current !== batchToken) return;
+        const target = targets[cursor++];
+        if (loadedDraftIds.current.has(target.id)) {
+          continue;
+        }
+        loadedDraftIds.current.add(target.id);
+
+        try {
+          const preview = await getDraftPreview(target.draftId);
+          if (previewBatchToken.current !== batchToken) return;
+          setRows((current) => current.map((row) => (row.id === target.id ? applyPreview(row, preview) : row)));
+        } catch {
+          loadedDraftIds.current.delete(target.id);
+        }
+      }
+    };
+
+    void Promise.all(Array.from({ length: workerCount }, () => worker()));
+  };
+
   const fetchDraftsAndSetRows = async (restore?: FetchDraftRestore) => {
+    previewBatchToken.current += 1;
+    const currentBatchToken = previewBatchToken.current;
     try {
       setActivityFilter(restore?.activityFilter ?? "전체");
       setProgramParticipantIds(null);
@@ -98,24 +133,29 @@ export function useWorkflowDraftReview({
       loadedDraftIds.current.clear();
 
       const initialRows = drafts.map(mapDraftToRow);
-      const previews = await Promise.all(drafts.map((draft) => getDraftPreview(draft.draftId).catch(() => null)));
+      setRows(initialRows);
 
-      const populatedRows = initialRows.map((row, idx) => {
-        const preview = previews[idx];
-        if (!preview) return row;
-        loadedDraftIds.current.add(row.id);
-        return applyPreview(row, preview);
-      });
-      setRows(populatedRows);
-
-      const firstReal = populatedRows.find((row) => derivedStatus(row) === "특이사항");
-      const autoSelected = firstReal ?? populatedRows[0];
+      const firstReal = initialRows.find((row) => derivedStatus(row) === "특이사항");
+      const autoSelected = firstReal ?? initialRows[0];
       const restoredSelected = restore?.selectedId
-        ? populatedRows.find((row) => row.id === restore.selectedId)
+        ? initialRows.find((row) => row.id === restore.selectedId)
         : null;
-      setSelectedId(restoredSelected?.id ?? autoSelected?.id);
+      const selectedRowId = restoredSelected?.id ?? autoSelected?.id;
+      setSelectedId(selectedRowId);
       onRestoreComplete();
       setStage("results");
+
+      const selectedRow = selectedRowId
+        ? initialRows.find((row) => row.id === selectedRowId)
+        : undefined;
+      if (selectedRow?.draftId) {
+        loadPreviewForRow(selectedRow.id, selectedRow.draftId);
+      }
+
+      const hydrationTargets = initialRows
+        .filter((row) => row.id !== selectedRowId)
+        .map((row) => ({ id: row.id, draftId: row.draftId }));
+      hydrateDraftPreviewsInBackground(hydrationTargets, currentBatchToken);
     } catch (err) {
       onRestoreComplete();
       const msg = err instanceof Error ? err.message : "초안 목록을 불러오지 못했습니다.";

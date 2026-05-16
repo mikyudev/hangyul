@@ -7,6 +7,7 @@ import com.ssafy.k14f207.backend.management.dto.response.FacilityDetailResponse;
 import com.ssafy.k14f207.backend.management.dto.response.GuardianDetailResponse;
 import com.ssafy.k14f207.backend.management.dto.response.GuardianListResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentDetailResponse;
+import com.ssafy.k14f207.backend.management.dto.response.ResidentGuardianLinkListResponse;
 import com.ssafy.k14f207.backend.management.dto.response.ResidentListResponse;
 import com.ssafy.k14f207.backend.management.service.ManagementQueryService;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailResponse;
@@ -59,6 +60,14 @@ public class ManagementQueryController {
     ) {
         ResidentListResponse response = managementQueryService.listResidents(userPrincipal, keyword);
         return ApiResponse.success("어르신 목록 조회 성공", response);
+    }
+
+    @GetMapping("/resident-guardians")
+    public ApiResponse<ResidentGuardianLinkListResponse> listResidentGuardianLinks(
+            @CurrentUser UserPrincipal userPrincipal
+    ) {
+        ResidentGuardianLinkListResponse response = managementQueryService.listResidentGuardianLinks(userPrincipal);
+        return ApiResponse.success("입소자-보호자 연결 조회 성공", response);
     }
 
     @GetMapping("/residents/{residentId}")
