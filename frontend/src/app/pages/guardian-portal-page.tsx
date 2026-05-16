@@ -31,26 +31,20 @@ import {
   getMonthCalendarDays,
   getMonthValue,
 } from "../lib/guardian-date-utils";
+import {
+  mapGuardianProgramDay,
+  type GuardianProgramSchedule as PortalProgramSchedule,
+} from "../lib/guardian-program-utils";
 import { buildGuardianDetailHref, getResidentFacilityLabel } from "../lib/guardian-resident-utils";
 import {
   getMonthlyProgram,
   type GuardianPortalDetailSummary,
   type GuardianPortalResident,
-  type MonthlyProgramRawDay,
-  type MonthlyProgramRawProgram,
 } from "../lib/records-api";
 
 type DetailLoadState = GuardianResidentDetailLoadState;
 type IconType = ComponentType<{ className?: string }>;
 type ProgramLoadState = "idle" | "loading" | "ready" | "error";
-type PortalProgramSchedule = {
-  id: string;
-  date: string;
-  title: string;
-  time: string;
-  category: string;
-  groupName: string;
-};
 const HERO_ROTATE_MS = 5000;
 
 const UI_TEXT = {
@@ -86,47 +80,6 @@ function getGuardianLabel(name: string) {
   const trimmed = name.trim();
   if (!trimmed || trimmed === "보호자") return "보호자님";
   return `${trimmed} 보호자님`;
-}
-
-function getProgramTitle(program: MonthlyProgramRawProgram) {
-  return program.title?.trim() || program.rawText?.trim() || "프로그램";
-}
-
-function getProgramTime(program: MonthlyProgramRawProgram) {
-  const start = program.startTime?.trim();
-  const end = program.endTime?.trim();
-  if (start && end) return `${start} - ${end}`;
-  return start || end || "시간 미정";
-}
-
-function mapPortalPrograms(day: MonthlyProgramRawDay): PortalProgramSchedule[] {
-  const programs =
-    day.programs.length > 0
-      ? day.programs
-      : day.rawCellText?.trim()
-        ? [
-            {
-              category: null,
-              groupName: null,
-              title: day.rawCellText,
-              startTime: null,
-              endTime: null,
-              durationMinutes: null,
-              externalInstructor: false,
-              volunteer: false,
-              rawText: day.rawCellText,
-            },
-          ]
-        : [];
-
-  return programs.map((program, index) => ({
-    id: `${day.date}-${index}-${getProgramTitle(program)}`,
-    date: day.date,
-    title: getProgramTitle(program),
-    time: getProgramTime(program),
-    category: program.category?.trim() || "일정",
-    groupName: program.groupName?.trim() || "",
-  }));
 }
 
 function ResidentSelector({
@@ -498,7 +451,7 @@ function ProgramCalendarPanel() {
     getMonthlyProgram(monthValue)
       .then((detail) => {
         if (cancelled) return;
-        setProgramSchedules(detail.rawData?.days.flatMap(mapPortalPrograms) ?? []);
+        setProgramSchedules(detail.rawData?.days.flatMap(mapGuardianProgramDay) ?? []);
         setProgramState("ready");
       })
       .catch(() => {
