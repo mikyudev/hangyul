@@ -1,7 +1,8 @@
-import { ChevronLeft, Clock, X } from "lucide-react";
+import { Clock, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { GuardianBottomNav } from "../components/guardian-bottom-nav";
 import { GuardianErrorAlert } from "../components/guardian-alert";
+import { GuardianBackLink } from "../components/guardian-back-link";
 import { GuardianHeader } from "../components/guardian-header";
 import { GuardianMonthNavigator } from "../components/guardian-month-navigator";
 import { useGuardianProfile } from "../hooks/use-guardian-profile";
@@ -129,10 +130,7 @@ export function GuardianProgramsPage() {
       <GuardianHeader guardianName={guardianName} active="programs" />
 
       <main className="mx-auto w-full max-w-[1440px] px-5 py-6 pb-24 md:pb-12">
-        <a href="/guardian/portal" className="mb-5 inline-flex items-center gap-2 text-[14px] text-[#526072]" style={{ fontWeight: 760 }}>
-          <ChevronLeft className="h-4 w-4" />
-          홈으로
-        </a>
+        <GuardianBackLink />
 
         <section className="border-b border-[#D8E1EC] pb-5">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
