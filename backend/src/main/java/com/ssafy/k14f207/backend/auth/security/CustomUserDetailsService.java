@@ -3,7 +3,6 @@ package com.ssafy.k14f207.backend.auth.security;
 import com.ssafy.k14f207.backend.global.exception.ResourceNotFoundException;
 import com.ssafy.k14f207.backend.user.entity.AuthProvider;
 import com.ssafy.k14f207.backend.user.entity.User;
-import com.ssafy.k14f207.backend.user.entity.UserType;
 import com.ssafy.k14f207.backend.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -36,8 +35,6 @@ public class CustomUserDetailsService implements UserDetailsService {
             throw new UsernameNotFoundException("User not found with email : " + email);
         }
 
-        validateUserType(user.getUserType(), "email", email);
-
         return UserPrincipal.create(user);
     }
 
@@ -47,14 +44,6 @@ public class CustomUserDetailsService implements UserDetailsService {
             () -> new ResourceNotFoundException("User", "id", id)
         );
 
-        validateUserType(user.getUserType(), "id", id);
-
         return UserPrincipal.create(user);
-    }
-
-    private void validateUserType(UserType userType, String field, Object value) {
-        if (userType == null) {
-            throw new UsernameNotFoundException("User type is missing with " + field + " : " + value);
-        }
     }
 }

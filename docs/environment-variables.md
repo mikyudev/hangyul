@@ -88,9 +88,6 @@ KAFKA_BOOTSTRAP_SERVERS=localhost:29092
 | 변수 | 설명 |
 |---|---|
 | `SPRING_PROFILES_ACTIVE` | Spring 프로파일 (`local`/`dev`/`prod`) |
-| `SPRING_JPA_HIBERNATE_DDL_AUTO` | Hibernate DDL mode (`validate`/`update`) |
-| `SPRING_JPA_SHOW_SQL` | Print SQL to backend logs (`true`/`false`) |
-| `SPRING_JPA_FORMAT_SQL` | Pretty-print Hibernate SQL logs (`true`/`false`) |
 
 ### PostgreSQL
 

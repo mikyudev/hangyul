@@ -43,10 +43,6 @@ public class UserPrincipal implements OAuth2User, UserDetails {
     }
 
     private static List<GrantedAuthority> buildAuthorities(UserType userType) {
-        if (userType == null) {
-            throw new IllegalArgumentException("userType must not be null");
-        }
-
         String role = userType == UserType.FACILITY ? "ROLE_FACILITY" : "ROLE_GUARDIAN";
         return Collections.singletonList(new SimpleGrantedAuthority(role));
     }
