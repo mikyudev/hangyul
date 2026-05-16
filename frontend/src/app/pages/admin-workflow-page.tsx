@@ -35,12 +35,12 @@ import {
 import { useWorkflowPhotoUploads } from "../components/admin-workflow/use-workflow-photo-uploads";
 import { useWorkflowProgramFilter } from "../components/admin-workflow/use-workflow-program-filter";
 import { useWorkflowProgramUpload } from "../components/admin-workflow/use-workflow-program-upload";
+import { useWorkflowReviewTable } from "../components/admin-workflow/use-workflow-review-table";
 import { useWorkflowSendFlow } from "../components/admin-workflow/use-workflow-send-flow";
 import {
   buildNotablePatch,
   derivedStatus,
   mapDraftToRow,
-  pageSize,
   type SectionKey,
   type SendPhotoSummary,
   type UploadRow,
@@ -140,6 +140,26 @@ export function AdminWorkflowPage() {
     setPhotoError,
     setProgramParticipantIds,
     setProgramParticipantsLoading,
+  });
+  const {
+    pageCount,
+    currentPage,
+    pagedRows,
+    filteredSendableCount,
+    filteredSelectedCount,
+    toggleRowChecked,
+    clearSelection,
+    toggleAllChecked,
+    updateSort,
+  } = useWorkflowReviewTable({
+    filteredRows,
+    page,
+    sortField,
+    sortDirection,
+    setPage,
+    setRows,
+    setSortField,
+    setSortDirection,
   });
   // pendingUploadId: 중복 업로드 결정 대기 중인 ID
   const [duplicateWarning, setDuplicateWarning] = useState<{
@@ -795,40 +815,6 @@ export function AdminWorkflowPage() {
     setStage,
     setUploadError,
   });
-  const toggleRowChecked = (id: string) => {
-    setRows((current) =>
-      current.map((row) => {
-        if (row.id !== id) return row;
-        if (row.status === "오류") return row;
-        return { ...row, selected: !row.selected };
-      }),
-    );
-  };
-
-  const clearSelection = () => {
-    setRows((current) => current.map((row) => (row.selected ? { ...row, selected: false } : row)));
-  };
-
-  const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize));
-  const currentPage = Math.min(page, pageCount);
-  const pagedRows = filteredRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const filteredSendableRows = filteredRows.filter((row) => row.status !== "오류");
-  const filteredSendableCount = filteredSendableRows.length;
-  const filteredSelectedCount = filteredSendableRows.filter((row) => row.selected).length;
-
-  const toggleAllChecked = () => {
-    const targetIds = new Set(filteredSendableRows.map((row) => row.id));
-    const allSelected =
-      filteredSendableCount > 0 && filteredSelectedCount === filteredSendableCount;
-
-    setRows((current) =>
-      current.map((row) => {
-        if (!targetIds.has(row.id)) return row;
-        return { ...row, selected: !allSelected };
-      }),
-    );
-  };
-
   const updateRowSection = (
     residentId: string,
     key: SectionKey,
@@ -907,22 +893,8 @@ export function AdminWorkflowPage() {
     setSelectedId(notableIds[next]);
   };
 
-  const updateSort = (field: SortField) => {
-    const nextDirection =
-      sortField === field
-        ? sortDirection === "asc"
-          ? "desc"
-          : "asc"
-        : field === "updatedAt"
-          ? "desc"
-          : "asc";
-    setSortField(field);
-    setSortDirection(nextDirection);
-    setPage(1);
-  };
-
   // ─── Send flow (발송 단계) ───────────────────────────────────────────────────
-  const bulkPhotoTargetCount = filteredRows.filter((row) => row.status !== "오류").length;
+  const bulkPhotoTargetCount = filteredSendableCount;
   const photoUploadEnabled = selectedProgramId !== null && !photoUploading && !programParticipantsLoading;
   const careRecordUploadReady = Boolean(
     careRecordFileName &&
