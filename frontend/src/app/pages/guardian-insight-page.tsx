@@ -17,12 +17,11 @@ import {
   getRecentSevenDates,
   parseLocalDate as parseDate,
 } from "../lib/guardian-date-utils";
+import type { GuardianLoadState as LoadState } from "../lib/guardian-ui-types";
 import {
   getGuardianPortalDetail,
   type GuardianPortalDetail,
 } from "../lib/records-api";
-
-type LoadState = "idle" | "loading" | "ready" | "error";
 type MetricMode = "all" | "bp" | "temp";
 
 type ReportPoint = {

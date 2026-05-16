@@ -15,14 +15,13 @@ import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
 import { useGuardianResidentDetails } from "../hooks/use-guardian-resident-details";
 import { formatDateLabel, formatTimeLabel } from "../lib/guardian-date-utils";
 import { buildGuardianDetailHref } from "../lib/guardian-resident-utils";
+import type { GuardianLoadState as LoadState } from "../lib/guardian-ui-types";
 import {
   listGuardianPortalDetailPhotos,
   type GuardianPortalDetailSummary,
   type GuardianPortalPhotoItem,
   type GuardianPortalResident,
 } from "../lib/records-api";
-
-type LoadState = "idle" | "loading" | "ready" | "error";
 
 type GalleryPhoto = GuardianPortalPhotoItem & {
   detailId: number;

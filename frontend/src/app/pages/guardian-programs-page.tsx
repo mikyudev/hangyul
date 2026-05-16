@@ -15,13 +15,12 @@ import {
   getMonthCalendarDays,
   getMonthValue,
 } from "../lib/guardian-date-utils";
+import type { GuardianLoadState as LoadState } from "../lib/guardian-ui-types";
 import {
   getMonthlyProgram,
   type MonthlyProgramRawDay,
   type MonthlyProgramRawProgram,
 } from "../lib/records-api";
-
-type LoadState = "idle" | "loading" | "ready" | "error";
 
 type ProgramSchedule = {
   id: string;
