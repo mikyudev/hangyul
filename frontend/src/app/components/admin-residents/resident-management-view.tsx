@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Loader2, X } from "lucide-react";
+import { ChevronRight, Loader2, X } from "lucide-react";
 import { useResidentManagementData } from "./use-resident-management-data";
 import { useResidentManagementLists } from "./use-resident-management-lists";
 import type { Guardian, Resident } from "./types";
