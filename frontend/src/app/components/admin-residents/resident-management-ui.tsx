@@ -53,30 +53,6 @@ export function TableInput({
   );
 }
 
-export function TableSelect<T extends string>({
-  value,
-  options,
-  onChange,
-}: {
-  value: T;
-  options: readonly T[];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <select
-      value={value}
-      onChange={(event) => onChange(event.target.value as T)}
-      className="h-8 w-full min-w-0 border border-[#CAD3DF] bg-white px-2 text-[12.5px] text-[#172033] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
-    >
-      {options.map((option) => (
-        <option key={option} value={option}>
-          {option}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 export function DataPager({
   page,
   pageCount,
@@ -284,7 +260,7 @@ export function IconAction({
   );
 }
 
-export function InnerTabs({
+function InnerTabs({
   activeTab,
   onChange,
 }: {

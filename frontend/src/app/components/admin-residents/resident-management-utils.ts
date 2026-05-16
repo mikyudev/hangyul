@@ -2,7 +2,7 @@ import type { Guardian, Resident } from "./types";
 import type { ConsentStatus, GuardianSummary, ResidentSummary } from "../../lib/management-api";
 // ─── 백엔드 ↔ UI 타입 매퍼 ──────────────────────────────────────────────────────
 
-export function deriveFloor(room: string | null | undefined): string {
+function deriveFloor(room: string | null | undefined): string {
   if (!room) return "층 미정";
   const trimmed = room.trim();
   if (!trimmed) return "층 미정";
@@ -14,7 +14,7 @@ export function deriveFloor(room: string | null | undefined): string {
   return "기타";
 }
 
-export function dotDate(iso: string | null | undefined): string {
+function dotDate(iso: string | null | undefined): string {
   if (!iso) return "";
   return iso.replaceAll("-", ".");
 }
