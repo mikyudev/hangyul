@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { GuardianBottomNav } from "../components/guardian-bottom-nav";
 import { GuardianErrorAlert } from "../components/guardian-alert";
 import { GuardianBackLink } from "../components/guardian-back-link";
+import { GuardianEmptyMessage } from "../components/guardian-empty-message";
 import { GuardianHeader } from "../components/guardian-header";
 import { GuardianMonthNavigator } from "../components/guardian-month-navigator";
 import { useGuardianProfile } from "../hooks/use-guardian-profile";
@@ -246,9 +247,9 @@ export function GuardianProgramsPage() {
               ))}
             </ul>
           ) : (
-            <p className="mt-4 rounded-[10px] border border-dashed border-[#C6D1DE] bg-white p-5 text-[15px] text-[#66758A]">
+            <GuardianEmptyMessage className="mt-4" surface="white">
               선택한 날짜에 등록된 프로그램 일정이 없습니다.
-            </p>
+            </GuardianEmptyMessage>
           )}
         </section>
       </main>
