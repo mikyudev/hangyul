@@ -4,7 +4,7 @@ import { GuardianBrandLink } from "./guardian-logo";
 import { GuardianNotificationButton } from "./guardian-notification";
 import { GuardianUserMenu } from "./guardian-user-menu";
 
-export type GuardianHeaderActive = "home" | "records" | "programs" | "insights" | null;
+type GuardianHeaderActive = "home" | "records" | "programs" | "insights" | null;
 
 type GuardianHeaderProps = {
   guardianName: string;

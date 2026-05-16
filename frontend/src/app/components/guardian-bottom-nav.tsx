@@ -1,7 +1,7 @@
 import { CalendarDays, Home, UserRound } from "lucide-react";
 import { GUARDIAN_ROUTES } from "../lib/guardian-routes";
 
-export type GuardianBottomNavActive = "home" | "programs" | "mypage";
+type GuardianBottomNavActive = "home" | "programs" | "mypage";
 
 type GuardianBottomNavProps = {
   active?: GuardianBottomNavActive | null;
