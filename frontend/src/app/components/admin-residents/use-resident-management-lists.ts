@@ -13,6 +13,10 @@ import {
   type SortDirection,
 } from "./resident-management-utils";
 
+function safeText(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
 type UseResidentManagementListsArgs = {
   residents: Resident[];
   guardians: Guardian[];
@@ -49,7 +53,7 @@ export function useResidentManagementLists({
   guardianPage,
 }: UseResidentManagementListsArgs) {
   const floors = useMemo(
-    () => ["전체", ...Array.from(new Set(residents.map((resident) => resident.floor)))],
+    () => ["전체", ...Array.from(new Set(residents.map((resident) => safeText(resident.floor))))],
     [residents],
   );
 
@@ -68,7 +72,7 @@ export function useResidentManagementLists({
 
     const nextResidents = residents.filter((resident) => {
       const linkedGuardians = guardianMap.get(resident.id) ?? [];
-      const floorMatches = floorFilter === "전체" || resident.floor === floorFilter;
+      const floorMatches = floorFilter === "전체" || safeText(resident.floor) === floorFilter;
       const guardianCountMatches =
         guardianCountFilter === "전체" ||
         (guardianCountFilter === "0명" && linkedGuardians.length === 0) ||
@@ -77,11 +81,11 @@ export function useResidentManagementLists({
       const keywordMatches =
         !keyword ||
         [
-          resident.name,
-          resident.room,
-          resident.floor,
-          resident.birthDate,
-          resident.admissionDate,
+          safeText(resident.name),
+          safeText(resident.room),
+          safeText(resident.floor),
+          safeText(resident.birthDate),
+          safeText(resident.admissionDate),
         ].some((field) => field.includes(keyword));
 
       return floorMatches && guardianCountMatches && keywordMatches;
@@ -91,11 +95,13 @@ export function useResidentManagementLists({
     return [...nextResidents].sort((a, b) => {
       let result = 0;
 
-      if (residentSortKey === "name") result = compareText(a.name, b.name);
-      if (residentSortKey === "age") result = getAge(a.birthDate) - getAge(b.birthDate);
-      if (residentSortKey === "admissionDate") result = dateValue(a.admissionDate) - dateValue(b.admissionDate);
-      if (residentSortKey === "floor") result = compareText(a.floor, b.floor);
-      if (residentSortKey === "room") result = compareText(a.room, b.room);
+      if (residentSortKey === "name") result = compareText(safeText(a.name), safeText(b.name));
+      if (residentSortKey === "age") result = getAge(safeText(a.birthDate)) - getAge(safeText(b.birthDate));
+      if (residentSortKey === "admissionDate") {
+        result = dateValue(safeText(a.admissionDate)) - dateValue(safeText(b.admissionDate));
+      }
+      if (residentSortKey === "floor") result = compareText(safeText(a.floor), safeText(b.floor));
+      if (residentSortKey === "room") result = compareText(safeText(a.room), safeText(b.room));
       if (residentSortKey === "guardianCount") {
         result =
           (guardianMap.get(a.id)?.length ?? 0) -
@@ -135,13 +141,13 @@ export function useResidentManagementLists({
       const keywordMatches =
         !keyword ||
         [
-          guardian.name,
-          guardian.phone,
-          guardian.relation,
-          consentStatusLabel[guardian.consentStatus],
-          linkedResident?.name ?? "",
-          linkedResident?.floor ?? "",
-          linkedResident?.room ?? "",
+          safeText(guardian.name),
+          safeText(guardian.phone),
+          safeText(guardian.relation),
+          safeText(consentStatusLabel[guardian.consentStatus]),
+          safeText(linkedResident?.name),
+          safeText(linkedResident?.floor),
+          safeText(linkedResident?.room),
         ].some((field) => field.includes(keyword));
 
       return statusMatches && floorMatches && keywordMatches;
@@ -152,9 +158,9 @@ export function useResidentManagementLists({
     return [...nextGuardians].sort((a, b) => {
       let result = 0;
 
-      if (guardianSortKey === "name") result = compareText(a.name, b.name);
-      if (guardianSortKey === "relation") result = compareText(a.relation, b.relation);
-      if (guardianSortKey === "status") result = compareText(a.consentStatus, b.consentStatus);
+      if (guardianSortKey === "name") result = compareText(safeText(a.name), safeText(b.name));
+      if (guardianSortKey === "relation") result = compareText(safeText(a.relation), safeText(b.relation));
+      if (guardianSortKey === "status") result = compareText(safeText(a.consentStatus), safeText(b.consentStatus));
 
       return result * direction;
     });

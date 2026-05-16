@@ -1,5 +1,5 @@
 import { Fragment, useMemo } from "react";
-import { Check, Pencil, Trash2 } from "lucide-react";
+import { Check, Pencil, Trash2, X } from "lucide-react";
 import type { Guardian, Resident } from "./types";
 import {
   ConsentToggleButton,
