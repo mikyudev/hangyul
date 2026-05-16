@@ -26,6 +26,7 @@ import com.ssafy.k14f207.backend.records.repository.UploadHistoryRepository;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -307,11 +308,11 @@ public class CareRecordUploadService {
         int createdRawRecords = 0;
         int createdRefinedRecords = 0;
         List<RefineRequestItem> refineItems = new ArrayList<>();
-        Map<String, Resident> residentsByName = loadResidentsByName(facilityId, parsedSheets);
-        Set<Long> residentIdsWithGuardian = loadResidentIdsWithGuardian(facilityId, residentsByName.values());
+        Map<String, List<Resident>> residentsByName = loadResidentsByName(facilityId, parsedSheets);
+        Set<Long> residentIdsWithGuardian = loadResidentIdsWithGuardian(facilityId, flattenResidents(residentsByName.values()));
 
         for (CareRecordParsedSheet sheet : parsedSheets) {
-            Resident resident = residentsByName.get(sheet.residentName());
+            Resident resident = resolveResidentForSheet(sheet, residentsByName);
             boolean residentMatched = resident != null;
             boolean guardianMatched = residentMatched
                     && residentIdsWithGuardian.contains(resident.getId());
@@ -381,7 +382,7 @@ public class CareRecordUploadService {
         );
     }
 
-    private Map<String, Resident> loadResidentsByName(Long facilityId, Collection<CareRecordParsedSheet> parsedSheets) {
+    private Map<String, List<Resident>> loadResidentsByName(Long facilityId, Collection<CareRecordParsedSheet> parsedSheets) {
         Set<String> residentNames = new LinkedHashSet<>();
         for (CareRecordParsedSheet sheet : parsedSheets) {
             String residentName = sheet.residentName();
@@ -393,14 +394,44 @@ public class CareRecordUploadService {
             return Map.of();
         }
 
-        Map<String, Resident> residentsByName = new LinkedHashMap<>();
+        Map<String, List<Resident>> residentsByName = new LinkedHashMap<>();
         for (Resident resident : residentRepository.findAllByFacilityIdAndNameInOrderByNameAscIdAsc(
                 facilityId,
                 List.copyOf(residentNames)
         )) {
-            residentsByName.putIfAbsent(resident.getName(), resident);
+            residentsByName.computeIfAbsent(resident.getName(), ignored -> new ArrayList<>()).add(resident);
         }
         return residentsByName;
+    }
+
+    private List<Resident> flattenResidents(Collection<List<Resident>> groupedResidents) {
+        List<Resident> residents = new ArrayList<>();
+        for (List<Resident> group : groupedResidents) {
+            residents.addAll(group);
+        }
+        return residents;
+    }
+
+    private Resident resolveResidentForSheet(
+            CareRecordParsedSheet sheet,
+            Map<String, List<Resident>> residentsByName
+    ) {
+        List<Resident> candidates = residentsByName.get(sheet.residentName());
+        if (candidates == null || candidates.isEmpty()) {
+            return null;
+        }
+
+        LocalDate residentBirthDate = extractRawResidentBirthDate(sheet.rawData());
+        if (residentBirthDate != null) {
+            for (Resident candidate : candidates) {
+                if (residentBirthDate.equals(candidate.getBirthDate())) {
+                    return candidate;
+                }
+            }
+            return null;
+        }
+
+        return candidates.size() == 1 ? candidates.getFirst() : null;
     }
 
     private Set<Long> loadResidentIdsWithGuardian(Long facilityId, Collection<Resident> residents) {
@@ -464,6 +495,55 @@ public class CareRecordUploadService {
     private Map<String, Object> cloneMap(Map<String, Object> source) {
         return objectMapper.convertValue(source, new TypeReference<>() {
         });
+    }
+
+    private LocalDate extractRawResidentBirthDate(Map<String, Object> rawData) {
+        if (rawData == null) {
+            return null;
+        }
+        Object residentObj = rawData.get("resident");
+        if (!(residentObj instanceof Map<?, ?> residentMap)) {
+            return null;
+        }
+        Object birthDateObj = residentMap.get("birthDate");
+        if (birthDateObj == null) {
+            return null;
+        }
+        return parseBirthDateText(birthDateObj.toString());
+    }
+
+    private LocalDate parseBirthDateText(String rawBirthDate) {
+        String normalized = normalizeBirthDateText(rawBirthDate);
+        if (normalized == null) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(normalized);
+        } catch (DateTimeParseException ignored) {
+            return null;
+        }
+    }
+
+    private String normalizeBirthDateText(String rawBirthDate) {
+        if (rawBirthDate == null) {
+            return null;
+        }
+        String compact = rawBirthDate.trim().replace(" ", "");
+        if (compact.isEmpty()) {
+            return null;
+        }
+
+        if (compact.matches("\\d{8}")) {
+            return compact.substring(0, 4) + "-" + compact.substring(4, 6) + "-" + compact.substring(6, 8);
+        }
+
+        String dashed = compact.replace('.', '-').replace('/', '-');
+        if (!dashed.matches("\\d{4}-\\d{1,2}-\\d{1,2}")) {
+            return null;
+        }
+
+        String[] parts = dashed.split("-");
+        return String.format("%s-%02d-%02d", parts[0], Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
     }
 
     private LocalDate validateAndResolveTargetDate(List<CareRecordParsedSheet> parsedSheets) {

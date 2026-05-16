@@ -45,6 +45,7 @@ import org.springframework.web.multipart.MultipartFile;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
@@ -198,10 +199,11 @@ class CareRecordUploadServiceTest {
         ReflectionTestUtils.setField(uploadHistory, "id", 500L);
         given(uploadHistoryRepository.save(any(UploadHistory.class))).willReturn(uploadHistory);
 
-        Resident resident = org.mockito.Mockito.mock(Resident.class);
-        given(resident.getId()).willReturn(300L);
-        given(residentRepository.findByFacilityIdAndName(10L, "Resident A")).willReturn(Optional.of(resident));
-        given(guardianReferenceRepository.existsByFacilityIdAndResidentId(10L, 300L)).willReturn(true);
+        Resident resident = mockResident(300L, LocalDate.of(1940, 1, 1));
+        given(residentRepository.findAllByFacilityIdAndNameInOrderByNameAscIdAsc(10L, List.of("Resident A")))
+                .willReturn(List.of(resident));
+        given(guardianReferenceRepository.findResidentIdsWithGuardianByFacilityIdAndResidentIdIn(any(Long.class), anyCollection()))
+                .willReturn(List.of(300L));
         given(refinedRecordRepository.findByResidentIdAndRecordDate(300L, LocalDate.of(2026, 4, 30)))
                 .willReturn(Optional.empty());
 
@@ -233,6 +235,114 @@ class CareRecordUploadServiceTest {
         assertThat(envelope.items()).hasSize(1);
         assertThat(envelope.items().get(0).raw_record_id()).isEqualTo(700L);
         assertThat(envelope.items().get(0).upload_id()).isEqualTo(500L);
+    }
+
+    @Test
+    @DisplayName("same name residents are resolved by birth date")
+    void uploadCareRecords_sameNameResidentsResolvedByBirthDate() {
+        UserPrincipal userPrincipal = UserPrincipal.create(10L);
+        stubBasicFile("sample.xls");
+
+        List<CareRecordParsedSheet> parsedSheets = List.of(
+                new CareRecordParsedSheet(
+                        0,
+                        "Page 1",
+                        "Resident A",
+                        LocalDate.of(2026, 4, 30),
+                        buildRawDataWithResidentBirth("1940.01.02")
+                )
+        );
+
+        given(workbookParser.parse(multipartFile)).willReturn(parsedSheets);
+        given(uploadHistoryRepository.existsByFacilityIdAndKindAndTargetPeriod(10L, UploadKind.CARE_RECORD, "2026-04-30"))
+                .willReturn(false);
+
+        UploadHistory uploadHistory = UploadHistory.startCareRecordUpload(10L, "sample.xls", "2026-04-30");
+        ReflectionTestUtils.setField(uploadHistory, "id", 500L);
+        given(uploadHistoryRepository.save(any(UploadHistory.class))).willReturn(uploadHistory);
+
+        Resident residentOld = mockResident(301L, LocalDate.of(1940, 1, 1));
+        Resident residentTarget = mockResident(302L, LocalDate.of(1940, 1, 2));
+        given(residentRepository.findAllByFacilityIdAndNameInOrderByNameAscIdAsc(10L, List.of("Resident A")))
+                .willReturn(List.of(residentOld, residentTarget));
+        given(guardianReferenceRepository.findResidentIdsWithGuardianByFacilityIdAndResidentIdIn(any(Long.class), anyCollection()))
+                .willReturn(List.of(302L));
+        given(refinedRecordRepository.findByResidentIdAndRecordDate(302L, LocalDate.of(2026, 4, 30)))
+                .willReturn(Optional.empty());
+
+        RawRecord rawRecord = RawRecord.create(
+                10L,
+                uploadHistory,
+                residentTarget,
+                "Resident A",
+                LocalDate.of(2026, 4, 30),
+                "{}",
+                MatchStatus.AUTO_MATCHED
+        );
+        ReflectionTestUtils.setField(rawRecord, "id", 701L);
+        given(rawRecordRepository.save(any(RawRecord.class))).willReturn(rawRecord);
+        given(refinedRecordRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
+
+        CareRecordUploadService service = createService();
+        CareRecordUploadResponse response = service.uploadCareRecords(userPrincipal, multipartFile);
+
+        assertThat(response.getMatchedResidentCount()).isEqualTo(1);
+        assertThat(response.getUnmatchedResidentCount()).isZero();
+        assertThat(response.getPublishedItemCount()).isEqualTo(1);
+        then(refinedRecordRepository).should().findByResidentIdAndRecordDate(302L, LocalDate.of(2026, 4, 30));
+        then(refinedRecordRepository).should(Mockito.never()).findByResidentIdAndRecordDate(301L, LocalDate.of(2026, 4, 30));
+    }
+
+    @Test
+    @DisplayName("same name residents without birth date stay unmatched")
+    void uploadCareRecords_sameNameResidentsWithoutBirthDateUnmatched() {
+        UserPrincipal userPrincipal = UserPrincipal.create(10L);
+        stubBasicFile("sample.xls");
+
+        List<CareRecordParsedSheet> parsedSheets = List.of(
+                new CareRecordParsedSheet(
+                        0,
+                        "Page 1",
+                        "Resident A",
+                        LocalDate.of(2026, 4, 30),
+                        buildRawData()
+                )
+        );
+
+        given(workbookParser.parse(multipartFile)).willReturn(parsedSheets);
+        given(uploadHistoryRepository.existsByFacilityIdAndKindAndTargetPeriod(10L, UploadKind.CARE_RECORD, "2026-04-30"))
+                .willReturn(false);
+
+        UploadHistory uploadHistory = UploadHistory.startCareRecordUpload(10L, "sample.xls", "2026-04-30");
+        ReflectionTestUtils.setField(uploadHistory, "id", 500L);
+        given(uploadHistoryRepository.save(any(UploadHistory.class))).willReturn(uploadHistory);
+
+        Resident residentFirst = mockResident(301L, LocalDate.of(1940, 1, 1));
+        Resident residentSecond = mockResident(302L, LocalDate.of(1940, 1, 2));
+        given(residentRepository.findAllByFacilityIdAndNameInOrderByNameAscIdAsc(10L, List.of("Resident A")))
+                .willReturn(List.of(residentFirst, residentSecond));
+        given(guardianReferenceRepository.findResidentIdsWithGuardianByFacilityIdAndResidentIdIn(any(Long.class), anyCollection()))
+                .willReturn(List.of(301L, 302L));
+
+        RawRecord rawRecord = RawRecord.create(
+                10L,
+                uploadHistory,
+                null,
+                "Resident A",
+                LocalDate.of(2026, 4, 30),
+                "{}",
+                MatchStatus.FAILED
+        );
+        ReflectionTestUtils.setField(rawRecord, "id", 702L);
+        given(rawRecordRepository.save(any(RawRecord.class))).willReturn(rawRecord);
+
+        CareRecordUploadService service = createService();
+        CareRecordUploadResponse response = service.uploadCareRecords(userPrincipal, multipartFile);
+
+        assertThat(response.getMatchedResidentCount()).isZero();
+        assertThat(response.getUnmatchedResidentCount()).isEqualTo(1);
+        assertThat(response.getPublishedItemCount()).isZero();
+        then(refineRequestPublisher).shouldHaveNoInteractions();
     }
 
     @Test
@@ -279,5 +389,18 @@ class CareRecordUploadServiceTest {
         sections.put("functionalRecovery", Map.of("specialNote", "", "writer", ""));
         rawData.put("sections", sections);
         return rawData;
+    }
+
+    private Map<String, Object> buildRawDataWithResidentBirth(String birthDate) {
+        Map<String, Object> rawData = buildRawData();
+        rawData.put("resident", Map.of("birthDate", birthDate));
+        return rawData;
+    }
+
+    private Resident mockResident(Long id, LocalDate birthDate) {
+        Resident resident = Mockito.mock(Resident.class);
+        given(resident.getId()).willReturn(id);
+        given(resident.getBirthDate()).willReturn(birthDate);
+        return resident;
     }
 }

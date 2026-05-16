@@ -22,7 +22,6 @@ import {
 } from "./dashboard-schedule-calendar";
 import { PwaInstallButton } from "./pwa-install-button";
 import { ScheduledReservationStatus } from "./scheduled-reservation-status";
-import { WidgetCatalog } from "./dashboard-widget-catalog";
 import { HeroCards } from "./dashboard-upload-cards";
 import { ScheduleDeleteConfirmModal, ScheduleDuplicateDecisionModal } from "./dashboard-schedule-modals";
 
