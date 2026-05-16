@@ -21,11 +21,13 @@ import com.ssafy.k14f207.backend.records.repository.ResidentRepository;
 import com.ssafy.k14f207.backend.records.repository.UploadHistoryRepository;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Normalizer;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -265,6 +267,7 @@ public class ProgramUploadService {
         int matchedParticipantCount = 0;
         int unmatchedParticipantCount = 0;
         int createdProgramCount = 0;
+        Map<String, List<Resident>> residentsByNormalizedName = loadResidentsByNormalizedName(facility.getId());
 
         for (ProgramWorkbookParser.ProgramParsedSheet parsedSheet : parseResult.sheets()) {
             Program program = programRepository.save(Program.createUploaded(
@@ -287,8 +290,9 @@ public class ProgramUploadService {
                     continue;
                 }
                 String rawResidentName = sameNameRows.getFirst().rawResidentName();
-                List<Resident> candidates = residentRepository
-                        .findAllByFacilityIdAndNameOrderByIdAsc(facility.getId(), rawResidentName)
+                String normalizedResidentName = normalizeName(rawResidentName);
+                List<Resident> candidates = residentsByNormalizedName
+                        .getOrDefault(normalizedResidentName, List.of())
                         .stream()
                         .filter(resident -> isActiveResident(resident, parsedSheet.targetDate()))
                         .toList();
@@ -341,6 +345,21 @@ public class ProgramUploadService {
                 matchedParticipantCount,
                 unmatchedParticipantCount
         );
+    }
+
+    private Map<String, List<Resident>> loadResidentsByNormalizedName(Long facilityId) {
+        Map<String, List<Resident>> residentsByNormalizedName = new LinkedHashMap<>();
+        for (Resident resident : residentRepository.findByFacilityIdOrderByAdmittedAtDescIdDesc(facilityId)) {
+            String normalizedResidentName = normalizeName(resident.getName());
+            if (normalizedResidentName.isEmpty()) {
+                continue;
+            }
+            residentsByNormalizedName.computeIfAbsent(normalizedResidentName, ignored -> new ArrayList<>()).add(resident);
+        }
+        for (List<Resident> residents : residentsByNormalizedName.values()) {
+            residents.sort(Comparator.comparing(Resident::getId));
+        }
+        return residentsByNormalizedName;
     }
 
     private List<LocalDate> findOverlappingDates(Long facilityId, List<LocalDate> targetDates) {
@@ -398,7 +417,14 @@ public class ProgramUploadService {
         if (value == null) {
             return "";
         }
-        return value.trim().toLowerCase(Locale.ROOT);
+        String normalized = Normalizer.normalize(value, Normalizer.Form.NFKC)
+                .replace('\u200b', ' ')
+                .replace('\u200c', ' ')
+                .replace('\u200d', ' ')
+                .replace('\ufeff', ' ')
+                .replace('\u00a0', ' ');
+        normalized = normalized.replaceAll("\\s+", "");
+        return normalized.toLowerCase(Locale.ROOT);
     }
 
     private record UploadProcessingResult(
