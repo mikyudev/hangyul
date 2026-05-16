@@ -1447,7 +1447,8 @@ function getErrorMessage(error: unknown, fallback: string) {
 }
 
 function isTransientFetchError(error: unknown) {
-  return error instanceof TypeError && /fetch/i.test(error.message);
+  if (error instanceof TypeError && /fetch/i.test(error.message)) return true;
+  return error instanceof ApiError && [502, 503, 504].includes(error.status);
 }
 
 function wait(ms: number) {

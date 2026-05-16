@@ -11,7 +11,7 @@ export function AdminInquiryPage() {
         <AdminSidebar />
         <main className="admin-dashboard-enter min-w-0 flex-1">
           <section className="flex min-h-[var(--app-vh)] items-center justify-center px-5 py-12 sm:px-8">
-            <div className="flex w-full max-w-[520px] flex-col items-center text-center">
+            <div className="flex w-full max-w-[520px] flex-col items-center text-center min-[1800px]:max-w-[620px]">
               <img
                 src={kakaoCircle}
                 alt=""
@@ -30,7 +30,7 @@ export function AdminInquiryPage() {
                 href="http://pf.kakao.com/_xjWNjX/chat"
                 target="_blank"
                 rel="noreferrer"
-                className="group mt-8 inline-flex w-full max-w-[360px] items-center gap-3 rounded-[18px] border border-[#F2D86B] bg-[#FEE500] px-5 py-4 text-left shadow-[0_18px_44px_-30px_rgba(52,43,18,0.55)] transition hover:-translate-y-0.5 hover:bg-[#FFD600] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247]"
+                className="group mt-8 inline-flex w-full max-w-[360px] items-center gap-3 rounded-[18px] border border-[#F2D86B] bg-[#FEE500] px-5 py-4 text-left shadow-[0_18px_44px_-30px_rgba(52,43,18,0.55)] transition hover:-translate-y-0.5 hover:bg-[#FFD600] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#263247] min-[1800px]:max-w-[420px]"
               >
                 <img src={kakaoCircle} alt="" aria-hidden className="h-12 w-12 shrink-0" />
                 <span className="min-w-0 flex-1">
