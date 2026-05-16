@@ -1,270 +1,24 @@
-import {
-  CalendarDays,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ClipboardList,
-  FileText,
-  Home,
-  SlidersHorizontal,
-} from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { GuardianNotificationButton } from "../components/guardian-notification";
-import { GuardianUserMenu } from "../components/guardian-user-menu";
-import { getCurrentUser } from "../lib/auth-api";
+import { GuardianHeader } from "../components/guardian-header";
+import { GuardianMonthNavigator } from "../components/guardian-month-navigator";
+import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
+import { useGuardianResidentDetails } from "../hooks/use-guardian-resident-details";
 import {
-  listGuardianPortalDetails,
-  listGuardianPortalResidents,
+  KOREAN_WEEKDAY_LABELS,
+  formatDateKey,
+  formatRecordDateParts as formatDateParts,
+  getMonthCalendarDays,
+  getMonthValue,
+} from "../lib/guardian-date-utils";
+import {
   type GuardianPortalDetailSummary,
   type GuardianPortalResident,
 } from "../lib/records-api";
 
-type LoadState = "idle" | "loading" | "ready" | "error";
-
-const BRAND_NAME = "한결";
-const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
-
-function HangyeolTreeLogo({ className = "" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 128 178" aria-hidden="true" focusable="false">
-      <path d="M64 160V16" stroke="currentColor" strokeWidth="8" strokeLinecap="round" fill="none" />
-      <path
-        fill="currentColor"
-        d="M64 44C51.5 30.5 38.5 30.5 26.5 34.5C33 53.5 48.5 62 64 61.5C79.5 62 95 53.5 101.5 34.5C89.5 30.5 76.5 30.5 64 44Z"
-      />
-      <path
-        fill="currentColor"
-        d="M64 79C46.5 60.5 29.5 60 15.5 66.5C25 91 43.5 102 64 101C84.5 102 103 91 112.5 66.5C98.5 60 81.5 60.5 64 79Z"
-      />
-      <path
-        fill="currentColor"
-        d="M64 116C42.5 91.5 20 91.5 4.5 100C18 130 40.5 143 64 140.5C87.5 143 110 130 123.5 100C108 91.5 85.5 91.5 64 116Z"
-      />
-    </svg>
-  );
-}
-
-function formatDateKey(date = new Date()) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function getMonthValue(date = new Date()) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function formatMonthTitle(monthValue: string) {
-  const [year, month] = monthValue.split("-");
-  return `${year}년 ${Number(month)}월`;
-}
-
-function shiftMonth(monthValue: string, amount: number) {
-  const [yearText, monthText] = monthValue.split("-");
-  const date = new Date(Number(yearText), Number(monthText) - 1 + amount, 1);
-  return getMonthValue(date);
-}
-
-function getMonthButtonLabel(monthValue: string) {
-  return monthValue === getMonthValue() ? "이번 달" : formatMonthTitle(monthValue);
-}
-
-function MonthNavigator({
-  monthValue,
-  recordCount,
-  onChange,
-}: {
-  monthValue: string;
-  recordCount: number;
-  onChange: (monthValue: string) => void;
-}) {
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [yearText, monthText] = monthValue.split("-");
-  const selectedYear = Number(yearText);
-  const selectedMonth = Number(monthText);
-  const currentYear = new Date().getFullYear();
-  const [pickerYear, setPickerYear] = useState(Number.isFinite(selectedYear) ? selectedYear : currentYear);
-
-  useEffect(() => {
-    if (pickerOpen) {
-      setPickerYear(Number.isFinite(selectedYear) ? selectedYear : currentYear);
-    }
-  }, [currentYear, pickerOpen, selectedYear]);
-
-  const years = Array.from(
-    new Set([currentYear - 1, currentYear, currentYear + 1, pickerYear - 1, pickerYear, pickerYear + 1]),
-  ).sort((a, b) => a - b);
-
-  const selectMonth = (year: number, month: number) => {
-    onChange(`${year}-${String(month).padStart(2, "0")}`);
-    setPickerOpen(false);
-  };
-
-  return (
-    <div className="relative">
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => onChange(shiftMonth(monthValue, -1))}
-          className="flex h-11 w-11 items-center justify-center rounded-[8px] border border-[#C7D1DE] bg-white text-[#13233C]"
-          aria-label="이전 달"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setPickerOpen((open) => !open)}
-          className="flex h-11 min-w-[132px] items-center justify-center gap-2 rounded-[8px] border border-[#C7D1DE] bg-white px-4 text-[15px] text-[#07162E] shadow-[0_12px_24px_-22px_rgba(15,34,62,0.5)]"
-          style={{ fontWeight: 880 }}
-          aria-expanded={pickerOpen}
-        >
-          {getMonthButtonLabel(monthValue)}
-          <ChevronDown className={`h-4 w-4 transition ${pickerOpen ? "rotate-180" : ""}`} />
-        </button>
-        <button
-          type="button"
-          onClick={() => onChange(shiftMonth(monthValue, 1))}
-          className="flex h-11 w-11 items-center justify-center rounded-[8px] border border-[#C7D1DE] bg-white text-[#13233C]"
-          aria-label="다음 달"
-        >
-          <ChevronRight className="h-5 w-5" />
-        </button>
-      </div>
-      <p className="mt-2 text-[14px] text-[#66758A]">
-        {recordCount > 0 ? `전체 ${recordCount}건의 기록이 있습니다.` : "아직 표시할 기록이 없습니다."}
-      </p>
-
-      {pickerOpen ? (
-        <div className="absolute left-0 top-[calc(100%+10px)] z-20 w-[308px] rounded-[12px] border border-[#C7D1DE] bg-white p-4 shadow-[0_24px_54px_-34px_rgba(15,34,62,0.45)]">
-          <div className="flex items-center justify-between gap-2">
-            {years.map((year) => (
-              <button
-                key={year}
-                type="button"
-                onClick={() => setPickerYear(year)}
-                className={`h-9 rounded-[8px] px-3 text-[14px] ${
-                  year === pickerYear ? "bg-[#071D36] text-white" : "bg-[#F3F6FA] text-[#344054]"
-                }`}
-                style={{ fontWeight: 820 }}
-              >
-                {year}
-              </button>
-            ))}
-          </div>
-          <div className="mt-3 grid grid-cols-4 gap-2">
-            {Array.from({ length: 12 }, (_, index) => index + 1).map((month) => {
-              const value = `${pickerYear}-${String(month).padStart(2, "0")}`;
-              const selected = pickerYear === selectedYear && month === selectedMonth;
-              const current = value === getMonthValue();
-              return (
-                <button
-                  key={month}
-                  type="button"
-                  onClick={() => selectMonth(pickerYear, month)}
-                  className={`h-10 rounded-[8px] border text-[14px] ${
-                    selected
-                      ? "border-[#23734F] bg-[#23734F] text-white"
-                      : current
-                        ? "border-[#BFDCC8] bg-[#EDF7F1] text-[#23734F]"
-                        : "border-[#E1E7EF] bg-white text-[#344054] hover:border-[#23734F]"
-                  }`}
-                  style={{ fontWeight: 820 }}
-                >
-                  {current ? "이번 달" : `${month}월`}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function formatDateParts(dateText: string) {
-  const date = new Date(`${dateText}T00:00:00`);
-  if (Number.isNaN(date.getTime())) {
-    return { monthDay: dateText, weekday: "", display: dateText, documentTitle: `${dateText} 어르신 소식` };
-  }
-  const year = date.getFullYear();
-  const monthDay = `${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}`;
-  const weekday = WEEKDAY_LABELS[date.getDay()];
-  return {
-    monthDay,
-    weekday,
-    display: `${monthDay} (${weekday})`,
-    documentTitle: `${year}.${monthDay} (${weekday}) 어르신 소식`,
-  };
-}
-
 function buildDetailHref(resident: GuardianPortalResident, detail: GuardianPortalDetailSummary) {
   const search = new URLSearchParams({ facilityId: String(resident.facilityId) });
   return `/guardian/portal/residents/${detail.residentId}/details/${detail.detailId}?${search.toString()}`;
-}
-
-function sortDetails(details: GuardianPortalDetailSummary[]) {
-  return [...details].sort((a, b) => {
-    const dateCompare = b.recordDate.localeCompare(a.recordDate);
-    if (dateCompare !== 0) return dateCompare;
-    return b.detailId - a.detailId;
-  });
-}
-
-function getCalendarDays(monthValue: string) {
-  const [yearText, monthText] = monthValue.split("-");
-  const year = Number(yearText);
-  const month = Number(monthText);
-  const days: Array<{ date: string; day: number; currentMonth: boolean }> = [];
-  if (!Number.isFinite(year) || !Number.isFinite(month)) return days;
-
-  const firstDay = new Date(year, month - 1, 1);
-  const lastDate = new Date(year, month, 0).getDate();
-  for (let index = 0; index < firstDay.getDay(); index += 1) {
-    days.push({ date: "", day: 0, currentMonth: false });
-  }
-  for (let day = 1; day <= lastDate; day += 1) {
-    days.push({
-      date: `${yearText}-${monthText}-${String(day).padStart(2, "0")}`,
-      day,
-      currentMonth: true,
-    });
-  }
-  while (days.length % 7 !== 0) {
-    days.push({ date: "", day: 0, currentMonth: false });
-  }
-  return days;
-}
-
-function ResidentTabs({
-  residents,
-  selectedResidentId,
-  onSelect,
-}: {
-  residents: GuardianPortalResident[];
-  selectedResidentId: number | null;
-  onSelect: (residentId: number) => void;
-}) {
-  return (
-    <div className="flex gap-2.5 overflow-x-auto py-3">
-      {residents.map((resident) => {
-        const selected = resident.residentId === selectedResidentId;
-        return (
-          <button
-            key={resident.residentId}
-            type="button"
-            onClick={() => onSelect(resident.residentId)}
-            className={`min-h-[52px] shrink-0 rounded-[10px] border px-6 text-[16px] transition ${
-              selected
-                ? "border-[#23734F] bg-[#23734F] text-white shadow-[0_14px_24px_-20px_rgba(35,115,79,0.8)]"
-                : "border-[#C7D1DE] bg-white text-[#2D3A4D] hover:border-[#23734F]"
-            }`}
-            style={{ fontWeight: 840 }}
-          >
-            {resident.residentName}
-            {resident.room ? <span className={selected ? "ml-2 text-white/78" : "ml-2 text-[#66758A]"}>{resident.room}</span> : null}
-          </button>
-        );
-      })}
-    </div>
-  );
 }
 
 function RecordList({
@@ -460,91 +214,20 @@ function RecordList({
 }
 
 export function GuardianRecordsPage() {
-  const [guardianName, setGuardianName] = useState("보호자");
-  const [residents, setResidents] = useState<GuardianPortalResident[]>([]);
-  const [selectedResidentId, setSelectedResidentId] = useState<number | null>(null);
-  const [detailsByResidentId, setDetailsByResidentId] = useState<Record<number, GuardianPortalDetailSummary[]>>({});
-  const [residentState, setResidentState] = useState<LoadState>("idle");
-  const [detailState, setDetailState] = useState<LoadState>("idle");
-  const [errorMessage, setErrorMessage] = useState("");
   const [monthValue, setMonthValue] = useState(() => getMonthValue());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    getCurrentUser()
-      .then((user) => {
-        if (cancelled) return;
-        const nextName = user.nickname?.trim() || user.name.trim();
-        if (nextName) setGuardianName(nextName);
-      })
-      .catch(() => undefined);
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    setResidentState("loading");
-    setErrorMessage("");
-
-    listGuardianPortalResidents()
-      .then((response) => {
-        if (cancelled) return;
-        setResidents(response.residents);
-        setSelectedResidentId(response.residents[0]?.residentId ?? null);
-        setResidentState("ready");
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setResidentState("error");
-        setErrorMessage("연결된 어르신 정보를 불러오지 못했습니다.");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (selectedResidentId === null) return;
-    if (detailsByResidentId[selectedResidentId]) return;
-
-    let cancelled = false;
-    setDetailState("loading");
-    setErrorMessage("");
-
-    listGuardianPortalDetails(selectedResidentId)
-      .then((response) => {
-        if (cancelled) return;
-        setDetailsByResidentId((current) => ({
-          ...current,
-          [selectedResidentId]: response.details,
-        }));
-        setDetailState("ready");
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setDetailState("error");
-        setErrorMessage("기록 목록을 불러오지 못했습니다.");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [detailsByResidentId, selectedResidentId]);
-
-  const selectedResident = useMemo(
-    () => residents.find((resident) => resident.residentId === selectedResidentId) ?? null,
-    [residents, selectedResidentId],
-  );
-
-  const selectedDetails = useMemo(() => {
-    if (selectedResidentId === null) return [];
-    return sortDetails(detailsByResidentId[selectedResidentId] ?? []);
-  }, [detailsByResidentId, selectedResidentId]);
+  const {
+    guardianName,
+    residents,
+    selectedResident,
+    selectedResidentId,
+    selectedDetails,
+    residentState,
+    detailState,
+    errorMessage,
+    isLoading,
+    setSelectedResidentId,
+  } = useGuardianResidentDetails();
 
   const detailsByDate = useMemo(() => {
     const map = new Map<string, GuardianPortalDetailSummary[]>();
@@ -556,46 +239,11 @@ export function GuardianRecordsPage() {
     return map;
   }, [selectedDetails]);
 
-  const calendarDays = useMemo(() => getCalendarDays(monthValue), [monthValue]);
+  const calendarDays = useMemo(() => getMonthCalendarDays(monthValue), [monthValue]);
   const selectedDateDetails = selectedDate ? detailsByDate.get(selectedDate) ?? [] : [];
-  const isLoading = residentState === "loading" || detailState === "loading";
-
   return (
     <div className="min-h-[var(--app-vh)] bg-white text-[#101A2E]">
-      <header className="sticky top-0 z-30 border-b border-[#C8D3DF] bg-white">
-        <div className="mx-auto flex min-h-[78px] w-full max-w-[1440px] items-center px-5">
-          <a href="/guardian/portal" className="flex items-center gap-3">
-            <HangyeolTreeLogo className="h-9 w-7 text-[#10241D]" />
-            <span className="text-[25px] text-[#0C1E39]" style={{ fontWeight: 900 }}>
-              {BRAND_NAME}
-            </span>
-          </a>
-
-          <nav className="ml-auto hidden h-[78px] items-center gap-8 whitespace-nowrap text-[16px] text-[#17233C] md:flex" style={{ fontWeight: 820 }}>
-            <a href="/guardian/portal" className="flex h-full items-center gap-2 text-[#5A6880]">
-              <Home className="h-5 w-5" />
-              홈
-            </a>
-            <a href="/guardian/portal/records" className="flex h-full items-center gap-2 border-b-[3px] border-[#23734F] text-[#17233C]">
-              <ClipboardList className="h-5 w-5 text-[#23734F]" />
-              기록
-            </a>
-            <a href="/guardian/portal/programs" className="flex h-full items-center gap-2 text-[#5A6880]">
-              <CalendarDays className="h-5 w-5" />
-              프로그램 일정
-            </a>
-            <a href="/guardian/portal/insights" className="flex h-full items-center gap-2 text-[#5A6880]">
-              <FileText className="h-5 w-5" />
-              변화 리포트
-            </a>
-          </nav>
-
-          <div className="ml-4 flex items-center gap-3">
-            <GuardianNotificationButton />
-            <GuardianUserMenu name={guardianName} className="hidden sm:block" />
-          </div>
-        </div>
-      </header>
+      <GuardianHeader guardianName={guardianName} active="records" />
 
       <main className="mx-auto w-full max-w-[1440px] px-5 py-6">
         <a
@@ -616,7 +264,7 @@ export function GuardianRecordsPage() {
           </p>
         </section>
 
-        <ResidentTabs residents={residents} selectedResidentId={selectedResidentId} onSelect={setSelectedResidentId} />
+        <GuardianResidentTabs residents={residents} selectedResidentId={selectedResidentId} onSelect={setSelectedResidentId} />
 
         {residentState === "error" || detailState === "error" ? (
           <p className="rounded-[10px] border border-[#F5C7C7] bg-[#FFF5F5] p-5 text-[15px] text-[#C03434]">
@@ -627,9 +275,9 @@ export function GuardianRecordsPage() {
         <section className={`grid gap-6 ${selectedDate ? "xl:grid-cols-[minmax(0,1fr)_420px]" : ""}`}>
           <section className="rounded-[12px] border border-[#C6D1DE] bg-white p-3 md:p-7">
             <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <MonthNavigator
+              <GuardianMonthNavigator
                 monthValue={monthValue}
-                recordCount={selectedDetails.length}
+                description={selectedDetails.length > 0 ? `전체 ${selectedDetails.length}건의 기록이 있습니다.` : "아직 표시할 기록이 없습니다."}
                 onChange={(nextMonth) => {
                   setMonthValue(nextMonth);
                   setSelectedDate(null);
@@ -638,7 +286,7 @@ export function GuardianRecordsPage() {
             </div>
 
             <div className="grid grid-cols-7 overflow-hidden rounded-[10px] border border-[#D8E1EC]">
-              {WEEKDAY_LABELS.map((label) => (
+              {KOREAN_WEEKDAY_LABELS.map((label) => (
                 <div
                   key={label}
                   className={`border-b border-r border-[#D8E1EC] bg-[#F3F6FA] py-3.5 text-center text-[14px] last:border-r-0 ${

@@ -9,7 +9,6 @@ import {
   Dumbbell,
   HeartPulse,
   Home,
-  MessageCircle,
   Phone,
   ShieldCheck,
   Thermometer,
@@ -1002,17 +1001,6 @@ export function GuardianCareDetailPage({
             ))}
           </div>
         </section>
-
-        {inquiryTelHref && !isAdminPreview ? (
-          <a
-            href={inquiryTelHref}
-            className={`mt-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-[8px] border border-[#263247] bg-white px-4 text-[#263247] shadow-[0_18px_42px_-36px_rgba(17,24,39,0.42)] ${largeText ? "text-[17px]" : "text-[16px]"}`}
-            style={{ fontWeight: 840 }}
-          >
-            <MessageCircle className="h-5 w-5" />
-            시설에 바로 문의하기
-          </a>
-        ) : null}
 
         <section className="mt-4 rounded-[8px] border border-[#D8DEE8] bg-white p-4 shadow-[0_18px_44px_-38px_rgba(17,24,39,0.22)]">
           <div className="flex items-end justify-between gap-3">

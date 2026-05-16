@@ -1,0 +1,46 @@
+import { CalendarDays, Home, UserRound } from "lucide-react";
+
+export type GuardianBottomNavActive = "home" | "programs" | "mypage";
+
+type GuardianBottomNavProps = {
+  active?: GuardianBottomNavActive | null;
+  dark?: boolean;
+};
+
+const ITEMS = [
+  { key: "home", label: "홈", href: "/guardian/portal", icon: Home },
+  { key: "programs", label: "일정", href: "/guardian/portal/programs", icon: CalendarDays },
+  { key: "mypage", label: "마이", href: "/guardian/portal/mypage", icon: UserRound },
+] as const;
+
+export function GuardianBottomNav({ active = null, dark = false }: GuardianBottomNavProps) {
+  const wrapperClassName = dark
+    ? "fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[430px] border-t border-white/10 bg-[#071D36]/95 px-5 pb-4 pt-3 backdrop-blur md:hidden"
+    : "fixed inset-x-0 bottom-0 z-20 border-t border-[#D8E1EC] bg-white/96 px-5 pb-4 pt-3 shadow-[0_-14px_34px_-28px_rgba(17,24,39,0.45)] backdrop-blur md:hidden";
+  const textClassName = dark ? "text-white" : "text-[#243247]";
+
+  return (
+    <nav className={wrapperClassName}>
+      <div className={`mx-auto grid max-w-[430px] grid-cols-3 text-center text-[12px] ${textClassName}`}>
+        {ITEMS.map((item) => {
+          const Icon = item.icon;
+          const selected = item.key === active;
+          const iconClassName = dark
+            ? selected
+              ? "fill-[#BEE6CC] text-[#BEE6CC]"
+              : "text-white/78"
+            : selected
+              ? "text-[#23734F]"
+              : "text-[#6B7789]";
+
+          return (
+            <a key={item.key} href={item.href} className="flex flex-col items-center gap-1">
+              <Icon className={`h-7 w-7 ${iconClassName}`} />
+              <span style={{ fontWeight: selected ? 840 : 720 }}>{item.label}</span>
+            </a>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
