@@ -7,5 +7,5 @@ export async function logoutGuardianAndRedirect() {
   } catch {
     // 로그아웃 요청이 실패해도 보호자 화면에서는 세션 종료 흐름을 계속 진행한다.
   }
-  window.location.href = GUARDIAN_ROUTES.signup;
+  window.location.href = GUARDIAN_ROUTES.landing;
 }
