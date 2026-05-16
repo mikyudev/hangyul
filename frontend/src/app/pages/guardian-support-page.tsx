@@ -8,6 +8,7 @@ import { GuardianBottomNav } from "../components/guardian-bottom-nav";
 import { GuardianErrorAlert } from "../components/guardian-alert";
 import { GuardianBackLink } from "../components/guardian-back-link";
 import { GuardianHeader } from "../components/guardian-header";
+import { GuardianPageIntro } from "../components/guardian-page-intro";
 import { GuardianPageMain } from "../components/guardian-page-main";
 import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
 import { useGuardianResidentDetails } from "../hooks/use-guardian-resident-details";
@@ -91,14 +92,7 @@ export function GuardianSupportPage() {
       <GuardianPageMain maxWidth="narrow" className="pb-24 md:pb-12">
         <GuardianBackLink />
 
-        <section className="border-b border-[#D8E1EC] pb-5">
-          <h1 className="break-keep text-[34px] leading-tight text-[#07162E] md:text-[46px]" style={{ fontWeight: 940 }}>
-            전화 문의
-          </h1>
-          <p className="mt-3 max-w-[720px] break-keep text-[16px] leading-relaxed text-[#526072]">
-            궁금한 점은 시설로 문의할 수 있어요.
-          </p>
-        </section>
+        <GuardianPageIntro title="전화 문의" description="궁금한 점은 시설로 문의할 수 있어요." titleSize="large" />
 
         <GuardianResidentTabs residents={residents} selectedResidentId={selectedResidentId} onSelect={setSelectedResidentId} />
 

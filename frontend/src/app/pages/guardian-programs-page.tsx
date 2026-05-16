@@ -6,6 +6,7 @@ import { GuardianBackLink } from "../components/guardian-back-link";
 import { GuardianEmptyMessage } from "../components/guardian-empty-message";
 import { GuardianHeader } from "../components/guardian-header";
 import { GuardianMonthNavigator } from "../components/guardian-month-navigator";
+import { GuardianPageIntro } from "../components/guardian-page-intro";
 import { GuardianPageMain } from "../components/guardian-page-main";
 import { useGuardianProfile } from "../hooks/use-guardian-profile";
 import {
@@ -84,18 +85,7 @@ export function GuardianProgramsPage() {
       <GuardianPageMain className="pb-24 md:pb-12">
         <GuardianBackLink />
 
-        <section className="border-b border-[#D8E1EC] pb-5">
-          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <div>
-              <h1 className="break-keep text-[34px] leading-tight text-[#07162E] md:text-[44px]" style={{ fontWeight: 940 }}>
-                프로그램 일정
-              </h1>
-              <p className="mt-3 max-w-[720px] break-keep text-[16px] leading-relaxed text-[#526072]">
-                월별 일정을 달력으로 볼 수 있어요.
-              </p>
-            </div>
-          </div>
-        </section>
+        <GuardianPageIntro title="프로그램 일정" description="월별 일정을 달력으로 볼 수 있어요." />
 
         {loadState === "error" ? (
           <GuardianErrorAlert message={errorMessage} className="mt-5" />
