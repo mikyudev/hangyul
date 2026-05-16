@@ -11,7 +11,7 @@ import { GuardianBottomNav } from "../components/guardian-bottom-nav";
 import { GuardianHeader } from "../components/guardian-header";
 import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
 import { useGuardianResidentDetails } from "../hooks/use-guardian-resident-details";
-import { formatDateLabel } from "../lib/guardian-date-utils";
+import { formatDateLabel, formatTimeLabel } from "../lib/guardian-date-utils";
 import { buildGuardianDetailHref } from "../lib/guardian-resident-utils";
 import {
   listGuardianPortalDetailPhotos,
@@ -29,13 +29,6 @@ type GalleryPhoto = GuardianPortalPhotoItem & {
   recordDate: string;
   detailHref: string;
 };
-
-function formatUploadedAt(uploadedAt: string) {
-  if (!uploadedAt) return "";
-  const date = new Date(uploadedAt);
-  if (Number.isNaN(date.getTime())) return "";
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-}
 
 function sortPhotos(photos: GalleryPhoto[]) {
   return [...photos].sort((a, b) => {
@@ -146,6 +139,7 @@ export function GuardianPhotosPage() {
   }, [photos]);
 
   const selectedPhoto = selectedPhotoIndex === null ? null : photos[selectedPhotoIndex] ?? null;
+  const selectedUploadedTime = formatTimeLabel(selectedPhoto?.uploadedAt);
   const errorMessage = residentErrorMessage || photoErrorMessage;
 
   const showPreviousPhoto = () => {
@@ -222,6 +216,7 @@ export function GuardianPhotosPage() {
                 <div className="grid auto-rows-[128px] grid-cols-2 gap-2 sm:grid-cols-3 md:auto-rows-[154px] lg:grid-cols-4 xl:grid-cols-5">
                   {group.items.map((photo, index) => {
                     const photoIndex = photos.findIndex((item) => item.photoId === photo.photoId && item.detailId === photo.detailId);
+                    const uploadedTime = formatTimeLabel(photo.uploadedAt);
                     return (
                       <button
                         key={`${photo.detailId}-${photo.photoId}`}
@@ -236,7 +231,7 @@ export function GuardianPhotosPage() {
                           <span className="block text-[14px]" style={{ fontWeight: 820 }}>
                             {formatDateLabel(photo.recordDate)}
                           </span>
-                          {formatUploadedAt(photo.uploadedAt) ? <span className="block text-[12px] text-white/82">{formatUploadedAt(photo.uploadedAt)} 등록</span> : null}
+                          {uploadedTime ? <span className="block text-[12px] text-white/82">{uploadedTime} 등록</span> : null}
                         </span>
                       </button>
                     );
@@ -276,7 +271,7 @@ export function GuardianPhotosPage() {
                 </p>
                 <p className="mt-1 text-[14px] text-white/72">
                   {selectedPhoto.residentName} 어르신 사진
-                  {formatUploadedAt(selectedPhoto.uploadedAt) ? ` · ${formatUploadedAt(selectedPhoto.uploadedAt)} 등록` : ""}
+                  {selectedUploadedTime ? ` · ${selectedUploadedTime} 등록` : ""}
                 </p>
               </div>
               <a href={selectedPhoto.detailHref} className="inline-flex h-11 items-center justify-center gap-2 rounded-[8px] bg-white px-4 text-[14px] text-[#071D36]" style={{ fontWeight: 840 }}>

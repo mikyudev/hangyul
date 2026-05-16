@@ -76,6 +76,13 @@ export function formatDateLabel(dateText: string) {
   return `${formatShortDate(dateText)} (${KOREAN_WEEKDAY_LABELS[date.getDay()]})`;
 }
 
+export function formatTimeLabel(dateTimeText: string | null | undefined) {
+  if (!dateTimeText) return "";
+  const date = new Date(dateTimeText);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
 export function formatWeekLabel(date: Date) {
   return `${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")} (${KOREAN_WEEKDAY_LABELS[date.getDay()]})`;
 }
