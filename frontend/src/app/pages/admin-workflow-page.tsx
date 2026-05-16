@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -7,12 +6,8 @@ import {
 } from "react";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import {
-  clearWorkflowResultCache,
-  readWorkflowResultCache,
-  writeWorkflowResultCache,
   type SortDirection,
   type SortField,
-  type WorkflowResultCache,
   type WorkflowStage,
 } from "../components/admin-workflow/workflow-cache";
 import { LoadingStage } from "../components/admin-workflow/loading-stage";
@@ -37,6 +32,7 @@ import { useWorkflowPhotoUploads } from "../components/admin-workflow/use-workfl
 import { useWorkflowProgramFilter } from "../components/admin-workflow/use-workflow-program-filter";
 import { useWorkflowProgramUpload } from "../components/admin-workflow/use-workflow-program-upload";
 import { useWorkflowReviewTable } from "../components/admin-workflow/use-workflow-review-table";
+import { useWorkflowResultCache } from "../components/admin-workflow/use-workflow-result-cache";
 import { useWorkflowSendFlow } from "../components/admin-workflow/use-workflow-send-flow";
 import {
   derivedStatus,
@@ -162,30 +158,6 @@ export function AdminWorkflowPage() {
   // 입소자/보호자 미등록 경고 모달
   const [setupRequiredOpen, setSetupRequiredOpen] = useState(false);
 
-  const persistWorkflowCache = (overrides: Partial<Omit<WorkflowResultCache, "version" | "savedAt">> = {}) => {
-    const nextStage = overrides.stage ?? (stage === "completed" ? "idle" : stage);
-    writeWorkflowResultCache({
-      stage: nextStage,
-      careRecordFileName,
-      careRecordPrecheckResult,
-      careRecordDuplicateConfirmed,
-      careRecordUploadId: activeCareRecordUploadId,
-      fileName,
-      progress,
-      programFileName,
-      programUploadResult,
-      uploadedProgramDates,
-      lastPhotoUpload,
-      photoUploadHistory,
-      activityFilter,
-      selectedId,
-      page,
-      sortField,
-      sortDirection,
-      ...overrides,
-    });
-  };
-
   const {
     fetchDraftsAndSetRows,
     goToNextNotable,
@@ -218,114 +190,44 @@ export function AdminWorkflowPage() {
     setUploadError,
   });
 
-  useEffect(() => {
-    if (workflowCacheReady.current) return;
-    workflowCacheReady.current = true;
-
-    const cache = readWorkflowResultCache();
-    if (!cache) return;
-    const restoredUploadId = cache.careRecordUploadId ?? cache.careRecordPrecheckResult?.uploadId ?? null;
-
-    setFileName(cache.fileName);
-    setCareRecordFileName(cache.careRecordFileName ?? cache.fileName);
-    setCareRecordPrecheckResult(cache.careRecordPrecheckResult ?? null);
-    setCareRecordDuplicateConfirmed(cache.careRecordDuplicateConfirmed ?? false);
-    setActiveCareRecordUploadId(restoredUploadId);
-    restoreProgramUpload(cache.programFileName, cache.programUploadResult, cache.uploadedProgramDates);
-    restorePhotoUploads(cache.lastPhotoUpload ?? null, cache.photoUploadHistory ?? []);
-    setActivityFilter(cache.activityFilter);
-    setSelectedId(cache.selectedId);
-    setPage(cache.page);
-    setSortField(cache.sortField);
-    setSortDirection(cache.sortDirection);
-    setProgress(cache.progress ?? (cache.stage === "results" ? 100 : 0));
-
-    if (cache.stage === "results") {
-      workflowRestoringFromCache.current = true;
-      void fetchDraftsAndSetRows({
-        activityFilter: cache.activityFilter,
-        selectedId: cache.selectedId,
-        page: cache.page,
-      });
-      return;
-    }
-
-    if (cache.stage === "loading" && restoredUploadId != null) {
-      setStage("loading");
-      subscribeToSse(restoredUploadId);
-      return;
-    }
-
-    setStage("idle");
-    if (cache.careRecordPrecheckResult?.requiresDecision && !cache.careRecordDuplicateConfirmed) {
-      setDuplicateWarning({
-        pendingFileName: cache.careRecordFileName,
-        targetPeriod: cache.careRecordPrecheckResult.targetPeriod ?? "",
-        pendingUploadId: cache.careRecordPrecheckResult.pendingUploadId,
-      });
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!workflowCacheReady.current) return;
-
-    if (workflowRestoringFromCache.current) return;
-
-    if (stage === "completed") {
-      clearWorkflowResultCache();
-      return;
-    }
-
-    const hasWorkflowState =
-      stage !== "idle" ||
-      Boolean(careRecordPrecheckResult) ||
-      Boolean(careRecordFileName) ||
-      Boolean(programUploadResult) ||
-      Boolean(programFileName);
-
-    if (!hasWorkflowState) {
-      clearWorkflowResultCache();
-      return;
-    }
-
-    writeWorkflowResultCache({
-      stage,
-      careRecordFileName,
-      careRecordPrecheckResult,
-      careRecordDuplicateConfirmed,
-      careRecordUploadId: activeCareRecordUploadId,
-      fileName,
-      progress,
-      programFileName,
-      programUploadResult,
-      uploadedProgramDates,
-      lastPhotoUpload,
-      photoUploadHistory,
-      activityFilter,
-      selectedId,
-      page,
-      sortField,
-      sortDirection,
-    });
-  }, [
-    activityFilter,
-    activeCareRecordUploadId,
-    careRecordDuplicateConfirmed,
+  const { persistWorkflowCache } = useWorkflowResultCache({
+    workflowCacheReady,
+    workflowRestoringFromCache,
+    stage,
     careRecordFileName,
     careRecordPrecheckResult,
+    careRecordDuplicateConfirmed,
+    careRecordUploadId: activeCareRecordUploadId,
     fileName,
-    lastPhotoUpload,
-    page,
-    photoUploadHistory,
     progress,
     programFileName,
     programUploadResult,
-    selectedId,
-    sortDirection,
-    sortField,
-    stage,
     uploadedProgramDates,
-  ]);
+    lastPhotoUpload,
+    photoUploadHistory,
+    activityFilter,
+    selectedId,
+    page,
+    sortField,
+    sortDirection,
+    fetchDraftsAndSetRows,
+    restorePhotoUploads,
+    restoreProgramUpload,
+    subscribeToSse,
+    setActiveCareRecordUploadId,
+    setActivityFilter,
+    setCareRecordDuplicateConfirmed,
+    setCareRecordFileName,
+    setCareRecordPrecheckResult,
+    setDuplicateWarning,
+    setFileName,
+    setPage,
+    setProgress,
+    setSelectedId,
+    setSortDirection,
+    setSortField,
+    setStage,
+  });
 
   const prepareCareRecordFile = async (file: File) => {
     if (!/\.(xlsx|xls|pdf)$/i.test(file.name)) {
