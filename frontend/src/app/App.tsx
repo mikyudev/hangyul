@@ -1,12 +1,4 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Nav } from "./components/nav";
-import { Hero } from "./components/hero";
-import { FlowSection } from "./components/flow-section";
-import { TimeSaving } from "./components/time-saving";
-import { Faq } from "./components/faq";
-import { FinalCta } from "./components/final-cta";
-import { Footer } from "./components/footer";
-import { useLandingMotion } from "./hooks/use-landing-motion";
 import { getCurrentUser, type CurrentUser } from "./lib/auth-api";
 import { ApiError } from "./lib/api-client";
 import { AdminSidebar } from "./components/admin-dashboard/admin-sidebar";
@@ -134,6 +126,10 @@ const GuardianMypagePage = lazy(() =>
   import("./pages/guardian-mypage-page").then((module) => ({
     default: module.GuardianMypagePage,
   })),
+);
+
+const LandingPage = lazy(() =>
+  import("./pages/landing-page").then((module) => ({ default: module.LandingPage }))
 );
 
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
@@ -321,24 +317,6 @@ function isFacilityProfileRequiredError(error: unknown) {
   return error instanceof ApiError && [403, 404].includes(error.status);
 }
 
-function LandingPage() {
-  useLandingMotion();
-
-  return (
-    <div className="min-h-[var(--app-vh)] w-full bg-white text-[#1E2A24] antialiased">
-      <Nav />
-      <main>
-        <Hero />
-        <TimeSaving />
-        <FlowSection />
-        <Faq />
-        <FinalCta />
-      </main>
-      <Footer />
-    </div>
-  );
-}
-
 export default function App() {
   const [location, setLocation] = useState(getCurrentLocation);
   const { pathname } = location;
@@ -398,12 +376,39 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (
-      !requiresAdminAuth ||
-      adminAuth.status !== "authenticated" ||
-      adminAuth.routeKey !== routeKey
-    ) {
-      setFacilityProfileState({ status: "idle", routeKey: "" });
+    if (!requiresAdminAuth) {
+      if (facilityProfileState.status !== "idle" || facilityProfileState.routeKey !== "") {
+        setFacilityProfileState({ status: "idle", routeKey: "" });
+      }
+      return;
+    }
+    if (adminAuth.status !== "authenticated") {
+      if (facilityProfileState.status !== "idle" || facilityProfileState.routeKey !== "") {
+        setFacilityProfileState({ status: "idle", routeKey: "" });
+      }
+      return;
+    }
+    if (facilityProfileState.status === "checking") {
+      return;
+    }
+    if (facilityProfileState.status === "ready") {
+      if (facilityProfileState.routeKey !== routeKey) {
+        setFacilityProfileState({ status: "ready", routeKey });
+      }
+      return;
+    }
+    if (facilityProfileState.status === "required" || facilityProfileState.status === "unavailable") {
+      if (facilityProfileState.routeKey !== routeKey) {
+        setFacilityProfileState({ ...facilityProfileState, routeKey });
+      }
+      return;
+    }
+
+    if (isFacilityProfileReady()) {
+      if (!facilityProfileReady) {
+        setFacilityProfileReady(true);
+      }
+      setFacilityProfileState({ status: "ready", routeKey });
       return;
     }
 
@@ -444,11 +449,22 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [adminAuth.routeKey, adminAuth.status, requiresAdminAuth, routeKey]);
+  }, [adminAuth.status, facilityProfileState, requiresAdminAuth, routeKey]);
 
   useEffect(() => {
     if (!requiresAdminAuth) {
-      setAdminAuth({ status: "idle", routeKey: "" });
+      if (adminAuth.status !== "idle" || adminAuth.routeKey !== "") {
+        setAdminAuth({ status: "idle", routeKey: "" });
+      }
+      return;
+    }
+    if (adminAuth.status === "authenticated") {
+      if (adminAuth.routeKey !== routeKey) {
+        setAdminAuth({ status: "authenticated", routeKey });
+      }
+      return;
+    }
+    if (adminAuth.status === "checking") {
       return;
     }
 
@@ -475,11 +491,22 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [requiresAdminAuth, routeKey]);
+  }, [adminAuth, requiresAdminAuth, routeKey]);
 
   useEffect(() => {
     if (!requiresGuardianAuth) {
-      setGuardianAuth({ status: "idle", routeKey: "" });
+      if (guardianAuth.status !== "idle" || guardianAuth.routeKey !== "") {
+        setGuardianAuth({ status: "idle", routeKey: "" });
+      }
+      return;
+    }
+    if (guardianAuth.status === "authenticated" || guardianAuth.status === "failed") {
+      if (guardianAuth.routeKey !== routeKey) {
+        setGuardianAuth({ ...guardianAuth, routeKey });
+      }
+      return;
+    }
+    if (guardianAuth.status === "checking") {
       return;
     }
 
@@ -506,51 +533,27 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [requiresGuardianAuth, routeKey]);
+  }, [guardianAuth, requiresGuardianAuth, routeKey]);
 
-  if (
-    requiresAdminAuth &&
-    (adminAuth.status !== "authenticated" || adminAuth.routeKey !== routeKey)
-  ) {
+  if (requiresAdminAuth && adminAuth.status !== "authenticated") {
     return <AdminRouteFallback />;
   }
 
-  if (
-    requiresGuardianAuth &&
-    guardianAuth.status === "failed" &&
-    guardianAuth.routeKey === routeKey
-  ) {
+  if (requiresGuardianAuth && guardianAuth.status === "failed") {
     return <GuardianAuthFailure />;
   }
 
-  if (
-    requiresGuardianAuth &&
-    (guardianAuth.status !== "authenticated" || guardianAuth.routeKey !== routeKey)
-  ) {
+  if (requiresGuardianAuth && guardianAuth.status !== "authenticated") {
     return <GuardianRouteFallback />;
   }
 
-  if (
-    requiresAdminAuth &&
-    adminAuth.status === "authenticated" &&
-    adminAuth.routeKey === routeKey &&
-    facilityProfileState.routeKey !== routeKey
-  ) {
-    return <AdminRouteFallback />;
-  }
-
-  if (
-    requiresAdminAuth &&
-    facilityProfileState.status === "checking" &&
-    facilityProfileState.routeKey === routeKey
-  ) {
+  if (requiresAdminAuth && (facilityProfileState.status === "idle" || facilityProfileState.status === "checking")) {
     return <AdminRouteFallback />;
   }
 
   if (
     requiresAdminAuth &&
     !facilityProfileReady &&
-    facilityProfileState.routeKey === routeKey &&
     facilityProfileState.status === "unavailable" &&
     pathname !== "/admin/mypage"
   ) {
@@ -560,7 +563,6 @@ export default function App() {
   if (
     requiresAdminAuth &&
     !facilityProfileReady &&
-    facilityProfileState.routeKey === routeKey &&
     facilityProfileState.status === "required" &&
     pathname !== "/admin/mypage"
   ) {
@@ -758,5 +760,9 @@ export default function App() {
     );
   }
 
-  return <LandingPage />;
+  return (
+    <Suspense fallback={<AdminRouteFallback />}>
+      <LandingPage />
+    </Suspense>
+  );
 }

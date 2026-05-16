@@ -4,6 +4,8 @@ import com.ssafy.k14f207.backend.records.domain.Resident;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -40,6 +42,22 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
     List<Resident> searchByFacilityId(
             @Param("facilityId") Long facilityId,
             @Param("keyword") String keyword
+    );
+
+    @Query("""
+            SELECT r
+              FROM Resident r
+             WHERE r.facilityId = :facilityId
+               AND (
+                    :keyword IS NULL
+                    OR :keyword = ''
+                    OR LOWER(r.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+               )
+            """)
+    Page<Resident> searchPageByFacilityId(
+            @Param("facilityId") Long facilityId,
+            @Param("keyword") String keyword,
+            Pageable pageable
     );
 }
 

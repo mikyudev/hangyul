@@ -1,5 +1,4 @@
-import { type NotifUploadItem, type NotifUploadSummary } from "../../lib/notif-history-api";
-import { type ResidentSummary } from "../../lib/management-api";
+import { type NotifResidentSummaryItem, type NotifUploadItem, type NotifUploadSummary } from "../../lib/notif-history-api";
 
 export type InnerTab = "batch" | "by-resident";
 type ChannelType = "카카오 알림톡" | "카카오 알림톡 + SMS" | "SMS";
@@ -34,9 +33,9 @@ export type ResidentSendRecord = {
   history: ResidentSendHistory[];
 };
 
-
 const notifStatusLabels: Record<NotifUploadItem["status"], string> = {
   QUEUED: "대기",
+  SCHEDULED: "예약",
   SENT: "성공",
   FAILED: "실패",
 };
@@ -89,22 +88,13 @@ export function withinDateRange(timestamp: number, fromInput: string, toInput: s
   return true;
 }
 
-function buildResidentHistoryPreview(item: NotifUploadItem): string {
+function buildResidentHistoryPreview(item: NotifResidentSummaryItem): string {
   if (item.status === "FAILED" && item.failReason) return item.failReason;
   const status = notifStatusLabels[item.status] ?? item.status;
   return `${item.guardianName} 보호자 · ${status}`;
 }
 
-export function buildResidentSendRecords(
-  items: NotifUploadItem[],
-  residents: ResidentSummary[],
-): ResidentSendRecord[] {
-  const roomByResidentId = new Map(
-    residents.map((resident) => [
-      resident.residentId,
-      resident.room?.trim() || "호실 미정",
-    ]),
-  );
+export function buildResidentSendRecords(items: NotifResidentSummaryItem[]): ResidentSendRecord[] {
   const grouped = new Map<string, ResidentSendRecord>();
 
   for (const item of items) {
@@ -117,15 +107,17 @@ export function buildResidentSendRecords(
       channel: "카카오 알림톡",
       preview: buildResidentHistoryPreview(item),
     };
+
     const previous = grouped.get(residentId);
     if (previous) {
       previous.history.push(entry);
       continue;
     }
+
     grouped.set(residentId, {
       residentId,
       residentName: item.residentName,
-      room: roomByResidentId.get(item.residentId) ?? "호실 미정",
+      room: item.residentRoom?.trim() || "호실 미정",
       totalSent: 0,
       lastSent: date,
       primaryChannel: "카카오 알림톡",
@@ -149,7 +141,7 @@ export function buildResidentSendRecords(
 export function mapUploadToSendRecord(upload: NotifUploadSummary): SendRecord {
   const preview =
     `발송 ${upload.sentCount}건 / 실패 ${upload.failedCount}건 / 대기 ${upload.queuedCount}건` +
-    (upload.targetPeriod ? ` · 대상 기간 ${upload.targetPeriod}` : "");
+    (upload.targetPeriod ? ` · 대상기간 ${upload.targetPeriod}` : "");
   return {
     id: String(upload.uploadId),
     date: formatDateTime(upload.uploadedAt),

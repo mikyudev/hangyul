@@ -2,6 +2,8 @@ package com.ssafy.k14f207.backend.notif;
 
 import com.ssafy.k14f207.backend.notif.controller.NotifController;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifItemDetailResponse;
+import com.ssafy.k14f207.backend.notif.dto.response.NotifResidentSummaryItemResponse;
+import com.ssafy.k14f207.backend.notif.dto.response.NotifResidentSummaryListResponse;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifUploadItemListResponse;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifUploadItemResponse;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifUploadListResponse;
@@ -16,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.data.jpa.mapping.JpaMetamodelMappingContext;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -38,6 +41,9 @@ class NotifControllerTest {
 
     @MockBean
     private NotifHistoryQueryService notifHistoryQueryService;
+
+    @MockBean
+    private JpaMetamodelMappingContext jpaMetamodelMappingContext;
 
     @Test
     @DisplayName("발송 업로드 단위 리스트 조회")
@@ -80,6 +86,45 @@ class NotifControllerTest {
                 .andExpect(jsonPath("$.data.totalCount").value(0));
 
         verify(notifHistoryQueryService).listUploads(
+                any(),
+                eq(LocalDate.parse("2026-05-01")),
+                eq(LocalDate.parse("2026-05-31"))
+        );
+    }
+
+    @Test
+    @DisplayName("resident send summary endpoint works")
+    void listResidentSummaries_success() throws Exception {
+        NotifResidentSummaryListResponse response = NotifResidentSummaryListResponse.from(List.of(
+                NotifResidentSummaryItemResponse.builder()
+                        .notificationId(9001L)
+                        .uploadId(801L)
+                        .refinedRecordId(101L)
+                        .residentId(11L)
+                        .residentName("Kim Resident")
+                        .residentRoom("101")
+                        .guardianId(21L)
+                        .guardianName("Guardian A")
+                        .templateCode("TPL-A")
+                        .targetDate("2026-05-05")
+                        .status("SENT")
+                        .sentAt("2026-05-05T18:00:00+09:00")
+                        .createdAt("2026-05-05T17:59:59+09:00")
+                        .failReason(null)
+                        .build()
+        ));
+
+        given(notifHistoryQueryService.listResidentSummaries(any(), any(), any())).willReturn(response);
+
+        mockMvc.perform(get("/api/notif/residents/summary")
+                        .param("startDate", "2026-05-01")
+                        .param("endDate", "2026-05-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.totalCount").value(1))
+                .andExpect(jsonPath("$.data.items[0].residentRoom").value("101"));
+
+        verify(notifHistoryQueryService).listResidentSummaries(
                 any(),
                 eq(LocalDate.parse("2026-05-01")),
                 eq(LocalDate.parse("2026-05-31"))
