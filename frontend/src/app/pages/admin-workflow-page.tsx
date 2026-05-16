@@ -33,6 +33,7 @@ import {
   WorkflowUploadErrorBanner,
 } from "../components/admin-workflow/workflow-page-shell";
 import { useWorkflowPhotoUploads } from "../components/admin-workflow/use-workflow-photo-uploads";
+import { useWorkflowProgramFilter } from "../components/admin-workflow/use-workflow-program-filter";
 import { useWorkflowProgramUpload } from "../components/admin-workflow/use-workflow-program-upload";
 import { useWorkflowSendFlow } from "../components/admin-workflow/use-workflow-send-flow";
 import {
@@ -40,8 +41,6 @@ import {
   derivedStatus,
   mapDraftToRow,
   pageSize,
-  type ProgramFilterOption,
-  type ReviewStatus,
   type SectionKey,
   type SendPhotoSummary,
   type UploadRow,
@@ -52,7 +51,6 @@ import {
   getCareRecordsSseUrl,
   getDraftPreview,
   getDrafts,
-  getProgramDetail,
   updateDraftText,
   uploadCareRecords,
   type CareRecordUploadResult,
@@ -124,6 +122,22 @@ export function AdminWorkflowPage() {
   } = useWorkflowProgramUpload({
     stage,
     setActivityFilter,
+    setProgramParticipantIds,
+    setProgramParticipantsLoading,
+  });
+  const {
+    activityOptions,
+    selectedProgramId,
+    filteredRows,
+  } = useWorkflowProgramFilter({
+    programs,
+    rows,
+    stage,
+    activityFilter,
+    programParticipantIds,
+    sortField,
+    sortDirection,
+    setPhotoError,
     setProgramParticipantIds,
     setProgramParticipantsLoading,
   });
@@ -794,95 +808,6 @@ export function AdminWorkflowPage() {
   const clearSelection = () => {
     setRows((current) => current.map((row) => (row.selected ? { ...row, selected: false } : row)));
   };
-
-  const activityOptions = useMemo<ProgramFilterOption[]>(() => {
-    const nameCounts = programs.reduce((counts, program) => {
-      const name = program.programName?.trim() || "이름 없는 프로그램";
-      counts.set(name, (counts.get(name) ?? 0) + 1);
-      return counts;
-    }, new Map<string, number>());
-
-    return [
-      { value: "전체", label: "전체" },
-      ...programs.map((program) => {
-        const name = program.programName?.trim() || "이름 없는 프로그램";
-        const hasDuplicateName = (nameCounts.get(name) ?? 0) > 1;
-        const details = hasDuplicateName ? [program.targetDate, program.programGroup].filter(Boolean) : [];
-        return {
-          value: String(program.programId),
-          label: details.length > 0 ? `${name} · ${details.join(" · ")}` : name,
-        };
-      }),
-    ];
-  }, [programs]);
-
-  const selectedProgramId = useMemo(() => {
-    if (activityFilter === "전체") return null;
-    const programId = Number(activityFilter);
-    if (!Number.isFinite(programId)) return null;
-    return programs.some((program) => program.programId === programId) ? programId : null;
-  }, [activityFilter, programs]);
-
-  // 프로그램 필터 변경 시 해당 프로그램의 참가자 residentId 집합을 가져온다.
-  // "전체"이면 null로 두어 모든 row가 보이게 한다.
-  useEffect(() => {
-    if (selectedProgramId === null) {
-      setProgramParticipantIds(null);
-      setProgramParticipantsLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setProgramParticipantsLoading(true);
-    setProgramParticipantIds(new Set());
-    getProgramDetail(selectedProgramId)
-      .then((detail) => {
-        if (cancelled) return;
-        const ids = new Set<number>();
-        detail.participants.forEach((participant) => {
-          if (participant.attended && participant.residentId != null) {
-            ids.add(participant.residentId);
-          }
-        });
-        setProgramParticipantIds(ids);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setProgramParticipantIds(new Set());
-        setPhotoError("프로그램 참가자 정보를 불러오지 못했습니다. 다시 선택해 주세요.");
-      })
-      .finally(() => {
-        if (!cancelled) setProgramParticipantsLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedProgramId]);
-
-  const filteredRows = useMemo(() => {
-    if (stage !== "results") return [];
-
-    const matched = rows.filter((row) => {
-      if (programParticipantIds === null) return true;
-      return programParticipantIds.has(row.residentId);
-    });
-
-    const statusOrder: Record<ReviewStatus, number> = { 특이사항: 0, 정상: 1, 오류: 2 };
-    const getSortValue = (row: UploadRow) => {
-      if (sortField === "name") return `${row.name} ${row.room}`;
-      if (sortField === "status") return statusOrder[derivedStatus(row)];
-      return row.updatedAt;
-    };
-
-    return matched.sort((a, b) => {
-      const aValue = getSortValue(a);
-      const bValue = getSortValue(b);
-      const compared =
-        typeof aValue === "number" && typeof bValue === "number"
-          ? aValue - bValue
-          : String(aValue).localeCompare(String(bValue), "ko");
-      return sortDirection === "asc" ? compared : compared * -1;
-    });
-  }, [rows, programParticipantIds, sortDirection, sortField, stage]);
 
   const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize));
   const currentPage = Math.min(page, pageCount);
