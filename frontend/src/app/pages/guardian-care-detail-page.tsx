@@ -13,16 +13,8 @@ import {
   Utensils,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import {
-  DETAIL_PHOTO_PAGE_SIZE,
-  mapGuardianPortalDetail,
-  normalizeManagementPhotoPage,
-  parseNumericIdsFromUrl,
-  type DetailLoadStatus,
-  type DetailSectionKey,
-  type GuardianCareDetail,
-} from "../components/guardian-care-detail/detail-data";
+import { useEffect, useState } from "react";
+import { type DetailSectionKey } from "../components/guardian-care-detail/detail-data";
 import {
   CheckRow,
   InfoChip,
@@ -32,16 +24,7 @@ import {
   SummaryCard,
   TinyIconButton,
 } from "../components/guardian-care-detail/detail-ui";
-import {
-  getGuardianPortalDetail,
-  listGuardianPortalDetailPhotos,
-  type GuardianPortalPhotoItem,
-} from "../lib/records-api";
-import {
-  getResidentCareDetail,
-  listResidentCareDetailPhotos,
-} from "../lib/management-api";
-import { ApiError } from "../lib/api-client";
+import { useGuardianCareDetail } from "../components/guardian-care-detail/use-guardian-care-detail";
 import { buildTelHref } from "../lib/guardian-contact-utils";
 import { GUARDIAN_ROUTES } from "../lib/guardian-routes";
 
@@ -60,172 +43,21 @@ export function GuardianCareDetailPage({
   );
   const [showAllSections, setShowAllSections] = useState(false);
   const [largeText, setLargeText] = useState(false);
-  const [detailStatus, setDetailStatus] = useState<DetailLoadStatus>("loading");
-  const [detailData, setDetailData] = useState<GuardianCareDetail | null>(null);
-  const [photos, setPhotos] = useState<GuardianPortalPhotoItem[]>([]);
-  const [photosLoading, setPhotosLoading] = useState(false);
-  const [photosLoadingMore, setPhotosLoadingMore] = useState(false);
-  const [photosError, setPhotosError] = useState(false);
-  const [photoPage, setPhotoPage] = useState(0);
-  const [photoTotalPages, setPhotoTotalPages] = useState(0);
-  const [photoHasNext, setPhotoHasNext] = useState(false);
-  const activeRouteKeyRef = useRef(routeKey);
+  const {
+    detailStatus,
+    detailData,
+    photos,
+    photosLoading,
+    photosLoadingMore,
+    photosError,
+    photoHasNext,
+    loadMorePhotos,
+  } = useGuardianCareDetail({ routeKey, isAdminPreview });
 
   useEffect(() => {
-    activeRouteKeyRef.current = routeKey;
-    const { residentId, detailId, facilityId } = parseNumericIdsFromUrl();
-    if (
-      residentId === null ||
-      detailId === null ||
-      (!isAdminPreview && facilityId === null)
-    ) {
-      setDetailStatus("invalid");
-      setDetailData(null);
-      setPhotos([]);
-      setPhotosLoading(false);
-      setPhotosLoadingMore(false);
-      setPhotosError(false);
-      setPhotoPage(0);
-      setPhotoTotalPages(0);
-      setPhotoHasNext(false);
-      return;
-    }
-
-    let cancelled = false;
     setActiveSection("activity");
     setShowAllSections(false);
-    setDetailStatus("loading");
-    setDetailData(null);
-    setPhotos([]);
-    setPhotosLoading(true);
-    setPhotosLoadingMore(false);
-    setPhotosError(false);
-    setPhotoPage(0);
-    setPhotoTotalPages(0);
-    setPhotoHasNext(false);
-
-    const detailRequest = isAdminPreview
-      ? getResidentCareDetail(residentId, detailId)
-      : getGuardianPortalDetail(residentId, detailId, facilityId);
-
-    detailRequest
-      .then((detail) => {
-        if (!cancelled) {
-          setDetailData(mapGuardianPortalDetail(detail));
-          setDetailStatus("ready");
-        }
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setDetailData(null);
-        if (err instanceof ApiError && err.status === 403) {
-          setDetailStatus("forbidden");
-        } else if (err instanceof ApiError && err.status === 404) {
-          setDetailStatus("notFound");
-        } else if (err instanceof ApiError && err.status === 400) {
-          setDetailStatus("invalid");
-        } else if (err instanceof ApiError && err.status === 401) {
-          setDetailStatus("authFailed");
-        } else {
-          setDetailStatus("error");
-        }
-      });
-
-    const photosRequest = isAdminPreview
-      ? listResidentCareDetailPhotos(
-          residentId,
-          detailId,
-          0,
-          DETAIL_PHOTO_PAGE_SIZE,
-        ).then(normalizeManagementPhotoPage)
-      : listGuardianPortalDetailPhotos(
-          residentId,
-          detailId,
-          facilityId,
-          0,
-          DETAIL_PHOTO_PAGE_SIZE,
-        );
-
-    photosRequest
-      .then((page) => {
-        if (!cancelled) {
-          setPhotos(page.photos);
-          setPhotoPage(page.page);
-          setPhotoTotalPages(page.totalPages);
-          setPhotoHasNext(page.hasNext && page.page + 1 < page.totalPages);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setPhotosError(true);
-      })
-      .finally(() => {
-        if (!cancelled) setPhotosLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isAdminPreview, routeKey]);
-
-  const loadMorePhotos = () => {
-    if (photosLoading || photosLoadingMore || !photoHasNext) return;
-
-    const { residentId, detailId, facilityId } = parseNumericIdsFromUrl();
-    if (
-      residentId === null ||
-      detailId === null ||
-      (!isAdminPreview && facilityId === null)
-    ) return;
-
-    const nextPage = photoPage + 1;
-    if (photoTotalPages > 0 && nextPage >= photoTotalPages) {
-      setPhotoHasNext(false);
-      return;
-    }
-
-    const requestRouteKey = routeKey;
-    setPhotosLoadingMore(true);
-    setPhotosError(false);
-
-    const photosRequest = isAdminPreview
-      ? listResidentCareDetailPhotos(
-          residentId,
-          detailId,
-          nextPage,
-          DETAIL_PHOTO_PAGE_SIZE,
-        ).then(normalizeManagementPhotoPage)
-      : listGuardianPortalDetailPhotos(
-          residentId,
-          detailId,
-          facilityId,
-          nextPage,
-          DETAIL_PHOTO_PAGE_SIZE,
-        );
-
-    photosRequest
-      .then((page) => {
-        if (activeRouteKeyRef.current !== requestRouteKey) return;
-
-        setPhotos((current) => {
-          const existingPhotoIds = new Set(current.map((photo) => photo.photoId));
-          const nextPhotos = page.photos.filter((photo) => !existingPhotoIds.has(photo.photoId));
-          return [...current, ...nextPhotos];
-        });
-        setPhotoPage(page.page);
-        setPhotoTotalPages(page.totalPages);
-        setPhotoHasNext(page.hasNext && page.page + 1 < page.totalPages);
-      })
-      .catch(() => {
-        if (activeRouteKeyRef.current === requestRouteKey) {
-          setPhotosError(true);
-        }
-      })
-      .finally(() => {
-        if (activeRouteKeyRef.current === requestRouteKey) {
-          setPhotosLoadingMore(false);
-        }
-      });
-  };
+  }, [routeKey]);
 
   if (detailStatus === "loading") {
     return (
