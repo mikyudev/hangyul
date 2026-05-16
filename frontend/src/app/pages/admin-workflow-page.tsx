@@ -34,11 +34,8 @@ import { useWorkflowProgramUpload } from "../components/admin-workflow/use-workf
 import { useWorkflowReviewTable } from "../components/admin-workflow/use-workflow-review-table";
 import { useWorkflowResultCache } from "../components/admin-workflow/use-workflow-result-cache";
 import { useWorkflowSendFlow } from "../components/admin-workflow/use-workflow-send-flow";
-import {
-  derivedStatus,
-  type SendPhotoSummary,
-  type UploadRow,
-} from "../components/admin-workflow/workflow-row-utils";
+import { getWorkflowRowSummary, getWorkflowUploadReadiness } from "../components/admin-workflow/workflow-summary";
+import { type UploadRow } from "../components/admin-workflow/workflow-row-utils";
 import { listGuardians, listResidents } from "../lib/management-api";
 import {
   careRecordsDecision,
@@ -524,21 +521,16 @@ export function AdminWorkflowPage() {
     setProgramParticipantsLoading(false);
   };
 
-  const selectedRow = rows.find((row) => row.id === selectedId);
-  // derivedStatus 기반 카운트 — 정상/특이사항은 실제 특이사항 유무로 판정 (백엔드 fallback 문장 제외)
-  const normalCount = rows.filter((row) => derivedStatus(row) === "정상").length;
-  const notableCount = rows.filter((row) => derivedStatus(row) === "특이사항").length;
-  const errorCount = rows.filter((row) => row.status === "오류").length;
-  const selectedCount = rows.filter((row) => row.selected).length;
-  const sendableCount = rows.filter((row) => row.status !== "오류").length;
-  const selectedSendRows = rows.filter((row) => row.selected && row.status !== "오류");
-  const selectedRecipientNames = selectedSendRows.map((row) => row.name);
-  const sendPhotoSummaries: SendPhotoSummary[] = photoUploadHistory.map((upload) => ({
-    id: upload.id,
-    programName: upload.programName,
-    targetCount: upload.targetCount,
-    photoCount: (upload.files ?? []).length || upload.photoCount,
-  }));
+  const {
+    selectedRow,
+    normalCount,
+    notableCount,
+    errorCount,
+    selectedCount,
+    sendableCount,
+    selectedRecipientNames,
+    sendPhotoSummaries,
+  } = getWorkflowRowSummary({ rows, selectedId, photoUploadHistory });
   const {
     scheduleSettings,
     confirmMode,
@@ -560,13 +552,14 @@ export function AdminWorkflowPage() {
   // ─── Send flow (발송 단계) ───────────────────────────────────────────────────
   const bulkPhotoTargetCount = filteredSendableCount;
   const photoUploadEnabled = selectedProgramId !== null && !photoUploading && !programParticipantsLoading;
-  const careRecordUploadReady = Boolean(
-    careRecordFileName &&
-      careRecordPrecheckResult &&
-      !careRecordPrechecking &&
-      (!careRecordPrecheckResult.requiresDecision || careRecordDuplicateConfirmed),
-  );
-  const uploadReady = Boolean(careRecordUploadReady && programUploadResult && !programUploading);
+  const { careRecordUploadReady, uploadReady } = getWorkflowUploadReadiness({
+    careRecordFileName,
+    careRecordPrecheckResult,
+    careRecordPrechecking,
+    careRecordDuplicateConfirmed,
+    programUploadResult,
+    programUploading,
+  });
 
   const subtitle =
     stage === "idle"
