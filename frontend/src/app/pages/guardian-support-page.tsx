@@ -12,6 +12,7 @@ import { GuardianPageMain } from "../components/guardian-page-main";
 import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
 import { useGuardianResidentDetails } from "../hooks/use-guardian-resident-details";
 import { buildTelHref, formatGuardianPhoneNumber } from "../lib/guardian-contact-utils";
+import { GUARDIAN_ROUTES } from "../lib/guardian-routes";
 import type { GuardianLoadState as LoadState } from "../lib/guardian-ui-types";
 import {
   getGuardianPortalDetail,
@@ -136,7 +137,7 @@ export function GuardianSupportPage() {
                   전화번호 준비 중
                 </button>
               )}
-              <a href="/guardian/portal/records" className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[8px] border border-[#C6D1DE] bg-white px-6 text-[16px] text-[#13233C]" style={{ fontWeight: 820 }}>
+              <a href={GUARDIAN_ROUTES.records} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[8px] border border-[#C6D1DE] bg-white px-6 text-[16px] text-[#13233C]" style={{ fontWeight: 820 }}>
                 <FileText className="h-5 w-5" />
                 기록 먼저 보기
               </a>

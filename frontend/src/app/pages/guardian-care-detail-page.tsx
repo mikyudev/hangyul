@@ -31,6 +31,7 @@ import {
 import { ApiError } from "../lib/api-client";
 import { getSavedFacilityProfile } from "../lib/facility-profile";
 import { buildTelHref } from "../lib/guardian-contact-utils";
+import { GUARDIAN_ROUTES } from "../lib/guardian-routes";
 
 type MealRecord = {
   label: string;
@@ -887,7 +888,7 @@ export function GuardianCareDetailPage({
   const inquiryTelHref = buildTelHref(detailData.facilityContactPhone);
   const inquiryDisabled = isAdminPreview || !inquiryTelHref;
   const handleBack = () => {
-    window.location.href = isAdminPreview ? "/admin/care-details" : "/guardian/portal";
+    window.location.href = isAdminPreview ? "/admin/care-details" : GUARDIAN_ROUTES.home;
   };
   const primaryNote =
     physical.note && physical.note !== "기록 없음"

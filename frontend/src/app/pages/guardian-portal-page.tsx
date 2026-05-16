@@ -35,6 +35,7 @@ import {
   mapGuardianProgramDay,
   type GuardianProgramSchedule as PortalProgramSchedule,
 } from "../lib/guardian-program-utils";
+import { GUARDIAN_ROUTES } from "../lib/guardian-routes";
 import { buildGuardianDetailHref, getResidentFacilityLabel } from "../lib/guardian-resident-utils";
 import {
   getMonthlyProgram,
@@ -546,7 +547,7 @@ function ProgramCalendarPanel() {
           ) : null}
         </div>
         <a
-          href="/guardian/portal/programs"
+          href={GUARDIAN_ROUTES.programs}
           className="inline-flex h-10 shrink-0 items-center justify-center rounded-[8px] bg-[#0B1D38] px-4 text-[14px] text-white"
           style={{ fontWeight: 820 }}
         >
@@ -926,11 +927,11 @@ function GuardianPortalDesktop({
   detailError: string;
   onSelectResident: (residentId: number) => void;
 }) {
-  const recordsHref = "/guardian/portal/records";
-  const photosHref = "/guardian/portal/photos";
+  const recordsHref = GUARDIAN_ROUTES.records;
+  const photosHref = GUARDIAN_ROUTES.photos;
   const todayDetail = selectedDetails.find((detail) => detail.recordDate === formatDateKey()) ?? null;
-  const insightHref = "/guardian/portal/insights";
-  const supportHref = "/guardian/portal/support";
+  const insightHref = GUARDIAN_ROUTES.insights;
+  const supportHref = GUARDIAN_ROUTES.support;
   const guardianLabel = getGuardianLabel(guardianName);
   const { notice, showNotice } = useTemporaryNotice();
   const handleTodayRecordClick = () => {
@@ -1025,11 +1026,11 @@ function GuardianPortalMobile({
   detailError: string;
   onSelectResident: (residentId: number) => void;
 }) {
-  const recordsHref = "/guardian/portal/records";
-  const photosHref = "/guardian/portal/photos";
+  const recordsHref = GUARDIAN_ROUTES.records;
+  const photosHref = GUARDIAN_ROUTES.photos;
   const todayDetail = selectedDetails.find((detail) => detail.recordDate === formatDateKey()) ?? null;
-  const insightHref = "/guardian/portal/insights";
-  const supportHref = "/guardian/portal/support";
+  const insightHref = GUARDIAN_ROUTES.insights;
+  const supportHref = GUARDIAN_ROUTES.support;
   const guardianLabel = getGuardianLabel(guardianName);
   const { notice, showNotice } = useTemporaryNotice();
   const handleTodayRecordClick = () => {

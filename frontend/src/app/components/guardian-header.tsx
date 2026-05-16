@@ -1,4 +1,5 @@
 import { CalendarDays, ClipboardList, FileText, Home } from "lucide-react";
+import { GUARDIAN_ROUTES } from "../lib/guardian-routes";
 import { GuardianBrandLink } from "./guardian-logo";
 import { GuardianNotificationButton } from "./guardian-notification";
 import { GuardianUserMenu } from "./guardian-user-menu";
@@ -12,10 +13,10 @@ type GuardianHeaderProps = {
 };
 
 const NAV_ITEMS = [
-  { key: "home", label: "홈", href: "/guardian/portal", icon: Home },
-  { key: "records", label: "기록", href: "/guardian/portal/records", icon: ClipboardList },
-  { key: "programs", label: "프로그램 일정", href: "/guardian/portal/programs", icon: CalendarDays },
-  { key: "insights", label: "변화 리포트", href: "/guardian/portal/insights", icon: FileText },
+  { key: "home", label: "홈", href: GUARDIAN_ROUTES.home, icon: Home },
+  { key: "records", label: "기록", href: GUARDIAN_ROUTES.records, icon: ClipboardList },
+  { key: "programs", label: "프로그램 일정", href: GUARDIAN_ROUTES.programs, icon: CalendarDays },
+  { key: "insights", label: "변화 리포트", href: GUARDIAN_ROUTES.insights, icon: FileText },
 ] as const;
 
 export function GuardianHeader({ guardianName, active = null, variant = "default" }: GuardianHeaderProps) {

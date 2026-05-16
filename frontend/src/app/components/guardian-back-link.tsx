@@ -1,4 +1,5 @@
 import { ChevronLeft } from "lucide-react";
+import { GUARDIAN_ROUTES } from "../lib/guardian-routes";
 
 type GuardianBackLinkVariant = "plain" | "mobileButton";
 
@@ -9,7 +10,7 @@ type GuardianBackLinkProps = {
 };
 
 export function GuardianBackLink({
-  href = "/guardian/portal",
+  href = GUARDIAN_ROUTES.home,
   label = "홈으로",
   variant = "plain",
 }: GuardianBackLinkProps) {

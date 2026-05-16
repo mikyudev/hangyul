@@ -1,3 +1,5 @@
+import { GUARDIAN_ROUTES } from "../lib/guardian-routes";
+
 export const GUARDIAN_BRAND_NAME = "한결";
 
 export function HangyeolTreeLogo({ className = "" }: { className?: string }) {
@@ -34,7 +36,7 @@ export function GuardianBrandLink({
   textClassName?: string;
 }) {
   return (
-    <a href="/guardian/portal" className={`flex items-center gap-3 ${className}`}>
+    <a href={GUARDIAN_ROUTES.home} className={`flex items-center gap-3 ${className}`}>
       <GuardianLogoMark dark={dark} />
       <span className={textClassName || `text-[25px] ${dark ? "text-white" : "text-[#0C1E39]"}`} style={{ fontWeight: 900 }}>
         {GUARDIAN_BRAND_NAME}

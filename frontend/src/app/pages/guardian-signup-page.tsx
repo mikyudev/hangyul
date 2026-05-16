@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import kakaoCircle from "../../assets/kakao/kakao-circle.svg";
 import { getCurrentUserOrNull } from "../lib/auth-api";
 import { buildKakaoOAuthLoginUrl } from "../lib/api-client";
+import { GUARDIAN_ROUTES } from "../lib/guardian-routes";
 
-const GUARDIAN_POST_LOGIN_DESTINATION = "/guardian/portal";
+const GUARDIAN_POST_LOGIN_DESTINATION = GUARDIAN_ROUTES.home;
 
 export function GuardianSignupPage() {
   const [authChecked, setAuthChecked] = useState(false);
