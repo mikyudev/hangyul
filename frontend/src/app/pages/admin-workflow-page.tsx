@@ -1,6 +1,5 @@
 import {
   useEffect,
-  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -33,25 +32,20 @@ import {
   WorkflowUploadErrorBanner,
 } from "../components/admin-workflow/workflow-page-shell";
 import { useWorkflowCareRecordSse } from "../components/admin-workflow/use-workflow-care-record-sse";
+import { useWorkflowDraftReview } from "../components/admin-workflow/use-workflow-draft-review";
 import { useWorkflowPhotoUploads } from "../components/admin-workflow/use-workflow-photo-uploads";
 import { useWorkflowProgramFilter } from "../components/admin-workflow/use-workflow-program-filter";
 import { useWorkflowProgramUpload } from "../components/admin-workflow/use-workflow-program-upload";
 import { useWorkflowReviewTable } from "../components/admin-workflow/use-workflow-review-table";
 import { useWorkflowSendFlow } from "../components/admin-workflow/use-workflow-send-flow";
 import {
-  buildNotablePatch,
   derivedStatus,
-  mapDraftToRow,
-  type SectionKey,
   type SendPhotoSummary,
   type UploadRow,
 } from "../components/admin-workflow/workflow-row-utils";
 import { listGuardians, listResidents } from "../lib/management-api";
 import {
   careRecordsDecision,
-  getDraftPreview,
-  getDrafts,
-  updateDraftText,
   uploadCareRecords,
   type CareRecordUploadResult,
 } from "../lib/records-api";
@@ -61,9 +55,6 @@ import {
 export function AdminWorkflowPage() {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const bulkPhotoInputRef = useRef<HTMLInputElement | null>(null);
-  const draftSaveTimers = useRef<Record<string, number>>({});
-  const pendingDraftSaves = useRef<Record<string, { draftId: number; payload: string }>>({});
-  const loadedDraftIds = useRef<Set<string>>(new Set());
   const workflowCacheReady = useRef(false);
   const workflowRestoringFromCache = useRef(false);
   const [stage, setStage] = useState<WorkflowStage>("idle");
@@ -195,113 +186,29 @@ export function AdminWorkflowPage() {
     });
   };
 
-  useEffect(() => {
-    return () => {
-      for (const [residentId, timer] of Object.entries(draftSaveTimers.current)) {
-        window.clearTimeout(timer);
-        const pending = pendingDraftSaves.current[residentId];
-        if (pending) {
-          void updateDraftText(pending.draftId, pending.payload);
-          delete pendingDraftSaves.current[residentId];
-        }
-      }
-      draftSaveTimers.current = {};
-    };
-  }, []);
-
-  const loadPreviewForRow = (id: string, draftId: number) => {
-    if (loadedDraftIds.current.has(id)) return;
-    loadedDraftIds.current.add(id);
-    void getDraftPreview(draftId)
-      .then((preview) => {
-        setRows((current) =>
-          current.map((r) =>
-            r.id === id
-              ? {
-                  ...r,
-                  sections: {
-                    health: {
-                      summary: preview.healthSummary ?? "",
-                      notable: preview.healthSpecial ?? "",
-                    },
-                    activity: {
-                      summary: preview.mealSummary ?? "",
-                      notable: preview.mealSpecial ?? "",
-                    },
-                  },
-                }
-              : r,
-          ),
-        );
-      })
-      .catch(() => {
-        loadedDraftIds.current.delete(id);
-      });
-  };
-
-  // 업로드 완료 후 초안 목록을 가져와 결과 화면으로 전환.
-  // 색상(정상/특이사항) 판정은 각 row의 sections에 들어가는 healthSpecial/mealSpecial 값으로 결정되므로,
-  // 결과 화면 진입 즉시 정확한 색이 보이도록 모든 row의 preview를 병렬로 미리 로드해 한 번에 sections를 채운다.
-  const fetchDraftsAndSetRows = async (restore?: {
-    activityFilter?: string;
-    selectedId?: string;
-    page?: number;
-  }) => {
-    try {
-      setActivityFilter(restore?.activityFilter ?? "전체");
-      setProgramParticipantIds(null);
-      setProgramParticipantsLoading(false);
-      setPage(restore?.page ?? 1);
-      const { drafts } = await getDrafts();
-      loadedDraftIds.current.clear();
-
-      // 1) 빈 sections로 초기 row 생성 (raw JSON 노출 방지를 위해 mapDraftToRow가 빈 문자열로 둠)
-      const initialRows = drafts.map(mapDraftToRow);
-
-      // 2) 모든 draft의 preview를 병렬 fetch — 색상 판정/네비게이션이 정확하려면 모든 row가 채워져 있어야 함
-      const previews = await Promise.all(
-        drafts.map((draft) =>
-          getDraftPreview(draft.draftId).catch(() => null),
-        ),
-      );
-
-      // 3) sections 채워서 한 번에 row 상태 업데이트
-      const populatedRows = initialRows.map((row, idx) => {
-        const preview = previews[idx];
-        if (!preview) return row;
-        loadedDraftIds.current.add(row.id);
-        return {
-          ...row,
-          sections: {
-            health: {
-              summary: preview.healthSummary ?? "",
-              notable: preview.healthSpecial ?? "",
-            },
-            activity: {
-              summary: preview.mealSummary ?? "",
-              notable: preview.mealSpecial ?? "",
-            },
-          },
-        };
-      });
-      setRows(populatedRows);
-
-      // 4) 자동 선택 — 실제 특이사항이 있는 첫 row(없으면 첫 row)
-      const firstReal = populatedRows.find((r) => derivedStatus(r) === "특이사항");
-      const autoSelected = firstReal ?? populatedRows[0];
-      const restoredSelected = restore?.selectedId
-        ? populatedRows.find((row) => row.id === restore.selectedId)
-        : null;
-      setSelectedId(restoredSelected?.id ?? autoSelected?.id);
+  const {
+    fetchDraftsAndSetRows,
+    goToNextNotable,
+    goToPrevNotable,
+    notablePosition,
+    selectRow,
+    totalNotable,
+    updateRowSection,
+  } = useWorkflowDraftReview({
+    rows,
+    selectedId,
+    setActivityFilter,
+    setPage,
+    setProgramParticipantIds,
+    setProgramParticipantsLoading,
+    setRows,
+    setSelectedId,
+    setStage,
+    setUploadError,
+    onRestoreComplete: () => {
       workflowRestoringFromCache.current = false;
-      setStage("results");
-    } catch (err) {
-      workflowRestoringFromCache.current = false;
-      const msg = err instanceof Error ? err.message : "초안 목록을 불러오지 못했습니다.";
-      setUploadError(msg);
-      setStage("idle");
-    }
-  };
+    },
+  });
 
   const { closeCareRecordSse, subscribeToSse } = useWorkflowCareRecordSse({
     fetchDraftsAndSetRows,
@@ -748,84 +655,6 @@ export function AdminWorkflowPage() {
     setStage,
     setUploadError,
   });
-  const updateRowSection = (
-    residentId: string,
-    key: SectionKey,
-    field: "summary" | "notable",
-    value: string,
-  ) => {
-    setRows((current) =>
-      current.map((row) => {
-        if (row.id !== residentId) return row;
-        const section = row.sections[key];
-        return {
-          ...row,
-          sections: {
-            ...row.sections,
-            [key]: { ...section, [field]: value },
-          },
-        };
-      }),
-    );
-
-    // notable 편집 시 백엔드 PATCH 디바운스 (800ms)
-    // 백엔드의 mergeObjectPatch는 JSON 패치를 기대하므로 sections.{...}.specialNote 형태로 감싼다.
-    // health(건강·간호)는 백엔드가 healthNursing + cognitiveCommunication 두 sub-section의 specialNote를 합쳐 반환하므로,
-    // 사용자가 편집한 단일 텍스트가 그대로 다음 미리보기에 반영되도록 한쪽에 저장하고 다른 쪽은 빈 문자열로 클리어한다.
-    if (field === "notable") {
-      const row = rows.find((r) => r.id === residentId);
-      if (row?.draftId) {
-        const payload = buildNotablePatch(key, value);
-        window.clearTimeout(draftSaveTimers.current[residentId]);
-        pendingDraftSaves.current[residentId] = { draftId: row.draftId, payload };
-        draftSaveTimers.current[residentId] = window.setTimeout(() => {
-          const pending = pendingDraftSaves.current[residentId];
-          if (!pending) return;
-          delete pendingDraftSaves.current[residentId];
-          delete draftSaveTimers.current[residentId];
-          void updateDraftText(pending.draftId, pending.payload);
-        }, 800);
-      }
-    }
-  };
-
-  const selectRow = (id: string) => {
-    setSelectedId(id);
-    // preview API: 백엔드의 buildTemplateVariables 결과를 그대로 받음
-    // health.summary ← healthSummary (건강·간호 요약)
-    // health.notable ← healthSpecial (건강·간호 특이사항)
-    // activity.summary ← mealSummary (식사·신체활동 요약)
-    // activity.notable ← mealSpecial (식사·신체활동 특이사항)
-    const row = rows.find((r) => r.id === id);
-    if (row?.draftId) {
-      loadPreviewForRow(id, row.draftId);
-    }
-  };
-
-  // 알림톡 내용 편집 패널의 이전/다음 navigation은 실제 특이사항이 있는 row만 대상으로 한다.
-  // (백엔드 fallback "오늘 특이하게 전달드릴 내용은 없었습니다."만 들어있는 row는 navigation에서 제외)
-  const notableIds = useMemo(
-    () => rows.filter((row) => derivedStatus(row) === "특이사항").map((row) => row.id),
-    [rows],
-  );
-  const totalNotable = notableIds.length;
-  const currentNotableIdx = selectedId ? notableIds.indexOf(selectedId) : -1;
-  const notablePosition = currentNotableIdx >= 0 ? currentNotableIdx + 1 : 0;
-
-  const goToPrevNotable = () => {
-    if (totalNotable === 0) return;
-    const base = currentNotableIdx >= 0 ? currentNotableIdx : 0;
-    const prev = base > 0 ? base - 1 : totalNotable - 1;
-    setSelectedId(notableIds[prev]);
-  };
-
-  const goToNextNotable = () => {
-    if (totalNotable === 0) return;
-    const base = currentNotableIdx >= 0 ? currentNotableIdx : -1;
-    const next = base < totalNotable - 1 ? base + 1 : 0;
-    setSelectedId(notableIds[next]);
-  };
-
   // ─── Send flow (발송 단계) ───────────────────────────────────────────────────
   const bulkPhotoTargetCount = filteredSendableCount;
   const photoUploadEnabled = selectedProgramId !== null && !photoUploading && !programParticipantsLoading;
