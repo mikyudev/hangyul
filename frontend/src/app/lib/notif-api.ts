@@ -1,7 +1,7 @@
 import { apiFetch } from "./api-client";
 import { API_PATHS } from "./api-paths";
 
-export type NotifSendRecordResult = {
+type NotifSendRecordResult = {
   refinedRecordId: number;
   residentId: number;
   dispatched: number;
@@ -19,7 +19,7 @@ export type NotifSendResult = {
   perRecord: NotifSendRecordResult[];
 };
 
-export type NotifDeliveryMode = "IMMEDIATE" | "SCHEDULED";
+type NotifDeliveryMode = "IMMEDIATE" | "SCHEDULED";
 
 export type SendNotifsOptions = {
   deliveryMode?: NotifDeliveryMode;

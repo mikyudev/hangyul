@@ -14,17 +14,6 @@ export type DraftSummary = {
   updatedAt: string;
 };
 
-export type DraftDetail = {
-  draftId: number;
-  residentId: number;
-  residentName: string;
-  originalText: string;
-  refinedText: string;
-  approvalStatus: string;
-  recordDate: string;
-  updatedAt: string;
-};
-
 export type DraftPreview = {
   draftId: number;
   residentId: number;
@@ -48,7 +37,7 @@ export type EditResponse = {
   approvalStatus: string;
 };
 
-export type ApproveDuplicateTarget = {
+type ApproveDuplicateTarget = {
   draftId: number;
   residentId: number;
   residentName: string;
@@ -139,11 +128,6 @@ async function parseData<T>(response: Response): Promise<T> {
 
 export async function getDrafts(): Promise<{ drafts: DraftSummary[]; totalCount: number }> {
   const res = await apiFetch(API_PATHS.records.drafts);
-  return parseData(res);
-}
-
-export async function getDraftDetail(draftId: number): Promise<DraftDetail> {
-  const res = await apiFetch(API_PATH_FNS.draft(draftId));
   return parseData(res);
 }
 
@@ -243,7 +227,7 @@ export type ProgramListItem = {
   createdAt: string;
 };
 
-export type ProgramPhotoItem = {
+type ProgramPhotoItem = {
   photoId: number;
   photoUrl: string;
   uploadedAt: string;
@@ -272,7 +256,7 @@ export type GuardianPortalPhotoPage = {
   photos: GuardianPortalPhotoItem[];
 };
 
-export type GuardianPortalProgramItem = {
+type GuardianPortalProgramItem = {
   programId: number;
   targetDate: string;
   attended: boolean | null;
@@ -306,7 +290,7 @@ export async function listPrograms(params?: {
   return parseData(res);
 }
 
-export type ProgramParticipantItem = {
+type ProgramParticipantItem = {
   participantId: number;
   residentId: number | null;
   residentName: string | null;
@@ -386,7 +370,7 @@ export type MonthlyProgramRawDay = {
   programs: MonthlyProgramRawProgram[];
 };
 
-export type MonthlyProgramRawData = {
+type MonthlyProgramRawData = {
   year: number;
   month: number;
   monthStartDate: string;
@@ -441,17 +425,6 @@ export async function monthlyProgramDecision(
   const res = await apiFetch(API_PATH_FNS.monthlyProgramDecision(pendingUploadId), {
     method: "POST",
     body: { decision },
-  });
-  return parseData(res);
-}
-
-export async function updateMonthlyProgram(
-  monthlyProgramId: number,
-  rawData: MonthlyProgramRawData,
-): Promise<MonthlyProgramDetail> {
-  const res = await apiFetch(API_PATH_FNS.monthlyProgram(monthlyProgramId), {
-    method: "PATCH",
-    body: { rawData },
   });
   return parseData(res);
 }

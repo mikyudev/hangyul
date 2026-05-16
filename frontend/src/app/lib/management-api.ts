@@ -66,7 +66,7 @@ export type GuardianSummary = {
   residentCount: number;
 };
 
-export type GuardianResidentSummary = {
+type GuardianResidentSummary = {
   residentId: number;
   name: string;
   room: string | null;
@@ -91,7 +91,7 @@ export type ManagementCareDetailSummary = {
   updatedAt: string | null;
 };
 
-export type ManagementCareProgram = {
+type ManagementCareProgram = {
   programId: number;
   targetDate: string;
   attended: boolean | null;
