@@ -78,10 +78,12 @@ export type ResidentGuardianLinkItem = {
 
 type GuardianResidentSummary = {
   residentId: number;
-  name: string;
+  residentName: string;
   room: string | null;
+  birthDate: string | null;
+  admittedAt: string | null;
   relationship: string | null;
-  consentStatus?: ConsentStatus;
+  consentStatus?: ConsentStatus | null;
 };
 
 export type GuardianDetail = {

@@ -252,7 +252,7 @@
 - Method/Path: `GET /api/management/guardians/{guardianId}`
 - 응답: `ApiResponse<GuardianDetailResponse>`
   - 상위: `guardianId`, `name`, `birthDate`, `phone`, `residentCount`
-  - `residents[]`: `residentId`, `residentName`, `room`, `relationship`, `consentStatus`, `interestTag`
+  - `residents[]`: `residentId`, `residentName`, `room`, `birthDate`, `admittedAt`, `relationship`, `consentStatus`, `interestTag`
 
 ### 3.4.3 어르신 목록 조회
 

@@ -110,30 +110,10 @@ public class ManagementQueryService {
     public ResidentGuardianLinkListResponse listResidentGuardianLinks(UserPrincipal userPrincipal) {
         Long facilityId = resolveFacilityId(userPrincipal);
 
-        List<Resident> residents = residentRepository.findByFacilityIdOrderByAdmittedAtDescIdDesc(facilityId);
-        if (residents.isEmpty()) {
-            return ResidentGuardianLinkListResponse.from(List.of());
-        }
-
-        Map<Long, Resident> residentById = residents.stream()
-                .collect(Collectors.toMap(Resident::getId, Function.identity()));
-        Set<Long> residentIds = residentById.keySet();
-
-        List<ResidentGuardian> residentGuardians = residentGuardianRepository.findByResidentIdIn(residentIds);
-        if (residentGuardians.isEmpty()) {
-            return ResidentGuardianLinkListResponse.from(List.of());
-        }
-
-        Set<Long> guardianIds = residentGuardians.stream().map(ResidentGuardian::getGuardianId).collect(Collectors.toSet());
-        Map<Long, Guardian> guardianById = guardianRepository.findAllById(guardianIds).stream()
-                .collect(Collectors.toMap(Guardian::getId, Function.identity()));
-
-        List<ResidentGuardianLinkItemResponse> links = residentGuardians.stream()
-                .map(link -> toResidentGuardianLink(link, residentById, guardianById))
-                .filter(java.util.Objects::nonNull)
-                .sorted(java.util.Comparator
-                        .comparing(ResidentGuardianLinkItemResponse::getResidentId)
-                        .thenComparing(ResidentGuardianLinkItemResponse::getGuardianId))
+        List<ResidentGuardianLinkItemResponse> links = residentGuardianRepository
+                .findResidentGuardianLinksByFacilityId(facilityId)
+                .stream()
+                .map(ResidentGuardianLinkItemResponse::from)
                 .toList();
 
         return ResidentGuardianLinkListResponse.from(links);

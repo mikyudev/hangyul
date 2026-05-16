@@ -72,4 +72,24 @@ public interface ResidentGuardianRepository extends JpaRepository<ResidentGuardi
             @Param("residentId") Long residentId,
             @Param("facilityId") Long facilityId
     );
+
+    @Query(value = """
+            SELECT rg.resident_id AS residentId,
+                   r.name AS residentName,
+                   r.room AS room,
+                   rg.guardian_id AS guardianId,
+                   g.name AS guardianName,
+                   rg.relationship AS relationship,
+                   rg.consent_status AS consentStatus
+              FROM resident_guardian rg
+              JOIN resident r ON r.id = rg.resident_id
+              JOIN guardian g ON g.id = rg.guardian_id
+              JOIN facility_guardian fg ON fg.guardian_id = rg.guardian_id
+             WHERE r.facility_id = :facilityId
+               AND fg.facility_id = :facilityId
+             ORDER BY rg.resident_id ASC, rg.guardian_id ASC
+            """, nativeQuery = true)
+    List<ResidentGuardianLinkProjection> findResidentGuardianLinksByFacilityId(
+            @Param("facilityId") Long facilityId
+    );
 }

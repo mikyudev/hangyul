@@ -2,6 +2,7 @@ package com.ssafy.k14f207.backend.management.dto.response;
 
 import com.ssafy.k14f207.backend.management.entity.Guardian;
 import com.ssafy.k14f207.backend.management.entity.ResidentGuardian;
+import com.ssafy.k14f207.backend.management.repository.ResidentGuardianLinkProjection;
 import com.ssafy.k14f207.backend.records.domain.Resident;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -34,7 +35,23 @@ public class ResidentGuardianLinkItemResponse {
                 .guardianId(guardian.getId())
                 .guardianName(guardian.getName())
                 .relationship(residentGuardian.getRelationship())
-                .consentStatus(residentGuardian.getConsentStatus().name())
+                .consentStatus(
+                        residentGuardian.getConsentStatus() == null
+                                ? null
+                                : residentGuardian.getConsentStatus().name()
+                )
+                .build();
+    }
+
+    public static ResidentGuardianLinkItemResponse from(ResidentGuardianLinkProjection projection) {
+        return ResidentGuardianLinkItemResponse.builder()
+                .residentId(projection.getResidentId())
+                .residentName(projection.getResidentName())
+                .room(projection.getRoom())
+                .guardianId(projection.getGuardianId())
+                .guardianName(projection.getGuardianName())
+                .relationship(projection.getRelationship())
+                .consentStatus(projection.getConsentStatus())
                 .build();
     }
 }
