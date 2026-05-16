@@ -15,61 +15,12 @@ import {
   getMonthCalendarDays,
   getMonthValue,
 } from "../lib/guardian-date-utils";
-import type { GuardianLoadState as LoadState } from "../lib/guardian-ui-types";
 import {
-  getMonthlyProgram,
-  type MonthlyProgramRawDay,
-  type MonthlyProgramRawProgram,
-} from "../lib/records-api";
-
-type ProgramSchedule = {
-  id: string;
-  date: string;
-  title: string;
-  time: string;
-  category: string;
-  groupName: string;
-  rawText: string;
-};
-
-function getProgramTitle(program: MonthlyProgramRawProgram) {
-  return program.title?.trim() || program.rawText?.trim() || "프로그램";
-}
-
-function getProgramTime(program: MonthlyProgramRawProgram) {
-  const start = program.startTime?.trim();
-  const end = program.endTime?.trim();
-  if (start && end) return `${start} - ${end}`;
-  return start || end || "시간 미정";
-}
-
-function mapPrograms(day: MonthlyProgramRawDay): ProgramSchedule[] {
-  const programs = day.programs.length > 0
-    ? day.programs
-    : day.rawCellText?.trim()
-      ? [{
-          category: null,
-          groupName: null,
-          title: day.rawCellText,
-          startTime: null,
-          endTime: null,
-          durationMinutes: null,
-          externalInstructor: false,
-          volunteer: false,
-          rawText: day.rawCellText,
-        }]
-      : [];
-
-  return programs.map((program, index) => ({
-    id: `${day.date}-${index}-${getProgramTitle(program)}`,
-    date: day.date,
-    title: getProgramTitle(program),
-    time: getProgramTime(program),
-    category: program.category?.trim() || "일정",
-    groupName: program.groupName?.trim() || "",
-    rawText: program.rawText?.trim() || "",
-  }));
-}
+  mapGuardianProgramDay,
+  type GuardianProgramSchedule as ProgramSchedule,
+} from "../lib/guardian-program-utils";
+import type { GuardianLoadState as LoadState } from "../lib/guardian-ui-types";
+import { getMonthlyProgram } from "../lib/records-api";
 
 export function GuardianProgramsPage() {
   const { guardianName } = useGuardianProfile();
@@ -91,7 +42,7 @@ export function GuardianProgramsPage() {
     getMonthlyProgram(monthValue)
       .then((detail) => {
         if (cancelled) return;
-        const nextSchedules = detail.rawData?.days.flatMap(mapPrograms) ?? [];
+        const nextSchedules = detail.rawData?.days.flatMap(mapGuardianProgramDay) ?? [];
         setSchedules(nextSchedules);
         setLoadState("ready");
       })
