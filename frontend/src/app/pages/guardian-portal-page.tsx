@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ComponentType, type TouchEvent } from "react";
 import { GuardianBottomNav } from "../components/guardian-bottom-nav";
+import { GuardianErrorAlert } from "../components/guardian-alert";
 import { GuardianHeader } from "../components/guardian-header";
 import { GuardianBrandLink } from "../components/guardian-logo";
 import { GuardianNotificationButton } from "../components/guardian-notification";
@@ -408,11 +409,7 @@ function RecentRecords({
   }
 
   if (detailState === "error") {
-    return (
-      <p className="rounded-[12px] border border-[#F5C7C7] bg-[#FFF5F5] p-5 text-[15px] text-[#C03434]">
-        {detailError}
-      </p>
-    );
+    return <GuardianErrorAlert message={detailError} className="rounded-[12px]" />;
   }
 
   if (!selectedResident) {

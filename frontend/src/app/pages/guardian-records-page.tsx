@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { GuardianErrorAlert } from "../components/guardian-alert";
 import { GuardianHeader } from "../components/guardian-header";
 import { GuardianMonthNavigator } from "../components/guardian-month-navigator";
 import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
@@ -263,9 +264,7 @@ export function GuardianRecordsPage() {
         <GuardianResidentTabs residents={residents} selectedResidentId={selectedResidentId} onSelect={setSelectedResidentId} />
 
         {residentState === "error" || detailState === "error" ? (
-          <p className="rounded-[10px] border border-[#F5C7C7] bg-[#FFF5F5] p-5 text-[15px] text-[#C03434]">
-            {errorMessage}
-          </p>
+          <GuardianErrorAlert message={errorMessage} />
         ) : null}
 
         <section className={`grid gap-6 ${selectedDate ? "xl:grid-cols-[minmax(0,1fr)_420px]" : ""}`}>

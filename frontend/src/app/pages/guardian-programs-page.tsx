@@ -1,6 +1,7 @@
 import { ChevronLeft, Clock, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { GuardianBottomNav } from "../components/guardian-bottom-nav";
+import { GuardianErrorAlert } from "../components/guardian-alert";
 import { GuardianHeader } from "../components/guardian-header";
 import { GuardianMonthNavigator } from "../components/guardian-month-navigator";
 import { useGuardianProfile } from "../hooks/use-guardian-profile";
@@ -147,9 +148,7 @@ export function GuardianProgramsPage() {
         </section>
 
         {loadState === "error" ? (
-          <p className="mt-5 rounded-[10px] border border-[#F5C7C7] bg-[#FFF5F5] p-5 text-[15px] text-[#C03434]">
-            {errorMessage}
-          </p>
+          <GuardianErrorAlert message={errorMessage} className="mt-5" />
         ) : null}
 
         <section className="mt-6 rounded-[12px] border border-[#C6D1DE] bg-white p-3 md:p-6">
