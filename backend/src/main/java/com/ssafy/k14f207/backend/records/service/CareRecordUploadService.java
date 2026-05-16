@@ -29,10 +29,13 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Normalizer;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -383,23 +386,27 @@ public class CareRecordUploadService {
     }
 
     private Map<String, List<Resident>> loadResidentsByName(Long facilityId, Collection<CareRecordParsedSheet> parsedSheets) {
-        Set<String> residentNames = new LinkedHashSet<>();
+        Set<String> normalizedResidentNames = new LinkedHashSet<>();
         for (CareRecordParsedSheet sheet : parsedSheets) {
-            String residentName = sheet.residentName();
-            if (residentName != null) {
-                residentNames.add(residentName);
+            String normalizedResidentName = normalizeResidentName(sheet.residentName());
+            if (!normalizedResidentName.isEmpty()) {
+                normalizedResidentNames.add(normalizedResidentName);
             }
         }
-        if (residentNames.isEmpty()) {
+        if (normalizedResidentNames.isEmpty()) {
             return Map.of();
         }
 
         Map<String, List<Resident>> residentsByName = new LinkedHashMap<>();
-        for (Resident resident : residentRepository.findAllByFacilityIdAndNameInOrderByNameAscIdAsc(
-                facilityId,
-                List.copyOf(residentNames)
-        )) {
-            residentsByName.computeIfAbsent(resident.getName(), ignored -> new ArrayList<>()).add(resident);
+        for (Resident resident : residentRepository.findByFacilityIdOrderByAdmittedAtDescIdDesc(facilityId)) {
+            String normalizedResidentName = normalizeResidentName(resident.getName());
+            if (!normalizedResidentNames.contains(normalizedResidentName)) {
+                continue;
+            }
+            residentsByName.computeIfAbsent(normalizedResidentName, ignored -> new ArrayList<>()).add(resident);
+        }
+        for (List<Resident> residents : residentsByName.values()) {
+            residents.sort(Comparator.comparing(Resident::getId));
         }
         return residentsByName;
     }
@@ -416,7 +423,7 @@ public class CareRecordUploadService {
             CareRecordParsedSheet sheet,
             Map<String, List<Resident>> residentsByName
     ) {
-        List<Resident> candidates = residentsByName.get(sheet.residentName());
+        List<Resident> candidates = residentsByName.get(normalizeResidentName(sheet.residentName()));
         if (candidates == null || candidates.isEmpty()) {
             return null;
         }
@@ -428,10 +435,23 @@ public class CareRecordUploadService {
                     return candidate;
                 }
             }
-            return null;
         }
 
-        return candidates.size() == 1 ? candidates.getFirst() : null;
+        return candidates.getFirst();
+    }
+
+    private String normalizeResidentName(String rawName) {
+        if (rawName == null) {
+            return "";
+        }
+        String normalized = Normalizer.normalize(rawName, Normalizer.Form.NFKC)
+                .replace('\u200b', ' ')
+                .replace('\u200c', ' ')
+                .replace('\u200d', ' ')
+                .replace('\ufeff', ' ')
+                .replace('\u00a0', ' ');
+        normalized = normalized.replaceAll("\\s+", "");
+        return normalized.toLowerCase(Locale.ROOT);
     }
 
     private Set<Long> loadResidentIdsWithGuardian(Long facilityId, Collection<Resident> residents) {
