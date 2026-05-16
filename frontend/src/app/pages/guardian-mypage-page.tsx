@@ -1,6 +1,7 @@
 import { LogOut, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { GuardianBottomNav } from "../components/guardian-bottom-nav";
+import { GuardianEmptyMessage } from "../components/guardian-empty-message";
 import { GuardianHeader } from "../components/guardian-header";
 import { useGuardianProfile } from "../hooks/use-guardian-profile";
 import { logout as requestLogout } from "../lib/auth-api";
@@ -70,9 +71,9 @@ export function GuardianMypagePage() {
                   </div>
                 ))
               ) : (
-                <p className="rounded-[10px] border border-dashed border-[#C6D1DE] bg-[#F8FAFC] p-5 text-[15px] text-[#66758A]">
+                <GuardianEmptyMessage>
                   연결된 어르신 정보를 불러오는 중입니다.
-                </p>
+                </GuardianEmptyMessage>
               )}
             </div>
           </div>

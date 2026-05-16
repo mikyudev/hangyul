@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { GuardianErrorAlert } from "../components/guardian-alert";
+import { GuardianEmptyMessage } from "../components/guardian-empty-message";
 import { GuardianHeader } from "../components/guardian-header";
 import { useGuardianResidentDetails } from "../hooks/use-guardian-resident-details";
 import {
@@ -368,9 +369,9 @@ function WeekVitalChart({
       </div>
 
       {!hasData ? (
-        <p className="mt-6 rounded-[10px] border border-dashed border-[#C6D1DE] bg-[#F8FAFC] p-5 text-[15px] text-[#66758A]">
+        <GuardianEmptyMessage className="mt-6">
           이번 주 혈압/체온 기록이 아직 없습니다. 기록이 들어오면 이 그래프에 자동으로 이어집니다.
-        </p>
+        </GuardianEmptyMessage>
       ) : null}
 
       <div className="mt-7 overflow-hidden">
@@ -668,9 +669,9 @@ function ActivityShowcase({ points }: { points: ReportPoint[] }) {
           ))}
         </div>
       ) : (
-        <p className="mt-8 rounded-[10px] border border-dashed border-[#C6D1DE] bg-[#F8FAFC] p-5 text-[15px] text-[#66758A]">
+        <GuardianEmptyMessage className="mt-8">
           이번 달 프로그램 참여 기록이 아직 없습니다. 기록이 들어오면 활동 목록과 참여 횟수가 여기에 표시됩니다.
-        </p>
+        </GuardianEmptyMessage>
       )}
     </section>
   );
@@ -807,9 +808,9 @@ export function GuardianInsightPage() {
         ) : null}
 
         {!isLoading && loadState !== "error" && points.length === 0 ? (
-          <p className="rounded-[12px] border border-dashed border-[#C6D1DE] bg-[#F8FAFC] p-6 text-[16px] text-[#66758A]">
+          <GuardianEmptyMessage size="large">
             {selectedResident ? `${selectedResident.residentName}님의 변화 리포트로 만들 기록이 아직 없습니다.` : "연결된 어르신 정보가 없습니다."}
-          </p>
+          </GuardianEmptyMessage>
         ) : null}
 
         {!isLoading && points.length > 0 ? (

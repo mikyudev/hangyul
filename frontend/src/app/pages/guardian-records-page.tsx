@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, ClipboardList, SlidersHorizontal } from "luc
 import { useEffect, useMemo, useState } from "react";
 import { GuardianErrorAlert } from "../components/guardian-alert";
 import { GuardianBackLink } from "../components/guardian-back-link";
+import { GuardianEmptyMessage } from "../components/guardian-empty-message";
 import { GuardianHeader } from "../components/guardian-header";
 import { GuardianMonthNavigator } from "../components/guardian-month-navigator";
 import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
@@ -153,9 +154,9 @@ function RecordList({
       ) : null}
 
       {filteredDetails.length === 0 || !selectedResident ? (
-        <p className="rounded-[10px] border border-dashed border-[#CED8E4] bg-[#F8FAFC] p-5 text-[15px] text-[#66758A]">
+        <GuardianEmptyMessage className="border-[#CED8E4]">
           {details.length > 0 && enableDateFilter ? "선택한 조건에 맞는 기록이 없습니다." : emptyText}
-        </p>
+        </GuardianEmptyMessage>
       ) : (
         <>
           <ul className="space-y-2">

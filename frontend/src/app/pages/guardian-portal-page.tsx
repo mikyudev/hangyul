@@ -14,6 +14,7 @@ import {
 import { useEffect, useMemo, useState, type ComponentType, type TouchEvent } from "react";
 import { GuardianBottomNav } from "../components/guardian-bottom-nav";
 import { GuardianErrorAlert } from "../components/guardian-alert";
+import { GuardianEmptyMessage } from "../components/guardian-empty-message";
 import { GuardianHeader } from "../components/guardian-header";
 import { GuardianBrandLink } from "../components/guardian-logo";
 import { GuardianNotificationButton } from "../components/guardian-notification";
@@ -206,9 +207,9 @@ function ResidentSwitchBar({
             );
           })
         ) : (
-          <span className="rounded-[9px] border border-dashed border-[#C7D1DE] bg-[#F8FAFC] px-4 py-3 text-[14px] text-[#596779]">
+          <GuardianEmptyMessage className="inline-flex border-[#C7D1DE] text-[#596779]" size="inline">
             연결된 어르신 정보를 불러오는 중입니다.
-          </span>
+          </GuardianEmptyMessage>
         )}
       </div>
     </section>
@@ -660,9 +661,9 @@ function ProgramCalendarPanel() {
           </span>
         </div>
         {programState === "loading" ? (
-          <div className="mt-3 rounded-[8px] border border-dashed border-[#C6D1DE] bg-white px-3 py-4 text-[13px] text-[#66758A]">
+          <GuardianEmptyMessage className="mt-3" size="compact" surface="white">
             프로그램 일정을 불러오는 중입니다.
-          </div>
+          </GuardianEmptyMessage>
         ) : programState === "error" ? (
           <div className="mt-3 rounded-[8px] border border-dashed border-[#F1B8B8] bg-[#FFF7F7] px-3 py-4 text-[13px] text-[#C03434]">
             프로그램 일정을 불러오지 못했습니다.
@@ -681,9 +682,9 @@ function ProgramCalendarPanel() {
             ))}
           </ul>
         ) : (
-          <div className="mt-3 rounded-[8px] border border-dashed border-[#C6D1DE] bg-white px-3 py-4 text-[13px] text-[#66758A]">
+          <GuardianEmptyMessage className="mt-3" size="compact" surface="white">
             선택한 날짜에 등록된 프로그램 일정이 없습니다.
-          </div>
+          </GuardianEmptyMessage>
         )}
       </div>
     </section>
