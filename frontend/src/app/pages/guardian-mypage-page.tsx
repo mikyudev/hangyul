@@ -5,7 +5,7 @@ import { GuardianEmptyMessage } from "../components/guardian-empty-message";
 import { GuardianHeader } from "../components/guardian-header";
 import { GuardianPageMain } from "../components/guardian-page-main";
 import { useGuardianProfile } from "../hooks/use-guardian-profile";
-import { logout as requestLogout } from "../lib/auth-api";
+import { logoutGuardianAndRedirect } from "../lib/guardian-auth-utils";
 import { getResidentFacilityLabel } from "../lib/guardian-resident-utils";
 import {
   listGuardianPortalResidents,
@@ -21,15 +21,6 @@ export function GuardianMypagePage() {
       .then((response) => setResidents(response.residents))
       .catch(() => setResidents([]));
   }, []);
-
-  const handleLogout = async () => {
-    try {
-      await requestLogout();
-    } catch {
-      // 로그아웃 요청이 실패해도 보호자 화면에서는 세션 종료 흐름을 계속 진행한다.
-    }
-    window.location.href = "/guardian/signup";
-  };
 
   return (
     <div className="min-h-[var(--app-vh)] bg-white text-[#101A2E]">
@@ -93,7 +84,7 @@ export function GuardianMypagePage() {
             <button
               type="button"
               onClick={() => {
-                void handleLogout();
+                void logoutGuardianAndRedirect();
               }}
               className="inline-flex h-11 items-center justify-center gap-2 rounded-[8px] border border-[#E7C6C2] bg-white px-4 text-[14px] text-[#B42318] transition hover:bg-[#FFF4F3]"
               style={{ fontWeight: 850 }}
