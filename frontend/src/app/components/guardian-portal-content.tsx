@@ -12,20 +12,14 @@ import { GuardianHeader } from "./guardian-header";
 import { GuardianBrandLink } from "./guardian-logo";
 import { GuardianNotificationButton } from "./guardian-notification";
 import type { GuardianResidentDetailLoadState } from "../hooks/use-guardian-resident-details";
-import {
-  formatDateKey,
-} from "../lib/guardian-date-utils";
-import { GUARDIAN_ROUTES } from "../lib/guardian-routes";
-import { buildGuardianDetailHref } from "../lib/guardian-resident-utils";
 import { DesktopActionCard, MobileFeatureCard, RecentRecords } from "./guardian-portal/portal-action-cards";
 import { HeroCarousel, MobileHeroCarousel } from "./guardian-portal/portal-hero";
+import { usePortalHomeActions } from "./guardian-portal/use-portal-home-actions";
 import { ProgramCalendarPanel } from "./guardian-portal/program-calendar-panel";
 import { MobileResidentPicker, ResidentSwitchBar } from "./guardian-portal/resident-pickers";
 import {
   GUARDIAN_PORTAL_TEXT,
-  getGuardianLabel,
   TodayRecordNotice,
-  useTemporaryNotice,
 } from "./guardian-portal/portal-feedback";
 import {
   type GuardianPortalDetailSummary,
@@ -54,20 +48,14 @@ export function GuardianPortalDesktop({
   detailError: string;
   onSelectResident: (residentId: number) => void;
 }) {
-  const recordsHref = GUARDIAN_ROUTES.records;
-  const photosHref = GUARDIAN_ROUTES.photos;
-  const todayDetail = selectedDetails.find((detail) => detail.recordDate === formatDateKey()) ?? null;
-  const insightHref = GUARDIAN_ROUTES.insights;
-  const supportHref = GUARDIAN_ROUTES.support;
-  const guardianLabel = getGuardianLabel(guardianName);
-  const { notice, showNotice } = useTemporaryNotice();
-  const handleTodayRecordClick = () => {
-    if (selectedResident && todayDetail) {
-      window.location.href = buildGuardianDetailHref(selectedResident, todayDetail);
-      return;
-    }
-    showNotice("오늘 발송된 기록이 아직 없습니다.");
-  };
+  const {
+    recordsHref,
+    photosHref,
+    supportHref,
+    guardianLabel,
+    notice,
+    handleTodayRecordClick,
+  } = usePortalHomeActions({ guardianName, selectedResident, selectedDetails });
 
   return (
     <div className="hidden min-h-[var(--app-vh)] bg-white text-[#101A2E] md:block">
@@ -153,20 +141,16 @@ export function GuardianPortalMobile({
   detailError: string;
   onSelectResident: (residentId: number) => void;
 }) {
-  const recordsHref = GUARDIAN_ROUTES.records;
-  const photosHref = GUARDIAN_ROUTES.photos;
-  const todayDetail = selectedDetails.find((detail) => detail.recordDate === formatDateKey()) ?? null;
-  const insightHref = GUARDIAN_ROUTES.insights;
-  const supportHref = GUARDIAN_ROUTES.support;
-  const guardianLabel = getGuardianLabel(guardianName);
-  const { notice, showNotice } = useTemporaryNotice();
-  const handleTodayRecordClick = () => {
-    if (selectedResident && todayDetail) {
-      window.location.href = buildGuardianDetailHref(selectedResident, todayDetail);
-      return;
-    }
-    showNotice("오늘 발송된 기록이 아직 없습니다.");
-  };
+  const {
+    recordsHref,
+    photosHref,
+    insightHref,
+    supportHref,
+    guardianLabel,
+    todayDetail,
+    notice,
+    handleTodayRecordClick,
+  } = usePortalHomeActions({ guardianName, selectedResident, selectedDetails });
 
   return (
     <div className="min-h-[var(--app-vh)] bg-[#071D36] text-white md:hidden">
