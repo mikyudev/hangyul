@@ -10,10 +10,9 @@ import {
   type WorkflowStage,
 } from "../components/admin-workflow/workflow-cache";
 import { LoadingStage } from "../components/admin-workflow/loading-stage";
-import { KakaoPreviewPanel, ResultPanel, SectionEditorPanel } from "../components/admin-workflow/review-panels";
 import { UploadHero } from "../components/admin-workflow/upload-hero";
+import { WorkflowResultsStage } from "../components/admin-workflow/workflow-results-stage";
 import {
-  ActionBar,
   DuplicateUploadWarningModal,
   ProgramDuplicateWarningModal,
   ProgramUploadModal,
@@ -412,93 +411,54 @@ export function AdminWorkflowPage() {
             ) : null}
 
             {stage === "results" ? (
-              <div className="flex flex-col gap-2 pb-28">
-                <div className="grid min-w-[860px] grid-cols-[minmax(280px,0.95fr)_minmax(320px,1.2fr)_minmax(260px,0.85fr)] items-start gap-3 bg-white">
-                  <ResultPanel
-                    filteredCount={filteredRows.length}
-                    pagedRows={pagedRows}
-                    selectedId={selectedId}
-                    sortField={sortField}
-                    sortDirection={sortDirection}
-                    page={currentPage}
-                    pageCount={pageCount}
-                    bulkPhotoTargetCount={bulkPhotoTargetCount}
-                    bulkPhotoInputRef={bulkPhotoInputRef}
-                    photoUploadHistory={photoUploadHistory}
-                    photoHistoryOpen={photoHistoryOpen}
-                    expandedPhotoUploadIds={expandedPhotoUploadIds}
-                    photoDeletingIds={photoDeletingIds}
-                    photoUploading={photoUploading}
-                    activityFilter={activityFilter}
-                    activityOptions={activityOptions}
-                    selectedCount={filteredSelectedCount}
-                    sendableCount={filteredSendableCount}
-                    programParticipantsLoading={programParticipantsLoading}
-                    onActivityChange={(value) => {
-                      setActivityFilter(value);
-                      setPage(1);
-                      setPhotoError(null);
-                    }}
-                    onSelectRow={selectRow}
-                    onToggleRowChecked={toggleRowChecked}
-                    onToggleAllChecked={toggleAllChecked}
-                    onSort={updateSort}
-                    onPageChange={setPage}
-                    onBulkPhotoClick={() => {
-                      if (selectedProgramId === null) {
-                        setPhotoError("먼저 상단 필터에서 프로그램을 선택해 주세요.");
-                        return;
-                      }
-                      if (programParticipantsLoading) {
-                        setPhotoError("프로그램 참가자 정보를 확인하는 중입니다. 잠시 후 다시 시도해 주세요.");
-                        return;
-                      }
-                      setPhotoError(null);
-                      bulkPhotoInputRef.current?.click();
-                    }}
-                    onBulkPhotoChange={(event) =>
-                      handleBulkPhotoChange(event, {
-                        selectedProgramId,
-                        programParticipantsLoading,
-                        targetCount: bulkPhotoTargetCount,
-                        programs,
-                        activityOptions,
-                      })
-                    }
-                    onTogglePhotoHistory={togglePhotoHistory}
-                    onTogglePhotoUpload={togglePhotoUpload}
-                    onDeletePhotoUpload={(uploadId) => {
-                      void deletePhotoUpload(uploadId);
-                    }}
-                    onDeletePhotoFile={(uploadId, fileId) => {
-                      void deletePhotoFile(uploadId, fileId);
-                    }}
-                    photoUploadEnabled={photoUploadEnabled}
-                    photoError={photoError}
-                    onDismissPhotoError={() => setPhotoError(null)}
-                  />
-
-                  <SectionEditorPanel
-                    selectedResident={selectedRow}
-                    notablePosition={notablePosition}
-                    totalNotable={totalNotable}
-                    onPrevNotable={goToPrevNotable}
-                    onNextNotable={goToNextNotable}
-                    onResidentSectionChange={updateRowSection}
-                  />
-
-                  <KakaoPreviewPanel resident={selectedRow} />
-                </div>
-
-                <ActionBar
-                  activeMode={confirmMode}
-                  selectedCount={selectedCount}
-                  sendableCount={sendableCount}
-                  onImmediateSend={() => handleOpenSendSelected("immediate")}
-                  onScheduledSend={() => handleOpenSendSelected("scheduled")}
-                  onClearSelection={clearSelection}
-                />
-              </div>
+              <WorkflowResultsStage
+                activityFilter={activityFilter}
+                activityOptions={activityOptions}
+                bulkPhotoInputRef={bulkPhotoInputRef}
+                bulkPhotoTargetCount={bulkPhotoTargetCount}
+                clearSelection={clearSelection}
+                confirmMode={confirmMode}
+                currentPage={currentPage}
+                deletePhotoFile={deletePhotoFile}
+                deletePhotoUpload={deletePhotoUpload}
+                expandedPhotoUploadIds={expandedPhotoUploadIds}
+                filteredRows={filteredRows}
+                filteredSelectedCount={filteredSelectedCount}
+                filteredSendableCount={filteredSendableCount}
+                goToNextNotable={goToNextNotable}
+                goToPrevNotable={goToPrevNotable}
+                handleBulkPhotoChange={handleBulkPhotoChange}
+                handleOpenSendSelected={handleOpenSendSelected}
+                notablePosition={notablePosition}
+                pageCount={pageCount}
+                pagedRows={pagedRows}
+                photoDeletingIds={photoDeletingIds}
+                photoError={photoError}
+                photoHistoryOpen={photoHistoryOpen}
+                photoUploadEnabled={photoUploadEnabled}
+                photoUploadHistory={photoUploadHistory}
+                photoUploading={photoUploading}
+                programParticipantsLoading={programParticipantsLoading}
+                programs={programs}
+                selectedCount={selectedCount}
+                selectedId={selectedId}
+                selectedProgramId={selectedProgramId}
+                selectedRow={selectedRow}
+                sendableCount={sendableCount}
+                setActivityFilter={setActivityFilter}
+                setPage={setPage}
+                setPhotoError={setPhotoError}
+                sortDirection={sortDirection}
+                sortField={sortField}
+                toggleAllChecked={toggleAllChecked}
+                togglePhotoHistory={togglePhotoHistory}
+                togglePhotoUpload={togglePhotoUpload}
+                toggleRowChecked={toggleRowChecked}
+                totalNotable={totalNotable}
+                updateRowSection={updateRowSection}
+                updateSort={updateSort}
+                selectRow={selectRow}
+              />
             ) : null}
 
             {stage === "completed" && sentSummary ? (
