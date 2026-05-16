@@ -11,7 +11,6 @@ import {
   clearWorkflowResultCache,
   readWorkflowResultCache,
   writeWorkflowResultCache,
-  type ProgramUploadSnapshot,
   type SortDirection,
   type SortField,
   type WorkflowResultCache,
@@ -34,6 +33,7 @@ import {
   WorkflowUploadErrorBanner,
 } from "../components/admin-workflow/workflow-page-shell";
 import { useWorkflowPhotoUploads } from "../components/admin-workflow/use-workflow-photo-uploads";
+import { useWorkflowProgramUpload } from "../components/admin-workflow/use-workflow-program-upload";
 import { useWorkflowSendFlow } from "../components/admin-workflow/use-workflow-send-flow";
 import {
   buildNotablePatch,
@@ -53,14 +53,9 @@ import {
   getDraftPreview,
   getDrafts,
   getProgramDetail,
-  listPrograms,
-  programUploadDecision,
   updateDraftText,
   uploadCareRecords,
-  uploadPrograms,
   type CareRecordUploadResult,
-  type ProgramListItem,
-  type ProgramUploadResult,
 } from "../lib/records-api";
 
 // ─── Page component ───────────────────────────────────────────────────────────
@@ -108,25 +103,35 @@ export function AdminWorkflowPage() {
     deletePhotoUpload,
     handleBulkPhotoChange,
   } = useWorkflowPhotoUploads();
-  const [programs, setPrograms] = useState<ProgramListItem[]>([]);
-  const [uploadedProgramDates, setUploadedProgramDates] = useState<string[]>([]);
   const [programParticipantIds, setProgramParticipantIds] = useState<Set<number> | null>(null);
   const [programParticipantsLoading, setProgramParticipantsLoading] = useState(false);
-  const [programUploading, setProgramUploading] = useState(false);
-  const [programUploadError, setProgramUploadError] = useState<string | null>(null);
-  const [programFileName, setProgramFileName] = useState<string>();
-  const [programUploadResult, setProgramUploadResult] = useState<ProgramUploadSnapshot | null>(null);
-  const programUploadInputRef = useRef<HTMLInputElement | null>(null);
+  const {
+    programs,
+    uploadedProgramDates,
+    programUploading,
+    programUploadError,
+    setProgramUploadError,
+    programFileName,
+    programUploadResult,
+    programUploadInputRef,
+    programDuplicateWarning,
+    refreshPrograms,
+    restoreProgramUpload,
+    resetProgramUpload,
+    uploadProgramFile,
+    handleProgramFileChange,
+    handleProgramDuplicateConfirm,
+    cancelProgramDuplicateWarning,
+  } = useWorkflowProgramUpload({
+    stage,
+    setActivityFilter,
+    setProgramParticipantIds,
+    setProgramParticipantsLoading,
+  });
   // pendingUploadId: 중복 업로드 결정 대기 중인 ID
   const [duplicateWarning, setDuplicateWarning] = useState<{
     pendingFileName: string;
     targetPeriod: string;
-    pendingUploadId: number | null;
-  } | null>(null);
-  const [programDuplicateWarning, setProgramDuplicateWarning] = useState<{
-    pendingFileName: string;
-    targetPeriod: string;
-    overlappingDates: string[];
     pendingUploadId: number | null;
   } | null>(null);
   // 업로드/API 오류 메시지
@@ -174,132 +179,6 @@ export function AdminWorkflowPage() {
       draftSaveTimers.current = {};
     };
   }, []);
-
-  const refreshPrograms = async (targetDates = uploadedProgramDates) => {
-    const dates = Array.from(new Set(targetDates)).sort();
-    if (dates.length === 0) {
-      setPrograms([]);
-      return;
-    }
-
-    const targetDateSet = new Set(dates);
-    try {
-      const result = await listPrograms({ from: dates[0], to: dates[dates.length - 1] });
-      setPrograms(result.programs.filter((program) => targetDateSet.has(program.targetDate)));
-    } catch {
-      setPrograms([]);
-    }
-  };
-
-  const completeProgramUpload = async (result: ProgramUploadResult) => {
-    const targetDates = result.targetDates ?? [];
-    setProgramUploadResult({
-      createdCount: result.createdProgramCount,
-      matched: result.matchedParticipantCount,
-      unmatched: result.unmatchedParticipantCount,
-    });
-    setUploadedProgramDates(targetDates);
-    setActivityFilter("전체");
-    setProgramParticipantIds(null);
-    setProgramUploadError(null);
-    await refreshPrograms(targetDates);
-  };
-
-  useEffect(() => {
-    if (stage !== "results") return;
-    void refreshPrograms(uploadedProgramDates);
-  }, [stage, uploadedProgramDates]);
-
-  const uploadProgramFile = async (file: File) => {
-    if (!/\.(xlsx|xls)$/i.test(file.name)) {
-      setProgramFileName(file.name);
-      setProgramUploadResult(null);
-      setUploadedProgramDates([]);
-      setPrograms([]);
-      setActivityFilter("전체");
-      setProgramParticipantIds(null);
-      setProgramParticipantsLoading(false);
-      setProgramDuplicateWarning(null);
-      setProgramUploadError("프로그램 등록 파일은 .xlsx 또는 .xls 파일만 업로드할 수 있습니다.");
-      return;
-    }
-
-    setProgramFileName(file.name);
-    setProgramUploading(true);
-    setProgramUploadError(null);
-    setProgramUploadResult(null);
-    setUploadedProgramDates([]);
-    setPrograms([]);
-    setActivityFilter("전체");
-    setProgramParticipantIds(null);
-    setProgramParticipantsLoading(false);
-    setProgramDuplicateWarning(null);
-    try {
-      const result = await uploadPrograms(file);
-      if (result.requiresDecision) {
-        setProgramDuplicateWarning({
-          pendingFileName: file.name,
-          targetPeriod: result.targetPeriod,
-          overlappingDates: result.overlappingDates,
-          pendingUploadId: result.pendingUploadId,
-        });
-        return;
-      }
-      if (!result.processed) {
-        setProgramUploadError("업로드 처리가 완료되지 않았습니다.");
-      } else {
-        await completeProgramUpload(result);
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "프로그램 업로드에 실패했습니다.";
-      setProgramUploadError(msg);
-    } finally {
-      setProgramUploading(false);
-    }
-  };
-
-  const handleProgramFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    await uploadProgramFile(file);
-  };
-
-  // 단일 row의 preview를 백엔드에서 받아 sections에 적용 (selectRow와 자동 로드 양쪽에서 공유)
-  const handleProgramDuplicateConfirm = async () => {
-    if (!programDuplicateWarning) return;
-    const { pendingUploadId, pendingFileName } = programDuplicateWarning;
-    setProgramDuplicateWarning(null);
-
-    if (pendingUploadId === null) {
-      setProgramUploadError("중복 처리 대기 정보를 찾을 수 없습니다. 파일을 다시 선택해 주세요.");
-      return;
-    }
-
-    setProgramFileName(pendingFileName);
-    setProgramUploading(true);
-    setProgramUploadError(null);
-    setProgramUploadResult(null);
-    setUploadedProgramDates([]);
-    setPrograms([]);
-    setActivityFilter("전체");
-    setProgramParticipantIds(null);
-    setProgramParticipantsLoading(false);
-
-    try {
-      const result = await programUploadDecision(pendingUploadId, "ACCEPT");
-      if (!result.processed) {
-        setProgramUploadError("프로그램 중복 업로드 처리가 완료되지 않았습니다.");
-        return;
-      }
-      await completeProgramUpload(result);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "프로그램 중복 처리에 실패했습니다.";
-      setProgramUploadError(msg);
-    } finally {
-      setProgramUploading(false);
-    }
-  };
 
   const loadPreviewForRow = (id: string, draftId: number) => {
     if (loadedDraftIds.current.has(id)) return;
@@ -408,9 +287,7 @@ export function AdminWorkflowPage() {
     setCareRecordPrecheckResult(cache.careRecordPrecheckResult ?? null);
     setCareRecordDuplicateConfirmed(cache.careRecordDuplicateConfirmed ?? false);
     setActiveCareRecordUploadId(restoredUploadId);
-    setProgramFileName(cache.programFileName);
-    setProgramUploadResult(cache.programUploadResult);
-    setUploadedProgramDates(cache.uploadedProgramDates);
+    restoreProgramUpload(cache.programFileName, cache.programUploadResult, cache.uploadedProgramDates);
     restorePhotoUploads(cache.lastPhotoUpload ?? null, cache.photoUploadHistory ?? []);
     setActivityFilter(cache.activityFilter);
     setSelectedId(cache.selectedId);
@@ -418,7 +295,6 @@ export function AdminWorkflowPage() {
     setSortField(cache.sortField);
     setSortDirection(cache.sortDirection);
     setProgress(cache.progress ?? (cache.stage === "results" ? 100 : 0));
-    void refreshPrograms(cache.uploadedProgramDates);
 
     if (cache.stage === "results") {
       workflowRestoringFromCache.current = true;
@@ -931,13 +807,7 @@ export function AdminWorkflowPage() {
     setCareRecordDuplicateConfirmed(false);
     setCareRecordPrechecking(false);
     setActiveCareRecordUploadId(null);
-    setProgramFileName(undefined);
-    setProgramUploadResult(null);
-    setProgramUploadError(null);
-    setProgramUploading(false);
-    setProgramDuplicateWarning(null);
-    setUploadedProgramDates([]);
-    setPrograms([]);
+    resetProgramUpload();
     setRows([]);
     setSelectedId(undefined);
     clearLastPhotoUpload();
@@ -1429,10 +1299,7 @@ export function AdminWorkflowPage() {
             targetPeriod={programDuplicateWarning?.targetPeriod ?? ""}
             pendingFileName={programDuplicateWarning?.pendingFileName}
             overlappingDates={programDuplicateWarning?.overlappingDates ?? []}
-            onCancel={() => {
-              setProgramDuplicateWarning(null);
-              setProgramFileName(undefined);
-            }}
+            onCancel={cancelProgramDuplicateWarning}
             onConfirm={() => { void handleProgramDuplicateConfirm(); }}
           />
 
