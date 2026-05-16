@@ -1,8 +1,4 @@
-import type {
-  ManagementCareDetail,
-  ManagementCareDetailSummary,
-  ResidentSummary,
-} from "../../lib/management-api";
+import type { ManagementCareDetail } from "../../lib/management-api";
 import type { NotifItemDetail } from "../../lib/notif-history-api";
 import type { CareDetailRecord, DetailSendHistory, ResidentCareDetail } from "./types";
 
@@ -18,28 +14,6 @@ const koreaDateTimeFormatter = new Intl.DateTimeFormat("ko-KR", {
 
 export function isAbortError(error: unknown) {
   return error instanceof DOMException && error.name === "AbortError";
-}
-
-export async function mapWithConcurrency<T, R>(
-  items: T[],
-  limit: number,
-  mapper: (item: T, index: number) => Promise<R>,
-) {
-  const results = new Array<R>(items.length);
-  let nextIndex = 0;
-  const workerCount = Math.min(limit, items.length);
-
-  await Promise.all(
-    Array.from({ length: workerCount }, async () => {
-      while (nextIndex < items.length) {
-        const currentIndex = nextIndex;
-        nextIndex += 1;
-        results[currentIndex] = await mapper(items[currentIndex], currentIndex);
-      }
-    }),
-  );
-
-  return results;
 }
 
 export function formatDate(iso?: string | null): string {
@@ -263,33 +237,6 @@ export function mergeCareDetailRecords(
   return sortCareDetailRecords(Array.from(byId.values()));
 }
 
-export function toResidentCareDetail(
-  resident: ResidentSummary,
-  details: ManagementCareDetailSummary[],
-): ResidentCareDetail | null {
-  const sortedDetails = [...details].sort((a, b) => {
-    const dateCompare = b.recordDate.localeCompare(a.recordDate);
-    if (dateCompare !== 0) return dateCompare;
-    return (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "");
-  });
-
-  return {
-    residentId: String(resident.residentId),
-    name: resident.name,
-    room: resident.room?.trim() || "호실 미등록",
-    latestSent: sortedDetails[0]
-      ? formatDate(sortedDetails[0].recordDate ?? sortedDetails[0].updatedAt)
-      : "-",
-    details: sortedDetails.map((detail) => ({
-      detailId: String(detail.detailId),
-      recordDate: formatDate(detail.recordDate),
-      updatedAt: detail.updatedAt,
-      status: "ready",
-      source: "management",
-    })),
-  };
-}
-
 export function getRecordKey(residentId: string, detailId: string): string {
   return `${residentId}:${detailId}`;
 }
@@ -328,10 +275,4 @@ export function getGuardianPreviewHref(residentId: string, detailId: string): st
 export function parsePositiveId(value: string): number | null {
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
-}
-
-export function isResidentCareDetail(
-  value: ResidentCareDetail | null,
-): value is ResidentCareDetail {
-  return value !== null;
 }
