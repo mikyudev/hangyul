@@ -8,6 +8,7 @@ import { GuardianBottomNav } from "../components/guardian-bottom-nav";
 import { GuardianErrorAlert } from "../components/guardian-alert";
 import { GuardianBackLink } from "../components/guardian-back-link";
 import { GuardianHeader } from "../components/guardian-header";
+import { GuardianPageMain } from "../components/guardian-page-main";
 import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
 import { useGuardianResidentDetails } from "../hooks/use-guardian-resident-details";
 import { buildTelHref, formatGuardianPhoneNumber } from "../lib/guardian-contact-utils";
@@ -87,7 +88,7 @@ export function GuardianSupportPage() {
     <div className="min-h-[var(--app-vh)] bg-white text-[#101A2E]">
       <GuardianHeader guardianName={guardianName} />
 
-      <main className="mx-auto w-full max-w-[1180px] px-5 py-6 pb-24 md:pb-12">
+      <GuardianPageMain maxWidth="narrow" className="pb-24 md:pb-12">
         <GuardianBackLink />
 
         <section className="border-b border-[#D8E1EC] pb-5">
@@ -158,7 +159,7 @@ export function GuardianSupportPage() {
             </section>
           </aside>
         </section>
-      </main>
+      </GuardianPageMain>
 
       <GuardianBottomNav />
     </div>

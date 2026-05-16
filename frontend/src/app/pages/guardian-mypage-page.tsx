@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { GuardianBottomNav } from "../components/guardian-bottom-nav";
 import { GuardianEmptyMessage } from "../components/guardian-empty-message";
 import { GuardianHeader } from "../components/guardian-header";
+import { GuardianPageMain } from "../components/guardian-page-main";
 import { useGuardianProfile } from "../hooks/use-guardian-profile";
 import { logout as requestLogout } from "../lib/auth-api";
 import { getResidentFacilityLabel } from "../lib/guardian-resident-utils";
@@ -34,7 +35,7 @@ export function GuardianMypagePage() {
     <div className="min-h-[var(--app-vh)] bg-white text-[#101A2E]">
       <GuardianHeader guardianName={displayName} />
 
-      <main className="mx-auto w-full max-w-[1180px] px-5 py-6 pb-24">
+      <GuardianPageMain maxWidth="narrow" className="pb-24">
         <section className="rounded-[14px] border border-[#C6D1DE] bg-[#F8FAFC] p-6 md:p-8">
           <div className="flex flex-col gap-5 md:flex-row md:items-center">
             <span className="flex h-20 w-20 items-center justify-center rounded-[14px] bg-[#E1F1E8] text-[#23734F]">
@@ -102,7 +103,7 @@ export function GuardianMypagePage() {
             </button>
           </div>
         </section>
-      </main>
+      </GuardianPageMain>
 
       <GuardianBottomNav active="mypage" />
     </div>
