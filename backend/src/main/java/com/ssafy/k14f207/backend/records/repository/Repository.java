@@ -37,6 +37,8 @@ public interface Repository extends JpaRepository<RefinedRecord, Long> {
 
     Optional<RefinedRecord> findByResidentIdAndRecordDate(Long residentId, LocalDate recordDate);
 
+    List<RefinedRecord> findByResident_IdInAndRecordDate(Collection<Long> residentIds, LocalDate recordDate);
+
     Optional<RefinedRecord> findByRawRecordId(Long rawRecordId);
 
     List<RefinedRecord> findByResident_IdAndApprovalStatusOrderByRecordDateDescIdDesc(Long residentId, ApprovalStatus approvalStatus);
