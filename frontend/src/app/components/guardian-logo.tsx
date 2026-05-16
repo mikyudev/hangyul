@@ -1,8 +1,8 @@
 import { GUARDIAN_ROUTES } from "../lib/guardian-routes";
 
-export const GUARDIAN_BRAND_NAME = "한결";
+const GUARDIAN_BRAND_NAME = "한결";
 
-export function HangyeolTreeLogo({ className = "" }: { className?: string }) {
+function HangyeolTreeLogo({ className = "" }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 128 178" aria-hidden="true" focusable="false">
       <path d="M64 160V16" stroke="currentColor" strokeWidth="8" strokeLinecap="round" fill="none" />
@@ -22,7 +22,7 @@ export function HangyeolTreeLogo({ className = "" }: { className?: string }) {
   );
 }
 
-export function GuardianLogoMark({ dark = false, className = "" }: { dark?: boolean; className?: string }) {
+function GuardianLogoMark({ dark = false, className = "" }: { dark?: boolean; className?: string }) {
   return <HangyeolTreeLogo className={`h-9 w-7 shrink-0 ${dark ? "text-white" : "text-[#10241D]"} ${className}`} />;
 }
 

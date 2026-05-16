@@ -87,7 +87,7 @@ export function formatWeekLabel(date: Date) {
   return `${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")} (${KOREAN_WEEKDAY_LABELS[date.getDay()]})`;
 }
 
-export function getRecentDates(count = 7, now = new Date()) {
+function getRecentDates(count = 7, now = new Date()) {
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
   return Array.from({ length: count }, (_, index) => {

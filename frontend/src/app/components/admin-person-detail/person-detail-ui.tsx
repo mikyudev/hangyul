@@ -27,7 +27,7 @@ const consentClass: Record<ConsentStatus, string> = {
   MATCHING_FAILED: "bg-[#F4F6F9] text-[#4E5866] border-[#DCE3EC]",
 };
 
-export function navigateAdmin(href: string) {
+function navigateAdmin(href: string) {
   const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
   if (current !== href) {
     window.history.pushState(null, "", href);
