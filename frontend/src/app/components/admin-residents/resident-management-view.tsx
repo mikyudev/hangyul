@@ -20,6 +20,33 @@ import {
 } from "lucide-react";
 import type { Guardian, Resident } from "./types";
 import {
+  compareText,
+  consentStatusClass,
+  consentStatusLabel,
+  consentStatusOptions,
+  dateInputPattern,
+  dateValue,
+  emptyGuardianDraft,
+  emptyResidentDraft,
+  getAge,
+  guardianSortLabels,
+  isValidDateText,
+  mapGuardian,
+  mapResident,
+  pageSize,
+  residentSortLabels,
+  toIsoDate,
+  type DeleteTarget,
+  type GuardianConsentToggleValue,
+  type GuardianCountFilter,
+  type GuardianSortKey,
+  type GuardianStatusFilter,
+  type InnerTab,
+  type ResidentModalMode,
+  type ResidentSortKey,
+  type SortDirection,
+} from "./resident-management-utils";
+import {
   createGuardian,
   createResident,
   deleteGuardian as apiDeleteGuardian,
@@ -31,164 +58,8 @@ import {
   updateGuardianConsent,
   updateResident,
   type ConsentStatus,
-  type GuardianSummary,
   type ResidentGuardianSummary,
-  type ResidentSummary,
 } from "../../lib/management-api";
-
-// ─── 백엔드 ↔ UI 타입 매퍼 ──────────────────────────────────────────────────────
-
-function deriveFloor(room: string | null | undefined): string {
-  if (!room) return "층 미정";
-  const trimmed = room.trim();
-  if (!trimmed) return "층 미정";
-  // "301호" → "3층", "1502호" → "15층" (앞 1~2자리 숫자 + "층")
-  const match = trimmed.match(/^(\d{1,2})\d{2}/);
-  if (match) return `${match[1]}층`;
-  // "A-12" 등 영문/특수기호로 시작 → 치매안심 동
-  if (/^[A-Za-z]/.test(trimmed)) return "치매안심";
-  return "기타";
-}
-
-function dotDate(iso: string | null | undefined): string {
-  if (!iso) return "";
-  return iso.replaceAll("-", ".");
-}
-
-function mapResident(r: ResidentSummary, guardianIds: string[]): Resident {
-  return {
-    id: String(r.residentId),
-    name: r.name,
-    floor: deriveFloor(r.room),
-    room: r.room ?? "",
-    birthDate: r.birthDate ? dotDate(r.birthDate) : "1900.01.01",
-    admissionDate: dotDate(r.admittedAt),
-    guardianIds,
-  };
-}
-
-function mapGuardian(
-  g: GuardianSummary,
-  residentId: string,
-  relationship: string | null,
-  consentStatus: ConsentStatus,
-): Guardian {
-  return {
-    id: String(g.guardianId),
-    name: g.name,
-    relation: relationship ?? "가족",
-    phone: g.phone,
-    residentId,
-    consentStatus,
-  };
-}
-
-// 입력된 "YYYY.MM.DD" 형식을 백엔드가 기대하는 "YYYY-MM-DD"로 변환
-function toIsoDate(dot: string | null | undefined): string | null {
-  if (!dot) return null;
-  const trimmed = dot.trim();
-  if (!trimmed) return null;
-  return trimmed.replaceAll(".", "-");
-}
-
-type InnerTab = "residents" | "guardians";
-type GuardianStatusFilter = "전체" | ConsentStatus;
-type GuardianCountFilter = "전체" | "0명" | "1명" | "2명 이상";
-type GuardianConsentToggleValue = "CONSENTED" | "REVOKED";
-type SortDirection = "asc" | "desc";
-type ResidentSortKey =
-  | "name"
-  | "age"
-  | "admissionDate"
-  | "floor"
-  | "room"
-  | "guardianCount";
-type GuardianSortKey = "name" | "relation" | "status";
-type ResidentModalMode = "resident" | "guardian" | null;
-type DeleteTarget = {
-  kind: "resident" | "guardian";
-  id: string;
-  name: string;
-};
-
-const pageSize = 10;
-const consentStatusOptions: ConsentStatus[] = ["CONSENTED", "REVOKED", "PENDING", "MATCHING_FAILED"];
-const consentStatusLabel: Record<ConsentStatus, string> = {
-  CONSENTED: "수신 승인",
-  REVOKED: "수신 거절",
-  PENDING: "확인 대기",
-  MATCHING_FAILED: "매칭 실패",
-};
-const dateInputPattern = "\\d{4}\\.\\d{2}\\.\\d{2}";
-
-const emptyResidentDraft = (): Omit<Resident, "id" | "guardianIds"> => ({
-  name: "",
-  floor: "2층",
-  room: "",
-  birthDate: "1940.01.01",
-  admissionDate: "2026.05.04",
-});
-
-const emptyGuardianDraft = (residentId: string): Omit<Guardian, "id"> => ({
-  name: "",
-  relation: "가족",
-  phone: "",
-  residentId,
-  consentStatus: "PENDING",
-});
-
-const consentStatusClass: Record<ConsentStatus, string> = {
-  CONSENTED: "bg-[#E9F1EC] text-[#3F7251]",
-  REVOKED: "bg-[#FCEEEE] text-[#B23A3A]",
-  PENDING: "bg-[#FFF2DA] text-[#9A661F]",
-  MATCHING_FAILED: "bg-[#F4F6F9] text-[#4E5866]",
-};
-
-const residentSortLabels: Record<ResidentSortKey, string> = {
-  name: "이름",
-  age: "나이",
-  admissionDate: "입소일",
-  floor: "층",
-  room: "호실",
-  guardianCount: "보호자",
-};
-
-const guardianSortLabels: Record<GuardianSortKey, string> = {
-  name: "보호자명",
-  relation: "관계",
-  status: "상태",
-};
-
-function getAge(birthDate: string) {
-  const [year, month, day] = birthDate.split(".").map(Number);
-  const today = new Date();
-  let age = today.getFullYear() - year;
-  const birthdayPassed =
-    today.getMonth() + 1 > month ||
-    (today.getMonth() + 1 === month && today.getDate() >= day);
-
-  if (!birthdayPassed) {
-    age -= 1;
-  }
-
-  return age;
-}
-
-function dateValue(date: string) {
-  return new Date(date.replaceAll(".", "-")).getTime();
-}
-
-function compareText(a: string, b: string) {
-  return a.localeCompare(b, "ko-KR", { numeric: true });
-}
-
-function isValidDateText(value: string) {
-  if (!/^\d{4}\.\d{2}\.\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split(".").map(Number);
-  const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
-}
-
 function TableInput({
   value,
   onChange,
