@@ -5,7 +5,16 @@ import {
   listResidentManagementSummary,
   type ConsentStatus,
   type ResidentManagementSummaryGuardian,
+  type ResidentSummary,
 } from "../../lib/management-api";
+
+function ensureString(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function ensureNullableString(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
 
 function toGuardianModel(item: ResidentManagementSummaryGuardian): Guardian {
   const normalizedStatus = item.consentStatus ?? "MATCHING_FAILED";
@@ -19,9 +28,9 @@ function toGuardianModel(item: ResidentManagementSummaryGuardian): Guardian {
 
   return {
     id: String(item.guardianId),
-    name: item.name,
-    relation: item.relationship ?? "가족",
-    phone: item.phone,
+    name: ensureString(item.name),
+    relation: ensureString(item.relationship) || "가족",
+    phone: ensureString(item.phone),
     residentId: item.residentId == null ? "" : String(item.residentId),
     consentStatus,
   };
@@ -42,13 +51,27 @@ export function useResidentManagementData() {
         sort: "admittedAt,desc",
       });
 
-      const mappedResidents: Resident[] = summary.residents.map((resident) =>
-        mapResident(
-          resident,
-          resident.guardians.map((guardian) => String(guardian.guardianId)),
-        ),
-      );
-      const mappedGuardians: Guardian[] = summary.guardians.map(toGuardianModel);
+      const residentRows = Array.isArray(summary.residents) ? summary.residents : [];
+      const guardianRows = Array.isArray(summary.guardians) ? summary.guardians : [];
+
+      const mappedResidents: Resident[] = residentRows.map((resident) => {
+        const residentGuardians = Array.isArray(resident.guardians) ? resident.guardians : [];
+        const residentSummary: ResidentSummary = {
+          residentId: resident.residentId,
+          name: ensureString(resident.name),
+          birthDate: ensureNullableString(resident.birthDate),
+          room: ensureNullableString(resident.room),
+          admittedAt: ensureString(resident.admittedAt),
+          dischargedAt: ensureNullableString(resident.dischargedAt),
+          guardianCount: residentGuardians.length,
+        };
+        return mapResident(
+          residentSummary,
+          residentGuardians.map((guardian) => String(guardian.guardianId)),
+        );
+      });
+
+      const mappedGuardians: Guardian[] = guardianRows.map(toGuardianModel);
 
       setResidents(mappedResidents);
       setGuardians(mappedGuardians);

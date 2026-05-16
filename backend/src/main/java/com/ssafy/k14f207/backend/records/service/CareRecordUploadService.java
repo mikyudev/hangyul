@@ -23,15 +23,18 @@ import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
 import com.ssafy.k14f207.backend.records.repository.Repository;
 import com.ssafy.k14f207.backend.records.repository.ResidentRepository;
 import com.ssafy.k14f207.backend.records.repository.UploadHistoryRepository;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -383,23 +386,27 @@ public class CareRecordUploadService {
     }
 
     private Map<String, List<Resident>> loadResidentsByName(Long facilityId, Collection<CareRecordParsedSheet> parsedSheets) {
-        Set<String> residentNames = new LinkedHashSet<>();
+        Set<String> residentNameKeys = new LinkedHashSet<>();
         for (CareRecordParsedSheet sheet : parsedSheets) {
-            String residentName = sheet.residentName();
-            if (residentName != null) {
-                residentNames.add(residentName);
+            String residentNameKey = normalizeResidentNameKey(sheet.residentName());
+            if (!residentNameKey.isEmpty()) {
+                residentNameKeys.add(residentNameKey);
             }
         }
-        if (residentNames.isEmpty()) {
+        if (residentNameKeys.isEmpty()) {
             return Map.of();
         }
 
         Map<String, List<Resident>> residentsByName = new LinkedHashMap<>();
-        for (Resident resident : residentRepository.findAllByFacilityIdAndNameInOrderByNameAscIdAsc(
-                facilityId,
-                List.copyOf(residentNames)
-        )) {
-            residentsByName.computeIfAbsent(resident.getName(), ignored -> new ArrayList<>()).add(resident);
+        for (Resident resident : residentRepository.findByFacilityIdOrderByAdmittedAtDescIdDesc(facilityId)) {
+            String residentNameKey = normalizeResidentNameKey(resident.getName());
+            if (residentNameKey.isEmpty() || !residentNameKeys.contains(residentNameKey)) {
+                continue;
+            }
+            residentsByName.computeIfAbsent(residentNameKey, ignored -> new ArrayList<>()).add(resident);
+        }
+        for (List<Resident> candidates : residentsByName.values()) {
+            candidates.sort(Comparator.comparing(Resident::getId));
         }
         return residentsByName;
     }
@@ -416,22 +423,33 @@ public class CareRecordUploadService {
             CareRecordParsedSheet sheet,
             Map<String, List<Resident>> residentsByName
     ) {
-        List<Resident> candidates = residentsByName.get(sheet.residentName());
+        String residentNameKey = normalizeResidentNameKey(sheet.residentName());
+        List<Resident> candidates = residentsByName.get(residentNameKey);
         if (candidates == null || candidates.isEmpty()) {
             return null;
         }
 
         LocalDate residentBirthDate = extractRawResidentBirthDate(sheet.rawData());
         if (residentBirthDate != null) {
+            List<Resident> birthDateMatched = new ArrayList<>();
             for (Resident candidate : candidates) {
                 if (residentBirthDate.equals(candidate.getBirthDate())) {
-                    return candidate;
+                    birthDateMatched.add(candidate);
                 }
+            }
+            if (birthDateMatched.size() == 1) {
+                return birthDateMatched.getFirst();
+            }
+            if (birthDateMatched.size() > 1) {
+                return resolveResidentByRoom(sheet.rawData(), birthDateMatched);
             }
             return null;
         }
 
-        return candidates.size() == 1 ? candidates.getFirst() : null;
+        if (candidates.size() == 1) {
+            return candidates.getFirst();
+        }
+        return resolveResidentByRoom(sheet.rawData(), candidates);
     }
 
     private Set<Long> loadResidentIdsWithGuardian(Long facilityId, Collection<Resident> residents) {
@@ -512,6 +530,33 @@ public class CareRecordUploadService {
         return parseBirthDateText(birthDateObj.toString());
     }
 
+    private Resident resolveResidentByRoom(Map<String, Object> rawData, List<Resident> candidates) {
+        String roomKey = extractRawResidentRoomKey(rawData);
+        if (roomKey == null) {
+            return null;
+        }
+
+        List<Resident> roomMatched = new ArrayList<>();
+        for (Resident candidate : candidates) {
+            String candidateRoomKey = normalizeRoomKey(candidate.getRoom());
+            if (candidateRoomKey != null && candidateRoomKey.equals(roomKey)) {
+                roomMatched.add(candidate);
+            }
+        }
+        return roomMatched.size() == 1 ? roomMatched.getFirst() : null;
+    }
+
+    private String extractRawResidentRoomKey(Map<String, Object> rawData) {
+        if (rawData == null) {
+            return null;
+        }
+        Object residentObj = rawData.get("resident");
+        if (!(residentObj instanceof Map<?, ?> residentMap)) {
+            return null;
+        }
+        return normalizeRoomKey(residentMap.get("room"));
+    }
+
     private LocalDate parseBirthDateText(String rawBirthDate) {
         String normalized = normalizeBirthDateText(rawBirthDate);
         if (normalized == null) {
@@ -544,6 +589,40 @@ public class CareRecordUploadService {
 
         String[] parts = dashed.split("-");
         return String.format("%s-%02d-%02d", parts[0], Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
+    }
+
+    private String normalizeResidentNameKey(String rawName) {
+        if (rawName == null) {
+            return "";
+        }
+        String normalized = Normalizer.normalize(rawName, Normalizer.Form.NFKC);
+        normalized = removeZeroWidthCharacters(normalized);
+        normalized = normalized.trim().replaceAll("\\s+", "");
+        if (normalized.isEmpty()) {
+            return "";
+        }
+        return normalized.toLowerCase(Locale.ROOT);
+    }
+
+    private String normalizeRoomKey(Object rawRoom) {
+        if (rawRoom == null) {
+            return null;
+        }
+        String normalized = Normalizer.normalize(rawRoom.toString(), Normalizer.Form.NFKC);
+        normalized = removeZeroWidthCharacters(normalized);
+        normalized = normalized.trim().replaceAll("\\s+", "");
+        if (normalized.isEmpty()) {
+            return null;
+        }
+        return normalized.toUpperCase(Locale.ROOT);
+    }
+
+    private String removeZeroWidthCharacters(String value) {
+        return value
+                .replace("\u200B", "")
+                .replace("\u200C", "")
+                .replace("\u200D", "")
+                .replace("\uFEFF", "");
     }
 
     private LocalDate validateAndResolveTargetDate(List<CareRecordParsedSheet> parsedSheets) {
