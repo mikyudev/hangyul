@@ -5,6 +5,7 @@ import { GuardianBackLink } from "../components/guardian-back-link";
 import { GuardianEmptyMessage } from "../components/guardian-empty-message";
 import { GuardianHeader } from "../components/guardian-header";
 import { GuardianMonthNavigator } from "../components/guardian-month-navigator";
+import { GuardianPageMain } from "../components/guardian-page-main";
 import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
 import { useGuardianResidentDetails } from "../hooks/use-guardian-resident-details";
 import {
@@ -244,7 +245,7 @@ export function GuardianRecordsPage() {
     <div className="min-h-[var(--app-vh)] bg-white text-[#101A2E]">
       <GuardianHeader guardianName={guardianName} active="records" />
 
-      <main className="mx-auto w-full max-w-[1440px] px-5 py-6">
+      <GuardianPageMain>
         <GuardianBackLink variant="mobileButton" />
 
         <section className="border-b border-[#DDE5EE] pb-5">
@@ -360,7 +361,7 @@ export function GuardianRecordsPage() {
             enableDateFilter
           />
         </div>
-      </main>
+      </GuardianPageMain>
     </div>
   );
 }

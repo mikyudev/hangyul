@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import { GuardianBottomNav } from "../components/guardian-bottom-nav";
 import { GuardianErrorAlert } from "../components/guardian-alert";
 import { GuardianHeader } from "../components/guardian-header";
+import { GuardianPageMain } from "../components/guardian-page-main";
 import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
 import { useGuardianResidentDetails } from "../hooks/use-guardian-resident-details";
 import { formatDateLabel, formatTimeLabel } from "../lib/guardian-date-utils";
@@ -163,7 +164,7 @@ export function GuardianPhotosPage() {
     <div className="min-h-[var(--app-vh)] bg-white text-[#101A2E]">
       <GuardianHeader guardianName={guardianName} />
 
-      <main className="mx-auto w-full max-w-[1440px] px-5 py-6 pb-24 md:pb-10">
+      <GuardianPageMain className="pb-24 md:pb-10">
         <section className="border-b border-[#D8E1EC] pb-5">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
@@ -240,7 +241,7 @@ export function GuardianPhotosPage() {
             ))}
           </div>
         )}
-      </main>
+      </GuardianPageMain>
 
       <GuardianBottomNav />
 

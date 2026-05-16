@@ -6,6 +6,7 @@ import { GuardianBackLink } from "../components/guardian-back-link";
 import { GuardianEmptyMessage } from "../components/guardian-empty-message";
 import { GuardianHeader } from "../components/guardian-header";
 import { GuardianMonthNavigator } from "../components/guardian-month-navigator";
+import { GuardianPageMain } from "../components/guardian-page-main";
 import { useGuardianProfile } from "../hooks/use-guardian-profile";
 import {
   KOREAN_WEEKDAY_LABELS,
@@ -130,7 +131,7 @@ export function GuardianProgramsPage() {
     <div className="min-h-[var(--app-vh)] bg-white text-[#101A2E]">
       <GuardianHeader guardianName={guardianName} active="programs" />
 
-      <main className="mx-auto w-full max-w-[1440px] px-5 py-6 pb-24 md:pb-12">
+      <GuardianPageMain className="pb-24 md:pb-12">
         <GuardianBackLink />
 
         <section className="border-b border-[#D8E1EC] pb-5">
@@ -252,7 +253,7 @@ export function GuardianProgramsPage() {
             </GuardianEmptyMessage>
           )}
         </section>
-      </main>
+      </GuardianPageMain>
 
       <GuardianBottomNav active="programs" />
 
