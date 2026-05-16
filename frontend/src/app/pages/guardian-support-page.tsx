@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { GuardianBottomNav } from "../components/guardian-bottom-nav";
+import { GuardianErrorAlert } from "../components/guardian-alert";
 import { GuardianHeader } from "../components/guardian-header";
 import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
 import { useGuardianResidentDetails } from "../hooks/use-guardian-resident-details";
@@ -104,9 +105,7 @@ export function GuardianSupportPage() {
         <GuardianResidentTabs residents={residents} selectedResidentId={selectedResidentId} onSelect={setSelectedResidentId} />
 
         {residentDetailState === "error" || contactState === "error" ? (
-          <p className="mb-5 rounded-[10px] border border-[#F5C7C7] bg-[#FFF5F5] p-5 text-[15px] text-[#C03434]">
-            {errorMessage}
-          </p>
+          <GuardianErrorAlert message={errorMessage} className="mb-5" />
         ) : null}
 
         <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">

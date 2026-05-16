@@ -6,6 +6,7 @@ import {
   Thermometer,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { GuardianErrorAlert } from "../components/guardian-alert";
 import { GuardianHeader } from "../components/guardian-header";
 import { useGuardianResidentDetails } from "../hooks/use-guardian-resident-details";
 import {
@@ -802,7 +803,7 @@ export function GuardianInsightPage() {
         ) : null}
 
         {loadState === "error" ? (
-          <p className="rounded-[12px] border border-[#F5C7C7] bg-[#FFF5F5] p-5 text-[15px] text-[#C03434]">{errorMessage}</p>
+          <GuardianErrorAlert message={errorMessage} className="rounded-[12px]" />
         ) : null}
 
         {!isLoading && loadState !== "error" && points.length === 0 ? (
