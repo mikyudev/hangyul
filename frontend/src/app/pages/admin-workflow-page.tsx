@@ -8,24 +8,12 @@ import {
 } from "react";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import {
-  formatScheduledAtLabel,
-  formatScheduledSendLabel,
-  getScheduledSendOffsetDateTime,
-  getScheduledSendSettings,
-  isScheduledSendInPast,
-  normalizeScheduledSendSettings,
-  saveScheduledReservationSummary,
-  saveScheduledSendSettings,
-  type ScheduledSendSettings,
-} from "../lib/notification-settings";
-import {
   clearWorkflowResultCache,
   readWorkflowResultCache,
   writeWorkflowResultCache,
   type ProgramUploadSnapshot,
   type SortDirection,
   type SortField,
-  type WorkflowPhotoUploadSnapshot,
   type WorkflowResultCache,
   type WorkflowStage,
 } from "../components/admin-workflow/workflow-cache";
@@ -44,8 +32,9 @@ import {
   WorkflowPageHeader,
   WorkflowSetupRequiredModal,
   WorkflowUploadErrorBanner,
-  type WorkflowSentSummary,
 } from "../components/admin-workflow/workflow-page-shell";
+import { useWorkflowPhotoUploads } from "../components/admin-workflow/use-workflow-photo-uploads";
+import { useWorkflowSendFlow } from "../components/admin-workflow/use-workflow-send-flow";
 import {
   buildNotablePatch,
   derivedStatus,
@@ -54,18 +43,12 @@ import {
   type ProgramFilterOption,
   type ReviewStatus,
   type SectionKey,
-  type SendMode,
   type SendPhotoSummary,
   type UploadRow,
 } from "../components/admin-workflow/workflow-row-utils";
 import { listGuardians, listResidents } from "../lib/management-api";
-import { ApiError } from "../lib/api-client";
-import { sendNotifs } from "../lib/notif-api";
 import {
-  approveDecision,
-  approveDrafts,
   careRecordsDecision,
-  deleteProgramPhoto,
   getCareRecordsSseUrl,
   getDraftPreview,
   getDrafts,
@@ -74,7 +57,6 @@ import {
   programUploadDecision,
   updateDraftText,
   uploadCareRecords,
-  uploadProgramPhotos,
   uploadPrograms,
   type CareRecordUploadResult,
   type ProgramListItem,
@@ -92,7 +74,6 @@ export function AdminWorkflowPage() {
   const loadedDraftIds = useRef<Set<string>>(new Set());
   const workflowCacheReady = useRef(false);
   const workflowRestoringFromCache = useRef(false);
-  const sendInFlightRef = useRef(false);
   const [stage, setStage] = useState<WorkflowStage>("idle");
   const [rows, setRows] = useState<UploadRow[]>([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -110,34 +91,32 @@ export function AdminWorkflowPage() {
   const [activityFilter, setActivityFilter] = useState("전체");
   const [selectedId, setSelectedId] = useState<string>();
   const [page, setPage] = useState(1);
-  const [lastPhotoUpload, setLastPhotoUpload] = useState<WorkflowPhotoUploadSnapshot | null>(null);
-  const [photoUploadHistory, setPhotoUploadHistory] = useState<WorkflowPhotoUploadSnapshot[]>([]);
-  const [photoHistoryOpen, setPhotoHistoryOpen] = useState(false);
-  const [expandedPhotoUploadIds, setExpandedPhotoUploadIds] = useState<Set<string>>(() => new Set());
-  const [photoDeletingIds, setPhotoDeletingIds] = useState<Set<string>>(() => new Set());
+  const {
+    lastPhotoUpload,
+    photoUploadHistory,
+    photoHistoryOpen,
+    expandedPhotoUploadIds,
+    photoDeletingIds,
+    photoUploading,
+    photoError,
+    setPhotoError,
+    clearLastPhotoUpload,
+    restorePhotoUploads,
+    togglePhotoHistory,
+    togglePhotoUpload,
+    deletePhotoFile,
+    deletePhotoUpload,
+    handleBulkPhotoChange,
+  } = useWorkflowPhotoUploads();
   const [programs, setPrograms] = useState<ProgramListItem[]>([]);
   const [uploadedProgramDates, setUploadedProgramDates] = useState<string[]>([]);
   const [programParticipantIds, setProgramParticipantIds] = useState<Set<number> | null>(null);
   const [programParticipantsLoading, setProgramParticipantsLoading] = useState(false);
-  const [photoUploading, setPhotoUploading] = useState(false);
-  const [photoError, setPhotoError] = useState<string | null>(null);
   const [programUploading, setProgramUploading] = useState(false);
   const [programUploadError, setProgramUploadError] = useState<string | null>(null);
   const [programFileName, setProgramFileName] = useState<string>();
   const [programUploadResult, setProgramUploadResult] = useState<ProgramUploadSnapshot | null>(null);
   const programUploadInputRef = useRef<HTMLInputElement | null>(null);
-  const [scheduleSettings, setScheduleSettings] = useState(() => getScheduledSendSettings());
-  const [confirmMode, setConfirmMode] = useState<SendMode | null>(null);
-  const [confirmScheduleError, setConfirmScheduleError] = useState<string | null>(null);
-
-  const updateScheduleSettings = (next: ScheduledSendSettings) => {
-    const normalized = normalizeScheduledSendSettings(next);
-    setScheduleSettings(normalized);
-    saveScheduledSendSettings(normalized);
-    setConfirmScheduleError(null);
-  };
-  const [sendingNotifs, setSendingNotifs] = useState(false);
-  const [sentSummary, setSentSummary] = useState<WorkflowSentSummary | null>(null);
   // pendingUploadId: 중복 업로드 결정 대기 중인 ID
   const [duplicateWarning, setDuplicateWarning] = useState<{
     pendingFileName: string;
@@ -432,10 +411,7 @@ export function AdminWorkflowPage() {
     setProgramFileName(cache.programFileName);
     setProgramUploadResult(cache.programUploadResult);
     setUploadedProgramDates(cache.uploadedProgramDates);
-    setLastPhotoUpload(cache.lastPhotoUpload ?? null);
-    setPhotoUploadHistory(cache.photoUploadHistory ?? []);
-    setPhotoHistoryOpen((cache.photoUploadHistory ?? []).length > 0);
-    setExpandedPhotoUploadIds(new Set());
+    restorePhotoUploads(cache.lastPhotoUpload ?? null, cache.photoUploadHistory ?? []);
     setActivityFilter(cache.activityFilter);
     setSelectedId(cache.selectedId);
     setPage(cache.page);
@@ -622,7 +598,7 @@ export function AdminWorkflowPage() {
     setActivityFilter("전체");
     setProgramParticipantIds(null);
     setProgramParticipantsLoading(false);
-    setLastPhotoUpload(null);
+    clearLastPhotoUpload();
 
     setUploadError(null);
     try {
@@ -795,7 +771,7 @@ export function AdminWorkflowPage() {
     setActivityFilter("전체");
     setProgramParticipantIds(null);
     setProgramParticipantsLoading(false);
-    setLastPhotoUpload(null);
+    clearLastPhotoUpload();
     setUploadError(null);
 
     try {
@@ -877,7 +853,7 @@ export function AdminWorkflowPage() {
     setActivityFilter("전체");
     setProgramParticipantIds(null);
     setProgramParticipantsLoading(false);
-    setLastPhotoUpload(null);
+    clearLastPhotoUpload();
     setUploadError(null);
     setActiveCareRecordUploadId(careRecordPrecheckResult.uploadId);
     persistWorkflowCache({
@@ -964,10 +940,9 @@ export function AdminWorkflowPage() {
     setPrograms([]);
     setRows([]);
     setSelectedId(undefined);
-    setLastPhotoUpload(null);
+    clearLastPhotoUpload();
     setPage(1);
-    setSentSummary(null);
-    setConfirmMode(null);
+    resetSendFlow();
     setActivityFilter("전체");
     setProgramParticipantIds(null);
     setProgramParticipantsLoading(false);
@@ -988,6 +963,24 @@ export function AdminWorkflowPage() {
     targetCount: upload.targetCount,
     photoCount: (upload.files ?? []).length || upload.photoCount,
   }));
+  const {
+    scheduleSettings,
+    confirmMode,
+    confirmScheduleError,
+    sendingNotifs,
+    sentSummary,
+    updateScheduleSettings,
+    resetSendFlow,
+    setConfirmMode,
+    handleOpenSendSelected,
+    handleSend,
+  } = useWorkflowSendFlow({
+    rows,
+    selectedCount,
+    setRows,
+    setStage,
+    setUploadError,
+  });
   const toggleRowChecked = (id: string) => {
     setRows((current) =>
       current.map((row) => {
@@ -1204,408 +1197,6 @@ export function AdminWorkflowPage() {
   };
 
   // ─── Send flow (발송 단계) ───────────────────────────────────────────────────
-  // 선택한 row만 발송 대상으로 삼는다. 오류 row는 선택할 수 없으므로 제외된다.
-
-  const handleOpenSendSelected = (mode: SendMode) => {
-    if (selectedCount === 0 || sendingNotifs) return;
-    setConfirmScheduleError(null);
-    setConfirmMode(mode);
-  };
-
-  const handleSend = async (mode: SendMode) => {
-    if (sendInFlightRef.current) return;
-    const targetRows = rows.filter((r) => r.selected && r.status !== "오류");
-    const draftIds = targetRows.map((r) => r.draftId).filter((id): id is number => Number.isFinite(id) && id > 0);
-
-    if (draftIds.length === 0) {
-      setUploadError("발송할 입소자를 선택해 주세요.");
-      setConfirmMode(null);
-      return;
-    }
-
-    const isScheduledSend = mode === "scheduled";
-    const effectiveScheduleSettings = normalizeScheduledSendSettings({
-      ...scheduleSettings,
-      enabled: isScheduledSend,
-    });
-
-    if (isScheduledSend && isScheduledSendInPast(effectiveScheduleSettings)) {
-      setConfirmScheduleError("현재 시간보다 이전 시간은 예약할 수 없습니다. 현재 이후의 날짜와 시간을 선택해 주세요.");
-      return;
-    }
-
-    setUploadError(null);
-    setConfirmScheduleError(null);
-    sendInFlightRef.current = true;
-    setSendingNotifs(true);
-    let notifRequestStarted = false;
-    try {
-      const draftIdsToApprove = targetRows
-        .filter((row) => row.approvalStatus !== "APPROVED" && row.approvalStatus !== "PUBLISHED")
-        .map((row) => row.draftId);
-
-      if (draftIdsToApprove.length > 0) {
-        let approveResult = await approveDrafts(draftIdsToApprove);
-
-        if (approveResult.requiresDecision && approveResult.pendingApprovalId != null) {
-          approveResult = await approveDecision(approveResult.pendingApprovalId, "ACCEPT");
-        }
-
-        if (!approveResult.processed) {
-          setUploadError("선택한 입소자 기록을 발송 가능한 상태로 처리하지 못했습니다. 다시 시도해 주세요.");
-          setConfirmMode(null);
-          return;
-        }
-
-        const approvedIds = new Set(approveResult.approvedDraftIds);
-        setRows((current) =>
-          current.map((row) =>
-            approvedIds.has(row.draftId)
-              ? {
-                  ...row,
-                  approvalStatus: "APPROVED",
-                }
-              : row,
-          ),
-        );
-      }
-
-      notifRequestStarted = true;
-      const notifResult = await sendNotifs(draftIds, {
-        deliveryMode: isScheduledSend ? "SCHEDULED" : "IMMEDIATE",
-        sendTime: isScheduledSend ? effectiveScheduleSettings.sendTime : undefined,
-        scheduledAt: isScheduledSend ? getScheduledSendOffsetDateTime(effectiveScheduleSettings) : undefined,
-      });
-      setConfirmMode(null);
-      if (isScheduledSend) {
-        setScheduleSettings(effectiveScheduleSettings);
-        saveScheduledSendSettings(effectiveScheduleSettings);
-      }
-      const successfulRecordIds = new Set(
-        notifResult.perRecord
-          .filter((record) => (isScheduledSend ? record.scheduled : record.dispatched) > 0)
-          .map((record) => record.refinedRecordId),
-      );
-      const processedCount = isScheduledSend ? notifResult.scheduled : notifResult.dispatched;
-
-      // 백엔드는 dispatched/skipped/failed 3개 카운트를 모두 반환한다.
-      // - dispatched: 실제 보호자에게 전송된 건수
-      // - skipped: 보호자 수신 동의(ConsentStatus.CONSENTED)가 없어 건너뛴 record 수
-      // - failed: SOLAPI 호출 후 실패 처리된 건수
-      // dispatched=0이면 사용자가 "왜 발송 안 됐지" 정확히 알 수 있도록 원인을 분기 안내.
-      if (processedCount === 0) {
-        if (notifResult.skipped > 0 && notifResult.failed === 0) {
-          setUploadError(
-            `${draftIds.length}명을 발송 시도했지만 모두 보호자 수신 동의가 없어 발송되지 않았습니다. ` +
-              `[입소자 관리]에서 각 입소자의 보호자 수신 상태를 "수신 승인"으로 변경한 뒤 다시 시도해 주세요.`,
-          );
-        } else if (notifResult.failed > 0 && notifResult.skipped === 0) {
-          setUploadError(
-            `발송 ${notifResult.failed}건 모두 실패했습니다. 보호자 연락처 형식 또는 알림톡 발송 설정을 확인해 주세요.`,
-          );
-        } else if (notifResult.skipped > 0 && notifResult.failed > 0) {
-          setUploadError(
-            `발송 0건. 미동의 ${notifResult.skipped}건, 실패 ${notifResult.failed}건. 보호자 수신 동의 및 발송 설정을 확인해 주세요.`,
-          );
-        } else {
-          setUploadError("발송 대상이 없습니다. 입소자/보호자 등록 상태를 확인해 주세요.");
-        }
-        setSentSummary(null);
-        return;
-      } else if (notifResult.failed > 0 || notifResult.skipped > 0) {
-        // 부분 성공 시 어떤 건이 빠졌는지 요약 안내
-        const parts: string[] = [];
-        if (notifResult.skipped > 0) parts.push(`미동의로 건너뜀 ${notifResult.skipped}건`);
-        if (notifResult.failed > 0) parts.push(`실패 ${notifResult.failed}건`);
-        setUploadError(
-          `${isScheduledSend ? "예약" : "발송"} ${processedCount}건 성공 / ${parts.join(", ")}. 자세한 내역은 [발송 내역]에서 확인해 주세요.`,
-        );
-      }
-
-      const scheduledAt = isScheduledSend
-        ? notifResult.scheduledAt ?? getScheduledSendOffsetDateTime(effectiveScheduleSettings)
-        : null;
-      const scheduledAtLabel = isScheduledSend
-        ? formatScheduledAtLabel(scheduledAt) ?? formatScheduledSendLabel(effectiveScheduleSettings)
-        : null;
-
-      if (isScheduledSend && scheduledAt && scheduledAtLabel) {
-        saveScheduledReservationSummary({
-          recipientCount: processedCount,
-          scheduledAt,
-          scheduledAtLabel,
-        });
-      }
-
-      setSentSummary({
-        totalSent: processedCount,
-        skipped: notifResult.skipped,
-        failed: notifResult.failed,
-        scheduled: isScheduledSend,
-        scheduledAtLabel,
-      });
-      setRows((current) =>
-        current.map((row) =>
-          successfulRecordIds.has(row.draftId)
-            ? {
-                ...row,
-                approvalStatus: "PUBLISHED",
-              }
-            : row,
-        ),
-      );
-      setStage("completed");
-    } catch (err) {
-      if (
-        isScheduledSend &&
-        notifRequestStarted &&
-        err instanceof ApiError &&
-        err.status === 409 &&
-        /데이터 상태가 변경/.test(err.message)
-      ) {
-        setConfirmMode(null);
-        setUploadError(null);
-        setScheduleSettings(effectiveScheduleSettings);
-        saveScheduledSendSettings(effectiveScheduleSettings);
-        saveScheduledReservationSummary({
-          recipientCount: draftIds.length,
-          scheduledAt: getScheduledSendOffsetDateTime(effectiveScheduleSettings),
-          scheduledAtLabel: formatScheduledSendLabel(effectiveScheduleSettings),
-        });
-        setSentSummary({
-          totalSent: draftIds.length,
-          skipped: 0,
-          failed: 0,
-          scheduled: true,
-          scheduledAtLabel: formatScheduledSendLabel(effectiveScheduleSettings),
-        });
-        setRows((current) =>
-          current.map((row) =>
-            draftIds.includes(row.draftId)
-              ? {
-                  ...row,
-                  approvalStatus: "PUBLISHED",
-                }
-              : row,
-          ),
-        );
-        setStage("completed");
-        return;
-      }
-      const msg = err instanceof Error ? err.message : "알림톡 발송 중 오류가 발생했습니다.";
-      setUploadError(msg);
-      setConfirmMode(null);
-    } finally {
-      sendInFlightRef.current = false;
-      setSendingNotifs(false);
-    }
-  };
-
-  const togglePhotoUpload = (uploadId: string) => {
-    setExpandedPhotoUploadIds((current) => {
-      const next = new Set(current);
-      if (next.has(uploadId)) {
-        next.delete(uploadId);
-      } else {
-        next.add(uploadId);
-      }
-      return next;
-    });
-  };
-
-  const deletePhotoFile = async (uploadId: string, fileId: string) => {
-    const upload = photoUploadHistory.find((item) => item.id === uploadId);
-    const file = (upload?.files ?? []).find((item) => item.id === fileId);
-    if (!upload || !file) return;
-
-    const deletingKey = `${uploadId}:${fileId}`;
-    setPhotoDeletingIds((current) => new Set(current).add(deletingKey));
-    setPhotoError(null);
-
-    try {
-      if (typeof file.photoId === "number") {
-        await deleteProgramPhoto(upload.programId, file.photoId);
-      }
-
-      setPhotoUploadHistory((current) => {
-        const next = current
-          .map((item) => {
-            if (item.id !== uploadId) return item;
-            const files = (item.files ?? []).filter((photoFile) => photoFile.id !== fileId);
-            if (files.length === 0) return null;
-            return {
-              ...item,
-              files,
-              photoCount: files.length,
-            } satisfies WorkflowPhotoUploadSnapshot;
-          })
-          .filter((item): item is WorkflowPhotoUploadSnapshot => Boolean(item));
-
-        setLastPhotoUpload((lastUpload) => {
-          if (!lastUpload) return null;
-          return next.find((item) => item.id === lastUpload.id) ?? next.at(-1) ?? null;
-        });
-        setExpandedPhotoUploadIds((currentOpen) => {
-          const nextOpen = new Set(currentOpen);
-          if (!next.some((item) => item.id === uploadId)) {
-            nextOpen.delete(uploadId);
-          }
-          return nextOpen;
-        });
-        if (next.length === 0) {
-          setPhotoHistoryOpen(false);
-        }
-        return next;
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "첨부 사진 삭제에 실패했습니다.";
-      setPhotoError(msg);
-    } finally {
-      setPhotoDeletingIds((current) => {
-        const next = new Set(current);
-        next.delete(deletingKey);
-        return next;
-      });
-    }
-  };
-
-  const deletePhotoUpload = async (uploadId: string) => {
-    const upload = photoUploadHistory.find((item) => item.id === uploadId);
-    const files = upload?.files ?? [];
-    if (!upload || files.length === 0) return;
-
-    const deletingKeys = files.map((file) => `${uploadId}:${file.id}`);
-    setPhotoDeletingIds((current) => {
-      const next = new Set(current);
-      deletingKeys.forEach((key) => next.add(key));
-      return next;
-    });
-    setPhotoError(null);
-
-    try {
-      await Promise.all(
-        files.flatMap((file) =>
-          typeof file.photoId === "number" ? [deleteProgramPhoto(upload.programId, file.photoId)] : [],
-        ),
-      );
-
-      setPhotoUploadHistory((current) => {
-        const next = current.filter((item) => item.id !== uploadId);
-        setLastPhotoUpload((lastUpload) => {
-          if (!lastUpload) return null;
-          return next.find((item) => item.id === lastUpload.id) ?? next.at(-1) ?? null;
-        });
-        setExpandedPhotoUploadIds((currentOpen) => {
-          const nextOpen = new Set(currentOpen);
-          nextOpen.delete(uploadId);
-          return nextOpen;
-        });
-        if (next.length === 0) {
-          setPhotoHistoryOpen(false);
-        }
-        return next;
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "첨부 사진 전체 삭제에 실패했습니다.";
-      setPhotoError(msg);
-    } finally {
-      setPhotoDeletingIds((current) => {
-        const next = new Set(current);
-        deletingKeys.forEach((key) => next.delete(key));
-        return next;
-      });
-    }
-  };
-
-  const handleBulkPhotoChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (!files || files.length === 0) return;
-    if (selectedProgramId === null) {
-      setPhotoError("먼저 상단 필터에서 프로그램을 선택해 주세요.");
-      event.target.value = "";
-      return;
-    }
-    if (programParticipantsLoading) {
-      setPhotoError("프로그램 참가자 정보를 확인하는 중입니다. 잠시 후 다시 시도해 주세요.");
-      event.target.value = "";
-      return;
-    }
-    const targetCount = filteredRows.filter((row) => row.status !== "오류").length;
-    if (targetCount === 0) {
-      event.target.value = "";
-      return;
-    }
-    const fileArray = Array.from(files);
-    setPhotoUploading(true);
-    setPhotoError(null);
-    try {
-      const selectedProgram = programs.find((program) => program.programId === selectedProgramId);
-      const programLabel =
-        activityOptions.find((option) => option.value === String(selectedProgramId))?.label ??
-        selectedProgram?.programName?.trim() ??
-        "선택한 프로그램";
-      const uploadedAt = new Date().toISOString();
-      const uploadId = `photo-upload-${selectedProgramId}-${Date.now()}`;
-      const uploadedFiles: WorkflowPhotoUploadSnapshot["files"] = [];
-      const failedFiles: string[] = [];
-
-      for (const [index, file] of fileArray.entries()) {
-        const controller = new AbortController();
-        const timeoutId = window.setTimeout(() => controller.abort(), 45000);
-        try {
-          const result = await uploadProgramPhotos(selectedProgramId, [file], { signal: controller.signal });
-          const uploadedPhoto = result.photos[0];
-          uploadedFiles.push({
-            id:
-              typeof uploadedPhoto?.photoId === "number"
-                ? `photo-${uploadedPhoto.photoId}`
-                : `photo-${selectedProgramId}-${Date.now()}-${index}`,
-            fileName: file.name,
-            photoId: uploadedPhoto?.photoId,
-            photoUrl: uploadedPhoto?.photoUrl,
-            uploadedAt: uploadedPhoto?.uploadedAt ?? uploadedAt,
-          });
-        } catch {
-          failedFiles.push(file.name);
-        } finally {
-          window.clearTimeout(timeoutId);
-        }
-      }
-
-      if (uploadedFiles.length > 0) {
-        const uploadSnapshot: WorkflowPhotoUploadSnapshot = {
-          id: uploadId,
-          programId: selectedProgramId,
-          programName: programLabel,
-          photoCount: uploadedFiles.length,
-          targetCount,
-          uploadedAt,
-          files: uploadedFiles,
-        };
-        setLastPhotoUpload(uploadSnapshot);
-        setPhotoUploadHistory((current) => [...current, uploadSnapshot]);
-        setPhotoHistoryOpen(true);
-        setExpandedPhotoUploadIds((current) => new Set(current).add(uploadSnapshot.id));
-      }
-
-      if (failedFiles.length > 0) {
-        const previewNames = failedFiles.slice(0, 2).join(", ");
-        const suffix = failedFiles.length > 2 ? ` 외 ${failedFiles.length - 2}개` : "";
-        setPhotoError(`사진 ${failedFiles.length}장을 첨부하지 못했습니다. ${previewNames}${suffix}`);
-      }
-
-      if (uploadedFiles.length === 0 && failedFiles.length > 0) {
-        throw new Error("사진 업로드에 실패했습니다.");
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "사진 업로드에 실패했습니다.";
-      setPhotoError(msg);
-    } finally {
-      setPhotoUploading(false);
-      event.target.value = "";
-    }
-  };
-
   const bulkPhotoTargetCount = filteredRows.filter((row) => row.status !== "오류").length;
   const photoUploadEnabled = selectedProgramId !== null && !photoUploading && !programParticipantsLoading;
   const careRecordUploadReady = Boolean(
@@ -1750,8 +1341,16 @@ export function AdminWorkflowPage() {
                       setPhotoError(null);
                       bulkPhotoInputRef.current?.click();
                     }}
-                    onBulkPhotoChange={handleBulkPhotoChange}
-                    onTogglePhotoHistory={() => setPhotoHistoryOpen((current) => !current)}
+                    onBulkPhotoChange={(event) =>
+                      handleBulkPhotoChange(event, {
+                        selectedProgramId,
+                        programParticipantsLoading,
+                        targetCount: bulkPhotoTargetCount,
+                        programs,
+                        activityOptions,
+                      })
+                    }
+                    onTogglePhotoHistory={togglePhotoHistory}
                     onTogglePhotoUpload={togglePhotoUpload}
                     onDeletePhotoUpload={(uploadId) => {
                       void deletePhotoUpload(uploadId);
