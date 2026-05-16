@@ -29,7 +29,11 @@ public class ResidentGuardianSummaryResponse {
                 .birthDate(guardian.getBirthDate())
                 .phone(guardian.getPhone())
                 .relationship(residentGuardian.getRelationship())
-                .consentStatus(residentGuardian.getConsentStatus().name())
+                .consentStatus(
+                        residentGuardian.getConsentStatus() == null
+                                ? null
+                                : residentGuardian.getConsentStatus().name()
+                )
                 .interestTag(
                         residentGuardian.getInterestTag() == null
                                 ? null

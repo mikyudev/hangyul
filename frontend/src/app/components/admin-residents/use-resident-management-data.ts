@@ -18,14 +18,27 @@ export function useResidentManagementData() {
   const loadAll = useCallback(async () => {
     setLoadError(null);
     try {
-      const [residentsResult, guardiansResult, residentGuardianLinksResult] = await Promise.all([
+      const [residentsSettled, guardiansSettled, linksSettled] = await Promise.allSettled([
         listResidents(),
         listGuardians(),
         listResidentGuardianLinks(),
       ]);
 
+      if (residentsSettled.status === "rejected") {
+        throw residentsSettled.reason;
+      }
+      if (guardiansSettled.status === "rejected") {
+        throw guardiansSettled.reason;
+      }
+
+      const residentsResult = residentsSettled.value;
+      const guardiansResult = guardiansSettled.value;
+      const residentGuardianLinks =
+        linksSettled.status === "fulfilled" ? linksSettled.value.links : [];
+      const linkLoadFailed = linksSettled.status === "rejected";
+
       const linksByResidentId = new Map<number, ResidentGuardianLinkItem[]>();
-      for (const link of residentGuardianLinksResult.links) {
+      for (const link of residentGuardianLinks) {
         const links = linksByResidentId.get(link.residentId) ?? [];
         links.push(link);
         linksByResidentId.set(link.residentId, links);
@@ -72,6 +85,9 @@ export function useResidentManagementData() {
 
       setResidents(mappedResidents);
       setGuardians(mappedGuardians);
+      if (linkLoadFailed) {
+        setLoadError("입소자-보호자 연결 정보를 불러오지 못했습니다. 목록은 최신 순으로 표시됩니다.");
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "입소자/보호자 정보를 불러오지 못했습니다.";
       setLoadError(msg);

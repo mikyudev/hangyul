@@ -54,6 +54,17 @@ export function handleInternalNavigation(event: ReactMouseEvent<HTMLAnchorElemen
 
 export function getAge(birthDate: string) {
   const [year, month, day] = birthDate.split(".").map(Number);
+  if (
+    !Number.isFinite(year) ||
+    !Number.isFinite(month) ||
+    !Number.isFinite(day) ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31
+  ) {
+    return 0;
+  }
   const today = new Date();
   let age = today.getFullYear() - year;
   const passed =
@@ -67,7 +78,8 @@ function getInitials(name: string) {
   return Array.from(name).slice(0, 2).join("");
 }
 
-function statusTone(status: string): Tone {
+function statusTone(status: string | undefined): Tone {
+  if (!status) return "slate";
   if (status.includes("가능") || status.includes("일반")) return "green";
   if (status.includes("필요") || status.includes("검토")) return "amber";
   if (status.includes("특이")) return "rose";
@@ -217,10 +229,11 @@ export function DetailRow({
   );
 }
 
-export function StatusBadge({ status }: { status: string }) {
+export function StatusBadge({ status }: { status?: string }) {
+  const label = status && status.trim().length > 0 ? status : "확인 필요";
   return (
-    <span className={`inline-flex h-7 items-center border px-2.5 text-[12px] ${toneClass[statusTone(status)]}`} style={{ fontWeight: 760 }}>
-      {status}
+    <span className={`inline-flex h-7 items-center border px-2.5 text-[12px] ${toneClass[statusTone(label)]}`} style={{ fontWeight: 760 }}>
+      {label}
     </span>
   );
 }
