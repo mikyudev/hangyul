@@ -30,6 +30,7 @@ import {
 } from "../lib/management-api";
 import { ApiError } from "../lib/api-client";
 import { getSavedFacilityProfile } from "../lib/facility-profile";
+import { buildTelHref } from "../lib/guardian-contact-utils";
 
 type MealRecord = {
   label: string;
@@ -393,11 +394,6 @@ function formatRecordDate(dateText: string): string {
     date,
   );
   return `${year}년 ${month}월 ${day}일 ${weekday}`;
-}
-
-function toTelHref(phone: string): string | null {
-  const digits = phone.replace(/[^+\d]/g, "");
-  return digits ? `tel:${digits}` : null;
 }
 
 function resolveWalkOuting(physicalSupport: unknown, inOuting: string): string {
@@ -888,7 +884,7 @@ export function GuardianCareDetailPage({
   );
   const shouldShowSection = (key: DetailSectionKey) =>
     showAllSections || activeSection === key;
-  const inquiryTelHref = toTelHref(detailData.facilityContactPhone);
+  const inquiryTelHref = buildTelHref(detailData.facilityContactPhone);
   const inquiryDisabled = isAdminPreview || !inquiryTelHref;
   const handleBack = () => {
     window.location.href = isAdminPreview ? "/admin/care-details" : "/guardian/portal";

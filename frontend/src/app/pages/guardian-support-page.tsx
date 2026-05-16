@@ -9,22 +9,13 @@ import { GuardianBottomNav } from "../components/guardian-bottom-nav";
 import { GuardianHeader } from "../components/guardian-header";
 import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
 import { useGuardianResidentDetails } from "../hooks/use-guardian-resident-details";
+import { buildTelHref, formatGuardianPhoneNumber } from "../lib/guardian-contact-utils";
 import {
   getGuardianPortalDetail,
   type GuardianPortalDetail,
 } from "../lib/records-api";
 
 type LoadState = "idle" | "loading" | "ready" | "error";
-
-function formatPhoneNumber(phone: string | null | undefined) {
-  const value = phone?.trim();
-  return value || "전화번호 준비 중";
-}
-
-function toTelHref(phone: string | null | undefined) {
-  const digits = phone?.replace(/[^\d+]/g, "") ?? "";
-  return digits ? `tel:${digits}` : "";
-}
 
 export function GuardianSupportPage() {
   const [contactState, setContactState] = useState<LoadState>("idle");
@@ -86,7 +77,7 @@ export function GuardianSupportPage() {
   }, [residentDetailState, selectedDetails, selectedResident]);
 
   const phoneNumber = latestDetail?.facilityContactPhone ?? null;
-  const telHref = toTelHref(phoneNumber);
+  const telHref = buildTelHref(phoneNumber);
   const facilityName = latestDetail?.facilityName?.trim() || "시설";
   const isLoading = residentDetailState === "loading" || contactState === "loading";
   const errorMessage = residentErrorMessage || contactErrorMessage;
@@ -129,7 +120,7 @@ export function GuardianSupportPage() {
                   {isLoading ? "시설 연락처 확인 중" : facilityName}
                 </p>
                 <h2 className="mt-2 break-all text-[36px] leading-tight text-[#07162E] md:text-[46px]" style={{ fontWeight: 940 }}>
-                  {isLoading ? "잠시만 기다려 주세요" : formatPhoneNumber(phoneNumber)}
+                  {isLoading ? "잠시만 기다려 주세요" : formatGuardianPhoneNumber(phoneNumber)}
                 </h2>
                 <p className="mt-3 break-keep text-[15px] leading-relaxed text-[#526072]">
                   통화 연결 전 선택하신 어르신과 시설명을 한 번 더 확인해 주세요.
