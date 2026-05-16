@@ -1,6 +1,6 @@
 # API 명세서 (구현 동기화본)
 
-- 기준 시각: 2026-05-06
+- 기준 시각: 2026-05-17
 - 기준 코드: `backend/` + `ai-refiner/`
 - 범위: 구현된 외부 호출 API 전체
   - 포함: Backend 컨트롤러 API, OAuth2 진입/콜백 경로, ai-refiner `/healthz`
@@ -87,6 +87,7 @@
 | GET | `/api/management/guardians` | listGuardians |
 | GET | `/api/management/guardians/{guardianId}` | getGuardianDetail |
 | GET | `/api/management/residents` | listResidents |
+| GET | `/api/management/resident-guardians` | listResidentGuardianLinks |
 | GET | `/api/management/residents/{residentId}` | getResidentDetail |
 | POST | `/api/management/residents` | createResident |
 | PATCH | `/api/management/residents/{residentId}` | updateResident |
@@ -261,51 +262,61 @@
   - `data.residents[]`: `residentId`, `name`, `birthDate`, `room`, `admittedAt`, `dischargedAt`, `guardianCount`
   - `data.totalCount`
 
-### 3.4.4 어르신 상세 조회
+### 3.4.4 입소자-보호자 연결 일괄 조회
+
+- Method/Path: `GET /api/management/resident-guardians`
+- 응답: `ApiResponse<ResidentGuardianLinkListResponse>`
+  - `data.links[]`: `residentId`, `residentName`, `room`, `guardianId`, `guardianName`, `relationship`, `consentStatus`
+  - `data.totalCount`
+- 동작:
+  - 로그인 시설 기준으로 해당 시설의 입소자와 연결된 보호자 링크를 일괄 반환
+  - 정렬: `residentId ASC`, `guardianId ASC`
+
+### 3.4.5 어르신 상세 조회
 
 - Method/Path: `GET /api/management/residents/{residentId}`
 - 응답: `ApiResponse<ResidentDetailResponse>`
   - 상위: `residentId`, `name`, `birthDate`, `room`, `admittedAt`, `dischargedAt`, `guardianCount`
   - `guardians[]`: `guardianId`, `name`, `birthDate`, `phone`, `relationship`, `consentStatus`, `interestTag`
 
-### 3.4.5 어르신 등록
+### 3.4.6 어르신 등록
 
 - Method/Path: `POST /api/management/residents`
 - 요청 DTO: `ResidentUpsertRequest`
   - `name`(필수), `birthDate`, `room`, `admittedAt`(필수), `dischargedAt`
 - 응답: `ApiResponse<ResidentDetailResponse>`
 
-### 3.4.6 어르신 수정
+### 3.4.7 어르신 수정
 
 - Method/Path: `PATCH /api/management/residents/{residentId}`
 - 요청 DTO: `ResidentUpsertRequest`
 - 응답: `ApiResponse<ResidentDetailResponse>`
 
-### 3.4.7 어르신 삭제
+### 3.4.8 어르신 삭제
 
 - Method/Path: `DELETE /api/management/residents/{residentId}`
 - 응답: `ApiResponse<Void>`
 
-### 3.4.8 보호자 등록
+### 3.4.9 보호자 등록
 
 - Method/Path: `POST /api/management/guardians`
 - 요청 DTO: `GuardianCreateRequest`
   - `name`(필수), `birthDate`, `phone`(필수), `residentId`, `relationship`
 - 응답: `ApiResponse<GuardianDetailResponse>`
 
-### 3.4.9 보호자 수정
+### 3.4.10 보호자 수정
 
 - Method/Path: `PATCH /api/management/guardians/{guardianId}`
 - 요청 DTO: `GuardianUpdateRequest`
   - `name`(필수), `birthDate`, `phone`(필수)
 - 응답: `ApiResponse<GuardianDetailResponse>`
 
-### 3.4.10 보호자 삭제
+### 3.4.11 보호자 삭제
 
 - Method/Path: `DELETE /api/management/guardians/{guardianId}`
 - 응답: `ApiResponse<Void>`
 
-### 3.4.11 보호자 수신 상태 수정
+### 3.4.12 보호자 수신 상태 수정
 
 - Method/Path: `PATCH /api/management/residents/{residentId}/guardians/{guardianId}/consent`
 - 요청 DTO: `GuardianConsentUpdateRequest`

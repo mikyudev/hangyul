@@ -165,22 +165,10 @@ export function createWorkflowCareRecordUploadHandlers({
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
-    setIsDragging(false);
     if (careRecordPrechecking) return;
     const file = event.dataTransfer.files?.[0];
     if (file) {
       void prepareCareRecordFile(file);
-    }
-  };
-
-  const handleProgramDrop = (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setIsProgramDragging(false);
-    if (programUploading) return;
-    const file = event.dataTransfer.files?.[0];
-    if (file) {
-      void uploadProgramFile(file);
     }
   };
 

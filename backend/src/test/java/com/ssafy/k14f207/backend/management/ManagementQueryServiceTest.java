@@ -6,6 +6,9 @@ import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
 import com.ssafy.k14f207.backend.global.storage.ObjectStorageService;
 import com.ssafy.k14f207.backend.management.entity.Facility;
+import com.ssafy.k14f207.backend.management.entity.Guardian;
+import com.ssafy.k14f207.backend.management.entity.ResidentGuardian;
+import com.ssafy.k14f207.backend.management.dto.response.ResidentGuardianLinkListResponse;
 import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
 import com.ssafy.k14f207.backend.management.repository.GuardianRepository;
 import com.ssafy.k14f207.backend.management.repository.ResidentGuardianRepository;
@@ -48,6 +51,7 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.mock;
 
 @ExtendWith(MockitoExtension.class)
 class ManagementQueryServiceTest {
@@ -142,6 +146,42 @@ class ManagementQueryServiceTest {
         assertThat(response.getDetails().get(0).getDetailId()).isEqualTo(9001L);
         assertThat(response.getDetails().get(0).getResidentName()).isEqualTo("Hong Gil Dong");
         assertThat(response.getDetails().get(0).getRecordDate()).isEqualTo("2026-05-10");
+    }
+
+    @Test
+    @DisplayName("resident-guardian links query succeeds")
+    void listResidentGuardianLinks_success() {
+        Facility facility = mockFacility(10L, 50L);
+        Resident resident = mockResident(50L, 101L, "Hong Gil Dong");
+
+        Guardian guardian = Guardian.createForBaseUpload(
+                "Guardian A",
+                LocalDate.of(1970, 1, 1),
+                "010-1111-2222"
+        );
+        ReflectionTestUtils.setField(guardian, "id", 201L);
+
+        ResidentGuardian link = mock(ResidentGuardian.class);
+        given(link.getResidentId()).willReturn(101L);
+        given(link.getGuardianId()).willReturn(201L);
+        given(link.getRelationship()).willReturn("딸");
+        given(link.getConsentStatus()).willReturn(com.ssafy.k14f207.backend.management.entity.ConsentStatus.CONSENTED);
+
+        given(facilityRepository.findByUserId(10L)).willReturn(Optional.of(facility));
+        given(residentRepository.findByFacilityIdOrderByAdmittedAtDescIdDesc(50L)).willReturn(List.of(resident));
+        given(residentGuardianRepository.findByResidentIdIn(anyCollection())).willReturn(List.of(link));
+        given(guardianRepository.findAllById(anyCollection())).willReturn(List.of(guardian));
+
+        ResidentGuardianLinkListResponse response = managementQueryService.listResidentGuardianLinks(
+                UserPrincipal.create(10L)
+        );
+
+        assertThat(response.getTotalCount()).isEqualTo(1);
+        assertThat(response.getLinks()).hasSize(1);
+        assertThat(response.getLinks().get(0).getResidentId()).isEqualTo(101L);
+        assertThat(response.getLinks().get(0).getGuardianId()).isEqualTo(201L);
+        assertThat(response.getLinks().get(0).getRelationship()).isEqualTo("딸");
+        assertThat(response.getLinks().get(0).getConsentStatus()).isEqualTo("CONSENTED");
     }
 
     @Test

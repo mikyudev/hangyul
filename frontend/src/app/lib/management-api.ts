@@ -66,6 +66,16 @@ export type GuardianSummary = {
   residentCount: number;
 };
 
+export type ResidentGuardianLinkItem = {
+  residentId: number;
+  residentName: string;
+  room: string | null;
+  guardianId: number;
+  guardianName: string;
+  relationship: string | null;
+  consentStatus: ConsentStatus | null;
+};
+
 type GuardianResidentSummary = {
   residentId: number;
   name: string;
@@ -258,6 +268,15 @@ export async function listGuardians(
     ? `${API_PATHS.management.guardians}?keyword=${encodeURIComponent(keyword)}`
     : API_PATHS.management.guardians;
   const res = await apiFetch(url);
+  return parseData(res);
+}
+
+export async function listResidentGuardianLinks(
+  options: ApiRequestOptions = {},
+): Promise<{ links: ResidentGuardianLinkItem[]; totalCount: number }> {
+  const res = await apiFetch(API_PATHS.management.residentGuardians, {
+    signal: options.signal,
+  });
   return parseData(res);
 }
 
