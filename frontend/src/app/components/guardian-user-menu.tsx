@@ -1,7 +1,7 @@
 import { ChevronDown, LogOut, UserRound } from "lucide-react";
 import { useRef, useState } from "react";
 import { useClickOutside } from "../hooks/use-click-outside";
-import { logout as requestLogout } from "../lib/auth-api";
+import { logoutGuardianAndRedirect } from "../lib/guardian-auth-utils";
 import { GUARDIAN_ROUTES } from "../lib/guardian-routes";
 
 type GuardianUserMenuProps = {
@@ -15,15 +15,6 @@ export function GuardianUserMenu({ name, className = "" }: GuardianUserMenuProps
   const displayName = name || "보호자";
 
   useClickOutside(containerRef, () => setOpen(false), open);
-
-  const handleLogout = async () => {
-    try {
-      await requestLogout();
-    } catch {
-      // 로그아웃 요청이 실패해도 보호자 화면에서는 세션 종료 흐름을 계속 진행한다.
-    }
-    window.location.href = GUARDIAN_ROUTES.signup;
-  };
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
@@ -58,7 +49,7 @@ export function GuardianUserMenu({ name, className = "" }: GuardianUserMenuProps
             type="button"
             role="menuitem"
             onClick={() => {
-              void handleLogout();
+              void logoutGuardianAndRedirect();
             }}
             className="flex h-11 w-full items-center gap-2 rounded-[8px] px-3 text-left text-[14px] text-[#B42318] transition hover:bg-[#FFF4F3]"
             style={{ fontWeight: 820 }}
