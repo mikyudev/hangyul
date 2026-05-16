@@ -155,7 +155,7 @@ export function monthFromUploadResult(result: MonthlyProgramUploadResult) {
   return monthFromDateKey(result.monthStartDate) ?? monthFromDateKey(`${result.targetPeriod}-01`);
 }
 
-function getErrorMessage(error: unknown, fallback: string) {
+export function getErrorMessage(error: unknown, fallback: string) {
   if (error instanceof ApiError) return error.message;
   if (error instanceof Error) return error.message;
   return fallback;
@@ -170,7 +170,7 @@ function wait(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
-async function retryTransientFetch<T>(request: () => Promise<T>) {
+export async function retryTransientFetch<T>(request: () => Promise<T>) {
   try {
     return await request();
   } catch (error) {
@@ -180,7 +180,7 @@ async function retryTransientFetch<T>(request: () => Promise<T>) {
   }
 }
 
-function isMonthlyProgramMissing(error: unknown) {
+export function isMonthlyProgramMissing(error: unknown) {
   return (
     error instanceof ApiError &&
     (error.status === 404 || error.message.includes("월간 프로그램 일정을 찾을 수 없습니다"))
