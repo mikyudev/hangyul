@@ -624,18 +624,13 @@ public class ManagementQueryService {
                 : residentRepository.findAllById(linkedResidentIds).stream()
                         .filter(resident -> resident.getFacilityId().equals(facilityId))
                         .collect(Collectors.toMap(Resident::getId, Function.identity()));
-        Map<Long, Integer> residentOrder = new LinkedHashMap<>();
-        List<Resident> facilityResidents = residentRepository.findByFacilityIdOrderByAdmittedAtDescIdDesc(facilityId);
-        for (int i = 0; i < facilityResidents.size(); i++) {
-            residentOrder.put(facilityResidents.get(i).getId(), i);
-        }
 
         List<ResidentManagementSummaryGuardianResponse> rows = new ArrayList<>();
         for (Guardian guardian : guardians) {
             List<ResidentGuardian> links = linksByGuardianId.getOrDefault(guardian.getId(), List.of());
             ResidentGuardian selectedLink = links.stream()
                     .filter(link -> residentById.containsKey(link.getResidentId()))
-                    .sorted(Comparator.comparingInt(link -> residentOrder.getOrDefault(link.getResidentId(), Integer.MAX_VALUE)))
+                    .sorted(Comparator.comparing(ResidentGuardian::getResidentId))
                     .findFirst()
                     .orElse(null);
             if (selectedLink == null) {
