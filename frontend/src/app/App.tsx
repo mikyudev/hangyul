@@ -7,7 +7,8 @@ import { Faq } from "./components/faq";
 import { FinalCta } from "./components/final-cta";
 import { Footer } from "./components/footer";
 import { useLandingMotion } from "./hooks/use-landing-motion";
-import { getCurrentUser } from "./lib/auth-api";
+import { getCurrentUser, type CurrentUser } from "./lib/auth-api";
+import { ApiError } from "./lib/api-client";
 import { AdminSidebar } from "./components/admin-dashboard/admin-sidebar";
 import {
   FACILITY_PROFILE_CHANGE_EVENT,
@@ -99,6 +100,42 @@ const GuardianPortalPage = lazy(() =>
   })),
 );
 
+const GuardianInsightPage = lazy(() =>
+  import("./pages/guardian-insight-page").then((module) => ({
+    default: module.GuardianInsightPage,
+  })),
+);
+
+const GuardianRecordsPage = lazy(() =>
+  import("./pages/guardian-records-page").then((module) => ({
+    default: module.GuardianRecordsPage,
+  })),
+);
+
+const GuardianPhotosPage = lazy(() =>
+  import("./pages/guardian-photos-page").then((module) => ({
+    default: module.GuardianPhotosPage,
+  })),
+);
+
+const GuardianSupportPage = lazy(() =>
+  import("./pages/guardian-support-page").then((module) => ({
+    default: module.GuardianSupportPage,
+  })),
+);
+
+const GuardianProgramsPage = lazy(() =>
+  import("./pages/guardian-programs-page").then((module) => ({
+    default: module.GuardianProgramsPage,
+  })),
+);
+
+const GuardianMypagePage = lazy(() =>
+  import("./pages/guardian-mypage-page").then((module) => ({
+    default: module.GuardianMypagePage,
+  })),
+);
+
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
 const ROUTE_CHANGE_EVENT = "hangyeol:route-change";
 
@@ -118,7 +155,7 @@ type GuardianAuthState = {
 };
 
 type FacilityProfileState = {
-  status: "idle" | "checking" | "ready" | "required";
+  status: "idle" | "checking" | "ready" | "required" | "unavailable";
   routeKey: string;
 };
 
@@ -200,6 +237,39 @@ function FacilityProfileRequiredPage() {
   );
 }
 
+function FacilityProfileUnavailablePage() {
+  return (
+    <div className="bg-white text-[#172033]">
+      <div className="flex min-h-[var(--app-vh)] items-start">
+        <AdminSidebar />
+        <main className="flex-1 min-w-0">
+          <div className="mx-auto flex min-h-[var(--app-vh)] max-w-[920px] items-center px-5 py-10 sm:px-8">
+            <section className="w-full border border-[#D8DEE8] bg-white px-6 py-8 shadow-[0_24px_54px_-36px_rgba(20,35,58,0.35)]">
+              <p className="text-[13px] text-[#6E7786]" style={{ fontWeight: 720 }}>
+                시설 정보 확인 지연
+              </p>
+              <h1 className="mt-2 text-[25px] leading-tight text-[#172033]" style={{ fontWeight: 820 }}>
+                서버 연결이 잠시 불안정해 시설 정보를 확인하지 못했습니다.
+              </h1>
+              <p className="mt-3 text-[14px] leading-relaxed text-[#5D6B7B]">
+                시설 정보가 없다는 뜻은 아니에요. 잠시 후 다시 시도하면 정상 화면으로 돌아올 수 있습니다.
+              </p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="mt-6 inline-flex h-11 items-center justify-center bg-[#263247] px-5 text-[14px] text-white transition hover:bg-[#172033] focus:outline-none focus:ring-2 focus:ring-[#72BF86] focus:ring-offset-2"
+                style={{ fontWeight: 780 }}
+              >
+                다시 불러오기
+              </button>
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
 function GuardianAuthFailure() {
   return (
     <div className="flex min-h-[var(--app-vh)] flex-col items-center justify-center gap-2 bg-white px-6 text-center">
@@ -215,6 +285,12 @@ function GuardianAuthFailure() {
 
 function isGuardianProtectedPath(pathname: string) {
   if (pathname === "/guardian/portal") return true;
+  if (pathname === "/guardian/portal/records") return true;
+  if (pathname === "/guardian/portal/photos") return true;
+  if (pathname === "/guardian/portal/support") return true;
+  if (pathname === "/guardian/portal/programs") return true;
+  if (pathname === "/guardian/portal/mypage") return true;
+  if (pathname === "/guardian/portal/insights") return true;
   if (pathname === "/guardian/detail") return true;
   if (pathname.startsWith("/guardian/portal/residents/") && pathname.includes("/details/")) {
     return true;
@@ -239,6 +315,10 @@ function isFacilityUser(user: CurrentUser) {
 
 function isGuardianUser(user: CurrentUser) {
   return user.userType === "GUARDIAN";
+}
+
+function isFacilityProfileRequiredError(error: unknown) {
+  return error instanceof ApiError && [403, 404].includes(error.status);
 }
 
 function LandingPage() {
@@ -343,10 +423,22 @@ export default function App() {
           setFacilityProfileState({ status: "required", routeKey: checkingRouteKey });
         }
       })
-      .catch(() => {
+      .catch((error) => {
         if (cancelled) return;
+        if (isFacilityProfileRequiredError(error)) {
+          setFacilityProfileReady(false);
+          setFacilityProfileState({ status: "required", routeKey: checkingRouteKey });
+          return;
+        }
+
+        if (isFacilityProfileReady()) {
+          setFacilityProfileReady(true);
+          setFacilityProfileState({ status: "ready", routeKey: checkingRouteKey });
+          return;
+        }
+
         setFacilityProfileReady(false);
-        setFacilityProfileState({ status: "required", routeKey: checkingRouteKey });
+        setFacilityProfileState({ status: "unavailable", routeKey: checkingRouteKey });
       });
 
     return () => {
@@ -459,6 +551,17 @@ export default function App() {
     requiresAdminAuth &&
     !facilityProfileReady &&
     facilityProfileState.routeKey === routeKey &&
+    facilityProfileState.status === "unavailable" &&
+    pathname !== "/admin/mypage"
+  ) {
+    return <FacilityProfileUnavailablePage />;
+  }
+
+  if (
+    requiresAdminAuth &&
+    !facilityProfileReady &&
+    facilityProfileState.routeKey === routeKey &&
+    facilityProfileState.status === "required" &&
     pathname !== "/admin/mypage"
   ) {
     return <FacilityProfileRequiredPage />;
@@ -492,6 +595,54 @@ export default function App() {
     return (
       <Suspense fallback={<AdminRouteFallback />}>
         <GuardianPortalPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/guardian/portal/records") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <GuardianRecordsPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/guardian/portal/photos") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <GuardianPhotosPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/guardian/portal/support") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <GuardianSupportPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/guardian/portal/programs") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <GuardianProgramsPage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/guardian/portal/mypage") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <GuardianMypagePage />
+      </Suspense>
+    );
+  }
+
+  if (pathname === "/guardian/portal/insights") {
+    return (
+      <Suspense fallback={<AdminRouteFallback />}>
+        <GuardianInsightPage />
       </Suspense>
     );
   }

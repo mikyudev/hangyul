@@ -3830,7 +3830,7 @@ export function AdminWorkflowPage() {
 
             {stage === "idle" ? (
               <div className="flex flex-1 items-center justify-center">
-                <div className="w-full max-w-[1080px]">
+                <div className="w-full max-w-[1080px] min-[1800px]:max-w-[1280px]">
                   <UploadHero
                     isDragging={isDragging}
                     isProgramDragging={isProgramDragging}
