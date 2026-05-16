@@ -29,7 +29,7 @@ import {
   getMonthCalendarDays,
   getMonthValue,
 } from "../lib/guardian-date-utils";
-import { getResidentFacilityLabel } from "../lib/guardian-resident-utils";
+import { buildGuardianDetailHref, getResidentFacilityLabel } from "../lib/guardian-resident-utils";
 import {
   getMonthlyProgram,
   type GuardianPortalDetailSummary,
@@ -78,11 +78,6 @@ function TodayRecordNotice({ message }: { message: string }) {
       {message}
     </div>
   );
-}
-
-function buildDetailHref(resident: GuardianPortalResident, detail: GuardianPortalDetailSummary) {
-  const search = new URLSearchParams({ facilityId: String(resident.facilityId) });
-  return `/guardian/portal/residents/${detail.residentId}/details/${detail.detailId}?${search.toString()}`;
 }
 
 function getGuardianLabel(name: string) {
@@ -440,7 +435,7 @@ function RecentRecords({
     <ul className="space-y-0">
       {details.slice(0, 4).map((detail) => {
         const date = formatRecordDate(detail.recordDate);
-        const href = buildDetailHref(selectedResident, detail);
+        const href = buildGuardianDetailHref(selectedResident, detail);
 
         return (
           <li key={detail.detailId} className="border-b border-[#E3E8EF] last:border-b-0">
@@ -989,7 +984,7 @@ function GuardianPortalDesktop({
   const { notice, showNotice } = useTemporaryNotice();
   const handleTodayRecordClick = () => {
     if (selectedResident && todayDetail) {
-      window.location.href = buildDetailHref(selectedResident, todayDetail);
+      window.location.href = buildGuardianDetailHref(selectedResident, todayDetail);
       return;
     }
     showNotice("오늘 발송된 기록이 아직 없습니다.");
@@ -1088,7 +1083,7 @@ function GuardianPortalMobile({
   const { notice, showNotice } = useTemporaryNotice();
   const handleTodayRecordClick = () => {
     if (selectedResident && todayDetail) {
-      window.location.href = buildDetailHref(selectedResident, todayDetail);
+      window.location.href = buildGuardianDetailHref(selectedResident, todayDetail);
       return;
     }
     showNotice("오늘 발송된 기록이 아직 없습니다.");

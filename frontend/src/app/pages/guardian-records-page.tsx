@@ -11,15 +11,11 @@ import {
   getMonthCalendarDays,
   getMonthValue,
 } from "../lib/guardian-date-utils";
+import { buildGuardianDetailHref } from "../lib/guardian-resident-utils";
 import {
   type GuardianPortalDetailSummary,
   type GuardianPortalResident,
 } from "../lib/records-api";
-
-function buildDetailHref(resident: GuardianPortalResident, detail: GuardianPortalDetailSummary) {
-  const search = new URLSearchParams({ facilityId: String(resident.facilityId) });
-  return `/guardian/portal/residents/${detail.residentId}/details/${detail.detailId}?${search.toString()}`;
-}
 
 function RecordList({
   title,
@@ -166,7 +162,7 @@ function RecordList({
               return (
                 <li key={detail.detailId}>
                   <a
-                    href={buildDetailHref(selectedResident, detail)}
+                    href={buildGuardianDetailHref(selectedResident, detail)}
                     className="group flex min-h-[52px] items-center gap-3 rounded-[8px] border border-[#E2E8F0] bg-white px-4 py-2.5 transition hover:border-[#23734F] hover:bg-[#F8FCFA]"
                   >
                     <span className="min-w-0 flex-1 truncate text-[16px] text-[#07162E]" style={{ fontWeight: 860 }}>
