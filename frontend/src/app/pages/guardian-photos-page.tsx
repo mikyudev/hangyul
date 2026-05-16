@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import { GuardianBottomNav } from "../components/guardian-bottom-nav";
 import { GuardianErrorAlert } from "../components/guardian-alert";
 import { GuardianHeader } from "../components/guardian-header";
+import { GuardianPageIntro } from "../components/guardian-page-intro";
 import { GuardianPageMain } from "../components/guardian-page-main";
 import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
 import { useGuardianResidentDetails } from "../hooks/use-guardian-resident-details";
@@ -164,31 +165,21 @@ export function GuardianPhotosPage() {
       <GuardianHeader guardianName={guardianName} />
 
       <GuardianPageMain className="pb-24 md:pb-10">
-        <section className="border-b border-[#D8E1EC] pb-5">
-          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <div>
-              <h1 className="break-keep text-[34px] leading-tight text-[#07162E] md:text-[44px]" style={{ fontWeight: 940 }}>
-                사진 모아보기
-              </h1>
-              <p className="mt-3 max-w-[720px] break-keep text-[16px] leading-relaxed text-[#526072]">
-                날짜별 사진을 바로 확인할 수 있어요.
-              </p>
-            </div>
-            <div className="w-full md:w-[210px]">
-              <div className="flex min-h-[92px] items-center gap-3 rounded-[10px] border border-[#C7D1DE] bg-white px-4 py-3 shadow-[0_16px_34px_-30px_rgba(15,34,62,0.45)]">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[8px] bg-[#EAF5EF] text-[#23734F]">
-                  <ImageIcon className="h-6 w-6" />
+        <GuardianPageIntro title="사진 모아보기" description="날짜별 사진을 바로 확인할 수 있어요.">
+          <div className="w-full md:w-[210px]">
+            <div className="flex min-h-[92px] items-center gap-3 rounded-[10px] border border-[#C7D1DE] bg-white px-4 py-3 shadow-[0_16px_34px_-30px_rgba(15,34,62,0.45)]">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[8px] bg-[#EAF5EF] text-[#23734F]">
+                <ImageIcon className="h-6 w-6" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[13px] text-[#66758A]">받은 사진</span>
+                <span className="mt-1 block text-[26px] leading-none text-[#07162E]" style={{ fontWeight: 930 }}>
+                  {photos.length}장
                 </span>
-                <span className="min-w-0">
-                  <span className="block text-[13px] text-[#66758A]">받은 사진</span>
-                  <span className="mt-1 block text-[26px] leading-none text-[#07162E]" style={{ fontWeight: 930 }}>
-                    {photos.length}장
-                  </span>
-                </span>
-              </div>
+              </span>
             </div>
           </div>
-        </section>
+        </GuardianPageIntro>
 
         <GuardianResidentTabs residents={residents} selectedResidentId={selectedResidentId} onSelect={setSelectedResidentId} />
 
