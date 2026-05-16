@@ -17,6 +17,8 @@ node_modules
 dist
 dist-ssr
 *.local
+build-output.txt
+frontend.zip
 
 # Editor directories and files
 .vscode/*
