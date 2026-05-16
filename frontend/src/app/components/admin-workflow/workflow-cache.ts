@@ -20,7 +20,7 @@ export type WorkflowPhotoUploadSnapshot = {
   files: WorkflowPhotoFileSnapshot[];
 };
 
-export type WorkflowPhotoFileSnapshot = {
+type WorkflowPhotoFileSnapshot = {
   id: string;
   fileName: string;
   photoId?: number;
