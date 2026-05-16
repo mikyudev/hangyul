@@ -12,7 +12,6 @@ export function getWorkflowRowSummary({
   photoUploadHistory: WorkflowPhotoUploadSnapshot[];
 }) {
   const selectedRow = rows.find((row) => row.id === selectedId);
-  const normalCount = rows.filter((row) => derivedStatus(row) === "정상").length;
   const notableCount = rows.filter((row) => derivedStatus(row) === "특이사항").length;
   const errorCount = rows.filter((row) => row.status === "오류").length;
   const selectedCount = rows.filter((row) => row.selected).length;
@@ -28,7 +27,6 @@ export function getWorkflowRowSummary({
 
   return {
     selectedRow,
-    normalCount,
     notableCount,
     errorCount,
     selectedCount,

@@ -15,7 +15,6 @@ import { WorkflowResultsStage } from "../components/admin-workflow/workflow-resu
 import {
   DuplicateUploadWarningModal,
   ProgramDuplicateWarningModal,
-  ProgramUploadModal,
   SendConfirmModal,
 } from "../components/admin-workflow/workflow-overlays";
 import {
@@ -92,7 +91,6 @@ export function AdminWorkflowPage() {
     programUploadResult,
     programUploadInputRef,
     programDuplicateWarning,
-    refreshPrograms,
     restoreProgramUpload,
     resetProgramUpload,
     uploadProgramFile,
@@ -283,7 +281,6 @@ export function AdminWorkflowPage() {
 
   const {
     selectedRow,
-    normalCount,
     notableCount,
     errorCount,
     selectedCount,
