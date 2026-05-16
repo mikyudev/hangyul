@@ -12,6 +12,7 @@ import { GuardianHeader } from "../components/guardian-header";
 import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
 import { useGuardianResidentDetails } from "../hooks/use-guardian-resident-details";
 import { formatDateLabel } from "../lib/guardian-date-utils";
+import { buildGuardianDetailHref } from "../lib/guardian-resident-utils";
 import {
   listGuardianPortalDetailPhotos,
   type GuardianPortalDetailSummary,
@@ -34,11 +35,6 @@ function formatUploadedAt(uploadedAt: string) {
   const date = new Date(uploadedAt);
   if (Number.isNaN(date.getTime())) return "";
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-}
-
-function buildDetailHref(resident: GuardianPortalResident, detail: GuardianPortalDetailSummary) {
-  const search = new URLSearchParams({ facilityId: String(resident.facilityId) });
-  return `/guardian/portal/residents/${detail.residentId}/details/${detail.detailId}?${search.toString()}`;
 }
 
 function sortPhotos(photos: GalleryPhoto[]) {
@@ -117,7 +113,7 @@ export function GuardianPhotosPage() {
               residentId: detail.residentId,
               residentName: detail.residentName,
               recordDate: detail.recordDate,
-              detailHref: buildDetailHref(selectedResident, detail),
+              detailHref: buildGuardianDetailHref(selectedResident, detail),
             })),
           )
           .catch(() => [] as GalleryPhoto[]),
