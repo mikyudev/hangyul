@@ -24,6 +24,8 @@ public interface ResidentGuardianRepository extends JpaRepository<ResidentGuardi
 
     List<ResidentGuardian> findByResidentIdIn(Collection<Long> residentIds);
 
+    List<ResidentGuardian> findByResidentIdInAndConsentStatus(Collection<Long> residentIds, ConsentStatus consentStatus);
+
     List<ResidentGuardian> findByGuardianIdIn(Collection<Long> guardianIds);
 
     Optional<ResidentGuardian> findByResidentIdAndGuardianId(Long residentId, Long guardianId);
