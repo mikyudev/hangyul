@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronRight, Loader2, X } from "lucide-react";
 import { useGuardianConsentActions } from "./use-guardian-consent-actions";
+import { useResidentManagementCreate } from "./use-resident-management-create";
 import { useResidentManagementData } from "./use-resident-management-data";
 import { useResidentManagementDelete } from "./use-resident-management-delete";
 import { useResidentManagementEdit } from "./use-resident-management-edit";
@@ -10,21 +11,14 @@ import { DeleteConfirmModal, GuardianModal, ResidentModal } from "./resident-man
 import { GuardianSheet, ResidentSheet } from "./resident-management-sheets";
 import { PageToolbar } from "./resident-management-ui";
 import {
-  emptyGuardianDraft,
-  emptyResidentDraft,
-  toIsoDate,
   type GuardianCountFilter,
   type GuardianSortKey,
   type GuardianStatusFilter,
   type InnerTab,
-  type ResidentModalMode,
   type ResidentSortKey,
   type SortDirection,
 } from "./resident-management-utils";
-import {
-  createGuardian,
-  createResident,
-} from "../../lib/management-api";
+
 export function ResidentManagementView() {
   const [activeTab, setActiveTab] = useState<InnerTab>("residents");
   const [selectedResidentIds, setSelectedResidentIds] = useState<string[]>([]);
@@ -48,9 +42,6 @@ export function ResidentManagementView() {
   const [guardianPage, setGuardianPage] = useState(1);
   const [residentDeleteMode, setResidentDeleteMode] = useState(false);
   const [guardianDeleteMode, setGuardianDeleteMode] = useState(false);
-  const [modalMode, setModalMode] = useState<ResidentModalMode>(null);
-  const [residentDraft, setResidentDraft] = useState(emptyResidentDraft);
-  const [guardianDraft, setGuardianDraft] = useState(() => emptyGuardianDraft(""));
   const {
     residents,
     setResidents,
@@ -113,6 +104,28 @@ export function ResidentManagementView() {
   });
 
   const {
+    modalMode,
+    setModalMode,
+    residentDraft,
+    guardianDraft,
+    handleAddResident,
+    handleSubmitResident,
+    handleAddGuardian,
+    handleSubmitGuardian,
+    handleResidentDraftChange,
+    handleGuardianDraftChange,
+  } = useResidentManagementCreate({
+    residents,
+    selectedResident,
+    setActiveTab,
+    setResidentPage,
+    setGuardianPage,
+    setSelectedResidentIds,
+    setLoadError,
+    loadAll,
+  });
+
+  const {
     deleteTarget,
     deleteBusy,
     handleDeleteResident,
@@ -170,72 +183,6 @@ export function ResidentManagementView() {
     setGuardianSortKey("name");
     setGuardianSortDirection("asc");
     setGuardianPage(1);
-  }
-
-  function handleAddResident() {
-    setResidentDraft(emptyResidentDraft());
-    setModalMode("resident");
-  }
-
-  async function handleSubmitResident() {
-    const admittedAt = toIsoDate(residentDraft.admissionDate);
-    if (!admittedAt) {
-      setLoadError("입소일을 YYYY.MM.DD 형식으로 입력해 주세요.");
-      return;
-    }
-    try {
-      const created = await createResident({
-        name: residentDraft.name.trim(),
-        birthDate: toIsoDate(residentDraft.birthDate),
-        room: residentDraft.room.trim() || null,
-        admittedAt,
-      });
-      setActiveTab("residents");
-      setResidentPage(1);
-      setModalMode(null);
-      setSelectedResidentIds([String(created.residentId)]);
-      await loadAll();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "입소자 등록 중 오류가 발생했습니다.";
-      setLoadError(msg);
-    }
-  }
-
-  function handleAddGuardian() {
-    const linkedResident = selectedResident ?? residents[0];
-    if (!linkedResident) {
-      return;
-    }
-    setGuardianDraft(emptyGuardianDraft(linkedResident.id));
-    setModalMode("guardian");
-  }
-
-  async function handleSubmitGuardian() {
-    const linkedResident =
-      residents.find((resident) => resident.id === guardianDraft.residentId) ??
-      selectedResident ??
-      residents[0];
-    if (!linkedResident) {
-      setLoadError("연결할 입소자를 먼저 등록해 주세요.");
-      return;
-    }
-    const residentIdNum = Number(linkedResident.id);
-    if (!Number.isFinite(residentIdNum)) return;
-    try {
-      await createGuardian({
-        name: guardianDraft.name.trim(),
-        phone: guardianDraft.phone.trim(),
-        residentId: residentIdNum,
-        relationship: guardianDraft.relation || null,
-      });
-      setActiveTab("guardians");
-      setGuardianPage(1);
-      setModalMode(null);
-      await loadAll();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "보호자 등록 중 오류가 발생했습니다.";
-      setLoadError(msg);
-    }
   }
 
   return (
@@ -401,7 +348,7 @@ export function ResidentManagementView() {
       {modalMode === "resident" ? (
         <ResidentModal
           draft={residentDraft}
-          onChange={(patch) => setResidentDraft((current) => ({ ...current, ...patch }))}
+          onChange={handleResidentDraftChange}
           onClose={() => setModalMode(null)}
           onSubmit={handleSubmitResident}
         />
@@ -410,7 +357,7 @@ export function ResidentManagementView() {
         <GuardianModal
           draft={guardianDraft}
           residents={residents}
-          onChange={(patch) => setGuardianDraft((current) => ({ ...current, ...patch }))}
+          onChange={handleGuardianDraftChange}
           onClose={() => setModalMode(null)}
           onSubmit={handleSubmitGuardian}
         />
