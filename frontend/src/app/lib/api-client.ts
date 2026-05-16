@@ -20,6 +20,10 @@ export class ApiError extends Error {
   }
 }
 
+export function buildKakaoOAuthLoginUrl(redirectUri: string) {
+  return `${API_BASE_URL}/api/oauth2/authorization/kakao?redirect_uri=${encodeURIComponent(redirectUri)}`;
+}
+
 function resolveApiUrl(path: string) {
   if (/^https?:\/\//.test(path)) {
     return path;
@@ -65,8 +69,7 @@ function clearGuardianOAuthAttempt() {
 function resolveLoginRedirect() {
   const { pathname, search } = window.location;
   if (isGuardianPath(pathname)) {
-    const redirectUri = encodeURIComponent(`${window.location.origin}${pathname}${search}`);
-    return `${API_BASE_URL}/api/oauth2/authorization/kakao?redirect_uri=${redirectUri}`;
+    return buildKakaoOAuthLoginUrl(`${window.location.origin}${pathname}${search}`);
   }
   return "/admin/login";
 }
