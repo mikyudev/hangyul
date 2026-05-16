@@ -32,6 +32,7 @@ import {
   WorkflowSetupRequiredModal,
   WorkflowUploadErrorBanner,
 } from "../components/admin-workflow/workflow-page-shell";
+import { useWorkflowCareRecordSse } from "../components/admin-workflow/use-workflow-care-record-sse";
 import { useWorkflowPhotoUploads } from "../components/admin-workflow/use-workflow-photo-uploads";
 import { useWorkflowProgramFilter } from "../components/admin-workflow/use-workflow-program-filter";
 import { useWorkflowProgramUpload } from "../components/admin-workflow/use-workflow-program-upload";
@@ -48,7 +49,6 @@ import {
 import { listGuardians, listResidents } from "../lib/management-api";
 import {
   careRecordsDecision,
-  getCareRecordsSseUrl,
   getDraftPreview,
   getDrafts,
   updateDraftText,
@@ -61,7 +61,6 @@ import {
 export function AdminWorkflowPage() {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const bulkPhotoInputRef = useRef<HTMLInputElement | null>(null);
-  const sseRef = useRef<EventSource | null>(null);
   const draftSaveTimers = useRef<Record<string, number>>({});
   const pendingDraftSaves = useRef<Record<string, { draftId: number; payload: string }>>({});
   const loadedDraftIds = useRef<Set<string>>(new Set());
@@ -198,9 +197,6 @@ export function AdminWorkflowPage() {
 
   useEffect(() => {
     return () => {
-      if (sseRef.current) {
-        sseRef.current.close();
-      }
       for (const [residentId, timer] of Object.entries(draftSaveTimers.current)) {
         window.clearTimeout(timer);
         const pending = pendingDraftSaves.current[residentId];
@@ -306,6 +302,14 @@ export function AdminWorkflowPage() {
       setStage("idle");
     }
   };
+
+  const { closeCareRecordSse, subscribeToSse } = useWorkflowCareRecordSse({
+    fetchDraftsAndSetRows,
+    setActiveCareRecordUploadId,
+    setProgress,
+    setStage,
+    setUploadError,
+  });
 
   useEffect(() => {
     if (workflowCacheReady.current) return;
@@ -415,74 +419,6 @@ export function AdminWorkflowPage() {
     stage,
     uploadedProgramDates,
   ]);
-
-  // SSE 구독: 백엔드(CareRecordUploadSseService)가 실제로 발행하는 이벤트 이름을 기준으로 진행 상태/완료를 처리한다.
-  // 이전 구현은 "progress"/"complete"를 listen 했지만 백엔드는 그런 이름의 이벤트를 보내지 않아서
-  // 정제 결과가 도착해도 프론트가 받지 못해 로딩이 멈추던 병목을 발생시켰다. 이를 다음 이벤트로 교정.
-  // - UPLOAD_ACCEPTED          → 파일 수신 완료 (loadingStep "파일 검증" 통과)
-  // - REFINE_REQUEST_PUBLISHED → 매칭/섹션 분류 끝, Kafka 정제 요청 발행 ("AI 정제" 단계 진입)
-  // - REFINE_ITEM_PROCESSED    → 개별 정제 결과 도착 (processedCount/expectedCount로 비율 계산)
-  // - REFINE_COMPLETED         → 모든 정제 완료 → drafts 다시 받아 결과 화면 전환
-  // - UPLOAD_FAILED            → 업로드 실패 → 에러 표시
-  const subscribeToSse = (uploadId: number) => {
-    if (sseRef.current) sseRef.current.close();
-    setActiveCareRecordUploadId(uploadId);
-    const sse = new EventSource(getCareRecordsSseUrl(uploadId), { withCredentials: true });
-    sseRef.current = sse;
-
-    sse.addEventListener("UPLOAD_ACCEPTED", () => {
-      setProgress((p) => Math.max(p, 22));
-    });
-
-    sse.addEventListener("REFINE_REQUEST_PUBLISHED", (event) => {
-      try {
-        const data = JSON.parse(event.data) as { expectedCount?: number };
-        // expectedCount가 0이면 백엔드가 곧바로 REFINE_COMPLETED를 emit하므로 그걸 기다림
-        if (typeof data.expectedCount === "number" && data.expectedCount > 0) {
-          setProgress((p) => Math.max(p, 74));
-        }
-      } catch { /* non-JSON 이벤트 무시 */ }
-    });
-
-    sse.addEventListener("REFINE_ITEM_PROCESSED", (event) => {
-      try {
-        const data = JSON.parse(event.data) as { processedCount?: number; expectedCount?: number };
-        const processed = data.processedCount ?? 0;
-        const expected = data.expectedCount ?? 0;
-        if (expected > 0) {
-          // AI 정제 단계(74%~99%)에 정제 진행률을 비례 매핑. 마지막 1%는 REFINE_COMPLETED에서 100%로 처리.
-          const ratio = Math.min(1, processed / expected);
-          setProgress(Math.min(99, Math.round(74 + ratio * 25)));
-        }
-      } catch { /* non-JSON 이벤트 무시 */ }
-    });
-
-    sse.addEventListener("REFINE_COMPLETED", () => {
-      sse.close();
-      sseRef.current = null;
-      setProgress(100);
-      void fetchDraftsAndSetRows();
-    });
-
-    sse.addEventListener("UPLOAD_FAILED", (event) => {
-      sse.close();
-      sseRef.current = null;
-      let detail = "업로드 처리 중 오류가 발생했습니다.";
-      try {
-        const data = JSON.parse(event.data) as { detail?: string };
-        if (data.detail) detail = data.detail;
-      } catch { /* ignore */ }
-      setUploadError(detail);
-      setStage("idle");
-    });
-
-    // SSE 연결 오류 시 폴링 대신 일정 시간 후 초안 목록 직접 조회
-    sse.onerror = () => {
-      sse.close();
-      sseRef.current = null;
-      window.setTimeout(() => { void fetchDraftsAndSetRows(); }, 3000);
-    };
-  };
 
   const prepareCareRecordFile = async (file: File) => {
     if (!/\.(xlsx|xls|pdf)$/i.test(file.name)) {
@@ -602,7 +538,7 @@ export function AdminWorkflowPage() {
       // API 호출 실패 시 기존 업로드 흐름처럼 업로드를 계속 진행한다.
     }
 
-    if (sseRef.current) sseRef.current.close();
+    closeCareRecordSse();
 
     setFileName(pendingFileName);
     setStage("loading");
@@ -759,10 +695,7 @@ export function AdminWorkflowPage() {
   };
 
   const handleReupload = () => {
-    if (sseRef.current) {
-      sseRef.current.close();
-      sseRef.current = null;
-    }
+    closeCareRecordSse();
     setStage("idle");
     setProgress(0);
     setFileName(undefined);
