@@ -1,7 +1,6 @@
 import {
   useRef,
   useState,
-  type ChangeEvent,
   type DragEvent,
 } from "react";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
@@ -11,13 +10,11 @@ import {
   type WorkflowStage,
 } from "../components/admin-workflow/workflow-cache";
 import { LoadingStage } from "../components/admin-workflow/loading-stage";
-import { KakaoPreviewPanel, ResultPanel, SectionEditorPanel } from "../components/admin-workflow/review-panels";
 import { UploadHero } from "../components/admin-workflow/upload-hero";
+import { WorkflowResultsStage } from "../components/admin-workflow/workflow-results-stage";
 import {
-  ActionBar,
   DuplicateUploadWarningModal,
   ProgramDuplicateWarningModal,
-  ProgramUploadModal,
   SendConfirmModal,
 } from "../components/admin-workflow/workflow-overlays";
 import {
@@ -35,16 +32,12 @@ import { useWorkflowReviewTable } from "../components/admin-workflow/use-workflo
 import { useWorkflowResultCache } from "../components/admin-workflow/use-workflow-result-cache";
 import { useWorkflowSendFlow } from "../components/admin-workflow/use-workflow-send-flow";
 import {
-  derivedStatus,
-  type SendPhotoSummary,
-  type UploadRow,
-} from "../components/admin-workflow/workflow-row-utils";
-import { listGuardians, listResidents } from "../lib/management-api";
-import {
-  careRecordsDecision,
-  uploadCareRecords,
-  type CareRecordUploadResult,
-} from "../lib/records-api";
+  createWorkflowCareRecordUploadHandlers,
+  type DuplicateWarningState,
+} from "../components/admin-workflow/workflow-care-record-upload";
+import { getWorkflowRowSummary, getWorkflowUploadReadiness } from "../components/admin-workflow/workflow-summary";
+import { type UploadRow } from "../components/admin-workflow/workflow-row-utils";
+import { type CareRecordUploadResult } from "../lib/records-api";
 
 // ─── Page component ───────────────────────────────────────────────────────────
 
@@ -98,7 +91,6 @@ export function AdminWorkflowPage() {
     programUploadResult,
     programUploadInputRef,
     programDuplicateWarning,
-    refreshPrograms,
     restoreProgramUpload,
     resetProgramUpload,
     uploadProgramFile,
@@ -229,279 +221,42 @@ export function AdminWorkflowPage() {
     setStage,
   });
 
-  const prepareCareRecordFile = async (file: File) => {
-    if (!/\.(xlsx|xls|pdf)$/i.test(file.name)) {
-      setCareRecordFileName(undefined);
-      setCareRecordPrecheckResult(null);
-      setCareRecordDuplicateConfirmed(false);
-      setActiveCareRecordUploadId(null);
-      setDuplicateWarning(null);
-      setUploadError("장기요양급여 제공기록지는 .xlsx, .xls, .pdf 파일만 업로드할 수 있습니다.");
-      return;
-    }
-
-    setCareRecordFileName(file.name);
-    setCareRecordPrechecking(true);
-    setCareRecordPrecheckResult(null);
-    setCareRecordDuplicateConfirmed(false);
-    setActiveCareRecordUploadId(null);
-    setDuplicateWarning(null);
-    setUploadError(null);
-    try {
-      const [resResult, guaResult] = await Promise.all([listResidents(), listGuardians()]);
-      if (resResult.totalCount === 0 || guaResult.totalCount === 0) {
-        setCareRecordFileName(undefined);
-        setCareRecordPrecheckResult(null);
-        setCareRecordDuplicateConfirmed(false);
-        setActiveCareRecordUploadId(null);
-        setSetupRequiredOpen(true);
-        return;
-      }
-
-      const result = await uploadCareRecords(file);
-      setCareRecordPrecheckResult(result);
-      setActiveCareRecordUploadId(result.uploadId ?? null);
-      persistWorkflowCache({
-        stage: "idle",
-        careRecordFileName: file.name,
-        careRecordPrecheckResult: result,
-        careRecordDuplicateConfirmed: false,
-        careRecordUploadId: result.uploadId ?? null,
-      });
-      if (result.requiresDecision && result.pendingUploadId != null) {
-        setCareRecordPrecheckResult(result);
-        setCareRecordDuplicateConfirmed(false);
-        setDuplicateWarning({
-          pendingFileName: file.name,
-          targetPeriod: result.targetPeriod ?? "",
-          pendingUploadId: result.pendingUploadId,
-        });
-        return;
-      }
-
-      if (result.uploadId == null) {
-        setCareRecordFileName(undefined);
-        setCareRecordPrecheckResult(null);
-        setActiveCareRecordUploadId(null);
-        setUploadError("업로드 처리 응답이 올바르지 않습니다. 다시 시도해 주세요.");
-        return;
-      }
-
-      if (result.processed && result.matchedResidentCount === 0) {
-        setCareRecordFileName(undefined);
-        setCareRecordPrecheckResult(null);
-        setActiveCareRecordUploadId(null);
-        setUploadError(
-          "제공기록지의 어르신 이름이 입소자 명단과 매칭되지 않아 발송 대상을 만들지 못했습니다. 입소자 명단과 제공기록지 이름을 확인해 주세요.",
-        );
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "돌봄기록 확인에 실패했습니다.";
-      setCareRecordFileName(undefined);
-      setCareRecordPrecheckResult(null);
-      setCareRecordDuplicateConfirmed(false);
-      setActiveCareRecordUploadId(null);
-      setUploadError(msg);
-    } finally {
-      setCareRecordPrechecking(false);
-    }
-  };
-
-  const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    event.target.value = "";
-    if (careRecordPrechecking) return;
-    void prepareCareRecordFile(file);
-  };
-
-  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    setIsDragging(false);
-    if (careRecordPrechecking) return;
-    const file = event.dataTransfer.files?.[0];
-    if (file) {
-      void prepareCareRecordFile(file);
-    }
-  };
-
-  const handleProgramDrop = (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setIsProgramDragging(false);
-    if (programUploading) return;
-    const file = event.dataTransfer.files?.[0];
-    if (file) {
-      void uploadProgramFile(file);
-    }
-  };
-
-  const startDuplicateUpload = async (pendingUploadId: number, pendingFileName: string) => {
-    try {
-      const [resResult, guaResult] = await Promise.all([listResidents(), listGuardians()]);
-      if (resResult.totalCount === 0 || guaResult.totalCount === 0) {
-        setSetupRequiredOpen(true);
-        return;
-      }
-    } catch {
-      // API 호출 실패 시 기존 업로드 흐름처럼 업로드를 계속 진행한다.
-    }
-
-    closeCareRecordSse();
-
-    setFileName(pendingFileName);
-    setStage("loading");
-    setProgress(8);
-    setRows([]);
-    setSelectedId(undefined);
-    setPage(1);
-    setActivityFilter("전체");
-    setProgramParticipantIds(null);
-    setProgramParticipantsLoading(false);
-    clearLastPhotoUpload();
-    setUploadError(null);
-
-    try {
-      const result = await careRecordsDecision(pendingUploadId, "ACCEPT");
-      if (result.uploadId == null) {
-        setUploadError("업로드 처리 응답이 올바르지 않습니다. 다시 시도해 주세요.");
-        setStage("idle");
-        return;
-      }
-      if (result.processed && result.matchedResidentCount === 0) {
-        setUploadError(
-          "제공기록지의 이름이 입소자 명단과 매칭되지 않아 발송 대상을 만들지 못했습니다. 입소자 명단과 제공기록지 이름을 확인해 주세요.",
-        );
-        setStage("idle");
-        return;
-      }
-      setActiveCareRecordUploadId(result.uploadId);
-      persistWorkflowCache({
-        stage: "loading",
-        careRecordFileName: pendingFileName,
-        careRecordPrecheckResult: result,
-        careRecordDuplicateConfirmed: true,
-        careRecordUploadId: result.uploadId,
-        fileName: pendingFileName,
-        progress: 8,
-      });
-      subscribeToSse(result.uploadId);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "업로드 처리 중 오류가 발생했습니다.";
-      setUploadError(msg);
-      setStage("idle");
-    }
-  };
-
-  const handleStartPreparedUpload = () => {
-    const preparedCareRecordFileName = careRecordFileName ?? fileName;
-    if (!preparedCareRecordFileName) {
-      setUploadError("장기요양급여 제공기록지를 먼저 선택해 주세요.");
-      return;
-    }
-    if (careRecordPrechecking) {
-      setUploadError("돌봄기록 중복 확인이 끝난 뒤 다시 시도해 주세요.");
-      return;
-    }
-    if (!careRecordPrecheckResult) {
-      setUploadError("장기요양급여 제공기록지를 다시 선택해 중복 확인을 완료해 주세요.");
-      return;
-    }
-    if (!programUploadResult) {
-      setProgramUploadError("프로그램 등록 파일을 먼저 업로드해 주세요.");
-      return;
-    }
-    if (careRecordPrecheckResult.requiresDecision) {
-      if (!careRecordDuplicateConfirmed) {
-        setDuplicateWarning({
-          pendingFileName: preparedCareRecordFileName,
-          targetPeriod: careRecordPrecheckResult.targetPeriod ?? "",
-          pendingUploadId: careRecordPrecheckResult.pendingUploadId,
-        });
-        return;
-      }
-      if (careRecordPrecheckResult.pendingUploadId == null) {
-        setUploadError("중복 확인 대기 정보를 찾을 수 없습니다. 파일을 다시 선택해 주세요.");
-        return;
-      }
-      void startDuplicateUpload(careRecordPrecheckResult.pendingUploadId, preparedCareRecordFileName);
-      return;
-    }
-    if (careRecordPrecheckResult.uploadId == null) {
-      setUploadError("업로드 처리 응답이 올바르지 않습니다. 파일을 다시 선택해 주세요.");
-      return;
-    }
-    setFileName(preparedCareRecordFileName);
-    setStage("loading");
-    setProgress(8);
-    setRows([]);
-    setSelectedId(undefined);
-    setPage(1);
-    setActivityFilter("전체");
-    setProgramParticipantIds(null);
-    setProgramParticipantsLoading(false);
-    clearLastPhotoUpload();
-    setUploadError(null);
-    setActiveCareRecordUploadId(careRecordPrecheckResult.uploadId);
-    persistWorkflowCache({
-      stage: "loading",
-      careRecordFileName: preparedCareRecordFileName,
-      careRecordUploadId: careRecordPrecheckResult.uploadId,
-      fileName: preparedCareRecordFileName,
-      progress: 8,
-    });
-    subscribeToSse(careRecordPrecheckResult.uploadId);
-  };
-
-  const handleDuplicateCancel = () => {
-    const pendingUploadId = duplicateWarning?.pendingUploadId;
-    setDuplicateWarning(null);
-    setCareRecordDuplicateConfirmed(false);
-    setCareRecordPrecheckResult(null);
-    setCareRecordFileName(undefined);
-    setActiveCareRecordUploadId(null);
-    setUploadError(null);
-    if (pendingUploadId != null) {
-      void careRecordsDecision(pendingUploadId, "REJECT").catch(() => undefined);
-    }
-  };
-
-  const handleDuplicateConfirm = () => {
-    if (!duplicateWarning) return;
-    const confirmedPendingUploadId = duplicateWarning.pendingUploadId;
-    const confirmedTargetPeriod = duplicateWarning.targetPeriod;
-    setDuplicateWarning(null);
-
-    if (confirmedPendingUploadId == null) {
-      return;
-    }
-
-    setCareRecordDuplicateConfirmed(true);
-    setCareRecordPrecheckResult((current) =>
-      current ?? {
-        uploadId: null,
-        pendingUploadId: confirmedPendingUploadId,
-        targetPeriod: confirmedTargetPeriod,
-        duplicateDetected: true,
-        processed: false,
-        requiresDecision: true,
-        decisionStatus: "PENDING",
-        pendingTtlSeconds: null,
-        totalSheets: 0,
-        matchedResidentCount: 0,
-        unmatchedResidentCount: 0,
-        createdRawRecordCount: 0,
-        createdRefinedRecordCount: 0,
-        publishedItemCount: 0,
-      },
-    );
-    setUploadError(null);
-    persistWorkflowCache({
-      stage: "idle",
-      careRecordDuplicateConfirmed: true,
-      careRecordUploadId: confirmedPendingUploadId,
-    });
-  };
+  const {
+    handleDrop,
+    handleDuplicateCancel,
+    handleDuplicateConfirm,
+    handleInputChange,
+    handleStartPreparedUpload,
+  } = createWorkflowCareRecordUploadHandlers({
+    careRecordFileName,
+    careRecordPrechecking,
+    careRecordPrecheckResult,
+    careRecordDuplicateConfirmed,
+    duplicateWarning,
+    programUploadResult,
+    clearLastPhotoUpload,
+    closeCareRecordSse,
+    persistWorkflowCache,
+    subscribeToSse,
+    setActiveCareRecordUploadId,
+    setActivityFilter,
+    setCareRecordDuplicateConfirmed,
+    setCareRecordFileName,
+    setCareRecordPrechecking,
+    setCareRecordPrecheckResult,
+    setDuplicateWarning,
+    setFileName,
+    setPage,
+    setProgramParticipantIds,
+    setProgramParticipantsLoading,
+    setProgramUploadError,
+    setProgress,
+    setRows,
+    setSelectedId,
+    setSetupRequiredOpen,
+    setStage,
+    setUploadError,
+  });
 
   const handleReupload = () => {
     closeCareRecordSse();
@@ -524,21 +279,15 @@ export function AdminWorkflowPage() {
     setProgramParticipantsLoading(false);
   };
 
-  const selectedRow = rows.find((row) => row.id === selectedId);
-  // derivedStatus 기반 카운트 — 정상/특이사항은 실제 특이사항 유무로 판정 (백엔드 fallback 문장 제외)
-  const normalCount = rows.filter((row) => derivedStatus(row) === "정상").length;
-  const notableCount = rows.filter((row) => derivedStatus(row) === "특이사항").length;
-  const errorCount = rows.filter((row) => row.status === "오류").length;
-  const selectedCount = rows.filter((row) => row.selected).length;
-  const sendableCount = rows.filter((row) => row.status !== "오류").length;
-  const selectedSendRows = rows.filter((row) => row.selected && row.status !== "오류");
-  const selectedRecipientNames = selectedSendRows.map((row) => row.name);
-  const sendPhotoSummaries: SendPhotoSummary[] = photoUploadHistory.map((upload) => ({
-    id: upload.id,
-    programName: upload.programName,
-    targetCount: upload.targetCount,
-    photoCount: (upload.files ?? []).length || upload.photoCount,
-  }));
+  const {
+    selectedRow,
+    notableCount,
+    errorCount,
+    selectedCount,
+    sendableCount,
+    selectedRecipientNames,
+    sendPhotoSummaries,
+  } = getWorkflowRowSummary({ rows, selectedId, photoUploadHistory });
   const {
     scheduleSettings,
     confirmMode,
@@ -560,13 +309,14 @@ export function AdminWorkflowPage() {
   // ─── Send flow (발송 단계) ───────────────────────────────────────────────────
   const bulkPhotoTargetCount = filteredSendableCount;
   const photoUploadEnabled = selectedProgramId !== null && !photoUploading && !programParticipantsLoading;
-  const careRecordUploadReady = Boolean(
-    careRecordFileName &&
-      careRecordPrecheckResult &&
-      !careRecordPrechecking &&
-      (!careRecordPrecheckResult.requiresDecision || careRecordDuplicateConfirmed),
-  );
-  const uploadReady = Boolean(careRecordUploadReady && programUploadResult && !programUploading);
+  const { careRecordUploadReady, uploadReady } = getWorkflowUploadReadiness({
+    careRecordFileName,
+    careRecordPrecheckResult,
+    careRecordPrechecking,
+    careRecordDuplicateConfirmed,
+    programUploadResult,
+    programUploading,
+  });
 
   const subtitle =
     stage === "idle"
@@ -658,93 +408,54 @@ export function AdminWorkflowPage() {
             ) : null}
 
             {stage === "results" ? (
-              <div className="flex flex-col gap-2 pb-28">
-                <div className="grid min-w-[860px] grid-cols-[minmax(280px,0.95fr)_minmax(320px,1.2fr)_minmax(260px,0.85fr)] items-start gap-3 bg-white">
-                  <ResultPanel
-                    filteredCount={filteredRows.length}
-                    pagedRows={pagedRows}
-                    selectedId={selectedId}
-                    sortField={sortField}
-                    sortDirection={sortDirection}
-                    page={currentPage}
-                    pageCount={pageCount}
-                    bulkPhotoTargetCount={bulkPhotoTargetCount}
-                    bulkPhotoInputRef={bulkPhotoInputRef}
-                    photoUploadHistory={photoUploadHistory}
-                    photoHistoryOpen={photoHistoryOpen}
-                    expandedPhotoUploadIds={expandedPhotoUploadIds}
-                    photoDeletingIds={photoDeletingIds}
-                    photoUploading={photoUploading}
-                    activityFilter={activityFilter}
-                    activityOptions={activityOptions}
-                    selectedCount={filteredSelectedCount}
-                    sendableCount={filteredSendableCount}
-                    programParticipantsLoading={programParticipantsLoading}
-                    onActivityChange={(value) => {
-                      setActivityFilter(value);
-                      setPage(1);
-                      setPhotoError(null);
-                    }}
-                    onSelectRow={selectRow}
-                    onToggleRowChecked={toggleRowChecked}
-                    onToggleAllChecked={toggleAllChecked}
-                    onSort={updateSort}
-                    onPageChange={setPage}
-                    onBulkPhotoClick={() => {
-                      if (selectedProgramId === null) {
-                        setPhotoError("먼저 상단 필터에서 프로그램을 선택해 주세요.");
-                        return;
-                      }
-                      if (programParticipantsLoading) {
-                        setPhotoError("프로그램 참가자 정보를 확인하는 중입니다. 잠시 후 다시 시도해 주세요.");
-                        return;
-                      }
-                      setPhotoError(null);
-                      bulkPhotoInputRef.current?.click();
-                    }}
-                    onBulkPhotoChange={(event) =>
-                      handleBulkPhotoChange(event, {
-                        selectedProgramId,
-                        programParticipantsLoading,
-                        targetCount: bulkPhotoTargetCount,
-                        programs,
-                        activityOptions,
-                      })
-                    }
-                    onTogglePhotoHistory={togglePhotoHistory}
-                    onTogglePhotoUpload={togglePhotoUpload}
-                    onDeletePhotoUpload={(uploadId) => {
-                      void deletePhotoUpload(uploadId);
-                    }}
-                    onDeletePhotoFile={(uploadId, fileId) => {
-                      void deletePhotoFile(uploadId, fileId);
-                    }}
-                    photoUploadEnabled={photoUploadEnabled}
-                    photoError={photoError}
-                    onDismissPhotoError={() => setPhotoError(null)}
-                  />
-
-                  <SectionEditorPanel
-                    selectedResident={selectedRow}
-                    notablePosition={notablePosition}
-                    totalNotable={totalNotable}
-                    onPrevNotable={goToPrevNotable}
-                    onNextNotable={goToNextNotable}
-                    onResidentSectionChange={updateRowSection}
-                  />
-
-                  <KakaoPreviewPanel resident={selectedRow} />
-                </div>
-
-                <ActionBar
-                  activeMode={confirmMode}
-                  selectedCount={selectedCount}
-                  sendableCount={sendableCount}
-                  onImmediateSend={() => handleOpenSendSelected("immediate")}
-                  onScheduledSend={() => handleOpenSendSelected("scheduled")}
-                  onClearSelection={clearSelection}
-                />
-              </div>
+              <WorkflowResultsStage
+                activityFilter={activityFilter}
+                activityOptions={activityOptions}
+                bulkPhotoInputRef={bulkPhotoInputRef}
+                bulkPhotoTargetCount={bulkPhotoTargetCount}
+                clearSelection={clearSelection}
+                confirmMode={confirmMode}
+                currentPage={currentPage}
+                deletePhotoFile={deletePhotoFile}
+                deletePhotoUpload={deletePhotoUpload}
+                expandedPhotoUploadIds={expandedPhotoUploadIds}
+                filteredRows={filteredRows}
+                filteredSelectedCount={filteredSelectedCount}
+                filteredSendableCount={filteredSendableCount}
+                goToNextNotable={goToNextNotable}
+                goToPrevNotable={goToPrevNotable}
+                handleBulkPhotoChange={handleBulkPhotoChange}
+                handleOpenSendSelected={handleOpenSendSelected}
+                notablePosition={notablePosition}
+                pageCount={pageCount}
+                pagedRows={pagedRows}
+                photoDeletingIds={photoDeletingIds}
+                photoError={photoError}
+                photoHistoryOpen={photoHistoryOpen}
+                photoUploadEnabled={photoUploadEnabled}
+                photoUploadHistory={photoUploadHistory}
+                photoUploading={photoUploading}
+                programParticipantsLoading={programParticipantsLoading}
+                programs={programs}
+                selectedCount={selectedCount}
+                selectedId={selectedId}
+                selectedProgramId={selectedProgramId}
+                selectedRow={selectedRow}
+                sendableCount={sendableCount}
+                setActivityFilter={setActivityFilter}
+                setPage={setPage}
+                setPhotoError={setPhotoError}
+                sortDirection={sortDirection}
+                sortField={sortField}
+                toggleAllChecked={toggleAllChecked}
+                togglePhotoHistory={togglePhotoHistory}
+                togglePhotoUpload={togglePhotoUpload}
+                toggleRowChecked={toggleRowChecked}
+                totalNotable={totalNotable}
+                updateRowSection={updateRowSection}
+                updateSort={updateSort}
+                selectRow={selectRow}
+              />
             ) : null}
 
             {stage === "completed" && sentSummary ? (

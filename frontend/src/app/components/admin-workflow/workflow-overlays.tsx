@@ -1,8 +1,6 @@
 import {
   useEffect,
   useState,
-  type ChangeEvent,
-  type RefObject,
 } from "react";
 import {
   ArrowRight,
@@ -16,122 +14,6 @@ import {
 import { formatScheduledSendLabel, type ScheduledSendSettings } from "../../lib/notification-settings";
 import { ScheduleDateTimePicker } from "./schedule-date-time-picker";
 import { type SendMode, type SendPhotoSummary } from "./workflow-row-utils";
-export function ProgramUploadModal({
-  open,
-  uploading,
-  error,
-  result,
-  inputRef,
-  onClose,
-  onFileChange,
-}: {
-  open: boolean;
-  uploading: boolean;
-  error: string | null;
-  result: { createdCount: number; matched: number; unmatched: number } | null;
-  inputRef: RefObject<HTMLInputElement | null>;
-  onClose: () => void;
-  onFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
-}) {
-  useEffect(() => {
-    if (!open) return;
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !uploading) onClose();
-    };
-    document.addEventListener("keydown", handleKey);
-    return () => document.removeEventListener("keydown", handleKey);
-  }, [open, uploading, onClose]);
-
-  if (!open) return null;
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(20,35,58,0.42)] px-4"
-      onClick={() => {
-        if (!uploading) onClose();
-      }}
-      role="dialog"
-      aria-modal="true"
-    >
-      <div
-        onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-[520px] border border-[#D8DEE8] bg-white shadow-[0_36px_80px_-32px_rgba(20,35,58,0.55)]"
-      >
-        <header className="flex items-center justify-between border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-4">
-          <div className="flex items-center gap-2">
-            <UploadCloud className="h-5 w-5 text-[#263247]" />
-            <h2 className="text-[16px] text-[#172033]" style={{ fontWeight: 800 }}>
-              프로그램 운영기록 업로드
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={uploading}
-            aria-label="닫기"
-            className="flex h-8 w-8 items-center justify-center text-[#4E5866] transition hover:bg-[#EEF1F5] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </header>
-
-        <div className="space-y-3 px-5 py-5 text-[13.5px] leading-relaxed text-[#4E5866]">
-          <p>
-            프로그램 운영기록 엑셀 파일을 업로드하면 프로그램과 참여자가 한 번에 등록됩니다.
-            업로드 후 상단 필터 드롭다운에 해당 프로그램이 나타납니다.
-          </p>
-
-          {result ? (
-            <div className="border border-[#D8E8DD] bg-[#F4FAF6] px-3 py-2.5 text-[12.5px] text-[#2F6B48]">
-              <p style={{ fontWeight: 760 }}>업로드가 완료되었습니다.</p>
-              <p className="mt-1">
-                생성된 프로그램 {result.createdCount}건 · 매칭된 참여자 {result.matched}명
-                {result.unmatched > 0 ? ` · 미매칭 ${result.unmatched}명` : ""}
-              </p>
-            </div>
-          ) : null}
-
-          {error ? (
-            <div className="border border-[#F5C6CB] bg-[#FEF2F2] px-3 py-2.5 text-[12.5px] text-[#B91C1C]">
-              {error}
-            </div>
-          ) : null}
-
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".xlsx,.xls"
-            onChange={onFileChange}
-            className="hidden"
-          />
-        </div>
-
-        <footer className="flex justify-end gap-2 border-t border-[#D8DEE8] bg-[#FAFBFC] px-5 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={uploading}
-            className="h-10 border border-[#C9D1DC] bg-white px-4 text-[13px] text-[#4E5866] transition hover:bg-[#F4F6F8] disabled:cursor-not-allowed disabled:opacity-50"
-            style={{ fontWeight: 760 }}
-          >
-            {result ? "닫기" : "취소"}
-          </button>
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            disabled={uploading}
-            className="inline-flex h-10 items-center gap-1.5 bg-[#263247] px-5 text-[13px] text-white transition hover:bg-[#172033] disabled:cursor-not-allowed disabled:opacity-50"
-            style={{ fontWeight: 800 }}
-          >
-            <UploadCloud className="h-4 w-4" />
-            {uploading ? "업로드 중..." : result ? "다시 업로드" : "엑셀 파일 선택"}
-          </button>
-        </footer>
-      </div>
-    </div>
-  );
-}
-
 export function DuplicateUploadWarningModal({
   open,
   targetPeriod,
