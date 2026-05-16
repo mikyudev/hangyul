@@ -1,4 +1,5 @@
 export const GUARDIAN_ROUTES = {
+  landing: "/",
   home: "/guardian/portal",
   records: "/guardian/portal/records",
   programs: "/guardian/portal/programs",
