@@ -229,6 +229,7 @@ export function AdminWorkflowPage() {
     handleStartPreparedUpload,
   } = createWorkflowCareRecordUploadHandlers({
     careRecordFileName,
+    fileName,
     careRecordPrechecking,
     careRecordPrecheckResult,
     careRecordDuplicateConfirmed,

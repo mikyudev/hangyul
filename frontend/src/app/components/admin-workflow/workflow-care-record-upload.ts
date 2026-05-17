@@ -18,6 +18,7 @@ type PersistWorkflowCache = (overrides?: Partial<Omit<WorkflowResultCache, "vers
 
 type WorkflowCareRecordUploadHandlersArgs = {
   careRecordFileName?: string;
+  fileName?: string;
   careRecordPrechecking: boolean;
   careRecordPrecheckResult: CareRecordUploadResult | null;
   careRecordDuplicateConfirmed: boolean;
@@ -49,6 +50,7 @@ type WorkflowCareRecordUploadHandlersArgs = {
 
 export function createWorkflowCareRecordUploadHandlers({
   careRecordFileName,
+  fileName,
   careRecordPrechecking,
   careRecordPrecheckResult,
   careRecordDuplicateConfirmed,
