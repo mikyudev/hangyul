@@ -112,13 +112,13 @@ export function buildNotablePatch(key: SectionKey, value: string): string {
       ? {
           sections: {
             healthNursing: { specialNote: value },
-            cognitiveCommunication: { specialNote: "" },
+            cognitiveCommunication: { specialNote: value },
           },
         }
       : {
           sections: {
             physicalSupport: { specialNote: value },
-            functionalRecovery: { specialNote: "" },
+            functionalRecovery: { specialNote: value },
           },
         };
   return JSON.stringify(patch);

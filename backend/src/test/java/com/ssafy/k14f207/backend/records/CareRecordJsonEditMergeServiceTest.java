@@ -79,4 +79,36 @@ class CareRecordJsonEditMergeServiceTest {
                 .isInstanceOfSatisfying(BusinessException.class, exception ->
                         assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.INVALID_REQUEST));
     }
+
+    @Test
+    @DisplayName("merge keeps bundled special-note pairs in sync when one side is blanked")
+    void mergeObjectPatch_syncsBundledSpecialNotePairs() {
+        String current = """
+                {
+                  "sections": {
+                    "healthNursing": {"specialNote": "before health"},
+                    "cognitiveCommunication": {"specialNote": "before cognitive"},
+                    "physicalSupport": {"specialNote": "before activity"},
+                    "functionalRecovery": {"specialNote": "before recovery"}
+                  }
+                }
+                """;
+        String patch = """
+                {
+                  "sections": {
+                    "healthNursing": {"specialNote": "edited health"},
+                    "cognitiveCommunication": {"specialNote": ""},
+                    "physicalSupport": {"specialNote": ""},
+                    "functionalRecovery": {"specialNote": "edited activity"}
+                  }
+                }
+                """;
+
+        String merged = mergeService.mergeObjectPatch(current, patch);
+
+        assertThat(merged).contains("\"healthNursing\":{\"specialNote\":\"edited health\"}");
+        assertThat(merged).contains("\"cognitiveCommunication\":{\"specialNote\":\"edited health\"}");
+        assertThat(merged).contains("\"physicalSupport\":{\"specialNote\":\"edited activity\"}");
+        assertThat(merged).contains("\"functionalRecovery\":{\"specialNote\":\"edited activity\"}");
+    }
 }

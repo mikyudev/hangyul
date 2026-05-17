@@ -12,12 +12,16 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class CareRecordJsonEditMergeService {
 
+    private static final String SECTIONS_KEY = "sections";
+    private static final String SPECIAL_NOTE_KEY = "specialNote";
+
     private final ObjectMapper objectMapper;
 
     public String mergeObjectPatch(String currentTextJson, String refinedTextPatchJson) {
         ObjectNode current = parseCurrentObject(currentTextJson);
         ObjectNode patch = parsePatchObject(refinedTextPatchJson);
         ObjectNode merged = deepMergeKnownKeys(current.deepCopy(), patch, "");
+        syncBundledSpecialNotes(merged);
 
         try {
             return objectMapper.writeValueAsString(merged);
@@ -81,5 +85,53 @@ public class CareRecordJsonEditMergeService {
             }
         });
         return current;
+    }
+
+    private void syncBundledSpecialNotes(ObjectNode root) {
+        JsonNode sectionsNode = root.get(SECTIONS_KEY);
+        if (!(sectionsNode instanceof ObjectNode sections)) {
+            return;
+        }
+        syncPair(sections, "healthNursing", "cognitiveCommunication");
+        syncPair(sections, "physicalSupport", "functionalRecovery");
+    }
+
+    private void syncPair(ObjectNode sections, String primarySectionKey, String secondarySectionKey) {
+        ObjectNode primarySection = asObjectNode(sections.get(primarySectionKey));
+        ObjectNode secondarySection = asObjectNode(sections.get(secondarySectionKey));
+        if (primarySection == null || secondarySection == null) {
+            return;
+        }
+
+        String primary = asTrimmedText(primarySection.get(SPECIAL_NOTE_KEY));
+        String secondary = asTrimmedText(secondarySection.get(SPECIAL_NOTE_KEY));
+        String canonical = chooseCanonical(primary, secondary);
+
+        primarySection.put(SPECIAL_NOTE_KEY, canonical);
+        secondarySection.put(SPECIAL_NOTE_KEY, canonical);
+    }
+
+    private ObjectNode asObjectNode(JsonNode node) {
+        return node instanceof ObjectNode objectNode ? objectNode : null;
+    }
+
+    private String asTrimmedText(JsonNode node) {
+        if (node == null || node.isNull()) {
+            return "";
+        }
+        return node.asText("").trim();
+    }
+
+    private String chooseCanonical(String primary, String secondary) {
+        boolean hasPrimary = primary != null && !primary.isBlank();
+        boolean hasSecondary = secondary != null && !secondary.isBlank();
+
+        if (!hasPrimary && !hasSecondary) {
+            return "";
+        }
+        if (hasPrimary) {
+            return primary;
+        }
+        return secondary;
     }
 }

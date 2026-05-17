@@ -290,14 +290,14 @@ public class CareRecordPreviewTemplateService {
 
     @SafeVarargs
     private List<String> extractSpecialNotes(Map<String, Object>... sectionMaps) {
-        List<String> notes = new ArrayList<>();
+        LinkedHashSet<String> deduplicated = new LinkedHashSet<>();
         for (Map<String, Object> section : sectionMaps) {
             String specialNote = ensureSentenceEnding(getString(section, "specialNote"));
             if (!specialNote.isBlank()) {
-                notes.add(specialNote);
+                deduplicated.add(specialNote);
             }
         }
-        return notes;
+        return new ArrayList<>(deduplicated);
     }
 
     private String normalizeDetailValue(Object rawValue) {
