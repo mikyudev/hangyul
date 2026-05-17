@@ -13,6 +13,7 @@ public class GuardianPortalPhotoItemResponse {
 
     private Long photoId;
     private Long programId;
+    private String targetDate;
     private String photoUrl;
     private String uploadedAt;
 }
