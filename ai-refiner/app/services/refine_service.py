@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Any
@@ -12,12 +13,15 @@ from app.schemas.refine_message import (
     RefineResultItem,
     RefineResultSpecialNotes,
 )
+from app.llm.prompts import FORBIDDEN_EXCRETION_TOPICS
 
 REFINE_FAILURE_REASON = "REFINE_PROCESSING_FAILED"
 TARGET_SPECIAL_NOTE_KEYS = (
     "healthBundle",
     "activityBundle",
 )
+SENSITIVE_DETAIL_KEYWORDS = FORBIDDEN_EXCRETION_TOPICS
+FALLBACK_GENERALIZED_NOTE = "신체 상태와 일상 지원은 당일 상태에 맞춰 안정적으로 진행되었습니다."
 
 
 class RefineService:
@@ -113,8 +117,8 @@ class RefineService:
         if not isinstance(bundled_notes, dict):
             return {}
 
-        health = str(bundled_notes.get("healthBundle", "")).strip()
-        activity = str(bundled_notes.get("activityBundle", "")).strip()
+        health = RefineService._sanitize_sensitive_detail_note(str(bundled_notes.get("healthBundle", "")).strip())
+        activity = RefineService._sanitize_sensitive_detail_note(str(bundled_notes.get("activityBundle", "")).strip())
 
         expanded: dict[str, str] = {}
         if health:
@@ -124,3 +128,26 @@ class RefineService:
             expanded["physicalSupport"] = activity
             expanded["functionalRecovery"] = activity
         return expanded
+
+    @staticmethod
+    def _sanitize_sensitive_detail_note(note: str) -> str:
+        text = note.strip()
+        if not text:
+            return ""
+
+        sentences = [part.strip() for part in re.split(r"(?<=[.!?])\s+", text) if part.strip()]
+        if not sentences:
+            return ""
+
+        filtered = [sentence for sentence in sentences if not RefineService._contains_sensitive_detail_keyword(sentence)]
+        if filtered:
+            return " ".join(filtered).strip()
+
+        return FALLBACK_GENERALIZED_NOTE
+
+    @staticmethod
+    def _contains_sensitive_detail_keyword(sentence: str) -> bool:
+        for keyword in SENSITIVE_DETAIL_KEYWORDS:
+            if keyword in sentence:
+                return True
+        return False

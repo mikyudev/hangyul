@@ -37,13 +37,12 @@ public class CareRecordPreviewTemplateService {
     );
 
     private static final List<String> SENSITIVE_DETAIL_KEYWORDS = List.of(
-            "식사",
-            "아침 식사",
-            "점심 식사",
-            "저녁 식사",
+            "배설",
             "대변",
             "소변",
             "배변",
+            "배뇨",
+            "용변",
             "화장실"
     );
 

@@ -13,8 +13,8 @@ class CareRecordPreviewTemplatePrivacyTest {
             new CareRecordPreviewTemplateService(new ObjectMapper());
 
     @Test
-    @DisplayName("preview message excludes meal and bowel/urine details")
-    void buildPreviewMessage_excludesMealAndBowelUrineDetails() {
+    @DisplayName("preview message keeps meal details but excludes bowel/urine and toilet details")
+    void buildPreviewMessage_excludesBowelUrineAndToiletDetails() {
         String json = """
                 {
                   "resident": {
@@ -47,7 +47,7 @@ class CareRecordPreviewTemplatePrivacyTest {
 
         String message = service.buildPreviewMessage(json, "홍길동", "김보호자", "행복센터");
 
-        assertThat(message).doesNotContain("점심 3/4 섭취");
+        assertThat(message).contains("점심 3/4 섭취");
         assertThat(message).doesNotContain("화장실 유도 2회");
         assertThat(message).doesNotContain("식사 상태 양호");
         assertThat(message).doesNotContain("소변 2회");

@@ -132,6 +132,44 @@ class RefineServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([item.raw_record_id for item in result.items], [1, 2, 3, 4])
         self.assertLess(elapsed, 0.45)
 
+    async def test_refine_generalizes_sensitive_bowel_urine_details(self):
+        llm = _StubLLMClient(
+            {
+                "healthBundle": "식사 후 안정적이었습니다. 화장실 이용은 2회였습니다.",
+                "activityBundle": "대변 1회 확인.",
+            }
+        )
+        service = RefineService(llm)
+
+        request = RefineRequestEnvelope.model_validate(
+            {
+                "request_id": "req-103",
+                "items": [
+                    {
+                        "raw_record_id": 3,
+                        "facility_id": 1,
+                        "upload_id": 10,
+                        "resident_id": 22,
+                        "record_date": "2026-05-01",
+                        "raw_data": {
+                            "specialNotes": {
+                                "healthBundle": "raw-health",
+                                "activityBundle": "raw-activity",
+                            },
+                        },
+                    }
+                ],
+            }
+        )
+
+        result = await service.refine_envelope(request)
+
+        self.assertEqual(result.items[0].special_notes.healthNursing, "식사 후 안정적이었습니다.")
+        self.assertEqual(
+            result.items[0].special_notes.physicalSupport,
+            "신체 상태와 일상 지원은 당일 상태에 맞춰 안정적으로 진행되었습니다.",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
