@@ -19,8 +19,11 @@ import { GUARDIAN_ROUTES } from "../lib/guardian-routes";
 import { buildGuardianDetailHref } from "../lib/guardian-resident-utils";
 import type { GuardianLoadState as LoadState } from "../lib/guardian-ui-types";
 import {
+  listGuardianPortalDetailPhotos,
   listGuardianPortalResidentPhotos,
+  type GuardianPortalDetailSummary,
   type GuardianPortalPhotoItem,
+  type GuardianPortalResident,
 } from "../lib/records-api";
 
 type GalleryPhoto = GuardianPortalPhotoItem & {
@@ -39,6 +42,46 @@ function sortPhotos(photos: GalleryPhoto[]) {
     if (uploadCompare !== 0) return uploadCompare;
     return b.photoId - a.photoId;
   });
+}
+
+async function loadResidentGalleryPhotos(
+  resident: GuardianPortalResident,
+  details: GuardianPortalDetailSummary[],
+): Promise<GalleryPhoto[]> {
+  try {
+    const page = await listGuardianPortalResidentPhotos(resident.residentId, resident.facilityId, 0, 50);
+    return page.photos.map((photo) => {
+      const recordDate = photo.targetDate ?? photo.uploadedAt?.slice(0, 10) ?? "";
+      const detail = details.find((item) => item.recordDate === recordDate) ?? null;
+      return {
+        ...photo,
+        detailId: detail?.detailId ?? null,
+        residentId: resident.residentId,
+        residentName: resident.residentName,
+        recordDate,
+        detailHref: detail ? buildGuardianDetailHref(resident, detail) : null,
+      };
+    });
+  } catch {
+    const photoGroups = await Promise.all(
+      details.map((detail) =>
+        listGuardianPortalDetailPhotos(resident.residentId, detail.detailId, resident.facilityId, 0, 50)
+          .then((page) =>
+            page.photos.map((photo) => ({
+              ...photo,
+              detailId: detail.detailId,
+              residentId: detail.residentId,
+              residentName: detail.residentName,
+              recordDate: detail.recordDate,
+              detailHref: buildGuardianDetailHref(resident, detail),
+            })),
+          )
+          .catch(() => [] as GalleryPhoto[]),
+      ),
+    );
+
+    return photoGroups.flat();
+  }
 }
 
 function GalleryEmpty({ state }: { state: LoadState }) {
@@ -97,22 +140,10 @@ export function GuardianPhotosPage() {
     setPhotos([]);
     setSelectedPhotoIndex(null);
 
-    listGuardianPortalResidentPhotos(selectedResident.residentId, selectedResident.facilityId, 0, 160)
-      .then((page) => {
+    loadResidentGalleryPhotos(selectedResident, selectedDetails)
+      .then((galleryPhotos) => {
         if (cancelled) return;
-        const nextPhotos = page.photos.map((photo) => {
-          const recordDate = photo.targetDate ?? photo.uploadedAt?.slice(0, 10) ?? "";
-          const detail = selectedDetails.find((item) => item.recordDate === recordDate) ?? null;
-          return {
-            ...photo,
-            detailId: detail?.detailId ?? null,
-            residentId: selectedResident.residentId,
-            residentName: selectedResident.residentName,
-            recordDate,
-            detailHref: detail ? buildGuardianDetailHref(selectedResident, detail) : null,
-          };
-        });
-        setPhotos(sortPhotos(nextPhotos));
+        setPhotos(sortPhotos(galleryPhotos));
         setPhotoState("ready");
       })
       .catch(() => {
