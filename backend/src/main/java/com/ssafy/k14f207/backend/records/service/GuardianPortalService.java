@@ -14,6 +14,7 @@ import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
 import com.ssafy.k14f207.backend.management.repository.GuardianRepository;
 import com.ssafy.k14f207.backend.management.repository.ResidentGuardianRepository;
 import com.ssafy.k14f207.backend.records.domain.ApprovalStatus;
+import com.ssafy.k14f207.backend.records.domain.MonthlyProgram;
 import com.ssafy.k14f207.backend.records.domain.ProgramParticipant;
 import com.ssafy.k14f207.backend.records.domain.ProgramPhoto;
 import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
@@ -26,6 +27,8 @@ import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalPhotoPageRes
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalProgramItemResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalResidentItemResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalResidentListResponse;
+import com.ssafy.k14f207.backend.records.dto.response.MonthlyProgramDetailResponse;
+import com.ssafy.k14f207.backend.records.repository.MonthlyProgramRepository;
 import com.ssafy.k14f207.backend.records.repository.ProgramParticipantRepository;
 import com.ssafy.k14f207.backend.records.repository.ProgramPhotoRepository;
 import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
@@ -65,6 +68,7 @@ public class GuardianPortalService {
     private final ResidentRepository residentRepository;
     private final Repository refinedRecordRepository;
     private final RawRecordRepository rawRecordRepository;
+    private final MonthlyProgramRepository monthlyProgramRepository;
     private final ProgramParticipantRepository programParticipantRepository;
     private final ProgramPhotoRepository programPhotoRepository;
     private final ObjectStorageService objectStorageService;
@@ -114,6 +118,23 @@ public class GuardianPortalService {
                 .residents(residents)
                 .totalCount(residents.size())
                 .build();
+    }
+
+    @Transactional(readOnly = true)
+    public MonthlyProgramDetailResponse getMonthlyProgram(
+            UserPrincipal userPrincipal,
+            Long facilityId,
+            String month
+    ) {
+        validateGuardianFacilityAccess(userPrincipal, facilityId);
+        LocalDate monthStartDate = parseMonth(month);
+        MonthlyProgram monthlyProgram = monthlyProgramRepository.findByFacility_IdAndMonthStartDate(
+                        facilityId,
+                        monthStartDate
+                )
+                .orElseThrow(() -> new BusinessException(ErrorCode.UPLOAD_NOT_FOUND, "Monthly program not found."));
+
+        return toMonthlyProgramResponse(monthlyProgram);
     }
 
     @Transactional(readOnly = true)
@@ -269,6 +290,15 @@ public class GuardianPortalService {
         return items;
     }
 
+    private MonthlyProgramDetailResponse toMonthlyProgramResponse(MonthlyProgram monthlyProgram) {
+        return MonthlyProgramDetailResponse.builder()
+                .monthlyProgramId(monthlyProgram.getId())
+                .monthStartDate(monthlyProgram.getMonthStartDate().toString())
+                .rawData(toJsonNode(monthlyProgram.getRawData()))
+                .updatedAt(formatDateTime(monthlyProgram.getUpdatedAt()))
+                .build();
+    }
+
     private User loadAuthenticatedUser(UserPrincipal userPrincipal) {
         if (userPrincipal == null || userPrincipal.getId() == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED, "Guardian account information is missing.");
@@ -301,6 +331,35 @@ public class GuardianPortalService {
         if (!facilityId.equals(resident.getFacilityId())) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "Resident does not belong to the given facility.");
         }
+    }
+
+    private void validateGuardianFacilityAccess(UserPrincipal userPrincipal, Long facilityId) {
+        if (facilityId == null) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "facilityId is required.");
+        }
+
+        List<Guardian> guardians = resolveGuardiansForUser(userPrincipal);
+        List<Long> guardianIds = guardians.stream().map(Guardian::getId).toList();
+        List<ResidentGuardian> links = residentGuardianRepository.findByGuardianIdInAndConsentStatus(
+                guardianIds,
+                ConsentStatus.CONSENTED
+        );
+        if (links.isEmpty()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "No access to this facility.");
+        }
+
+        LinkedHashSet<Long> residentIds = new LinkedHashSet<>();
+        for (ResidentGuardian link : links) {
+            residentIds.add(link.getResidentId());
+        }
+
+        for (Resident resident : residentRepository.findAllById(residentIds)) {
+            if (facilityId.equals(resident.getFacilityId())) {
+                return;
+            }
+        }
+
+        throw new BusinessException(ErrorCode.FORBIDDEN, "No access to this facility.");
     }
 
     private Guardian validateAccessByNameAndPhone(UserPrincipal userPrincipal, Long residentId) {
@@ -354,6 +413,17 @@ public class GuardianPortalService {
             return LocalDate.parse(value);
         } catch (Exception e) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, fieldName + " format must be YYYY-MM-DD.");
+        }
+    }
+
+    private LocalDate parseMonth(String month) {
+        if (month == null || month.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "month is required. (YYYY-MM)");
+        }
+        try {
+            return LocalDate.parse(month + "-01");
+        } catch (Exception e) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "month format must be YYYY-MM.");
         }
     }
 

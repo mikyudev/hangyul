@@ -7,6 +7,7 @@ import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailListRe
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalPhotoPageResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalResidentListResponse;
+import com.ssafy.k14f207.backend.records.dto.response.MonthlyProgramDetailResponse;
 import com.ssafy.k14f207.backend.records.service.GuardianPortalService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,6 +29,20 @@ public class GuardianPortalController {
     ) {
         GuardianPortalResidentListResponse response = guardianPortalService.listMyResidents(userPrincipal);
         return ApiResponse.success("Guardian resident list fetched successfully.", response);
+    }
+
+    @GetMapping("/monthly-programs")
+    public ApiResponse<MonthlyProgramDetailResponse> getMonthlyProgram(
+            @CurrentUser UserPrincipal userPrincipal,
+            @RequestParam Long facilityId,
+            @RequestParam String month
+    ) {
+        MonthlyProgramDetailResponse response = guardianPortalService.getMonthlyProgram(
+                userPrincipal,
+                facilityId,
+                month
+        );
+        return ApiResponse.success("Guardian monthly program fetched successfully.", response);
     }
 
     @GetMapping("/residents/{residentId}/details")

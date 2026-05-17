@@ -26,6 +26,7 @@ export const API_PATHS = {
   },
   guardianPortal: {
     residents: "/api/guardian/portal/residents",
+    monthlyPrograms: "/api/guardian/portal/monthly-programs",
   },
   monthlyPrograms: {
     base: "/api/programs/monthly",

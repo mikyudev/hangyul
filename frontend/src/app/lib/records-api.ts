@@ -1,4 +1,4 @@
-import { apiFetch } from "./api-client";
+import { ApiError, apiFetch } from "./api-client";
 import { API_PATH_FNS, API_PATHS } from "./api-paths";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
@@ -406,6 +406,19 @@ export async function getMonthlyProgram(month: string): Promise<MonthlyProgramDe
   const search = new URLSearchParams({ month });
   const res = await apiFetch(`${API_PATHS.monthlyPrograms.base}?${search.toString()}`);
   return parseData(res);
+}
+
+export async function getGuardianMonthlyProgram(
+  month: string,
+  facilityId: number,
+): Promise<MonthlyProgramDetail> {
+  const search = new URLSearchParams({ month, facilityId: String(facilityId) });
+  const res = await apiFetch(`${API_PATHS.guardianPortal.monthlyPrograms}?${search.toString()}`);
+  return parseData(res);
+}
+
+export function isMonthlyProgramMissingError(error: unknown) {
+  return error instanceof ApiError && error.status === 404;
 }
 
 export async function uploadMonthlyPrograms(file: File): Promise<MonthlyProgramUploadResult> {

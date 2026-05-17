@@ -13,11 +13,19 @@ import {
   type GuardianProgramSchedule as PortalProgramSchedule,
 } from "../../lib/guardian-program-utils";
 import { GUARDIAN_ROUTES } from "../../lib/guardian-routes";
-import { getMonthlyProgram } from "../../lib/records-api";
+import {
+  getGuardianMonthlyProgram,
+  isMonthlyProgramMissingError,
+  type GuardianPortalResident,
+} from "../../lib/records-api";
 
 type ProgramLoadState = "idle" | "loading" | "ready" | "error";
 
-export function ProgramCalendarPanel() {
+export function ProgramCalendarPanel({
+  selectedResident,
+}: {
+  selectedResident: GuardianPortalResident | null;
+}) {
   const [monthValue, setMonthValue] = useState(getMonthValue());
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(() => Number(monthValue.split("-")[0]));
@@ -49,26 +57,36 @@ export function ProgramCalendarPanel() {
   };
 
   useEffect(() => {
+    if (!selectedResident) {
+      setProgramSchedules([]);
+      setProgramState("ready");
+      return;
+    }
+
     let cancelled = false;
     setProgramState("loading");
     setProgramSchedules([]);
 
-    getMonthlyProgram(monthValue)
+    getGuardianMonthlyProgram(monthValue, selectedResident.facilityId)
       .then((detail) => {
         if (cancelled) return;
         setProgramSchedules(detail.rawData?.days.flatMap(mapGuardianProgramDay) ?? []);
         setProgramState("ready");
       })
-      .catch(() => {
+      .catch((error) => {
         if (cancelled) return;
         setProgramSchedules([]);
+        if (isMonthlyProgramMissingError(error)) {
+          setProgramState("ready");
+          return;
+        }
         setProgramState("error");
       });
 
     return () => {
       cancelled = true;
     };
-  }, [monthValue]);
+  }, [monthValue, selectedResident]);
 
   return (
     <section className="rounded-[12px] border border-[#C6D1DE] bg-white p-5 shadow-[0_18px_44px_-38px_rgba(15,34,62,0.4)]">

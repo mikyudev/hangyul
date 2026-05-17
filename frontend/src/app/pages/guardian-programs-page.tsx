@@ -8,6 +8,7 @@ import { GuardianHeader } from "../components/guardian-header";
 import { GuardianMonthNavigator } from "../components/guardian-month-navigator";
 import { GuardianPageIntro } from "../components/guardian-page-intro";
 import { GuardianPageMain } from "../components/guardian-page-main";
+import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
 import { useGuardianProfile } from "../hooks/use-guardian-profile";
 import {
   KOREAN_WEEKDAY_LABELS,
@@ -21,11 +22,19 @@ import {
   type GuardianProgramSchedule as ProgramSchedule,
 } from "../lib/guardian-program-utils";
 import type { GuardianLoadState as LoadState } from "../lib/guardian-ui-types";
-import { getMonthlyProgram } from "../lib/records-api";
+import {
+  getGuardianMonthlyProgram,
+  isMonthlyProgramMissingError,
+  listGuardianPortalResidents,
+  type GuardianPortalResident,
+} from "../lib/records-api";
 
 export function GuardianProgramsPage() {
   const { guardianName } = useGuardianProfile();
   const [monthValue, setMonthValue] = useState(() => getMonthValue());
+  const [residentState, setResidentState] = useState<LoadState>("idle");
+  const [residents, setResidents] = useState<GuardianPortalResident[]>([]);
+  const [selectedResidentId, setSelectedResidentId] = useState<number | null>(null);
   const [loadState, setLoadState] = useState<LoadState>("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [schedules, setSchedules] = useState<ProgramSchedule[]>([]);
@@ -34,22 +43,73 @@ export function GuardianProgramsPage() {
     return formatDateKey(today);
   });
   const [modalDate, setModalDate] = useState<string | null>(null);
+  const selectedResident = useMemo(
+    () => residents.find((resident) => resident.residentId === selectedResidentId) ?? null,
+    [residents, selectedResidentId],
+  );
 
   useEffect(() => {
+    let cancelled = false;
+    setResidentState("loading");
+    setErrorMessage("");
+
+    listGuardianPortalResidents()
+      .then((response) => {
+        if (cancelled) return;
+        setResidents(response.residents);
+        setSelectedResidentId(response.residents[0]?.residentId ?? null);
+        setResidentState("ready");
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setResidents([]);
+        setSelectedResidentId(null);
+        setResidentState("error");
+        setErrorMessage("연결된 어르신 정보를 불러오지 못했습니다.");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (residentState === "error") {
+      setLoadState("error");
+      setSchedules([]);
+      return;
+    }
+
+    if (residentState !== "ready") {
+      setLoadState("idle");
+      setSchedules([]);
+      return;
+    }
+
+    if (!selectedResident) {
+      setLoadState("ready");
+      setSchedules([]);
+      return;
+    }
+
     let cancelled = false;
     setLoadState("loading");
     setErrorMessage("");
 
-    getMonthlyProgram(monthValue)
+    getGuardianMonthlyProgram(monthValue, selectedResident.facilityId)
       .then((detail) => {
         if (cancelled) return;
         const nextSchedules = detail.rawData?.days.flatMap(mapGuardianProgramDay) ?? [];
         setSchedules(nextSchedules);
         setLoadState("ready");
       })
-      .catch(() => {
+      .catch((error) => {
         if (cancelled) return;
         setSchedules([]);
+        if (isMonthlyProgramMissingError(error)) {
+          setLoadState("ready");
+          return;
+        }
         setLoadState("error");
         setErrorMessage("프로그램 일정을 불러오지 못했습니다.");
       });
@@ -57,7 +117,7 @@ export function GuardianProgramsPage() {
     return () => {
       cancelled = true;
     };
-  }, [monthValue]);
+  }, [monthValue, residentState, selectedResident]);
 
   const schedulesByDate = useMemo(() => {
     const map = new Map<string, ProgramSchedule[]>();
@@ -91,6 +151,15 @@ export function GuardianProgramsPage() {
           <GuardianErrorAlert message={errorMessage} className="mt-5" />
         ) : null}
 
+        {residents.length > 1 ? (
+          <GuardianResidentTabs
+            className="mt-4"
+            residents={residents}
+            selectedResidentId={selectedResidentId}
+            onSelect={setSelectedResidentId}
+          />
+        ) : null}
+
         <section className="mt-6 rounded-[12px] border border-[#C6D1DE] bg-white p-3 md:p-6">
           <div className="mb-4 flex items-start justify-between gap-3 sm:items-center">
             <GuardianMonthNavigator
@@ -118,7 +187,7 @@ export function GuardianProgramsPage() {
               const weekdayIndex = index % 7;
               const today = day.date === formatDateKey();
               const dayColor = today
-                ? "bg-[#071D36] text-white"
+                ? "bg-[#15803D] text-white shadow-[0_8px_18px_-12px_rgba(21,128,61,0.85)]"
                 : weekdayIndex === 0
                   ? "text-[#E04444]"
                   : weekdayIndex === 6
@@ -136,25 +205,31 @@ export function GuardianProgramsPage() {
                   }}
                   className={`flex min-h-[58px] flex-col items-start border-b border-r border-[#D8E1EC] p-1.5 text-left transition sm:min-h-[92px] sm:p-3 md:min-h-[142px] md:p-4 ${
                     day.currentMonth ? "bg-white hover:bg-[#F7FAF8]" : "bg-[#F7F9FC]"
-                  } ${selected ? "bg-[#E9F5EF] ring-2 ring-inset ring-[#23734F]" : ""}`}
+                  } ${today ? "bg-[#F0FBF5] ring-2 ring-inset ring-[#15803D]/35" : ""} ${
+                    selected ? "bg-[#E9F5EF] ring-2 ring-inset ring-[#23734F]" : ""
+                  }`}
                 >
                   {day.currentMonth ? (
                     <>
-                      <span className={`inline-flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-[14px] sm:h-8 sm:min-w-8 sm:text-[16px] md:text-[18px] ${dayColor}`} style={{ fontWeight: 850 }}>
-                        {day.day}
+                      <span className="flex w-full items-start justify-between gap-1">
+                        <span className={`inline-flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-[14px] sm:h-8 sm:min-w-8 sm:text-[16px] md:text-[18px] ${dayColor}`} style={{ fontWeight: 850 }}>
+                          {day.day}
+                        </span>
+                        {today ? (
+                          <span className="hidden rounded-full bg-[#15803D] px-2 py-0.5 text-[10px] leading-none text-white sm:inline-flex" style={{ fontWeight: 850 }}>
+                            오늘
+                          </span>
+                        ) : null}
                       </span>
                       {daySchedules.length > 0 ? (
                         <span className="mt-auto block h-1.5 w-7 rounded-full bg-[#23734F] sm:hidden" aria-label={`일정 ${daySchedules.length}개`} />
                       ) : null}
                       <span className="mt-3 hidden w-full flex-col gap-1 sm:flex">
-                        {daySchedules.slice(0, 3).map((schedule) => (
-                          <span key={schedule.id} className="truncate rounded-[6px] bg-[#E2F1E8] px-2 py-1 text-[11px] text-[#23734F]" style={{ fontWeight: 820 }}>
+                        {daySchedules.map((schedule) => (
+                          <span key={schedule.id} className="truncate rounded-[5px] bg-[#E2F1E8] px-1.5 py-0.5 text-[10.5px] leading-tight text-[#23734F]" style={{ fontWeight: 820 }}>
                             {schedule.title}
                           </span>
                         ))}
-                        {daySchedules.length > 3 ? (
-                          <span className="text-[11px] text-[#66758A]">+{daySchedules.length - 3}개 더</span>
-                        ) : null}
                       </span>
                     </>
                   ) : null}
