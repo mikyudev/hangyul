@@ -12,6 +12,7 @@ export type CalendarEvent = {
   title: string;
   color: string;
   time?: string;
+  endTime?: string;
   memo?: string;
 };
 
@@ -19,6 +20,7 @@ type CalendarDraft = {
   title: string;
   hasTime: boolean;
   time: string;
+  endTime: string;
   color: string;
   memo: string;
 };
@@ -36,6 +38,7 @@ const emptyCalendarDraft: CalendarDraft = {
   title: "",
   hasTime: true,
   time: "09:00",
+  endTime: "10:00",
   color: calendarColorOptions[0].value,
   memo: "",
 };
@@ -49,7 +52,13 @@ function normalizeText(value: unknown) {
 function normalizeTime(value: unknown) {
   const text = normalizeText(value);
   if (!text) return undefined;
-  return /^\d{1,2}:\d{2}$/.test(text) ? text.padStart(5, "0") : undefined;
+  const match = text.match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return undefined;
+
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return undefined;
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }
 
 function uniqueLines(lines: Array<string | null | undefined>) {
@@ -59,7 +68,9 @@ function uniqueLines(lines: Array<string | null | undefined>) {
 export function compareCalendarEvents(a: CalendarEvent, b: CalendarEvent) {
   const dateCompare = a.date.localeCompare(b.date);
   if (dateCompare !== 0) return dateCompare;
-  return (a.time ?? "99:99").localeCompare(b.time ?? "99:99");
+  const startCompare = (a.time ?? "99:99").localeCompare(b.time ?? "99:99");
+  if (startCompare !== 0) return startCompare;
+  return (a.endTime ?? "99:99").localeCompare(b.endTime ?? "99:99");
 }
 
 function resolveScheduleColor(program: MonthlyProgramRawProgram, index: number) {
@@ -99,6 +110,7 @@ export function monthlyProgramToEvents(detail: MonthlyProgramDetail): CalendarEv
           title,
           color: resolveScheduleColor(program, index),
           time: startTime,
+          endTime,
           memo: uniqueLines([
             category ? `유형: ${category}` : null,
             groupName ? `그룹: ${groupName}` : null,
@@ -250,23 +262,71 @@ function getCalendarCells(month: Date): CalendarCell[] {
   });
 }
 
-function formatTimeLabel(time: string) {
-  return time;
+function sanitizeTimeInput(value: string) {
+  return value.replace(/[^\d:]/g, "").slice(0, 5);
 }
 
-function SoftTimePicker({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+function normalizeDraftTimeInput(value: string) {
+  const normalized = normalizeTime(value);
+  if (normalized) return normalized;
+
+  const digits = value.replace(/\D/g, "");
+  if (digits.length < 3 || digits.length > 4) return undefined;
+
+  const hour = digits.slice(0, -2);
+  const minute = digits.slice(-2);
+  return normalizeTime(`${hour}:${minute}`);
+}
+
+function formatEventTimeRange(event: CalendarEvent) {
+  if (!event.time) return null;
+  return event.endTime ? `${event.time}~${event.endTime}` : event.time;
+}
+
+function TimeTextInput({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+}) {
   return (
-    <div className="rounded-md border border-slate-200 bg-white px-3 py-2">
-      <label className="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-3 text-xs font-semibold text-slate-500">
-        시간
-        <input
-          type="time"
-          value={value}
-          step={300}
-          onChange={(event) => onChange(event.target.value)}
-          className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm font-bold tabular-nums text-slate-800 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
-        />
-      </label>
+    <label className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-2 text-xs font-semibold text-slate-500">
+      {label}
+      <input
+        type="text"
+        inputMode="numeric"
+        value={value}
+        maxLength={5}
+        onChange={(event) => onChange(sanitizeTimeInput(event.target.value))}
+        onBlur={() => {
+          const normalized = normalizeDraftTimeInput(value);
+          if (normalized) onChange(normalized);
+        }}
+        className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm font-bold tabular-nums text-slate-800 outline-none transition placeholder:text-slate-300 focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
+        placeholder="09:00"
+      />
+    </label>
+  );
+}
+
+function TimeRangePicker({
+  startValue,
+  endValue,
+  onStartChange,
+  onEndChange,
+}: {
+  startValue: string;
+  endValue: string;
+  onStartChange: (next: string) => void;
+  onEndChange: (next: string) => void;
+}) {
+  return (
+    <div className="grid gap-2 rounded-md border border-slate-200 bg-slate-50/60 p-2 sm:grid-cols-2">
+      <TimeTextInput label="시작" value={startValue} onChange={onStartChange} />
+      <TimeTextInput label="종료" value={endValue} onChange={onEndChange} />
     </div>
   );
 }
@@ -320,7 +380,7 @@ export function MonthlyCalendar({
   const eventsByDate = useMemo(
     () =>
       events.reduce<Record<string, CalendarEvent[]>>((map, event) => {
-        map[event.date] = [...(map[event.date] ?? []), event].sort((a, b) => (a.time ?? "99:99").localeCompare(b.time ?? "99:99"));
+        map[event.date] = [...(map[event.date] ?? []), event].sort(compareCalendarEvents);
         return map;
       }, {}),
     [events],
@@ -334,12 +394,16 @@ export function MonthlyCalendar({
   function handleSaveEvent() {
     if (!selectedDate || !draft.title.trim()) return;
 
+    const startTime = draft.hasTime ? normalizeDraftTimeInput(draft.time) : undefined;
+    const endTime = draft.hasTime ? normalizeDraftTimeInput(draft.endTime) : undefined;
+
     onAddEvent({
       id: `schedule-${formatDateKey(selectedDate)}-${Date.now()}`,
       date: formatDateKey(selectedDate),
       title: draft.title.trim(),
       color: draft.color,
-      time: draft.hasTime ? draft.time : undefined,
+      time: startTime,
+      endTime,
       memo: draft.memo.trim() || undefined,
     });
     setSelectedDate(null);
@@ -546,30 +610,34 @@ export function MonthlyCalendar({
               ) : null}
 
               <div className="mt-2.5 space-y-1">
-                {dayEvents.map((event) => (
-                  <button
-                    key={event.id}
-                    type="button"
-                    onClick={() => setViewingEvent(event)}
-                    className={`flex w-full min-h-6 items-center gap-1 rounded-md border border-transparent px-1.5 py-0.5 text-left text-[10.5px] font-semibold leading-tight text-slate-800 transition hover:border-slate-200 hover:bg-white hover:shadow-sm ${
-                      cell.currentMonth ? "" : "opacity-60"
-                    }`}
-                    style={{
-                      backgroundColor: hexToRgba(event.color, 0.08),
-                      borderLeftColor: hexToRgba(event.color, 0.72),
-                      borderLeftWidth: 3,
-                    }}
-                    title={event.memo ? `${event.title} - ${event.memo}` : event.title}
-                  >
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: hexToRgba(event.color, 0.78) }} />
-                    {event.time ? (
-                      <span className="shrink-0 rounded bg-white/80 px-1 text-[10px] tabular-nums text-slate-600">
-                        {event.time}
-                      </span>
-                    ) : null}
-                    <span className="truncate">{event.title}</span>
-                  </button>
-                ))}
+                {dayEvents.map((event) => {
+                  const eventTimeRange = formatEventTimeRange(event);
+
+                  return (
+                    <button
+                      key={event.id}
+                      type="button"
+                      onClick={() => setViewingEvent(event)}
+                      className={`flex w-full min-h-6 items-center gap-1 rounded-md border border-transparent px-1.5 py-0.5 text-left text-[10.5px] font-semibold leading-tight text-slate-800 transition hover:border-slate-200 hover:bg-white hover:shadow-sm ${
+                        cell.currentMonth ? "" : "opacity-60"
+                      }`}
+                      style={{
+                        backgroundColor: hexToRgba(event.color, 0.08),
+                        borderLeftColor: hexToRgba(event.color, 0.72),
+                        borderLeftWidth: 3,
+                      }}
+                      title={event.memo ? `${event.title} - ${event.memo}` : event.title}
+                    >
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: hexToRgba(event.color, 0.78) }} />
+                      {eventTimeRange ? (
+                        <span className="shrink-0 rounded bg-white/80 px-1 text-[10px] tabular-nums text-slate-600">
+                          {eventTimeRange}
+                        </span>
+                      ) : null}
+                      <span className="truncate">{event.title}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           );
@@ -627,9 +695,11 @@ export function MonthlyCalendar({
                 </label>
 
                 {draft.hasTime ? (
-                  <SoftTimePicker
-                    value={draft.time}
-                    onChange={(next) => setDraft((current) => ({ ...current, time: next }))}
+                  <TimeRangePicker
+                    startValue={draft.time}
+                    endValue={draft.endTime}
+                    onStartChange={(next) => setDraft((current) => ({ ...current, time: next }))}
+                    onEndChange={(next) => setDraft((current) => ({ ...current, endTime: next }))}
                   />
                 ) : (
                   <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">종일 일정으로 등록됩니다.</p>
@@ -730,7 +800,7 @@ export function MonthlyCalendar({
                 <div>
                   <p className="text-xs font-semibold text-slate-400">시간</p>
                   <p className="mt-0.5 text-sm font-semibold text-slate-800">
-                    {viewingEvent.time ? formatTimeLabel(viewingEvent.time) : "종일 일정"}
+                    {formatEventTimeRange(viewingEvent) ?? "종일 일정"}
                   </p>
                 </div>
               </div>

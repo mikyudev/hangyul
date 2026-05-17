@@ -263,6 +263,11 @@ function getTodayScheduleEvents(events: CalendarEvent[]) {
   return events.filter((event) => event.date === todayKey).sort(compareCalendarEvents);
 }
 
+function formatScheduleTime(event: CalendarEvent) {
+  if (!event.time) return "종일";
+  return event.endTime ? `${event.time}~${event.endTime}` : event.time;
+}
+
 function ScheduleMiniState({ events, animationKey }: { events: CalendarEvent[]; animationKey: number }) {
   const todayEvents = getTodayScheduleEvents(events);
 
@@ -276,7 +281,7 @@ function ScheduleMiniState({ events, animationKey }: { events: CalendarEvent[]; 
           >
             <span className="text-xs font-semibold tabular-nums text-slate-500">{event.date.slice(5).replace("-", ".")}</span>
             <span className="truncate text-sm font-semibold text-slate-900">{event.title}</span>
-            <span className="rounded bg-white px-2 py-0.5 text-[11px] text-slate-500">{event.time ?? "종일"}</span>
+            <span className="rounded bg-white px-2 py-0.5 text-[11px] text-slate-500">{formatScheduleTime(event)}</span>
           </div>
         ))
       ) : (
