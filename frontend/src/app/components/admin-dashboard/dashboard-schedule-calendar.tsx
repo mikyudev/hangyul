@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, CalendarDays, ChevronDown, ChevronUp, Clock, Loader2, Plus, StickyNote, Tag, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, ChevronDown, Clock, Loader2, Plus, StickyNote, Tag, Trash2, X } from "lucide-react";
 import { ApiError } from "../../lib/api-client";
 import type {
   MonthlyProgramDetail,
@@ -250,138 +250,23 @@ function getCalendarCells(month: Date): CalendarCell[] {
   });
 }
 
-type Meridiem = "오전" | "오후";
-
-function timeToParts(time: string): { meridiem: Meridiem; hour12: number; minute: number } {
-  const [rawHour = 0, rawMinute = 0] = time.split(":").map((v) => Number(v) || 0);
-  const meridiem: Meridiem = rawHour < 12 ? "오전" : "오후";
-  const hour12 = rawHour === 0 ? 12 : rawHour > 12 ? rawHour - 12 : rawHour;
-  return { meridiem, hour12, minute: rawMinute };
-}
-
-function partsToTime(meridiem: Meridiem, hour12: number, minute: number) {
-  const hour24 =
-    meridiem === "오전"
-      ? hour12 === 12
-        ? 0
-        : hour12
-      : hour12 === 12
-        ? 12
-        : hour12 + 12;
-  return `${String(hour24).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-}
-
 function formatTimeLabel(time: string) {
-  const { meridiem, hour12, minute } = timeToParts(time);
-  return `${meridiem} ${hour12}:${String(minute).padStart(2, "0")}`;
-}
-
-function NumberStepper({
-  value,
-  min,
-  max,
-  step = 1,
-  onChange,
-  label,
-}: {
-  value: number;
-  min: number;
-  max: number;
-  step?: number;
-  onChange: (next: number) => void;
-  label: string;
-}) {
-  function clamp(next: number) {
-    const span = max - min + step;
-    const wrapped = ((next - min) % span + span) % span + min;
-    return wrapped > max ? min : wrapped;
-  }
-
-  return (
-    <div className="flex flex-col items-center gap-1">
-      <button
-        type="button"
-        aria-label={`${label} 올리기`}
-        onClick={() => onChange(clamp(value + step))}
-        className="flex h-6 w-10 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-400 transition hover:bg-slate-50 hover:text-slate-700"
-      >
-        <ChevronUp className="h-4 w-4" />
-      </button>
-      <div className="flex h-12 w-14 items-center justify-center rounded-lg bg-slate-50 text-2xl tabular-nums text-slate-900" style={{ fontWeight: 800 }}>
-        {String(value).padStart(2, "0")}
-      </div>
-      <button
-        type="button"
-        aria-label={`${label} 내리기`}
-        onClick={() => onChange(clamp(value - step))}
-        className="flex h-6 w-10 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-400 transition hover:bg-slate-50 hover:text-slate-700"
-      >
-        <ChevronDown className="h-4 w-4" />
-      </button>
-    </div>
-  );
+  return time;
 }
 
 function SoftTimePicker({ value, onChange }: { value: string; onChange: (next: string) => void }) {
-  const { meridiem, hour12, minute } = timeToParts(value);
-
-  function update(nextMeridiem: Meridiem, nextHour: number, nextMinute: number) {
-    onChange(partsToTime(nextMeridiem, nextHour, nextMinute));
-  }
-
   return (
-    <div className="rounded-md border border-slate-200 bg-white p-3">
-      <div className="flex items-center gap-2">
-        {(["오전", "오후"] as const).map((m) => {
-          const active = m === meridiem;
-          return (
-            <button
-              key={m}
-              type="button"
-              onClick={() => update(m, hour12, minute)}
-              className={`h-8 min-w-[58px] rounded-md px-3 text-xs transition ${
-                active
-                  ? "bg-slate-900 text-white"
-                  : "border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900"
-              }`}
-              style={{ fontWeight: active ? 800 : 660 }}
-            >
-              {m}
-            </button>
-          );
-        })}
-        <label className="ml-auto flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-500">
-          직접 입력
-          <input
-            type="time"
-            value={value}
-            step={300}
-            onChange={(event) => onChange(event.target.value)}
-            className="h-7 rounded border border-slate-200 bg-white px-2 text-xs font-bold tabular-nums text-slate-700 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
-          />
-        </label>
-      </div>
-
-      <div className="mt-3 flex items-center justify-center gap-2">
-        <NumberStepper
-          label="시"
-          value={hour12}
-          min={1}
-          max={12}
-          onChange={(next) => update(meridiem, next, minute)}
+    <div className="rounded-md border border-slate-200 bg-white px-3 py-2">
+      <label className="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-3 text-xs font-semibold text-slate-500">
+        시간
+        <input
+          type="time"
+          value={value}
+          step={300}
+          onChange={(event) => onChange(event.target.value)}
+          className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm font-bold tabular-nums text-slate-800 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
         />
-        <span className="text-2xl text-slate-300" style={{ fontWeight: 800 }}>
-          :
-        </span>
-        <NumberStepper
-          label="분"
-          value={minute}
-          min={0}
-          max={55}
-          step={5}
-          onChange={(next) => update(meridiem, hour12, next)}
-        />
-      </div>
+      </label>
     </div>
   );
 }
