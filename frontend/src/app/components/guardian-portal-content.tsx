@@ -115,7 +115,7 @@ export function GuardianPortalDesktop({
               </div>
             </section>
 
-            <ProgramCalendarPanel />
+            <ProgramCalendarPanel selectedResident={selectedResident} />
           </section>
       </main>
     </div>

@@ -15,21 +15,23 @@ import { GuardianPageMain } from "../components/guardian-page-main";
 import { GuardianResidentTabs } from "../components/guardian-resident-tabs";
 import { useGuardianResidentDetails } from "../hooks/use-guardian-resident-details";
 import { formatDateLabel, formatTimeLabel } from "../lib/guardian-date-utils";
+import { GUARDIAN_ROUTES } from "../lib/guardian-routes";
 import { buildGuardianDetailHref } from "../lib/guardian-resident-utils";
 import type { GuardianLoadState as LoadState } from "../lib/guardian-ui-types";
 import {
   listGuardianPortalDetailPhotos,
+  listGuardianPortalResidentPhotos,
   type GuardianPortalDetailSummary,
   type GuardianPortalPhotoItem,
   type GuardianPortalResident,
 } from "../lib/records-api";
 
 type GalleryPhoto = GuardianPortalPhotoItem & {
-  detailId: number;
+  detailId: number | null;
   residentId: number;
   residentName: string;
   recordDate: string;
-  detailHref: string;
+  detailHref: string | null;
 };
 
 function sortPhotos(photos: GalleryPhoto[]) {
@@ -40,6 +42,46 @@ function sortPhotos(photos: GalleryPhoto[]) {
     if (uploadCompare !== 0) return uploadCompare;
     return b.photoId - a.photoId;
   });
+}
+
+async function loadResidentGalleryPhotos(
+  resident: GuardianPortalResident,
+  details: GuardianPortalDetailSummary[],
+): Promise<GalleryPhoto[]> {
+  try {
+    const page = await listGuardianPortalResidentPhotos(resident.residentId, resident.facilityId, 0, 50);
+    return page.photos.map((photo) => {
+      const recordDate = photo.targetDate ?? photo.uploadedAt?.slice(0, 10) ?? "";
+      const detail = details.find((item) => item.recordDate === recordDate) ?? null;
+      return {
+        ...photo,
+        detailId: detail?.detailId ?? null,
+        residentId: resident.residentId,
+        residentName: resident.residentName,
+        recordDate,
+        detailHref: detail ? buildGuardianDetailHref(resident, detail) : null,
+      };
+    });
+  } catch {
+    const photoGroups = await Promise.all(
+      details.map((detail) =>
+        listGuardianPortalDetailPhotos(resident.residentId, detail.detailId, resident.facilityId, 0, 50)
+          .then((page) =>
+            page.photos.map((photo) => ({
+              ...photo,
+              detailId: detail.detailId,
+              residentId: detail.residentId,
+              residentName: detail.residentName,
+              recordDate: detail.recordDate,
+              detailHref: buildGuardianDetailHref(resident, detail),
+            })),
+          )
+          .catch(() => [] as GalleryPhoto[]),
+      ),
+    );
+
+    return photoGroups.flat();
+  }
 }
 
 function GalleryEmpty({ state }: { state: LoadState }) {
@@ -72,7 +114,7 @@ export function GuardianPhotosPage() {
     selectedResident,
     selectedResidentId,
     selectedDetails,
-    loadState: residentDetailState,
+    residentState,
     errorMessage: residentErrorMessage,
     setSelectedResidentId,
   } = useGuardianResidentDetails({
@@ -82,11 +124,11 @@ export function GuardianPhotosPage() {
   useEffect(() => {
     if (!selectedResident) {
       setPhotos([]);
-      setPhotoState(residentDetailState === "ready" ? "ready" : "idle");
+      setPhotoState(residentState === "ready" ? "ready" : "idle");
       return;
     }
 
-    if (residentDetailState !== "ready") {
+    if (residentState !== "ready") {
       setPhotos([]);
       setPhotoState("idle");
       return;
@@ -98,25 +140,10 @@ export function GuardianPhotosPage() {
     setPhotos([]);
     setSelectedPhotoIndex(null);
 
-    Promise.all(
-      selectedDetails.map((detail) =>
-        listGuardianPortalDetailPhotos(selectedResident.residentId, detail.detailId, selectedResident.facilityId, 0, 80)
-          .then((page) =>
-            page.photos.map((photo) => ({
-              ...photo,
-              detailId: detail.detailId,
-              residentId: detail.residentId,
-              residentName: detail.residentName,
-              recordDate: detail.recordDate,
-              detailHref: buildGuardianDetailHref(selectedResident, detail),
-            })),
-          )
-          .catch(() => [] as GalleryPhoto[]),
-      ),
-    )
-      .then((photoGroups) => {
+    loadResidentGalleryPhotos(selectedResident, selectedDetails)
+      .then((galleryPhotos) => {
         if (cancelled) return;
-        setPhotos(sortPhotos(photoGroups.flat()));
+        setPhotos(sortPhotos(galleryPhotos));
         setPhotoState("ready");
       })
       .catch(() => {
@@ -128,7 +155,7 @@ export function GuardianPhotosPage() {
     return () => {
       cancelled = true;
     };
-  }, [residentDetailState, selectedDetails, selectedResident]);
+  }, [residentState, selectedDetails, selectedResident]);
 
   const groupedPhotos = useMemo(() => {
     const groups = new Map<string, GalleryPhoto[]>();
@@ -142,7 +169,7 @@ export function GuardianPhotosPage() {
 
   const selectedPhoto = selectedPhotoIndex === null ? null : photos[selectedPhotoIndex] ?? null;
   const selectedUploadedTime = formatTimeLabel(selectedPhoto?.uploadedAt);
-  const errorMessage = residentErrorMessage || photoErrorMessage;
+  const errorMessage = residentState === "error" ? residentErrorMessage : photoErrorMessage;
 
   const showPreviousPhoto = () => {
     setSelectedPhotoIndex((current) => {
@@ -158,7 +185,7 @@ export function GuardianPhotosPage() {
     });
   };
 
-  const isLoading = residentDetailState === "loading" || photoState === "loading";
+  const isLoading = residentState === "loading" || photoState === "loading";
 
   return (
     <div className="min-h-[var(--app-vh)] bg-white text-[#101A2E]">
@@ -183,7 +210,7 @@ export function GuardianPhotosPage() {
 
         <GuardianResidentTabs residents={residents} selectedResidentId={selectedResidentId} onSelect={setSelectedResidentId} />
 
-        {residentDetailState === "error" || photoState === "error" ? (
+        {residentState === "error" || photoState === "error" ? (
           <GuardianErrorAlert message={errorMessage} className="mb-5" />
         ) : null}
 
@@ -205,11 +232,11 @@ export function GuardianPhotosPage() {
 
                 <div className="grid auto-rows-[128px] grid-cols-2 gap-2 sm:grid-cols-3 md:auto-rows-[154px] lg:grid-cols-4 xl:grid-cols-5">
                   {group.items.map((photo, index) => {
-                    const photoIndex = photos.findIndex((item) => item.photoId === photo.photoId && item.detailId === photo.detailId);
+                    const photoIndex = photos.findIndex((item) => item.photoId === photo.photoId);
                     const uploadedTime = formatTimeLabel(photo.uploadedAt);
                     return (
                       <button
-                        key={`${photo.detailId}-${photo.photoId}`}
+                        key={`photo-${photo.photoId}`}
                         type="button"
                         onClick={() => setSelectedPhotoIndex(photoIndex)}
                         className={`group relative overflow-hidden rounded-[10px] border border-[#D8E1EC] bg-[#F3F6FA] text-left shadow-[0_16px_36px_-32px_rgba(17,24,39,0.45)] ${
@@ -264,8 +291,8 @@ export function GuardianPhotosPage() {
                   {selectedUploadedTime ? ` · ${selectedUploadedTime} 등록` : ""}
                 </p>
               </div>
-              <a href={selectedPhoto.detailHref} className="inline-flex h-11 items-center justify-center gap-2 rounded-[8px] bg-white px-4 text-[14px] text-[#071D36]" style={{ fontWeight: 840 }}>
-                해당 기록 보기
+              <a href={selectedPhoto.detailHref ?? GUARDIAN_ROUTES.records} className="inline-flex h-11 items-center justify-center gap-2 rounded-[8px] bg-white px-4 text-[14px] text-[#071D36]" style={{ fontWeight: 840 }}>
+                {selectedPhoto.detailHref ? "해당 기록 보기" : "기록 목록 보기"}
                 <ChevronRight className="h-4 w-4" />
               </a>
             </div>
