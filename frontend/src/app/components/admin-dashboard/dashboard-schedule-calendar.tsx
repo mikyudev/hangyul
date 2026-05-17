@@ -132,8 +132,6 @@ export function formatMonthTitle(date: Date) {
   return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
-const MONTH_CELL_EVENT_LIMIT = 2;
-
 function hexToRgba(hex: string, alpha: number) {
   const normalized = hex.replace("#", "");
   if (!/^[0-9A-Fa-f]{6}$/.test(normalized)) return hex;
@@ -618,16 +616,21 @@ export function MonthlyCalendar({
           return (
             <div
               key={cell.dateKey}
-              className={`group relative min-h-[138px] rounded-xl border p-2.5 text-left transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_18px_36px_-32px_rgba(15,23,42,0.65)] ${
+              className={`group relative min-h-[132px] rounded-xl border p-2 text-left transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_18px_36px_-32px_rgba(15,23,42,0.65)] ${
                 cell.currentMonth
                   ? "border-slate-200 bg-white"
                   : "border-slate-100 bg-slate-50/70 text-slate-300"
-              } ${isToday ? "border-[#22C55E] bg-[#F3FBF6] ring-2 ring-inset ring-[#22C55E]/20" : ""}`}
+              } ${isToday ? "border-[#15803D] bg-[#F0FBF5] ring-2 ring-inset ring-[#15803D]/35" : ""}`}
             >
+              {isToday ? (
+                <span className="absolute right-2 top-2 rounded-full bg-[#15803D] px-2 py-0.5 text-[10px] font-bold text-white shadow-sm">
+                  오늘
+                </span>
+              ) : null}
               <span
-                className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs font-semibold tabular-nums ${
+                className={`inline-flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-[13px] font-bold tabular-nums ${
                   isToday
-                    ? "bg-[#22C55E] text-white"
+                    ? "bg-[#15803D] text-white shadow-sm"
                     : isSunday
                       ? "text-red-500"
                       : isSaturday
@@ -651,13 +654,13 @@ export function MonthlyCalendar({
                 </button>
               ) : null}
 
-              <div className="mt-3 space-y-1.5">
-                {dayEvents.slice(0, MONTH_CELL_EVENT_LIMIT).map((event) => (
+              <div className="mt-2.5 space-y-1">
+                {dayEvents.map((event) => (
                   <button
                     key={event.id}
                     type="button"
                     onClick={() => setViewingEvent(event)}
-                    className={`flex w-full min-h-8 items-center gap-1.5 rounded-lg border border-transparent px-2 py-1.5 text-left text-[11px] font-semibold leading-tight text-slate-800 transition hover:border-slate-200 hover:bg-white hover:shadow-sm ${
+                    className={`flex w-full min-h-6 items-center gap-1 rounded-md border border-transparent px-1.5 py-0.5 text-left text-[10.5px] font-semibold leading-tight text-slate-800 transition hover:border-slate-200 hover:bg-white hover:shadow-sm ${
                       cell.currentMonth ? "" : "opacity-60"
                     }`}
                     style={{
@@ -669,22 +672,13 @@ export function MonthlyCalendar({
                   >
                     <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: event.color }} />
                     {event.time ? (
-                      <span className="shrink-0 rounded bg-white/70 px-1 tabular-nums" style={{ color: event.color }}>
+                      <span className="shrink-0 rounded bg-white/70 px-1 text-[10px] tabular-nums" style={{ color: event.color }}>
                         {event.time}
                       </span>
                     ) : null}
                     <span className="truncate">{event.title}</span>
                   </button>
                 ))}
-                {dayEvents.length > MONTH_CELL_EVENT_LIMIT ? (
-                  <button
-                    type="button"
-                    onClick={() => setViewingEvent(dayEvents[MONTH_CELL_EVENT_LIMIT])}
-                    className="inline-flex h-6 items-center rounded-full bg-slate-100 px-2 text-[11px] font-bold text-slate-500 transition hover:bg-slate-200 hover:text-slate-700"
-                  >
-                    +{dayEvents.length - MONTH_CELL_EVENT_LIMIT}개 더보기
-                  </button>
-                ) : null}
               </div>
             </div>
           );
