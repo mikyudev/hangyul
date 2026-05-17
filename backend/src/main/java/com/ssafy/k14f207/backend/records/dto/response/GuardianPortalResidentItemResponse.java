@@ -13,7 +13,6 @@ public class GuardianPortalResidentItemResponse {
 
     private Long residentId;
     private Long facilityId;
-    private String facilityName;
     private String residentName;
     private String room;
 }

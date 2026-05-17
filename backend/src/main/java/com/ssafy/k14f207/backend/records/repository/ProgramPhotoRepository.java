@@ -40,29 +40,5 @@ public interface ProgramPhotoRepository extends JpaRepository<ProgramPhoto, Long
             Pageable pageable
     );
 
-    @Query(
-            value = """
-                    select distinct ph
-                      from ProgramPhoto ph
-                      join fetch ph.program p
-                      join ProgramParticipant pp on pp.program = p
-                     where pp.resident.id = :residentId
-                       and pp.attended = true
-                     order by p.targetDate desc, ph.uploadedAt desc, ph.id desc
-                    """,
-            countQuery = """
-                    select count(distinct ph)
-                      from ProgramPhoto ph
-                      join ph.program p
-                      join ProgramParticipant pp on pp.program = p
-                     where pp.resident.id = :residentId
-                       and pp.attended = true
-                    """
-    )
-    Page<ProgramPhoto> findPageByResidentId(
-            @Param("residentId") Long residentId,
-            Pageable pageable
-    );
-
     Optional<ProgramPhoto> findByIdAndProgram_Id(Long id, Long programId);
 }

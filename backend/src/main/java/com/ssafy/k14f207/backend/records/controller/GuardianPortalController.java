@@ -7,8 +7,6 @@ import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailListRe
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalPhotoPageResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalResidentListResponse;
-import com.ssafy.k14f207.backend.records.dto.response.MonthlyProgramDetailResponse;
-import com.ssafy.k14f207.backend.records.dto.response.ProgramListResponse;
 import com.ssafy.k14f207.backend.records.service.GuardianPortalService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,36 +28,6 @@ public class GuardianPortalController {
     ) {
         GuardianPortalResidentListResponse response = guardianPortalService.listMyResidents(userPrincipal);
         return ApiResponse.success("Guardian resident list fetched successfully.", response);
-    }
-
-    @GetMapping("/monthly-programs")
-    public ApiResponse<MonthlyProgramDetailResponse> getMonthlyProgram(
-            @CurrentUser UserPrincipal userPrincipal,
-            @RequestParam Long facilityId,
-            @RequestParam String month
-    ) {
-        MonthlyProgramDetailResponse response = guardianPortalService.getMonthlyProgram(
-                userPrincipal,
-                facilityId,
-                month
-        );
-        return ApiResponse.success("Guardian monthly program fetched successfully.", response);
-    }
-
-    @GetMapping("/programs")
-    public ApiResponse<ProgramListResponse> listPrograms(
-            @CurrentUser UserPrincipal userPrincipal,
-            @RequestParam Long facilityId,
-            @RequestParam(required = false) String from,
-            @RequestParam(required = false) String to
-    ) {
-        ProgramListResponse response = guardianPortalService.listPrograms(
-                userPrincipal,
-                facilityId,
-                from,
-                to
-        );
-        return ApiResponse.success("Guardian program list fetched successfully.", response);
     }
 
     @GetMapping("/residents/{residentId}/details")
@@ -112,24 +80,6 @@ public class GuardianPortalController {
                 size
         );
         return ApiResponse.success("Guardian detail photos fetched successfully.", response);
-    }
-
-    @GetMapping("/residents/{residentId}/photos")
-    public ApiResponse<GuardianPortalPhotoPageResponse> listResidentPhotos(
-            @CurrentUser UserPrincipal userPrincipal,
-            @PathVariable Long residentId,
-            @RequestParam Long facilityId,
-            @RequestParam(defaultValue = "0") Integer page,
-            @RequestParam(defaultValue = "80") Integer size
-    ) {
-        GuardianPortalPhotoPageResponse response = guardianPortalService.listResidentPhotos(
-                userPrincipal,
-                residentId,
-                facilityId,
-                page,
-                size
-        );
-        return ApiResponse.success("Guardian resident photos fetched successfully.", response);
     }
 }
 

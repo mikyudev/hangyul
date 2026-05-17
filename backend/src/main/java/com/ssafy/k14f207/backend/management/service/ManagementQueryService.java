@@ -424,15 +424,12 @@ public class ManagementQueryService {
         JsonNode rawData = rawRecordRepository.findById(detail.getRawRecordId())
                 .map(rawRecord -> toJsonNode(rawRecord.getRawData()))
                 .orElseGet(() -> toJsonNode("{}"));
-        Facility facility = facilityRepository.findById(facilityId).orElse(null);
 
         return GuardianPortalDetailResponse.builder()
                 .detailId(detail.getId())
                 .residentId(residentId)
                 .residentName(detail.getResident().getName())
                 .recordDate(detail.getRecordDate().toString())
-                .facilityName(facility == null ? null : facility.getName())
-                .facilityContactPhone(facility == null ? null : facility.getContactPhone())
                 .currentText(toJsonNode(detail.getCurrentText()))
                 .rawData(rawData)
                 .programs(buildProgramItems(residentId, detail.getRecordDate()))
@@ -488,7 +485,6 @@ public class ManagementQueryService {
                 .map(photo -> GuardianPortalPhotoItemResponse.builder()
                         .photoId(photo.getId())
                         .programId(photo.getProgram().getId())
-                        .targetDate(photo.getProgram().getTargetDate().toString())
                         .photoUrl(objectStorageService.createProgramPhotoAccessUrl(photo.getPhotoUrl()))
                         .uploadedAt(photo.getUploadedAt() == null ? null : photo.getUploadedAt().toString())
                         .build())
