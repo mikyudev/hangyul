@@ -242,6 +242,7 @@ export type ProgramPhotoUploadResult = {
 export type GuardianPortalPhotoItem = {
   photoId: number;
   programId: number;
+  targetDate?: string | null;
   photoUrl: string;
   uploadedAt: string;
 };
@@ -421,6 +422,17 @@ export function isMonthlyProgramMissingError(error: unknown) {
   return error instanceof ApiError && error.status === 404;
 }
 
+export async function listGuardianPrograms(
+  facilityId: number,
+  params?: { from?: string; to?: string },
+): Promise<{ programs: ProgramListItem[]; totalCount: number }> {
+  const search = new URLSearchParams({ facilityId: String(facilityId) });
+  if (params?.from) search.set("from", params.from);
+  if (params?.to) search.set("to", params.to);
+  const res = await apiFetch(`${API_PATHS.guardianPortal.programs}?${search.toString()}`);
+  return parseData(res);
+}
+
 export async function uploadMonthlyPrograms(file: File): Promise<MonthlyProgramUploadResult> {
   const form = new FormData();
   form.append("file", file);
@@ -537,6 +549,21 @@ export async function listGuardianPortalDetailPhotos(
   const res = await apiFetch(
     `${API_PATH_FNS.guardianPortalDetailPhotos(residentId, detailId)}?${search.toString()}`,
   );
+  return parseData(res);
+}
+
+export async function listGuardianPortalResidentPhotos(
+  residentId: number,
+  facilityId: number,
+  page = 0,
+  size = 80,
+): Promise<GuardianPortalPhotoPage> {
+  const search = new URLSearchParams({
+    facilityId: String(facilityId),
+    page: String(page),
+    size: String(size),
+  });
+  const res = await apiFetch(`${API_PATH_FNS.guardianPortalResidentPhotos(residentId)}?${search.toString()}`);
   return parseData(res);
 }
 

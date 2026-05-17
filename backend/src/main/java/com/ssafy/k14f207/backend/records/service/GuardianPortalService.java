@@ -8,6 +8,7 @@ import com.ssafy.k14f207.backend.global.common.PhoneNumbers;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
 import com.ssafy.k14f207.backend.global.storage.ObjectStorageService;
 import com.ssafy.k14f207.backend.management.entity.ConsentStatus;
+import com.ssafy.k14f207.backend.management.entity.Facility;
 import com.ssafy.k14f207.backend.management.entity.Guardian;
 import com.ssafy.k14f207.backend.management.entity.ResidentGuardian;
 import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
@@ -15,6 +16,7 @@ import com.ssafy.k14f207.backend.management.repository.GuardianRepository;
 import com.ssafy.k14f207.backend.management.repository.ResidentGuardianRepository;
 import com.ssafy.k14f207.backend.records.domain.ApprovalStatus;
 import com.ssafy.k14f207.backend.records.domain.MonthlyProgram;
+import com.ssafy.k14f207.backend.records.domain.Program;
 import com.ssafy.k14f207.backend.records.domain.ProgramParticipant;
 import com.ssafy.k14f207.backend.records.domain.ProgramPhoto;
 import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
@@ -28,9 +30,12 @@ import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalProgramItemR
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalResidentItemResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalResidentListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.MonthlyProgramDetailResponse;
+import com.ssafy.k14f207.backend.records.dto.response.ProgramListItemResponse;
+import com.ssafy.k14f207.backend.records.dto.response.ProgramListResponse;
 import com.ssafy.k14f207.backend.records.repository.MonthlyProgramRepository;
 import com.ssafy.k14f207.backend.records.repository.ProgramParticipantRepository;
 import com.ssafy.k14f207.backend.records.repository.ProgramPhotoRepository;
+import com.ssafy.k14f207.backend.records.repository.ProgramRepository;
 import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
 import com.ssafy.k14f207.backend.records.repository.Repository;
 import com.ssafy.k14f207.backend.records.repository.ResidentRepository;
@@ -59,7 +64,7 @@ public class GuardianPortalService {
     private static final LocalDate DEFAULT_FROM = LocalDate.of(1900, 1, 1);
     private static final LocalDate DEFAULT_TO = LocalDate.of(2999, 12, 31);
     private static final int DEFAULT_PHOTO_PAGE_SIZE = 20;
-    private static final int MAX_PHOTO_PAGE_SIZE = 50;
+    private static final int MAX_PHOTO_PAGE_SIZE = 200;
 
     private final GuardianRepository guardianRepository;
     private final ResidentGuardianRepository residentGuardianRepository;
@@ -69,6 +74,7 @@ public class GuardianPortalService {
     private final Repository refinedRecordRepository;
     private final RawRecordRepository rawRecordRepository;
     private final MonthlyProgramRepository monthlyProgramRepository;
+    private final ProgramRepository programRepository;
     private final ProgramParticipantRepository programParticipantRepository;
     private final ProgramPhotoRepository programPhotoRepository;
     private final ObjectStorageService objectStorageService;
@@ -100,6 +106,15 @@ public class GuardianPortalService {
             residentById.put(resident.getId(), resident);
         }
 
+        LinkedHashSet<Long> facilityIds = new LinkedHashSet<>();
+        for (Resident resident : residentById.values()) {
+            facilityIds.add(resident.getFacilityId());
+        }
+        Map<Long, String> facilityNameById = new LinkedHashMap<>();
+        for (Facility facility : facilityRepository.findAllById(facilityIds)) {
+            facilityNameById.put(facility.getId(), facility.getName());
+        }
+
         List<GuardianPortalResidentItemResponse> residents = new ArrayList<>();
         for (Long residentId : residentIds) {
             Resident resident = residentById.get(residentId);
@@ -109,6 +124,7 @@ public class GuardianPortalService {
             residents.add(GuardianPortalResidentItemResponse.builder()
                     .residentId(resident.getId())
                     .facilityId(resident.getFacilityId())
+                    .facilityName(facilityNameById.get(resident.getFacilityId()))
                     .residentName(resident.getName())
                     .room(resident.getRoom())
                     .build());
@@ -135,6 +151,32 @@ public class GuardianPortalService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.UPLOAD_NOT_FOUND, "Monthly program not found."));
 
         return toMonthlyProgramResponse(monthlyProgram);
+    }
+
+    @Transactional(readOnly = true)
+    public ProgramListResponse listPrograms(
+            UserPrincipal userPrincipal,
+            Long facilityId,
+            String from,
+            String to
+    ) {
+        validateGuardianFacilityAccess(userPrincipal, facilityId);
+        LocalDate fromDate = parseDateOrDefault(from, DEFAULT_FROM, "from");
+        LocalDate toDate = parseDateOrDefault(to, DEFAULT_TO, "to");
+        if (fromDate.isAfter(toDate)) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "from date must be on or before to date.");
+        }
+
+        List<ProgramListItemResponse> programs = programRepository
+                .findByFacility_IdAndTargetDateBetweenOrderByTargetDateDescIdDesc(facilityId, fromDate, toDate)
+                .stream()
+                .map(this::toProgramListItem)
+                .toList();
+
+        return ProgramListResponse.builder()
+                .programs(programs)
+                .totalCount(programs.size())
+                .build();
     }
 
     @Transactional(readOnly = true)
@@ -192,16 +234,15 @@ public class GuardianPortalService {
                 .orElseGet(() -> toJsonNode("{}"));
 
         List<GuardianPortalProgramItemResponse> programs = buildProgramItems(residentId, detail.getRecordDate());
-        String facilityContactPhone = facilityRepository.findById(detail.getResident().getFacilityId())
-                .map(facility -> facility.getContactPhone())
-                .orElse(null);
+        Facility facility = facilityRepository.findById(detail.getResident().getFacilityId()).orElse(null);
 
         return GuardianPortalDetailResponse.builder()
                 .detailId(detail.getId())
                 .residentId(detail.getResident().getId())
                 .residentName(detail.getResident().getName())
                 .recordDate(detail.getRecordDate().toString())
-                .facilityContactPhone(facilityContactPhone)
+                .facilityName(facility == null ? null : facility.getName())
+                .facilityContactPhone(facility == null ? null : facility.getContactPhone())
                 .currentText(toJsonNode(detail.getCurrentText()))
                 .rawData(rawData)
                 .programs(programs)
@@ -251,16 +292,43 @@ public class GuardianPortalService {
         Page<ProgramPhoto> photoPage = programPhotoRepository.findPageByProgramIds(programIds, pageable);
 
         List<GuardianPortalPhotoItemResponse> photos = photoPage.getContent().stream()
-                .map(photo -> GuardianPortalPhotoItemResponse.builder()
-                        .photoId(photo.getId())
-                        .programId(photo.getProgram().getId())
-                        .photoUrl(objectStorageService.createProgramPhotoAccessUrl(photo.getPhotoUrl()))
-                        .uploadedAt(formatDateTime(photo.getUploadedAt()))
-                        .build())
+                .map(this::toPhotoItem)
                 .toList();
 
         return GuardianPortalPhotoPageResponse.builder()
                 .detailId(detailId)
+                .page(photoPage.getNumber())
+                .size(photoPage.getSize())
+                .totalElements(photoPage.getTotalElements())
+                .totalPages(photoPage.getTotalPages())
+                .hasNext(photoPage.hasNext())
+                .photos(photos)
+                .build();
+    }
+
+    @Transactional(readOnly = true)
+    public GuardianPortalPhotoPageResponse listResidentPhotos(
+            UserPrincipal userPrincipal,
+            Long residentId,
+            Long facilityId,
+            Integer page,
+            Integer size
+    ) {
+        validateResidentFacility(residentId, facilityId);
+        validateAccessByNameAndPhone(userPrincipal, residentId);
+
+        int resolvedPage = page == null ? 0 : page;
+        int resolvedSize = size == null ? DEFAULT_PHOTO_PAGE_SIZE : size;
+        validatePagination(resolvedPage, resolvedSize);
+
+        PageRequest pageable = PageRequest.of(resolvedPage, resolvedSize);
+        Page<ProgramPhoto> photoPage = programPhotoRepository.findPageByResidentId(residentId, pageable);
+        List<GuardianPortalPhotoItemResponse> photos = photoPage.getContent().stream()
+                .map(this::toPhotoItem)
+                .toList();
+
+        return GuardianPortalPhotoPageResponse.builder()
+                .detailId(null)
                 .page(photoPage.getNumber())
                 .size(photoPage.getSize())
                 .totalElements(photoPage.getTotalElements())
@@ -296,6 +364,35 @@ public class GuardianPortalService {
                 .monthStartDate(monthlyProgram.getMonthStartDate().toString())
                 .rawData(toJsonNode(monthlyProgram.getRawData()))
                 .updatedAt(formatDateTime(monthlyProgram.getUpdatedAt()))
+                .build();
+    }
+
+    private ProgramListItemResponse toProgramListItem(Program program) {
+        JsonNode rawData = toJsonNode(program.getRawData());
+        String programName = nullableText(rawData.path("programName").asText(null));
+        String programGroup = nullableText(rawData.path("programGroup").asText(null));
+        List<ProgramParticipant> participants = programParticipantRepository.findByProgram_IdOrderByIdAsc(program.getId());
+        int matchedCount = (int) participants.stream().filter(participant -> participant.getResident() != null).count();
+
+        return ProgramListItemResponse.builder()
+                .programId(program.getId())
+                .targetDate(program.getTargetDate().toString())
+                .programName(programName)
+                .programGroup(programGroup)
+                .participantCount(participants.size())
+                .matchedParticipantCount(matchedCount)
+                .unmatchedParticipantCount(participants.size() - matchedCount)
+                .createdAt(formatDateTime(program.getCreatedAt()))
+                .build();
+    }
+
+    private GuardianPortalPhotoItemResponse toPhotoItem(ProgramPhoto photo) {
+        return GuardianPortalPhotoItemResponse.builder()
+                .photoId(photo.getId())
+                .programId(photo.getProgram().getId())
+                .targetDate(photo.getProgram().getTargetDate().toString())
+                .photoUrl(objectStorageService.createProgramPhotoAccessUrl(photo.getPhotoUrl()))
+                .uploadedAt(formatDateTime(photo.getUploadedAt()))
                 .build();
     }
 
@@ -440,5 +537,13 @@ public class GuardianPortalService {
             return null;
         }
         return DATE_TIME_FORMATTER.format(value);
+    }
+
+    private String nullableText(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }

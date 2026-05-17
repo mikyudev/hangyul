@@ -8,16 +8,10 @@ import {
   getMonthCalendarDays,
   getMonthValue,
 } from "../../lib/guardian-date-utils";
-import {
-  mapGuardianProgramDay,
-  type GuardianProgramSchedule as PortalProgramSchedule,
-} from "../../lib/guardian-program-utils";
+import { loadGuardianProgramSchedules } from "../../lib/guardian-program-api";
+import type { GuardianProgramSchedule as PortalProgramSchedule } from "../../lib/guardian-program-utils";
 import { GUARDIAN_ROUTES } from "../../lib/guardian-routes";
-import {
-  getGuardianMonthlyProgram,
-  isMonthlyProgramMissingError,
-  type GuardianPortalResident,
-} from "../../lib/records-api";
+import type { GuardianPortalResident } from "../../lib/records-api";
 
 type ProgramLoadState = "idle" | "loading" | "ready" | "error";
 
@@ -67,19 +61,15 @@ export function ProgramCalendarPanel({
     setProgramState("loading");
     setProgramSchedules([]);
 
-    getGuardianMonthlyProgram(monthValue, selectedResident.facilityId)
-      .then((detail) => {
+    loadGuardianProgramSchedules(monthValue, selectedResident.facilityId)
+      .then((schedules) => {
         if (cancelled) return;
-        setProgramSchedules(detail.rawData?.days.flatMap(mapGuardianProgramDay) ?? []);
+        setProgramSchedules(schedules);
         setProgramState("ready");
       })
-      .catch((error) => {
+      .catch(() => {
         if (cancelled) return;
         setProgramSchedules([]);
-        if (isMonthlyProgramMissingError(error)) {
-          setProgramState("ready");
-          return;
-        }
         setProgramState("error");
       });
 

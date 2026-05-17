@@ -18,13 +18,11 @@ import {
   getMonthValue,
 } from "../lib/guardian-date-utils";
 import {
-  mapGuardianProgramDay,
   type GuardianProgramSchedule as ProgramSchedule,
 } from "../lib/guardian-program-utils";
+import { loadGuardianProgramSchedules } from "../lib/guardian-program-api";
 import type { GuardianLoadState as LoadState } from "../lib/guardian-ui-types";
 import {
-  getGuardianMonthlyProgram,
-  isMonthlyProgramMissingError,
   listGuardianPortalResidents,
   type GuardianPortalResident,
 } from "../lib/records-api";
@@ -96,20 +94,15 @@ export function GuardianProgramsPage() {
     setLoadState("loading");
     setErrorMessage("");
 
-    getGuardianMonthlyProgram(monthValue, selectedResident.facilityId)
-      .then((detail) => {
+    loadGuardianProgramSchedules(monthValue, selectedResident.facilityId)
+      .then((nextSchedules) => {
         if (cancelled) return;
-        const nextSchedules = detail.rawData?.days.flatMap(mapGuardianProgramDay) ?? [];
         setSchedules(nextSchedules);
         setLoadState("ready");
       })
-      .catch((error) => {
+      .catch(() => {
         if (cancelled) return;
         setSchedules([]);
-        if (isMonthlyProgramMissingError(error)) {
-          setLoadState("ready");
-          return;
-        }
         setLoadState("error");
         setErrorMessage("프로그램 일정을 불러오지 못했습니다.");
       });

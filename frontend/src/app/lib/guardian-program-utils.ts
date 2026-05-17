@@ -1,6 +1,7 @@
 import type {
   MonthlyProgramRawDay,
   MonthlyProgramRawProgram,
+  ProgramListItem,
 } from "./records-api";
 
 export type GuardianProgramSchedule = {
@@ -53,4 +54,17 @@ export function mapGuardianProgramDay(day: MonthlyProgramRawDay): GuardianProgra
     groupName: program.groupName?.trim() || "",
     rawText: program.rawText?.trim() || "",
   }));
+}
+
+export function mapGuardianProgramListItem(program: ProgramListItem): GuardianProgramSchedule {
+  const title = program.programName?.trim() || "프로그램";
+  return {
+    id: `program-${program.programId}`,
+    date: program.targetDate,
+    title,
+    time: "시간 미정",
+    category: "프로그램",
+    groupName: program.programGroup?.trim() || "",
+    rawText: title,
+  };
 }
