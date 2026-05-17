@@ -24,12 +24,12 @@ type CalendarDraft = {
 };
 
 const calendarColorOptions = [
-  { label: "돌봄", value: "#22C55E" },
-  { label: "업무", value: "#256FC1" },
-  { label: "가족", value: "#EF4444" },
-  { label: "방문", value: "#8B5CF6" },
-  { label: "운영", value: "#D58A42" },
-  { label: "교육", value: "#14B8A6" },
+  { label: "돌봄", value: "#5ECF88" },
+  { label: "업무", value: "#6FA4D8" },
+  { label: "가족", value: "#F08080" },
+  { label: "방문", value: "#B095F5" },
+  { label: "운영", value: "#E2B071" },
+  { label: "교육", value: "#62CFC5" },
 ];
 
 const emptyCalendarDraft: CalendarDraft = {
@@ -64,11 +64,11 @@ export function compareCalendarEvents(a: CalendarEvent, b: CalendarEvent) {
 
 function resolveScheduleColor(program: MonthlyProgramRawProgram, index: number) {
   const source = `${program.category ?? ""} ${program.title ?? ""} ${program.rawText ?? ""}`;
-  if (/인지|교육|학습|미술/.test(source)) return "#14B8A6";
-  if (/신체|건강|운동|재활|체조/.test(source)) return "#22C55E";
-  if (/음악|노래|여가|문화|생신|놀이/.test(source)) return "#8B5CF6";
-  if (/가족|상담|면회/.test(source)) return "#EF4444";
-  if (/방문|외부|봉사/.test(source)) return "#256FC1";
+  if (/인지|교육|학습|미술/.test(source)) return "#62CFC5";
+  if (/신체|건강|운동|재활|체조/.test(source)) return "#5ECF88";
+  if (/음악|노래|여가|문화|생신|놀이/.test(source)) return "#B095F5";
+  if (/가족|상담|면회/.test(source)) return "#F08080";
+  if (/방문|외부|봉사/.test(source)) return "#6FA4D8";
   return calendarColorOptions[index % calendarColorOptions.length].value;
 }
 
@@ -330,7 +330,7 @@ function SoftTimePicker({ value, onChange }: { value: string; onChange: (next: s
   }
 
   return (
-    <div className="rounded-3xl bg-gradient-to-br from-[#F4F8FF] via-white to-[#FAF5FF] p-4 ring-1 ring-inset ring-slate-100">
+    <div className="rounded-3xl bg-gradient-to-br from-[#F7FAFF] via-white to-[#FBF8FF] p-4 ring-1 ring-inset ring-slate-100">
       <div className="flex justify-center gap-2">
         {(["오전", "오후"] as const).map((m) => {
           const active = m === meridiem;
@@ -341,7 +341,7 @@ function SoftTimePicker({ value, onChange }: { value: string; onChange: (next: s
               onClick={() => update(m, hour12, minute)}
               className={`h-9 min-w-[68px] rounded-full px-4 text-sm transition ${
                 active
-                  ? "bg-[#256FC1] text-white shadow-[0_8px_18px_-8px_rgba(37,111,193,0.55)]"
+                  ? "bg-[#6FA4D8] text-white shadow-[0_8px_18px_-8px_rgba(111,164,216,0.55)]"
                   : "bg-white text-slate-500 hover:bg-[#EEF4FF] hover:text-[#256FC1]"
               }`}
               style={{ fontWeight: active ? 800 : 660 }}
@@ -376,6 +376,16 @@ function SoftTimePicker({ value, onChange }: { value: string; onChange: (next: s
       <p className="mt-3 text-center text-xs text-slate-400">
         {formatTimeLabel(value)}
       </p>
+      <label className="mt-3 flex items-center justify-center gap-2 text-xs font-semibold text-slate-500">
+        직접 입력
+        <input
+          type="time"
+          value={value}
+          step={300}
+          onChange={(event) => onChange(event.target.value)}
+          className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-sm font-bold tabular-nums text-slate-700 outline-none transition focus:border-[#6FA4D8] focus:ring-2 focus:ring-[#6FA4D8]/15"
+        />
+      </label>
     </div>
   );
 }
@@ -664,15 +674,15 @@ export function MonthlyCalendar({
                       cell.currentMonth ? "" : "opacity-60"
                     }`}
                     style={{
-                      backgroundColor: hexToRgba(event.color, 0.1),
-                      borderLeftColor: event.color,
+                      backgroundColor: hexToRgba(event.color, 0.08),
+                      borderLeftColor: hexToRgba(event.color, 0.72),
                       borderLeftWidth: 3,
                     }}
                     title={event.memo ? `${event.title} - ${event.memo}` : event.title}
                   >
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: event.color }} />
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: hexToRgba(event.color, 0.78) }} />
                     {event.time ? (
-                      <span className="shrink-0 rounded bg-white/70 px-1 text-[10px] tabular-nums" style={{ color: event.color }}>
+                      <span className="shrink-0 rounded bg-white/80 px-1 text-[10px] tabular-nums text-slate-600">
                         {event.time}
                       </span>
                     ) : null}
@@ -747,7 +757,7 @@ export function MonthlyCalendar({
                       draft.color === option.value ? "border-slate-900 bg-slate-50 text-slate-900" : "border-slate-200 text-slate-500 hover:bg-slate-50"
                     }`}
                   >
-                    <span className="h-3 w-3 rounded-full" style={{ backgroundColor: option.value }} />
+                    <span className="h-3 w-3 rounded-full" style={{ backgroundColor: hexToRgba(option.value, 0.7) }} />
                     {option.label}
                   </button>
                 ))}
@@ -794,10 +804,13 @@ export function MonthlyCalendar({
             onClick={(event) => event.stopPropagation()}
           >
             <div
-              className="px-5 py-4 text-white"
-              style={{ backgroundColor: viewingEvent.color }}
+              className="border-l-[5px] px-5 py-4 text-slate-900"
+              style={{
+                backgroundColor: hexToRgba(viewingEvent.color, 0.16),
+                borderLeftColor: hexToRgba(viewingEvent.color, 0.78),
+              }}
             >
-              <p className="text-xs font-semibold opacity-90">
+              <p className="text-xs font-semibold text-slate-500">
                 {(() => {
                   const [year, month, day] = viewingEvent.date.split("-").map(Number);
                   return formatReadableDate(new Date(year, (month ?? 1) - 1, day ?? 1));
@@ -819,7 +832,7 @@ export function MonthlyCalendar({
                 <span
                   aria-hidden
                   className="mt-1 h-3 w-3 shrink-0 rounded-full"
-                  style={{ backgroundColor: viewingEvent.color }}
+                  style={{ backgroundColor: hexToRgba(viewingEvent.color, 0.78) }}
                 />
                 <div className="min-w-0">
                   <p className="text-xs text-slate-400">메모</p>
