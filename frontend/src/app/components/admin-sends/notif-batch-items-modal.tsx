@@ -14,12 +14,14 @@ type Props = {
 };
 
 const statusLabel: Record<NotifStatus, string> = {
+  SCHEDULED: "예약",
   QUEUED: "대기",
   SENT: "성공",
   FAILED: "실패",
 };
 
 const statusClass: Record<NotifStatus, string> = {
+  SCHEDULED: "bg-[#EAF2FF] text-[#2456A6]",
   QUEUED: "bg-[#FFF2DA] text-[#9A661F]",
   SENT: "bg-[#E9F1EC] text-[#2F6B48]",
   FAILED: "bg-[#FCEEEE] text-[#B23A3A]",
