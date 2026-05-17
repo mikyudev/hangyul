@@ -13,6 +13,8 @@ function HeroStatCards({
   selectedResident: GuardianPortalResident | null;
   selectedDetails: GuardianPortalDetailSummary[];
 }) {
+  const facilityLabel = getResidentFacilityLabel(selectedResident);
+
   return (
     <div className="mt-7 grid max-w-[670px] grid-cols-3 gap-4">
       <div className="flex min-h-[82px] items-center gap-3 rounded-[10px] border border-[#D9E2EC] bg-white px-5 shadow-[0_16px_30px_-28px_rgba(21,40,70,0.48)]">
@@ -40,7 +42,7 @@ function HeroStatCards({
             {selectedResident?.residentName ?? "어르신"}
           </span>
           <span className="mt-1 block text-[13px] text-[#657185]">
-            {selectedResident ? getResidentFacilityLabel(selectedResident) : "연결 어르신"}
+            {facilityLabel || "연결 어르신"}
           </span>
         </span>
       </div>

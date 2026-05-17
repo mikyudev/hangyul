@@ -21,6 +21,7 @@ export function ResidentSwitchBar({
         {residents.length > 0 ? (
           residents.map((resident) => {
             const selected = resident.residentId === selectedResidentId;
+            const facilityLabel = getResidentFacilityLabel(resident);
             return (
               <button
                 key={resident.residentId}
@@ -34,9 +35,11 @@ export function ResidentSwitchBar({
                 style={{ fontWeight: 820 }}
               >
                 {resident.residentName}
-                <span className={selected ? "ml-2 text-white/80" : "ml-2 text-[#66758A]"}>
-                  {getResidentFacilityLabel(resident)}
-                </span>
+                {facilityLabel ? (
+                  <span className={selected ? "ml-2 text-white/80" : "ml-2 text-[#66758A]"}>
+                    {facilityLabel}
+                  </span>
+                ) : null}
               </button>
             );
           })
@@ -82,9 +85,11 @@ export function MobileResidentPicker({
           <span className="mt-0.5 block truncate text-[22px] leading-tight text-[#07162E]" style={{ fontWeight: 900 }}>
             {selectedResident?.residentName ?? "어르신 선택"}
           </span>
-          <span className="mt-0.5 block truncate text-[13px] text-[#6B7585]">
-            {selectedResident ? getResidentFacilityLabel(selectedResident) : "연결된 어르신 정보를 확인 중입니다"}
-          </span>
+          {selectedResident && getResidentFacilityLabel(selectedResident) ? (
+            <span className="mt-0.5 block truncate text-[13px] text-[#6B7585]">
+              {getResidentFacilityLabel(selectedResident)}
+            </span>
+          ) : null}
         </span>
         {canSelect ? (
           <ChevronDown className={`h-5 w-5 shrink-0 text-[#526072] transition ${open ? "rotate-180" : ""}`} />
@@ -95,6 +100,7 @@ export function MobileResidentPicker({
         <div className="mt-2 grid gap-2 rounded-[10px] border border-[#BFCBDA] bg-white p-2 text-[#101A2E] shadow-[0_18px_40px_-28px_rgba(0,0,0,0.55)]">
           {residents.map((resident) => {
             const selected = resident.residentId === selectedResidentId;
+            const facilityLabel = getResidentFacilityLabel(resident);
             return (
               <button
                 key={resident.residentId}
@@ -111,9 +117,11 @@ export function MobileResidentPicker({
                 style={{ fontWeight: selected ? 880 : 760 }}
               >
                 <span className="text-[17px]">{resident.residentName}</span>
-                <span className={`text-[13px] ${selected ? "text-white/78" : "text-[#66758A]"}`}>
-                  {getResidentFacilityLabel(resident)}
-                </span>
+                {facilityLabel ? (
+                  <span className={`text-[13px] ${selected ? "text-white/78" : "text-[#66758A]"}`}>
+                    {facilityLabel}
+                  </span>
+                ) : null}
               </button>
             );
           })}

@@ -18,6 +18,7 @@ export function GuardianResidentTabs({
     <div className={`flex gap-2.5 overflow-x-auto py-3 ${className}`}>
       {residents.map((resident) => {
         const selected = resident.residentId === selectedResidentId;
+        const facilityLabel = getResidentFacilityLabel(resident);
         return (
           <button
             key={resident.residentId}
@@ -31,9 +32,11 @@ export function GuardianResidentTabs({
             style={{ fontWeight: 840 }}
           >
             {resident.residentName}
-            <span className={selected ? "ml-2 text-white/78" : "ml-2 text-[#66758A]"}>
-              {getResidentFacilityLabel(resident)}
-            </span>
+            {facilityLabel ? (
+              <span className={selected ? "ml-2 text-white/78" : "ml-2 text-[#66758A]"}>
+                {facilityLabel}
+              </span>
+            ) : null}
           </button>
         );
       })}

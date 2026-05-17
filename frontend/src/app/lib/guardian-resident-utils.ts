@@ -1,7 +1,7 @@
 import type { GuardianPortalDetailSummary, GuardianPortalResident } from "./records-api";
 
 export function getResidentFacilityLabel(resident: GuardianPortalResident | null | undefined) {
-  return resident?.facilityName?.trim() || "시설명 확인 중";
+  return resident?.facilityName?.trim() || "";
 }
 
 export function buildGuardianDetailHref(
