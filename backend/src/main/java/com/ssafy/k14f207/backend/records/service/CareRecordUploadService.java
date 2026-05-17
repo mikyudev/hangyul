@@ -54,6 +54,9 @@ public class CareRecordUploadService {
     private static final String SELF_RESIDENT_TOKEN = "어르신";
     private static final String OTHER_RESIDENT_TOKEN = "다른 어르신";
 
+    private static final String HEALTH_BUNDLE_KEY = "healthBundle";
+    private static final String ACTIVITY_BUNDLE_KEY = "activityBundle";
+
     private final UploadHistoryRepository uploadHistoryRepository;
     private final RawRecordRepository rawRecordRepository;
     private final ResidentRepository residentRepository;
@@ -499,8 +502,50 @@ public class CareRecordUploadService {
     ) {
         Map<String, Object> payload = new LinkedHashMap<>();
         Map<String, String> specialNotes = extractSpecialNotes(rawData);
-        payload.put("specialNotes", sanitizeSpecialNotesForLlm(specialNotes, residentName, rawResidentName, facilityResidentNames));
+        Map<String, String> sanitizedSpecialNotes = sanitizeSpecialNotesForLlm(
+                specialNotes,
+                residentName,
+                rawResidentName,
+                facilityResidentNames
+        );
+        payload.put("specialNotes", buildBundledSpecialNotesForLlm(sanitizedSpecialNotes));
         return payload;
+    }
+
+    private Map<String, String> buildBundledSpecialNotesForLlm(Map<String, String> specialNotes) {
+        Map<String, String> bundled = new LinkedHashMap<>();
+
+        String healthBundle = combineSpecialNotes(
+                specialNotes.get("healthNursing"),
+                specialNotes.get("cognitiveCommunication")
+        );
+        if (!healthBundle.isBlank()) {
+            bundled.put(HEALTH_BUNDLE_KEY, healthBundle);
+        }
+
+        String activityBundle = combineSpecialNotes(
+                specialNotes.get("physicalSupport"),
+                specialNotes.get("functionalRecovery")
+        );
+        if (!activityBundle.isBlank()) {
+            bundled.put(ACTIVITY_BUNDLE_KEY, activityBundle);
+        }
+        return bundled;
+    }
+
+    private String combineSpecialNotes(String first, String second) {
+        String left = first == null ? "" : first.trim();
+        String right = second == null ? "" : second.trim();
+        if (left.isBlank()) {
+            return right;
+        }
+        if (right.isBlank()) {
+            return left;
+        }
+        if (left.equals(right)) {
+            return left;
+        }
+        return left + " " + right;
     }
 
     private Map<String, String> sanitizeSpecialNotesForLlm(

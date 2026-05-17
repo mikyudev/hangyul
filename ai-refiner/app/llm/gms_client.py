@@ -86,7 +86,7 @@ class GMSClient:
             raise GMSClientError("LLM special notes response must be a JSON object")
 
         special_notes: dict[str, str] = {}
-        for key in ("physicalSupport", "cognitiveCommunication", "healthNursing", "functionalRecovery"):
+        for key in ("healthBundle", "activityBundle"):
             value = parsed.get(key)
             if isinstance(value, str) and value.strip():
                 special_notes[key] = value.strip()

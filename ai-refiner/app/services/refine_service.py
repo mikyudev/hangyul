@@ -15,10 +15,8 @@ from app.schemas.refine_message import (
 
 REFINE_FAILURE_REASON = "REFINE_PROCESSING_FAILED"
 TARGET_SPECIAL_NOTE_KEYS = (
-    "physicalSupport",
-    "cognitiveCommunication",
-    "healthNursing",
-    "functionalRecovery",
+    "healthBundle",
+    "activityBundle",
 )
 
 
@@ -70,7 +68,8 @@ class RefineService:
                 )
 
             async with self._llm_semaphore:
-                special_notes = await self._llm_client.refine({"specialNotes": special_notes_input})
+                bundled_notes = await self._llm_client.refine({"specialNotes": special_notes_input})
+            special_notes = self._expand_bundled_special_notes(bundled_notes)
             return RefineResultItem(
                 raw_record_id=item.raw_record_id,
                 status="SUCCEEDED",
@@ -108,3 +107,20 @@ class RefineService:
                 if trimmed:
                     extracted[key] = trimmed
         return extracted
+
+    @staticmethod
+    def _expand_bundled_special_notes(bundled_notes: dict[str, Any]) -> dict[str, str]:
+        if not isinstance(bundled_notes, dict):
+            return {}
+
+        health = str(bundled_notes.get("healthBundle", "")).strip()
+        activity = str(bundled_notes.get("activityBundle", "")).strip()
+
+        expanded: dict[str, str] = {}
+        if health:
+            expanded["healthNursing"] = health
+            expanded["cognitiveCommunication"] = health
+        if activity:
+            expanded["physicalSupport"] = activity
+            expanded["functionalRecovery"] = activity
+        return expanded

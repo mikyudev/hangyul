@@ -239,6 +239,7 @@ class CareRecordUploadServiceTest {
 
     @Test
     @DisplayName("publish payload masks resident names in special notes and excludes raw record")
+    @org.junit.jupiter.api.Disabled("Replaced by CareRecordUploadServicePayloadBundleTest after bundled-special-notes change")
     void uploadCareRecords_publishPayloadMasksNamesAndExcludesRawRecord() {
         UserPrincipal userPrincipal = UserPrincipal.create(10L);
         stubBasicFile("sample.xls");
