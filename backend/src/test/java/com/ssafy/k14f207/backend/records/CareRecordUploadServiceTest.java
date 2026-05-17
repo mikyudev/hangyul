@@ -238,6 +238,73 @@ class CareRecordUploadServiceTest {
     }
 
     @Test
+    @DisplayName("publish payload masks resident names in special notes and excludes raw record")
+    void uploadCareRecords_publishPayloadMasksNamesAndExcludesRawRecord() {
+        UserPrincipal userPrincipal = UserPrincipal.create(10L);
+        stubBasicFile("sample.xls");
+
+        List<CareRecordParsedSheet> parsedSheets = List.of(
+                new CareRecordParsedSheet(
+                        0,
+                        "Page 1",
+                        "홍길동",
+                        LocalDate.of(2026, 4, 30),
+                        buildRawDataWithSpecialNotes(
+                                "홍길동님은 김철수와 산책",
+                                "인지 지원",
+                                "홍 길 동 씨 혈압 체크",
+                                "최영희 보호자 문의 전달"
+                        )
+                )
+        );
+
+        given(workbookParser.parse(multipartFile)).willReturn(parsedSheets);
+        given(uploadHistoryRepository.existsByFacilityIdAndKindAndTargetPeriod(10L, UploadKind.CARE_RECORD, "2026-04-30"))
+                .willReturn(false);
+
+        UploadHistory uploadHistory = UploadHistory.startCareRecordUpload(10L, "sample.xls", "2026-04-30");
+        ReflectionTestUtils.setField(uploadHistory, "id", 500L);
+        given(uploadHistoryRepository.save(any(UploadHistory.class))).willReturn(uploadHistory);
+
+        Resident self = mockResident(310L, "홍길동", LocalDate.of(1940, 1, 1), "101");
+        Resident otherA = mockResident(311L, "김철수", LocalDate.of(1942, 1, 1), "102");
+        Resident otherB = mockResident(312L, "최영희", LocalDate.of(1944, 1, 1), "103");
+        given(residentRepository.findByFacilityIdOrderByAdmittedAtDescIdDesc(10L))
+                .willReturn(List.of(self, otherA, otherB));
+        given(guardianReferenceRepository.findResidentIdsWithGuardianByFacilityIdAndResidentIdIn(any(Long.class), anyCollection()))
+                .willReturn(List.of(310L));
+        given(refinedRecordRepository.findByResidentIdAndRecordDate(310L, LocalDate.of(2026, 4, 30)))
+                .willReturn(Optional.empty());
+
+        RawRecord rawRecord = RawRecord.create(
+                10L,
+                uploadHistory,
+                self,
+                "홍길동",
+                LocalDate.of(2026, 4, 30),
+                "{}",
+                MatchStatus.AUTO_MATCHED
+        );
+        ReflectionTestUtils.setField(rawRecord, "id", 710L);
+        given(rawRecordRepository.save(any(RawRecord.class))).willReturn(rawRecord);
+        given(refinedRecordRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
+
+        CareRecordUploadService service = createService();
+        service.uploadCareRecords(userPrincipal, multipartFile);
+
+        ArgumentCaptor<RefineRequestEnvelope> envelopeCaptor = ArgumentCaptor.forClass(RefineRequestEnvelope.class);
+        then(refineRequestPublisher).should().publish(envelopeCaptor.capture());
+        Map<String, Object> payload = envelopeCaptor.getValue().items().getFirst().raw_data();
+        assertThat(payload).containsOnlyKeys("specialNotes");
+
+        @SuppressWarnings("unchecked")
+        Map<String, String> specialNotes = (Map<String, String>) payload.get("specialNotes");
+        assertThat(specialNotes).containsEntry("physicalSupport", "어르신은 다른 어르신와 산책");
+        assertThat(specialNotes).containsEntry("healthNursing", "어르신 혈압 체크");
+        assertThat(specialNotes).containsEntry("functionalRecovery", "다른 어르신 보호자 문의 전달");
+    }
+
+    @Test
     @DisplayName("same name residents are resolved by birth date")
     void uploadCareRecords_sameNameResidentsResolvedByBirthDate() {
         UserPrincipal userPrincipal = UserPrincipal.create(10L);
@@ -507,6 +574,26 @@ class CareRecordUploadServiceTest {
     private Map<String, Object> buildRawDataWithResidentRoom(String room) {
         Map<String, Object> rawData = buildRawData();
         rawData.put("resident", Map.of("room", room));
+        return rawData;
+    }
+
+    private Map<String, Object> buildRawDataWithSpecialNotes(
+            String physicalSupportNote,
+            String cognitiveCommunicationNote,
+            String healthNursingNote,
+            String functionalRecoveryNote
+    ) {
+        Map<String, Object> rawData = new LinkedHashMap<>();
+        rawData.put("sheetIndex", 0);
+        rawData.put("sheetName", "Page 1");
+        rawData.put("recordDate", "2026-04-30");
+
+        Map<String, Object> sections = new LinkedHashMap<>();
+        sections.put("physicalSupport", Map.of("specialNote", physicalSupportNote, "writer", "caregiver"));
+        sections.put("cognitiveCommunication", Map.of("specialNote", cognitiveCommunicationNote, "writer", "caregiver"));
+        sections.put("healthNursing", Map.of("specialNote", healthNursingNote, "writer", "caregiver"));
+        sections.put("functionalRecovery", Map.of("specialNote", functionalRecoveryNote, "writer", "caregiver"));
+        rawData.put("sections", sections);
         return rawData;
     }
 
