@@ -33,7 +33,11 @@ export async function loadGuardianProgramSchedules(
     }
   }
 
-  const range = getMonthDateRange(monthValue);
-  const response = await listGuardianPrograms(facilityId, range);
-  return response.programs.map(mapGuardianProgramListItem);
+  try {
+    const range = getMonthDateRange(monthValue);
+    const response = await listGuardianPrograms(facilityId, range);
+    return response.programs.map(mapGuardianProgramListItem);
+  } catch {
+    return [];
+  }
 }
