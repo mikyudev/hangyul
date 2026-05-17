@@ -82,7 +82,7 @@ function ResidentDetail({
   onConsentChange: (guardianId: string, next: ConsentStatus) => void;
   consentBusyGuardianId: string | null;
 }) {
-  const [draft, setDraft] = useState<Resident>(resident);
+  const [draft, setDraft] = useState<ResidentProfile>(resident);
   const [editing, setEditing] = useState(false);
   const guardians = linkedGuardians;
   const latestGuardian = guardians[0];

@@ -142,7 +142,7 @@ function ResidentMiniState({
   uploadResult: ResidentBaseUploadResult | null;
 }) {
   const total = useCountUp(totalCount, 1200, animationKey);
-  const stats = uploadResult
+  const stats: Array<{ label: string; value: number; accent?: boolean; muted?: boolean }> | null = uploadResult
     ? [
         { label: "신규 등록", value: uploadResult.createdResidentCount, accent: true },
         { label: "기존", value: uploadResult.existingResidentCount },
@@ -192,7 +192,7 @@ function GuardianMiniState({
   uploadResult: GuardianBaseUploadResult | null;
 }) {
   const linked = useCountUp(totalCount, 1200, animationKey);
-  const stats = uploadResult
+  const stats: Array<{ label: string; value: number; accent?: boolean; muted?: boolean }> | null = uploadResult
     ? [
         { label: "신규", value: uploadResult.createdGuardianCount, accent: true },
         { label: "기존", value: uploadResult.existingGuardianCount },

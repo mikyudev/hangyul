@@ -236,7 +236,7 @@ async function loadSearchItems(): Promise<SearchItem[]> {
     const room = resident.room ?? "";
     const locations = locationFilterTags(resident.room);
     const admission = dotDate(resident.admittedAt);
-    const baseItem = {
+    const baseItem: Omit<SearchItem, "searchText"> = {
       id: `resident-${resident.residentId}`,
       kind: "입소자",
       title: resident.name,
@@ -272,7 +272,7 @@ async function loadSearchItems(): Promise<SearchItem[]> {
         : [consentStatusFilterTag(undefined)],
     );
 
-    const baseItem = {
+    const baseItem: Omit<SearchItem, "searchText"> = {
       id: `guardian-${guardian.guardianId}`,
       kind: "보호자",
       title: guardian.name,
