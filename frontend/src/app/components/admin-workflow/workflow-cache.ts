@@ -68,7 +68,8 @@ function isPhotoUploadSnapshot(value: unknown): value is WorkflowPhotoUploadSnap
 
 function normalizePhotoFiles(snapshot: Partial<WorkflowPhotoUploadSnapshot>): WorkflowPhotoFileSnapshot[] {
   if (Array.isArray(snapshot.files)) {
-    return snapshot.files
+    const files = snapshot.files as unknown[];
+    return files
       .filter((file): file is Partial<WorkflowPhotoFileSnapshot> => Boolean(file) && typeof file === "object")
       .map((file, index) => ({
         id:
