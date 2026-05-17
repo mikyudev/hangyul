@@ -16,8 +16,8 @@ const ITEMS = [
 
 export function GuardianBottomNav({ active = null, dark = false }: GuardianBottomNavProps) {
   const wrapperClassName = dark
-    ? "fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[430px] border-t border-white/10 bg-[#071D36]/95 px-5 pb-4 pt-3 backdrop-blur md:hidden"
-    : "fixed inset-x-0 bottom-0 z-20 border-t border-[#D8E1EC] bg-white/96 px-5 pb-4 pt-3 shadow-[0_-14px_34px_-28px_rgba(17,24,39,0.45)] backdrop-blur md:hidden";
+    ? "fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[430px] border-t border-white/10 bg-[#071D36]/96 px-5 pb-4 pt-3 backdrop-blur md:hidden"
+    : "fixed inset-x-0 bottom-0 z-20 border-t border-[#D8E1EC] bg-white/96 px-5 pb-4 pt-3 shadow-[0_-14px_34px_-28px_rgba(17,24,39,0.32)] backdrop-blur md:hidden";
   const textClassName = dark ? "text-white" : "text-[#243247]";
 
   return (
@@ -35,8 +35,10 @@ export function GuardianBottomNav({ active = null, dark = false }: GuardianBotto
               : "text-[#6B7789]";
 
           return (
-            <a key={item.key} href={item.href} className="flex flex-col items-center gap-1">
-              <Icon className={`h-7 w-7 ${iconClassName}`} />
+            <a key={item.key} href={item.href} className="flex flex-col items-center gap-1.5">
+              <span className={`flex h-9 w-12 items-center justify-center rounded-full ${selected ? (dark ? "bg-white/12" : "bg-[#EAF5EF]") : ""}`}>
+                <Icon className={`h-6 w-6 ${iconClassName}`} />
+              </span>
               <span style={{ fontWeight: selected ? 840 : 720 }}>{item.label}</span>
             </a>
           );

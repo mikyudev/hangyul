@@ -10,8 +10,8 @@ type GuardianPageIntroProps = {
 };
 
 const titleSizeClassNames: Record<GuardianPageIntroTitleSize, string> = {
-  default: "md:text-[44px]",
-  large: "md:text-[46px]",
+  default: "md:text-[38px]",
+  large: "md:text-[40px]",
 };
 
 export function GuardianPageIntro({
@@ -24,10 +24,10 @@ export function GuardianPageIntro({
     <section className="border-b border-[#D8E1EC] pb-5">
       <div className={children ? "flex flex-col gap-4 md:flex-row md:items-end md:justify-between" : undefined}>
         <div>
-          <h1 className={`break-keep text-[34px] leading-tight text-[#07162E] ${titleSizeClassNames[titleSize]}`} style={{ fontWeight: 940 }}>
+          <h1 className={`break-keep text-[30px] leading-tight text-[#07162E] ${titleSizeClassNames[titleSize]}`} style={{ fontWeight: 900 }}>
             {title}
           </h1>
-          <p className="mt-3 max-w-[720px] break-keep text-[16px] leading-relaxed text-[#526072]">
+          <p className="mt-2 max-w-[720px] break-keep text-[15px] leading-relaxed text-[#526072]">
             {description}
           </p>
         </div>

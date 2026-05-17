@@ -23,7 +23,7 @@ export function GuardianMypagePage() {
   }, []);
 
   return (
-    <div className="min-h-[var(--app-vh)] bg-white text-[#101A2E]">
+    <div className="min-h-[var(--app-vh)] bg-[#F5F8FB] text-[#101A2E]">
       <GuardianHeader guardianName={displayName} />
 
       <GuardianPageMain maxWidth="narrow" className="pb-24">

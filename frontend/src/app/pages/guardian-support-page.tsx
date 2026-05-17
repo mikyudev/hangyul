@@ -86,7 +86,7 @@ export function GuardianSupportPage() {
   const errorMessage = residentErrorMessage || contactErrorMessage;
 
   return (
-    <div className="min-h-[var(--app-vh)] bg-white text-[#101A2E]">
+    <div className="min-h-[var(--app-vh)] bg-[#F5F8FB] text-[#101A2E]">
       <GuardianHeader guardianName={guardianName} />
 
       <GuardianPageMain maxWidth="narrow" className="pb-24 md:pb-12">

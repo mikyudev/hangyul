@@ -21,21 +21,21 @@ const NAV_ITEMS = [
 
 export function GuardianHeader({ guardianName, active = null, variant = "default" }: GuardianHeaderProps) {
   const isWide = variant === "wide";
-  const heightClassName = isWide ? "min-h-[82px]" : "min-h-[78px]";
-  const navHeightClassName = isWide ? "h-[82px]" : "h-[78px]";
-  const widthClassName = isWide ? "max-w-[1600px]" : "max-w-[1440px]";
-  const paddingClassName = isWide ? "px-8 min-[1800px]:px-0" : "px-5";
-  const logoTextClassName = isWide ? "text-[26px] text-[#0C1E39]" : "text-[25px] text-[#0C1E39]";
-  const actionGapClassName = isWide ? "gap-5" : "gap-3";
+  const heightClassName = isWide ? "min-h-[74px]" : "min-h-[70px]";
+  const navHeightClassName = isWide ? "h-[74px]" : "h-[70px]";
+  const widthClassName = isWide ? "max-w-[1560px]" : "max-w-[1320px]";
+  const paddingClassName = isWide ? "px-8 min-[1640px]:px-0" : "px-5";
+  const logoTextClassName = isWide ? "text-[25px] text-[#0C1E39]" : "text-[24px] text-[#0C1E39]";
+  const actionGapClassName = isWide ? "gap-4" : "gap-3";
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#C8D3DF] bg-white">
+    <header className="sticky top-0 z-30 border-b border-[#D8E1EC] bg-white/95 backdrop-blur">
       <div className={`mx-auto flex w-full items-center ${heightClassName} ${widthClassName} ${paddingClassName}`}>
         <GuardianBrandLink textClassName={logoTextClassName} />
 
         <nav
-          className={`ml-auto hidden ${navHeightClassName} items-center gap-8 whitespace-nowrap text-[16px] text-[#17233C] md:flex`}
-          style={{ fontWeight: 820 }}
+          className={`ml-auto hidden ${navHeightClassName} items-center gap-2 whitespace-nowrap text-[15px] text-[#17233C] md:flex`}
+          style={{ fontWeight: 800 }}
         >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -44,11 +44,11 @@ export function GuardianHeader({ guardianName, active = null, variant = "default
               <a
                 key={item.key}
                 href={item.href}
-                className={`flex h-full items-center gap-2 ${
-                  selected ? "border-b-[3px] border-[#23734F] text-[#17233C]" : "text-[#5A6880]"
+                className={`inline-flex h-10 items-center gap-2 rounded-[9px] px-3 transition ${
+                  selected ? "bg-[#EAF5EF] text-[#174C35]" : "text-[#5A6880] hover:bg-[#F3F6FA] hover:text-[#17233C]"
                 }`}
               >
-                <Icon className={`h-5 w-5 ${selected ? "text-[#23734F]" : "text-[#5A6880]"}`} />
+                <Icon className={`h-[18px] w-[18px] ${selected ? "text-[#23734F]" : "text-[#5A6880]"}`} />
                 {item.label}
               </a>
             );

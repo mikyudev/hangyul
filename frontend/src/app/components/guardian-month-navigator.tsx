@@ -37,7 +37,7 @@ export function GuardianMonthNavigator({ monthValue, description, onChange }: Gu
         <button
           type="button"
           onClick={() => onChange(shiftMonth(monthValue, -1))}
-          className="flex h-11 w-11 items-center justify-center rounded-[8px] border border-[#C7D1DE] bg-white text-[#13233C]"
+          className="flex h-10 w-10 items-center justify-center rounded-[9px] border border-[#C7D1DE] bg-white text-[#13233C] transition hover:bg-[#F3F6FA]"
           aria-label="이전 달"
         >
           <ChevronLeft className="h-5 w-5" />
@@ -45,7 +45,7 @@ export function GuardianMonthNavigator({ monthValue, description, onChange }: Gu
         <button
           type="button"
           onClick={() => setPickerOpen((open) => !open)}
-          className="flex h-11 min-w-[132px] items-center justify-center gap-2 rounded-[8px] border border-[#C7D1DE] bg-white px-4 text-[15px] text-[#07162E] shadow-[0_12px_24px_-22px_rgba(15,34,62,0.5)]"
+          className="flex h-10 min-w-[132px] items-center justify-center gap-2 rounded-[9px] border border-[#C7D1DE] bg-white px-4 text-[15px] text-[#07162E] shadow-[0_12px_24px_-22px_rgba(15,34,62,0.5)] transition hover:bg-[#F3F6FA]"
           style={{ fontWeight: 880 }}
           aria-expanded={pickerOpen}
         >
@@ -55,7 +55,7 @@ export function GuardianMonthNavigator({ monthValue, description, onChange }: Gu
         <button
           type="button"
           onClick={() => onChange(shiftMonth(monthValue, 1))}
-          className="flex h-11 w-11 items-center justify-center rounded-[8px] border border-[#C7D1DE] bg-white text-[#13233C]"
+          className="flex h-10 w-10 items-center justify-center rounded-[9px] border border-[#C7D1DE] bg-white text-[#13233C] transition hover:bg-[#F3F6FA]"
           aria-label="다음 달"
         >
           <ChevronRight className="h-5 w-5" />
