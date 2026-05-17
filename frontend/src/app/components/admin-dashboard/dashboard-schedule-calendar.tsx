@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, Clock, Loader2, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, ChevronDown, Clock, Loader2, Plus, StickyNote, Tag, Trash2, X } from "lucide-react";
 import { ApiError } from "../../lib/api-client";
 import type {
   MonthlyProgramDetail,
@@ -12,6 +12,7 @@ export type CalendarEvent = {
   title: string;
   color: string;
   time?: string;
+  endTime?: string;
   memo?: string;
 };
 
@@ -19,23 +20,25 @@ type CalendarDraft = {
   title: string;
   hasTime: boolean;
   time: string;
+  endTime: string;
   color: string;
   memo: string;
 };
 
 const calendarColorOptions = [
-  { label: "돌봄", value: "#22C55E" },
-  { label: "업무", value: "#256FC1" },
-  { label: "가족", value: "#EF4444" },
-  { label: "방문", value: "#8B5CF6" },
-  { label: "운영", value: "#D58A42" },
-  { label: "교육", value: "#14B8A6" },
+  { label: "돌봄", value: "#5ECF88" },
+  { label: "업무", value: "#6FA4D8" },
+  { label: "가족", value: "#F08080" },
+  { label: "방문", value: "#B095F5" },
+  { label: "운영", value: "#E2B071" },
+  { label: "교육", value: "#62CFC5" },
 ];
 
 const emptyCalendarDraft: CalendarDraft = {
   title: "",
   hasTime: true,
   time: "09:00",
+  endTime: "10:00",
   color: calendarColorOptions[0].value,
   memo: "",
 };
@@ -49,7 +52,13 @@ function normalizeText(value: unknown) {
 function normalizeTime(value: unknown) {
   const text = normalizeText(value);
   if (!text) return undefined;
-  return /^\d{1,2}:\d{2}$/.test(text) ? text.padStart(5, "0") : undefined;
+  const match = text.match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return undefined;
+
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return undefined;
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }
 
 function uniqueLines(lines: Array<string | null | undefined>) {
@@ -59,16 +68,18 @@ function uniqueLines(lines: Array<string | null | undefined>) {
 export function compareCalendarEvents(a: CalendarEvent, b: CalendarEvent) {
   const dateCompare = a.date.localeCompare(b.date);
   if (dateCompare !== 0) return dateCompare;
-  return (a.time ?? "99:99").localeCompare(b.time ?? "99:99");
+  const startCompare = (a.time ?? "99:99").localeCompare(b.time ?? "99:99");
+  if (startCompare !== 0) return startCompare;
+  return (a.endTime ?? "99:99").localeCompare(b.endTime ?? "99:99");
 }
 
 function resolveScheduleColor(program: MonthlyProgramRawProgram, index: number) {
   const source = `${program.category ?? ""} ${program.title ?? ""} ${program.rawText ?? ""}`;
-  if (/인지|교육|학습|미술/.test(source)) return "#14B8A6";
-  if (/신체|건강|운동|재활|체조/.test(source)) return "#22C55E";
-  if (/음악|노래|여가|문화|생신|놀이/.test(source)) return "#8B5CF6";
-  if (/가족|상담|면회/.test(source)) return "#EF4444";
-  if (/방문|외부|봉사/.test(source)) return "#256FC1";
+  if (/인지|교육|학습|미술/.test(source)) return "#62CFC5";
+  if (/신체|건강|운동|재활|체조/.test(source)) return "#5ECF88";
+  if (/음악|노래|여가|문화|생신|놀이/.test(source)) return "#B095F5";
+  if (/가족|상담|면회/.test(source)) return "#F08080";
+  if (/방문|외부|봉사/.test(source)) return "#6FA4D8";
   return calendarColorOptions[index % calendarColorOptions.length].value;
 }
 
@@ -99,6 +110,7 @@ export function monthlyProgramToEvents(detail: MonthlyProgramDetail): CalendarEv
           title,
           color: resolveScheduleColor(program, index),
           time: startTime,
+          endTime,
           memo: uniqueLines([
             category ? `유형: ${category}` : null,
             groupName ? `그룹: ${groupName}` : null,
@@ -250,132 +262,71 @@ function getCalendarCells(month: Date): CalendarCell[] {
   });
 }
 
-type Meridiem = "오전" | "오후";
-
-function timeToParts(time: string): { meridiem: Meridiem; hour12: number; minute: number } {
-  const [rawHour = 0, rawMinute = 0] = time.split(":").map((v) => Number(v) || 0);
-  const meridiem: Meridiem = rawHour < 12 ? "오전" : "오후";
-  const hour12 = rawHour === 0 ? 12 : rawHour > 12 ? rawHour - 12 : rawHour;
-  return { meridiem, hour12, minute: rawMinute };
+function sanitizeTimeInput(value: string) {
+  return value.replace(/[^\d:]/g, "").slice(0, 5);
 }
 
-function partsToTime(meridiem: Meridiem, hour12: number, minute: number) {
-  const hour24 =
-    meridiem === "오전"
-      ? hour12 === 12
-        ? 0
-        : hour12
-      : hour12 === 12
-        ? 12
-        : hour12 + 12;
-  return `${String(hour24).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+function normalizeDraftTimeInput(value: string) {
+  const normalized = normalizeTime(value);
+  if (normalized) return normalized;
+
+  const digits = value.replace(/\D/g, "");
+  if (digits.length < 3 || digits.length > 4) return undefined;
+
+  const hour = digits.slice(0, -2);
+  const minute = digits.slice(-2);
+  return normalizeTime(`${hour}:${minute}`);
 }
 
-function formatTimeLabel(time: string) {
-  const { meridiem, hour12, minute } = timeToParts(time);
-  return `${meridiem} ${hour12}:${String(minute).padStart(2, "0")}`;
+function formatEventTimeRange(event: CalendarEvent) {
+  if (!event.time) return null;
+  return event.endTime ? `${event.time}~${event.endTime}` : event.time;
 }
 
-function NumberStepper({
-  value,
-  min,
-  max,
-  step = 1,
-  onChange,
+function TimeTextInput({
   label,
+  value,
+  onChange,
 }: {
-  value: number;
-  min: number;
-  max: number;
-  step?: number;
-  onChange: (next: number) => void;
   label: string;
+  value: string;
+  onChange: (next: string) => void;
 }) {
-  function clamp(next: number) {
-    const span = max - min + step;
-    const wrapped = ((next - min) % span + span) % span + min;
-    return wrapped > max ? min : wrapped;
-  }
-
   return (
-    <div className="flex flex-col items-center gap-1">
-      <button
-        type="button"
-        aria-label={`${label} 올리기`}
-        onClick={() => onChange(clamp(value + step))}
-        className="flex h-7 w-12 items-center justify-center rounded-full bg-white text-slate-400 shadow-sm transition hover:bg-[#EFF6FF] hover:text-[#256FC1]"
-      >
-        <ChevronUp className="h-4 w-4" />
-      </button>
-      <div className="flex h-14 w-16 items-center justify-center rounded-2xl bg-white text-3xl tabular-nums text-slate-900 shadow-[inset_0_2px_6px_rgba(15,23,42,0.06)]" style={{ fontWeight: 800 }}>
-        {String(value).padStart(2, "0")}
-      </div>
-      <button
-        type="button"
-        aria-label={`${label} 내리기`}
-        onClick={() => onChange(clamp(value - step))}
-        className="flex h-7 w-12 items-center justify-center rounded-full bg-white text-slate-400 shadow-sm transition hover:bg-[#EFF6FF] hover:text-[#256FC1]"
-      >
-        <ChevronDown className="h-4 w-4" />
-      </button>
-    </div>
+    <label className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-2 text-xs font-semibold text-slate-500">
+      {label}
+      <input
+        type="text"
+        inputMode="numeric"
+        value={value}
+        maxLength={5}
+        onChange={(event) => onChange(sanitizeTimeInput(event.target.value))}
+        onBlur={() => {
+          const normalized = normalizeDraftTimeInput(value);
+          if (normalized) onChange(normalized);
+        }}
+        className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm font-bold tabular-nums text-slate-800 outline-none transition placeholder:text-slate-300 focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
+        placeholder="09:00"
+      />
+    </label>
   );
 }
 
-function SoftTimePicker({ value, onChange }: { value: string; onChange: (next: string) => void }) {
-  const { meridiem, hour12, minute } = timeToParts(value);
-
-  function update(nextMeridiem: Meridiem, nextHour: number, nextMinute: number) {
-    onChange(partsToTime(nextMeridiem, nextHour, nextMinute));
-  }
-
+function TimeRangePicker({
+  startValue,
+  endValue,
+  onStartChange,
+  onEndChange,
+}: {
+  startValue: string;
+  endValue: string;
+  onStartChange: (next: string) => void;
+  onEndChange: (next: string) => void;
+}) {
   return (
-    <div className="rounded-3xl bg-gradient-to-br from-[#F4F8FF] via-white to-[#FAF5FF] p-4 ring-1 ring-inset ring-slate-100">
-      <div className="flex justify-center gap-2">
-        {(["오전", "오후"] as const).map((m) => {
-          const active = m === meridiem;
-          return (
-            <button
-              key={m}
-              type="button"
-              onClick={() => update(m, hour12, minute)}
-              className={`h-9 min-w-[68px] rounded-full px-4 text-sm transition ${
-                active
-                  ? "bg-[#256FC1] text-white shadow-[0_8px_18px_-8px_rgba(37,111,193,0.55)]"
-                  : "bg-white text-slate-500 hover:bg-[#EEF4FF] hover:text-[#256FC1]"
-              }`}
-              style={{ fontWeight: active ? 800 : 660 }}
-            >
-              {m}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="mt-4 flex items-center justify-center gap-4">
-        <NumberStepper
-          label="시"
-          value={hour12}
-          min={1}
-          max={12}
-          onChange={(next) => update(meridiem, next, minute)}
-        />
-        <span className="text-3xl text-slate-300" style={{ fontWeight: 800 }}>
-          :
-        </span>
-        <NumberStepper
-          label="분"
-          value={minute}
-          min={0}
-          max={55}
-          step={5}
-          onChange={(next) => update(meridiem, hour12, next)}
-        />
-      </div>
-
-      <p className="mt-3 text-center text-xs text-slate-400">
-        {formatTimeLabel(value)}
-      </p>
+    <div className="grid gap-2 rounded-md border border-slate-200 bg-slate-50/60 p-2 sm:grid-cols-2">
+      <TimeTextInput label="시작" value={startValue} onChange={onStartChange} />
+      <TimeTextInput label="종료" value={endValue} onChange={onEndChange} />
     </div>
   );
 }
@@ -429,7 +380,7 @@ export function MonthlyCalendar({
   const eventsByDate = useMemo(
     () =>
       events.reduce<Record<string, CalendarEvent[]>>((map, event) => {
-        map[event.date] = [...(map[event.date] ?? []), event].sort((a, b) => (a.time ?? "99:99").localeCompare(b.time ?? "99:99"));
+        map[event.date] = [...(map[event.date] ?? []), event].sort(compareCalendarEvents);
         return map;
       }, {}),
     [events],
@@ -443,12 +394,16 @@ export function MonthlyCalendar({
   function handleSaveEvent() {
     if (!selectedDate || !draft.title.trim()) return;
 
+    const startTime = draft.hasTime ? normalizeDraftTimeInput(draft.time) : undefined;
+    const endTime = draft.hasTime ? normalizeDraftTimeInput(draft.endTime) : undefined;
+
     onAddEvent({
       id: `schedule-${formatDateKey(selectedDate)}-${Date.now()}`,
       date: formatDateKey(selectedDate),
       title: draft.title.trim(),
       color: draft.color,
-      time: draft.hasTime ? draft.time : undefined,
+      time: startTime,
+      endTime,
       memo: draft.memo.trim() || undefined,
     });
     setSelectedDate(null);
@@ -655,30 +610,34 @@ export function MonthlyCalendar({
               ) : null}
 
               <div className="mt-2.5 space-y-1">
-                {dayEvents.map((event) => (
-                  <button
-                    key={event.id}
-                    type="button"
-                    onClick={() => setViewingEvent(event)}
-                    className={`flex w-full min-h-6 items-center gap-1 rounded-md border border-transparent px-1.5 py-0.5 text-left text-[10.5px] font-semibold leading-tight text-slate-800 transition hover:border-slate-200 hover:bg-white hover:shadow-sm ${
-                      cell.currentMonth ? "" : "opacity-60"
-                    }`}
-                    style={{
-                      backgroundColor: hexToRgba(event.color, 0.1),
-                      borderLeftColor: event.color,
-                      borderLeftWidth: 3,
-                    }}
-                    title={event.memo ? `${event.title} - ${event.memo}` : event.title}
-                  >
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: event.color }} />
-                    {event.time ? (
-                      <span className="shrink-0 rounded bg-white/70 px-1 text-[10px] tabular-nums" style={{ color: event.color }}>
-                        {event.time}
-                      </span>
-                    ) : null}
-                    <span className="truncate">{event.title}</span>
-                  </button>
-                ))}
+                {dayEvents.map((event) => {
+                  const eventTimeRange = formatEventTimeRange(event);
+
+                  return (
+                    <button
+                      key={event.id}
+                      type="button"
+                      onClick={() => setViewingEvent(event)}
+                      className={`flex w-full min-h-6 items-center gap-1 rounded-md border border-transparent px-1.5 py-0.5 text-left text-[10.5px] font-semibold leading-tight text-slate-800 transition hover:border-slate-200 hover:bg-white hover:shadow-sm ${
+                        cell.currentMonth ? "" : "opacity-60"
+                      }`}
+                      style={{
+                        backgroundColor: hexToRgba(event.color, 0.08),
+                        borderLeftColor: hexToRgba(event.color, 0.72),
+                        borderLeftWidth: 3,
+                      }}
+                      title={event.memo ? `${event.title} - ${event.memo}` : event.title}
+                    >
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: hexToRgba(event.color, 0.78) }} />
+                      {eventTimeRange ? (
+                        <span className="shrink-0 rounded bg-white/80 px-1 text-[10px] tabular-nums text-slate-600">
+                          {eventTimeRange}
+                        </span>
+                      ) : null}
+                      <span className="truncate">{event.title}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           );
@@ -687,157 +646,203 @@ export function MonthlyCalendar({
 
       {selectedDate ? (
         <div
-          className="absolute inset-0 z-50 flex items-center justify-center rounded-xl bg-slate-900/30 px-4 py-6 backdrop-blur-[1px]"
+          className="absolute inset-0 z-50 flex items-center justify-center rounded-xl bg-slate-950/25 px-4 py-6 backdrop-blur-[2px]"
           onClick={() => setSelectedDate(null)}
         >
           <form
-            className="max-h-[calc(100%-2rem)] w-full max-w-md overflow-y-auto rounded-xl bg-white p-5 shadow-2xl"
+            className="max-h-[calc(100%-2rem)] w-full max-w-[480px] overflow-y-auto rounded-[12px] border border-slate-200 bg-white shadow-[0_28px_80px_-42px_rgba(15,23,42,0.55)]"
             onClick={(event) => event.stopPropagation()}
             onSubmit={(event) => {
               event.preventDefault();
               handleSaveEvent();
             }}
           >
-            <div className="mb-5">
-              <p className="text-xs font-semibold text-[#256FC1]">{formatReadableDate(selectedDate)}</p>
-              <h3 className="mt-1 text-lg font-semibold text-slate-900">일정 추가</h3>
-            </div>
-
-            <label className="block text-sm font-semibold text-slate-700">
-              일정명
-              <input
-                value={draft.title}
-                onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))}
-                className="mt-2 h-10 w-full rounded-md border border-slate-200 px-3 text-sm font-medium text-slate-900 outline-none transition focus:border-[#256FC1] focus:ring-2 focus:ring-[#256FC1]/15"
-                placeholder="예: 가족 상담"
-              />
-            </label>
-
-            <label className="mt-4 flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700">
-              시간 추가
-              <input
-                type="checkbox"
-                checked={draft.hasTime}
-                onChange={(event) => setDraft((current) => ({ ...current, hasTime: event.target.checked }))}
-                className="h-4 w-4 accent-[#256FC1]"
-              />
-            </label>
-
-            {draft.hasTime ? (
-              <div className="mt-3">
-                <p className="mb-2 text-sm font-semibold text-slate-700">시간</p>
-                <SoftTimePicker
-                  value={draft.time}
-                  onChange={(next) => setDraft((current) => ({ ...current, time: next }))}
-                />
+            <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
+              <div>
+                <p className="text-xs font-semibold text-slate-400">{formatReadableDate(selectedDate)}</p>
+                <h3 className="mt-1 text-lg font-semibold text-slate-950">일정 추가</h3>
               </div>
-            ) : (
-              <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-500">종일 일정으로 등록됩니다.</p>
-            )}
-
-            <div className="mt-4">
-              <p className="text-sm font-semibold text-slate-700">색상</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {calendarColorOptions.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => setDraft((current) => ({ ...current, color: option.value }))}
-                    className={`inline-flex h-8 items-center gap-2 rounded-md border px-2 text-xs font-semibold transition ${
-                      draft.color === option.value ? "border-slate-900 bg-slate-50 text-slate-900" : "border-slate-200 text-slate-500 hover:bg-slate-50"
-                    }`}
-                  >
-                    <span className="h-3 w-3 rounded-full" style={{ backgroundColor: option.value }} />
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <label className="mt-4 block text-sm font-semibold text-slate-700">
-              메모
-              <textarea
-                value={draft.memo}
-                onChange={(event) => setDraft((current) => ({ ...current, memo: event.target.value }))}
-                className="mt-2 min-h-20 w-full resize-none rounded-md border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#256FC1] focus:ring-2 focus:ring-[#256FC1]/15"
-                placeholder="담당자, 준비물 등"
-              />
-            </label>
-
-            <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setSelectedDate(null)}
-                className="h-9 rounded-md border border-slate-200 px-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                aria-label="닫기"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </header>
+
+            <div className="space-y-4 px-5 py-4">
+              <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                일정명
+                <input
+                  value={draft.title}
+                  onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))}
+                  className="h-10 w-full rounded-md border border-slate-200 px-3 text-sm font-medium text-slate-900 outline-none transition placeholder:text-slate-300 focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
+                  placeholder="예: 가족 상담"
+                />
+              </label>
+
+              <section className="grid gap-2">
+                <label className="flex h-10 items-center justify-between rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700">
+                  시간 추가
+                  <input
+                    type="checkbox"
+                    checked={draft.hasTime}
+                    onChange={(event) => setDraft((current) => ({ ...current, hasTime: event.target.checked }))}
+                    className="h-4 w-4 accent-slate-900"
+                  />
+                </label>
+
+                {draft.hasTime ? (
+                  <TimeRangePicker
+                    startValue={draft.time}
+                    endValue={draft.endTime}
+                    onStartChange={(next) => setDraft((current) => ({ ...current, time: next }))}
+                    onEndChange={(next) => setDraft((current) => ({ ...current, endTime: next }))}
+                  />
+                ) : (
+                  <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">종일 일정으로 등록됩니다.</p>
+                )}
+              </section>
+
+              <section>
+                <p className="text-sm font-semibold text-slate-700">색상</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {calendarColorOptions.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => setDraft((current) => ({ ...current, color: option.value }))}
+                      className={`inline-flex h-8 items-center gap-2 rounded-md border px-2.5 text-xs font-semibold transition ${
+                        draft.color === option.value ? "border-slate-800 bg-slate-50 text-slate-900" : "border-slate-200 text-slate-500 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span className="h-3 w-3 rounded-full" style={{ backgroundColor: hexToRgba(option.value, 0.68) }} />
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              <label className="grid gap-2 text-sm font-semibold text-slate-700">
+                메모
+                <textarea
+                  value={draft.memo}
+                  onChange={(event) => setDraft((current) => ({ ...current, memo: event.target.value }))}
+                  className="min-h-20 w-full resize-none rounded-md border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-300 focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
+                  placeholder="담당자, 준비물 등"
+                />
+              </label>
+            </div>
+
+            <footer className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
+              <button
+                type="button"
+                onClick={() => setSelectedDate(null)}
+                className="h-10 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
               >
                 취소
               </button>
               <button
                 type="submit"
                 disabled={!draft.title.trim()}
-                className="h-9 rounded-md bg-slate-900 px-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+                className="h-10 rounded-md bg-slate-900 px-5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300"
               >
-                추가
+                일정 추가
               </button>
-            </div>
+            </footer>
           </form>
         </div>
       ) : null}
 
       {viewingEvent ? (
         <div
-          className="absolute inset-0 z-50 flex items-center justify-center rounded-xl bg-slate-900/30 px-4 py-6 backdrop-blur-[1px]"
+          className="absolute inset-0 z-50 flex items-center justify-center rounded-xl bg-slate-950/25 px-4 py-6 backdrop-blur-[2px]"
           onClick={() => setViewingEvent(null)}
         >
           <div
-            className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"
+            className="w-full max-w-[440px] overflow-hidden rounded-[14px] border border-slate-200 bg-white shadow-[0_28px_80px_-42px_rgba(15,23,42,0.55)]"
             onClick={(event) => event.stopPropagation()}
           >
-            <div
-              className="px-5 py-4 text-white"
-              style={{ backgroundColor: viewingEvent.color }}
-            >
-              <p className="text-xs font-semibold opacity-90">
-                {(() => {
-                  const [year, month, day] = viewingEvent.date.split("-").map(Number);
-                  return formatReadableDate(new Date(year, (month ?? 1) - 1, day ?? 1));
-                })()}
-              </p>
-              <h3 className="mt-1 text-xl leading-tight" style={{ fontWeight: 800 }}>
-                {viewingEvent.title}
-              </h3>
-            </div>
-
-            <div className="space-y-3 px-5 py-4">
-              <div className="flex items-start gap-3">
-                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                <p className="text-sm font-medium text-slate-700">
-                  {viewingEvent.time ? formatTimeLabel(viewingEvent.time) : "종일 일정"}
-                </p>
+            <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-slate-400">Program schedule</p>
+                <h3 className="mt-1 truncate text-xl leading-tight text-slate-950" style={{ fontWeight: 800 }}>
+                  {viewingEvent.title}
+                </h3>
               </div>
-              <div className="flex items-start gap-3">
-                <span
-                  aria-hidden
-                  className="mt-1 h-3 w-3 shrink-0 rounded-full"
-                  style={{ backgroundColor: viewingEvent.color }}
-                />
+              <button
+                type="button"
+                onClick={() => setViewingEvent(null)}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                aria-label="닫기"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </header>
+
+            <div className="space-y-4 px-6 py-5">
+              <div className="grid grid-cols-[28px_1fr] gap-3">
+                <CalendarDays className="mt-0.5 h-4 w-4 text-slate-400" />
+                <div>
+                  <p className="text-xs font-semibold text-slate-400">날짜</p>
+                  <p className="mt-0.5 text-sm font-semibold text-slate-800">
+                    {(() => {
+                      const [year, month, day] = viewingEvent.date.split("-").map(Number);
+                      return formatReadableDate(new Date(year, (month ?? 1) - 1, day ?? 1));
+                    })()}
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-[28px_1fr] gap-3">
+                <Clock className="mt-0.5 h-4 w-4 text-slate-400" />
+                <div>
+                  <p className="text-xs font-semibold text-slate-400">시간</p>
+                  <p className="mt-0.5 text-sm font-semibold text-slate-800">
+                    {formatEventTimeRange(viewingEvent) ?? "종일 일정"}
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-[28px_1fr] gap-3">
+                <Tag className="mt-0.5 h-4 w-4 text-slate-400" />
+                <div>
+                  <p className="text-xs font-semibold text-slate-400">구분</p>
+                  <span
+                    className="mt-1 inline-flex h-6 items-center gap-2 rounded-full border px-2.5 text-xs font-semibold text-slate-700"
+                    style={{
+                      backgroundColor: hexToRgba(viewingEvent.color, 0.1),
+                      borderColor: hexToRgba(viewingEvent.color, 0.28),
+                    }}
+                  >
+                    <span
+                      aria-hidden
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: hexToRgba(viewingEvent.color, 0.78) }}
+                    />
+                    일정
+                  </span>
+                </div>
+              </div>
+              <div className="grid grid-cols-[28px_1fr] gap-3">
+                <StickyNote className="mt-0.5 h-4 w-4 text-slate-400" />
                 <div className="min-w-0">
-                  <p className="text-xs text-slate-400">메모</p>
-                  <p className="mt-0.5 whitespace-pre-line text-sm leading-relaxed text-slate-700">
+                  <p className="text-xs font-semibold text-slate-400">메모</p>
+                  <p className="mt-1 whitespace-pre-line rounded-lg bg-slate-50 px-3 py-2 text-sm leading-relaxed text-slate-700">
                     {viewingEvent.memo?.trim() || "메모가 없습니다."}
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
+            <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-6 py-4">
               <button
                 type="button"
                 onClick={() => {
                   onDeleteEvent(viewingEvent.id);
                   setViewingEvent(null);
                 }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-semibold text-rose-600 transition hover:bg-rose-50"
+                className="inline-flex h-10 items-center gap-1.5 rounded-md px-3 text-sm font-semibold text-rose-600 transition hover:bg-rose-50"
               >
                 <Trash2 className="h-4 w-4" />
                 일정 삭제
@@ -845,7 +850,7 @@ export function MonthlyCalendar({
               <button
                 type="button"
                 onClick={() => setViewingEvent(null)}
-                className="h-9 rounded-md bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800"
+                className="h-10 rounded-md bg-slate-900 px-5 text-sm font-semibold text-white transition hover:bg-slate-800"
               >
                 닫기
               </button>
