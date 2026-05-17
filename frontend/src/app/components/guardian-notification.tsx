@@ -17,8 +17,8 @@ export function GuardianNotificationButton({ dark = false }: GuardianNotificatio
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
-        className={`relative inline-flex h-10 w-10 items-center justify-center rounded-full transition ${
-          dark ? "text-white hover:bg-white/10" : "text-[#0B1D38] hover:bg-[#F2F6FA]"
+        className={`relative inline-flex h-10 w-10 items-center justify-center rounded-[10px] border transition ${
+          dark ? "border-white/12 text-white hover:bg-white/10" : "border-[#D8E1EC] text-[#0B1D38] hover:bg-[#F2F6FA]"
         }`}
         aria-label="알림 열기"
         aria-expanded={open}
@@ -27,7 +27,7 @@ export function GuardianNotificationButton({ dark = false }: GuardianNotificatio
       </button>
 
       {open ? (
-        <div className="absolute right-0 top-[calc(100%+10px)] z-50 w-[220px] rounded-[10px] border border-[#C7D1DE] bg-white p-2 shadow-[0_20px_44px_-28px_rgba(15,34,62,0.55)]">
+        <div className="absolute right-0 top-[calc(100%+10px)] z-50 w-[240px] rounded-[12px] border border-[#C7D1DE] bg-white p-2 shadow-[0_20px_44px_-28px_rgba(15,34,62,0.55)]">
           <div className="px-3 py-2">
             <p className="text-[14px] text-[#23734F]" style={{ fontWeight: 900 }}>
               알림

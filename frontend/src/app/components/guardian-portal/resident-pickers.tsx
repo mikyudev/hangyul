@@ -16,8 +16,8 @@ export function ResidentSwitchBar({
   onSelect: (residentId: number) => void;
 }) {
   return (
-    <section className="py-3">
-      <div className="flex flex-wrap items-center gap-2.5">
+    <section className="rounded-[14px] border border-[#D8E1EC] bg-white p-3 shadow-[0_16px_40px_-36px_rgba(15,34,62,0.38)]">
+      <div className="flex flex-wrap items-center gap-2">
         {residents.length > 0 ? (
           residents.map((resident) => {
             const selected = resident.residentId === selectedResidentId;
@@ -27,7 +27,7 @@ export function ResidentSwitchBar({
                 key={resident.residentId}
                 type="button"
                 onClick={() => onSelect(resident.residentId)}
-                className={`min-h-[52px] rounded-[10px] border px-6 text-[16px] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#23734F] ${
+                className={`min-h-[46px] rounded-[9px] border px-5 text-[15px] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#23734F] ${
                   selected
                     ? "border-[#23734F] bg-[#23734F] text-white shadow-[0_14px_24px_-20px_rgba(35,115,79,0.8)]"
                     : "border-[#C7D1DE] bg-white text-[#2D3A4D] hover:border-[#23734F] hover:bg-[#F7FAF8]"
@@ -74,11 +74,11 @@ export function MobileResidentPicker({
         onClick={() => {
           if (canSelect) setOpen((current) => !current);
         }}
-        className="flex min-h-[74px] w-full items-center gap-3 rounded-[10px] border border-[#BFCBDA] bg-white px-4 text-left text-[#101A2E] shadow-[0_18px_38px_-30px_rgba(0,0,0,0.5)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BEE6CC]"
+        className="flex min-h-[72px] w-full items-center gap-3 rounded-[14px] border border-[#C6D1DE] bg-white px-4 text-left text-[#101A2E] shadow-[0_16px_40px_-32px_rgba(15,34,62,0.42)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BEE6CC]"
         aria-expanded={canSelect ? open : undefined}
         aria-label="어르신 선택"
       >
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[9px] bg-[#E1F1E8] text-[#23734F]">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] bg-[#E1F1E8] text-[#23734F]">
           <UserRound className="h-7 w-7" />
         </span>
         <span className="min-w-0 flex-1">
@@ -97,7 +97,7 @@ export function MobileResidentPicker({
       </button>
 
       {canSelect && open ? (
-        <div className="mt-2 grid gap-2 rounded-[10px] border border-[#BFCBDA] bg-white p-2 text-[#101A2E] shadow-[0_18px_40px_-28px_rgba(0,0,0,0.55)]">
+        <div className="mt-2 grid gap-2 rounded-[12px] border border-[#BFCBDA] bg-white p-2 text-[#101A2E] shadow-[0_18px_40px_-28px_rgba(0,0,0,0.32)]">
           {residents.map((resident) => {
             const selected = resident.residentId === selectedResidentId;
             const facilityLabel = getResidentFacilityLabel(resident);

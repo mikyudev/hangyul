@@ -132,7 +132,7 @@ export function GuardianProgramsPage() {
   };
 
   return (
-    <div className="min-h-[var(--app-vh)] bg-white text-[#101A2E]">
+    <div className="min-h-[var(--app-vh)] bg-[#F5F8FB] text-[#101A2E]">
       <GuardianHeader guardianName={guardianName} active="programs" />
 
       <GuardianPageMain className="pb-24 md:pb-12">
@@ -153,7 +153,7 @@ export function GuardianProgramsPage() {
           />
         ) : null}
 
-        <section className="mt-6 rounded-[12px] border border-[#C6D1DE] bg-white p-3 md:p-6">
+        <section className="mt-6 rounded-[14px] border border-[#C6D1DE] bg-white p-3 shadow-[0_18px_44px_-40px_rgba(15,34,62,0.34)] md:p-6">
           <div className="mb-4 flex items-start justify-between gap-3 sm:items-center">
             <GuardianMonthNavigator
               monthValue={monthValue}
@@ -232,7 +232,7 @@ export function GuardianProgramsPage() {
           </div>
         </section>
 
-        <section className="mt-5 rounded-[12px] border border-[#C6D1DE] bg-[#F8FAFC] p-5">
+        <section className="mt-5 rounded-[14px] border border-[#C6D1DE] bg-white p-5 shadow-[0_18px_44px_-40px_rgba(15,34,62,0.28)]">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-[20px] text-[#13233C]" style={{ fontWeight: 900 }}>
               {formatDateLabel(selectedDate)}

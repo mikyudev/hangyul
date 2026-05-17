@@ -10,7 +10,7 @@ type GuardianPageMainProps = {
 
 const maxWidthClassNames: Record<GuardianPageMainWidth, string> = {
   narrow: "max-w-[1180px]",
-  wide: "max-w-[1440px]",
+  wide: "max-w-[1320px]",
 };
 
 export function GuardianPageMain({
@@ -19,7 +19,7 @@ export function GuardianPageMain({
   maxWidth = "wide",
 }: GuardianPageMainProps) {
   return (
-    <main className={`mx-auto w-full ${maxWidthClassNames[maxWidth]} px-5 py-6 ${className}`}>
+    <main className={`mx-auto w-full ${maxWidthClassNames[maxWidth]} px-4 py-6 sm:px-5 md:py-8 ${className}`}>
       {children}
     </main>
   );

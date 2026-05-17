@@ -746,7 +746,7 @@ export function GuardianInsightPage() {
   const isLoading = loadState === "loading";
 
   return (
-    <div className="min-h-[var(--app-vh)] overflow-x-hidden bg-white text-[#101A2E]">
+    <div className="min-h-[var(--app-vh)] overflow-x-hidden bg-[#F5F8FB] text-[#101A2E]">
       <style>
         {`
           @keyframes report-line { from { stroke-dashoffset: 1180; } to { stroke-dashoffset: 0; } }

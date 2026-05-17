@@ -52,17 +52,18 @@ export function GuardianPortalDesktop({
     recordsHref,
     photosHref,
     supportHref,
+    insightHref,
     guardianLabel,
     notice,
     handleTodayRecordClick,
   } = usePortalHomeActions({ guardianName, selectedResident, selectedDetails });
 
   return (
-    <div className="hidden min-h-[var(--app-vh)] bg-white text-[#101A2E] md:block">
+    <div className="hidden min-h-[var(--app-vh)] bg-[#F5F8FB] text-[#101A2E] md:block">
       <TodayRecordNotice message={notice} />
       <GuardianHeader guardianName={guardianName || "보호자"} active="home" variant="wide" />
 
-      <main className="mx-auto w-full max-w-[1600px] space-y-6 px-8 py-5 min-[1800px]:px-0">
+      <main className="mx-auto w-full max-w-[1560px] space-y-6 px-8 py-6 min-[1640px]:px-0">
         <ResidentSwitchBar
           residents={residents}
           selectedResident={selectedResident}
@@ -70,18 +71,23 @@ export function GuardianPortalDesktop({
           onSelect={onSelectResident}
         />
 
-        <HeroCarousel guardianLabel={guardianLabel} selectedResident={selectedResident} selectedDetails={selectedDetails} />
+        <HeroCarousel
+          guardianLabel={guardianLabel}
+          selectedResident={selectedResident}
+          selectedDetails={selectedDetails}
+          onTodayClick={handleTodayRecordClick}
+        />
 
-        <section className="grid grid-cols-3 gap-6">
+        <section className="grid grid-cols-4 gap-4">
             <DesktopActionCard
               icon={ClipboardList}
-              title="오늘 기록 보기"
+              title="오늘 기록"
               onClick={handleTodayRecordClick}
               tone="green"
             />
             <DesktopActionCard
               icon={ImageIcon}
-              title="사진 모아보기"
+              title="사진"
               href={photosHref}
               tone="gold"
             />
@@ -91,10 +97,16 @@ export function GuardianPortalDesktop({
               href={supportHref}
               tone="blue"
             />
+            <DesktopActionCard
+              icon={FileText}
+              title="변화 리포트"
+              href={insightHref}
+              tone="green"
+            />
         </section>
 
         <section className="grid gap-6 min-[1280px]:grid-cols-[minmax(0,1fr)_430px]">
-            <section id="recent-records" className="rounded-[12px] border border-[#C6D1DE] bg-white p-5 shadow-[0_18px_44px_-38px_rgba(15,34,62,0.4)]">
+            <section id="recent-records" className="rounded-[14px] border border-[#C6D1DE] bg-white p-5 shadow-[0_18px_44px_-40px_rgba(15,34,62,0.38)]">
               <div className="mb-4 flex items-center justify-between px-1">
                 <h2 className="flex items-center gap-2 text-[20px] text-[#13233C]" style={{ fontWeight: 900 }}>
                   <CalendarDays className="h-5 w-5 text-[#23734F]" />
@@ -153,13 +165,13 @@ export function GuardianPortalMobile({
   } = usePortalHomeActions({ guardianName, selectedResident, selectedDetails });
 
   return (
-    <div className="min-h-[var(--app-vh)] bg-[#071D36] text-white md:hidden">
+    <div className="min-h-[var(--app-vh)] bg-[#F5F8FB] text-[#101A2E] md:hidden">
       <TodayRecordNotice message={notice} />
-      <main className="mx-auto min-h-[var(--app-vh)] w-full max-w-[430px] px-4 pb-28 pt-5">
+      <main className="mx-auto min-h-[var(--app-vh)] w-full max-w-[430px] px-4 pb-28 pt-4">
         <header className="flex h-12 items-center justify-between">
-          <GuardianBrandLink dark className="gap-2" textClassName="text-[24px] text-white" />
+          <GuardianBrandLink className="gap-2" textClassName="text-[24px] text-[#0C1E39]" />
           <div className="flex items-center gap-2">
-            <GuardianNotificationButton dark />
+            <GuardianNotificationButton />
           </div>
         </header>
 
@@ -170,13 +182,13 @@ export function GuardianPortalMobile({
           onSelect={onSelectResident}
         />
 
-        <section className="mt-3 overflow-hidden rounded-[12px] border border-[#C6D1DE] bg-white text-[#101A2E]">
+        <section className="mt-3 overflow-hidden rounded-[14px] border border-[#C6D1DE] bg-white text-[#101A2E] shadow-[0_16px_40px_-32px_rgba(15,34,62,0.36)]">
           <button type="button" onClick={handleTodayRecordClick} className="flex min-h-[62px] w-full items-center gap-3 px-5 text-left">
             <Megaphone className="h-6 w-6 text-[#5267A6]" />
             <span className="text-[18px]" style={{ fontWeight: 850 }}>
               알림
             </span>
-            <span className="ml-auto text-[15px] text-[#344054]">
+            <span className="ml-auto min-w-0 flex-1 truncate text-right text-[15px] text-[#344054]">
               {todayDetail ? "오늘 소식이 도착했어요" : "오늘 소식은 아직 없어요"}
             </span>
             <ChevronRight className="h-5 w-5 text-[#526072]" />
@@ -193,7 +205,7 @@ export function GuardianPortalMobile({
         </section>
       </main>
 
-      <GuardianBottomNav active="home" dark />
+      <GuardianBottomNav active="home" />
     </div>
   );
 }

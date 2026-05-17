@@ -21,8 +21,8 @@ export function GuardianUserMenu({ name, className = "" }: GuardianUserMenuProps
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
-        className="inline-flex h-10 items-center gap-2 rounded-[8px] px-2 text-[15px] text-[#17233C] transition hover:bg-[#F2F6FA]"
-        style={{ fontWeight: 820 }}
+        className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-[#D8E1EC] px-3 text-[15px] text-[#17233C] transition hover:bg-[#F2F6FA]"
+        style={{ fontWeight: 800 }}
         aria-expanded={open}
         aria-haspopup="menu"
       >

@@ -25,34 +25,34 @@ export function DesktopActionCard({
 }) {
   const toneClass = {
     green: {
-      card: "border-[#AFCFBE] bg-[#F6FBF8]",
-      icon: "bg-[#D6EEE1] text-[#23734F]",
-      arrow: "bg-[#23734F] text-white",
+      card: "border-[#D8E1EC] bg-white hover:border-[#23734F]",
+      icon: "bg-[#EAF5EF] text-[#23734F]",
+      arrow: "border-[#C7D1DE] text-[#23734F]",
     },
     gold: {
-      card: "border-[#E2C675] bg-[#FFFBEC]",
-      icon: "bg-[#FFE9A8] text-[#8A6506]",
-      arrow: "bg-[#B88400] text-white",
+      card: "border-[#D8E1EC] bg-white hover:border-[#B88400]",
+      icon: "bg-[#FFF3CB] text-[#8A6506]",
+      arrow: "border-[#C7D1DE] text-[#8A6506]",
     },
     blue: {
-      card: "border-[#B9CAE2] bg-[#F6FAFF]",
-      icon: "bg-[#D8E7F8] text-[#1D67A8]",
-      arrow: "bg-[#1D67A8] text-white",
+      card: "border-[#D8E1EC] bg-white hover:border-[#1D67A8]",
+      icon: "bg-[#E7F0FC] text-[#1D67A8]",
+      arrow: "border-[#C7D1DE] text-[#1D67A8]",
     },
   }[tone];
 
-  const cardClassName = `group grid min-h-[118px] grid-cols-[72px_1fr_42px] items-center gap-5 rounded-[8px] border p-6 text-left shadow-none transition hover:-translate-y-0.5 hover:shadow-[0_18px_42px_-38px_rgba(20,35,58,0.42)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#23734F] ${toneClass.card}`;
+  const cardClassName = `group grid min-h-[96px] grid-cols-[54px_1fr_34px] items-center gap-4 rounded-[12px] border p-4 text-left shadow-[0_16px_38px_-34px_rgba(15,34,62,0.4)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_44px_-34px_rgba(15,34,62,0.42)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#23734F] ${toneClass.card}`;
   const content = (
     <>
-      <span className={`flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-[10px] ${toneClass.icon}`}>
-        <Icon className="h-9 w-9" />
+      <span className={`flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-[10px] ${toneClass.icon}`}>
+        <Icon className="h-7 w-7" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[23px] text-[#101A2E]" style={{ fontWeight: 900 }}>
+        <span className="block text-[19px] text-[#101A2E]" style={{ fontWeight: 880 }}>
           {title}
         </span>
       </span>
-      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition group-hover:translate-x-1 ${toneClass.arrow}`}>
+      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border bg-white transition group-hover:translate-x-1 ${toneClass.arrow}`}>
         <ChevronRight className="h-5 w-5" />
       </span>
     </>
@@ -97,12 +97,12 @@ export function MobileFeatureCard({
     <a
       id={id}
       href={href}
-      className="flex min-h-[148px] flex-col items-center justify-center rounded-[12px] border border-[#C6D1DE] bg-white px-3 text-center shadow-[0_16px_42px_-32px_rgba(0,0,0,0.45)]"
+      className="flex min-h-[124px] flex-col items-center justify-center rounded-[14px] border border-[#C6D1DE] bg-white px-3 text-center shadow-[0_16px_36px_-32px_rgba(15,34,62,0.42)]"
     >
-      <span className={`flex h-[74px] w-[74px] items-center justify-center rounded-full ${toneClass}`}>
-        <Icon className="h-9 w-9" />
+      <span className={`flex h-[58px] w-[58px] items-center justify-center rounded-[14px] ${toneClass}`}>
+        <Icon className="h-7 w-7" />
       </span>
-      <span className="mt-4 text-[21px] leading-tight text-[#101A2E]" style={{ fontWeight: 900 }}>
+      <span className="mt-3 text-[18px] leading-tight text-[#101A2E]" style={{ fontWeight: 880 }}>
         {title}
       </span>
     </a>

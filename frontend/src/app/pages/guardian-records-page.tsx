@@ -67,7 +67,7 @@ function RecordList({
   }, [filteredDetails.length, filterMonth, filterYear, pageSize, selectedResident?.residentId]);
 
   return (
-    <section className="rounded-[12px] border border-[#C6D1DE] bg-white p-5">
+    <section className="rounded-[14px] border border-[#C6D1DE] bg-white p-5 shadow-[0_18px_44px_-40px_rgba(15,34,62,0.34)]">
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
           <h2 className="flex items-center gap-2 text-[21px] text-[#13233C]" style={{ fontWeight: 900 }}>
@@ -242,17 +242,17 @@ export function GuardianRecordsPage() {
   const calendarDays = useMemo(() => getMonthCalendarDays(monthValue), [monthValue]);
   const selectedDateDetails = selectedDate ? detailsByDate.get(selectedDate) ?? [] : [];
   return (
-    <div className="min-h-[var(--app-vh)] bg-white text-[#101A2E]">
+    <div className="min-h-[var(--app-vh)] bg-[#F5F8FB] text-[#101A2E]">
       <GuardianHeader guardianName={guardianName} active="records" />
 
       <GuardianPageMain>
         <GuardianBackLink variant="mobileButton" />
 
         <section className="border-b border-[#DDE5EE] pb-5">
-          <h1 className="break-keep text-[34px] leading-tight text-[#07162E] md:text-[44px]" style={{ fontWeight: 930 }}>
+          <h1 className="break-keep text-[30px] leading-tight text-[#07162E] md:text-[38px]" style={{ fontWeight: 900 }}>
             기록 보기
           </h1>
-          <p className="mt-3 max-w-[760px] break-keep text-[16px] leading-relaxed text-[#526072]">
+          <p className="mt-2 max-w-[760px] break-keep text-[15px] leading-relaxed text-[#526072]">
             기록이 있는 날짜를 달력에서 확인할 수 있어요.
           </p>
         </section>
@@ -264,7 +264,7 @@ export function GuardianRecordsPage() {
         ) : null}
 
         <section className={`grid gap-6 ${selectedDate ? "xl:grid-cols-[minmax(0,1fr)_420px]" : ""}`}>
-          <section className="rounded-[12px] border border-[#C6D1DE] bg-white p-3 md:p-7">
+          <section className="rounded-[14px] border border-[#C6D1DE] bg-white p-3 shadow-[0_18px_44px_-40px_rgba(15,34,62,0.34)] md:p-6">
             <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <GuardianMonthNavigator
                 monthValue={monthValue}
