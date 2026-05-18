@@ -20,6 +20,10 @@ export class ApiError extends Error {
   }
 }
 
+export function buildKakaoOAuthLoginUrl(redirectUri: string) {
+  return `${API_BASE_URL}/api/oauth2/authorization/kakao?redirect_uri=${encodeURIComponent(redirectUri)}`;
+}
+
 function resolveApiUrl(path: string) {
   if (/^https?:\/\//.test(path)) {
     return path;
@@ -65,8 +69,7 @@ function clearGuardianOAuthAttempt() {
 function resolveLoginRedirect() {
   const { pathname, search } = window.location;
   if (isGuardianPath(pathname)) {
-    const redirectUri = encodeURIComponent(`${window.location.origin}${pathname}${search}`);
-    return `${API_BASE_URL}/api/oauth2/authorization/kakao?redirect_uri=${redirectUri}`;
+    return buildKakaoOAuthLoginUrl(`${window.location.origin}${pathname}${search}`);
   }
   return "/admin/login";
 }
@@ -81,10 +84,32 @@ function logApiError(method: string, url: string, error: unknown) {
   console.error(`[api] ${method} ${url} failed`, error);
 }
 
+function getFallbackErrorMessage(status: number) {
+  if ([502, 503, 504].includes(status)) {
+    return "서버가 일시적으로 응답하지 않습니다. 잠시 후 다시 시도해 주세요.";
+  }
+  if (status >= 500) {
+    return "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.";
+  }
+  return "";
+}
+
+function looksLikeHtmlError(text: string, contentType: string | null) {
+  const normalizedContentType = contentType?.toLowerCase() ?? "";
+  const trimmed = text.trim().toLowerCase();
+  return (
+    normalizedContentType.includes("text/html") ||
+    trimmed.startsWith("<!doctype html") ||
+    trimmed.startsWith("<html") ||
+    trimmed.includes("<body")
+  );
+}
+
 async function parseErrorBody(response: Response) {
   try {
     const text = await response.text();
-    if (!text) return "";
+    const fallbackMessage = getFallbackErrorMessage(response.status);
+    if (!text) return fallbackMessage;
     try {
       const json = JSON.parse(text);
       if (json && typeof json === "object" && typeof json.message === "string") {
@@ -93,9 +118,14 @@ async function parseErrorBody(response: Response) {
     } catch {
       // 평문 응답이거나 JSON 파싱 실패 — 원문 그대로 반환
     }
+
+    if (looksLikeHtmlError(text, response.headers.get("content-type"))) {
+      return fallbackMessage || `요청 처리 중 오류가 발생했습니다. (${response.status})`;
+    }
+
     return text;
   } catch {
-    return "";
+    return getFallbackErrorMessage(response.status);
   }
 }
 

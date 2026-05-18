@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import App from "./app/App.tsx";
+import App from "./app/App";
 import { captureInstallPromptEvent, ensurePwaServiceWorker } from "./app/lib/pwa-install";
 import "./styles/index.css";
 

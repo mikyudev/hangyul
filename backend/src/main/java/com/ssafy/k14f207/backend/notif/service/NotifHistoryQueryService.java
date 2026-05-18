@@ -6,6 +6,8 @@ import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
 import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifItemDetailResponse;
+import com.ssafy.k14f207.backend.notif.dto.response.NotifResidentSummaryItemResponse;
+import com.ssafy.k14f207.backend.notif.dto.response.NotifResidentSummaryListResponse;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifUploadItemListResponse;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifUploadItemResponse;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifUploadListResponse;
@@ -40,6 +42,23 @@ public class NotifHistoryQueryService {
                 .map(NotifUploadSummaryResponse::from)
                 .toList();
         return NotifUploadListResponse.from(uploads);
+    }
+
+    @Transactional(readOnly = true)
+    public NotifResidentSummaryListResponse listResidentSummaries(
+            UserPrincipal userPrincipal,
+            LocalDate startDate,
+            LocalDate endDate
+    ) {
+        Long facilityId = resolveFacilityId(userPrincipal);
+        validateDateRange(startDate, endDate);
+
+        List<NotifResidentSummaryItemResponse> items = appNotificationRepository
+                .findResidentSummariesByFacilityIdAndTargetDateRange(facilityId, startDate, endDate)
+                .stream()
+                .map(NotifResidentSummaryItemResponse::from)
+                .toList();
+        return NotifResidentSummaryListResponse.from(items);
     }
 
     @Transactional(readOnly = true)

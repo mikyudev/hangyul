@@ -1,14 +1,9 @@
 import type {
-  Guardian,
-  MessageChannel,
-  Resident,
-  ResidentStatus,
-} from "../admin-residents/types";
-import type {
   ConsentStatus,
   GuardianDetail as ApiGuardianDetail,
   ResidentDetail as ApiResidentDetail,
 } from "../../lib/management-api";
+import type { GuardianProfile, MessageChannel, ResidentProfile, ResidentStatus } from "./types";
 
 export const residentStatusOptions: ResidentStatus[] = ["일반", "특이사항", "검토 필요"];
 export const consentStatusOptions: ConsentStatus[] = ["CONSENTED", "REVOKED", "PENDING", "MATCHING_FAILED"];
@@ -36,7 +31,7 @@ export function dotDate(iso: string | null | undefined): string {
   return iso ? iso.replaceAll("-", ".") : "";
 }
 
-export function backendToResident(detail: ApiResidentDetail): Resident {
+export function backendToResident(detail: ApiResidentDetail): ResidentProfile {
   return {
     id: String(detail.residentId),
     name: detail.name,
@@ -54,7 +49,8 @@ export function backendToGuardian(
   detail: ApiGuardianDetail,
   linkedResidentId: string,
   relationship: string | null,
-): Guardian {
+  consentStatus: ConsentStatus | null = null,
+): GuardianProfile {
   return {
     id: String(detail.guardianId),
     name: detail.name,
@@ -62,7 +58,7 @@ export function backendToGuardian(
     phone: detail.phone,
     residentId: linkedResidentId,
     channel: "알림톡",
-    consentStatus: "PENDING",
+    consentStatus: consentStatus ?? "PENDING",
     lastSent: "미발송",
   };
 }

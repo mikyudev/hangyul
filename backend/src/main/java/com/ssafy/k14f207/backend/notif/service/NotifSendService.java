@@ -31,11 +31,13 @@ import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
 import com.ssafy.k14f207.backend.records.repository.Repository;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -91,27 +93,28 @@ public class NotifSendService {
         List<DispatchPlan> plans = new ArrayList<>();
         Map<Long, Integer> dispatchedPerRecord = new LinkedHashMap<>();
         Map<Long, Integer> skippedPerRecord = new LinkedHashMap<>();
+        Map<Long, List<ResidentGuardian>> consentedMappingsByResidentId = loadConsentedMappingsByResidentId(recordsById.values());
+        Map<Long, Guardian> guardiansById = loadGuardiansById(consentedMappingsByResidentId);
+        Map<Long, String> normalizedPhoneByGuardianId = new LinkedHashMap<>();
+        String detailLinkHost = resolveValidatedDetailLinkHost();
 
         for (Long id : uniqueIds) {
             RefinedRecord record = recordsById.get(id);
             dispatchedPerRecord.put(id, 0);
             skippedPerRecord.put(id, 0);
 
-            List<ResidentGuardian> mappings = residentGuardianRepository
-                    .findByResidentIdAndConsentStatus(record.getResident().getId(), ConsentStatus.CONSENTED);
+            List<ResidentGuardian> mappings = consentedMappingsByResidentId.getOrDefault(
+                    record.getResident().getId(),
+                    List.of()
+            );
 
             if (mappings.isEmpty()) {
                 skippedPerRecord.put(id, 1);
                 continue;
             }
 
-            List<Long> guardianIds = mappings.stream().map(ResidentGuardian::getGuardianId).toList();
-            Map<Long, Guardian> guardiansById = new LinkedHashMap<>();
-            for (Guardian guardian : guardianRepository.findAllById(guardianIds)) {
-                guardiansById.put(guardian.getId(), guardian);
-            }
-
-            for (Long guardianId : guardianIds) {
+            for (ResidentGuardian mapping : mappings) {
+                Long guardianId = mapping.getGuardianId();
                 Guardian guardian = guardiansById.get(guardianId);
                 if (guardian == null) {
                     log.warn("Guardian id={} missing despite mapping for resident={}", guardianId, record.getResident().getId());
@@ -137,7 +140,7 @@ public class NotifSendService {
                 );
                 AppNotification saved = appNotificationRepository.save(notification);
 
-                String detailLink = buildGuardianDetailLink(record);
+                String detailLink = buildGuardianDetailLink(detailLinkHost, record);
                 Map<String, String> variables = templateVariableBuilder.buildWithDetailLink(
                         record,
                         record.getResident(),
@@ -147,7 +150,7 @@ public class NotifSendService {
                 );
 
                 SolapiMessage message = SolapiMessage.builder()
-                        .to(normalizePhone(guardian.getPhone()))
+                        .to(resolveNormalizedPhone(normalizedPhoneByGuardianId, guardian))
                         .from(solapiProperties.getSenderPhone())
                         .kakaoOptions(SolapiKakaoOptions.builder()
                                 .pfId(solapiProperties.getPfId())
@@ -165,6 +168,40 @@ public class NotifSendService {
         return new DispatchPreparation(plans, uniqueIds, recordsById, facility.getId(), dispatchedPerRecord, skippedPerRecord);
     }
 
+    private Map<Long, List<ResidentGuardian>> loadConsentedMappingsByResidentId(Collection<RefinedRecord> records) {
+        List<Long> residentIds = records.stream()
+                .map(record -> record.getResident().getId())
+                .distinct()
+                .toList();
+        if (residentIds.isEmpty()) {
+            return Map.of();
+        }
+        List<ResidentGuardian> mappings = residentGuardianRepository
+                .findByResidentIdInAndConsentStatus(residentIds, ConsentStatus.CONSENTED);
+        return mappings.stream().collect(Collectors.groupingBy(ResidentGuardian::getResidentId));
+    }
+
+    private Map<Long, Guardian> loadGuardiansById(Map<Long, List<ResidentGuardian>> mappingsByResidentId) {
+        Set<Long> guardianIds = new HashSet<>();
+        for (List<ResidentGuardian> mappings : mappingsByResidentId.values()) {
+            for (ResidentGuardian mapping : mappings) {
+                guardianIds.add(mapping.getGuardianId());
+            }
+        }
+        return loadGuardiansById(guardianIds);
+    }
+
+    private Map<Long, Guardian> loadGuardiansById(Collection<Long> guardianIds) {
+        if (guardianIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Guardian> guardiansById = new LinkedHashMap<>();
+        for (Guardian guardian : guardianRepository.findAllById(guardianIds)) {
+            guardiansById.put(guardian.getId(), guardian);
+        }
+        return guardiansById;
+    }
+
     @Transactional
     public NotifSendResponse persistAndAudit(
             DispatchPreparation preparation,
@@ -178,10 +215,13 @@ public class NotifSendService {
         Map<Long, Integer> failedPerRecord = initializedCounter(preparation.recordIds());
         Map<Long, Integer> dispatchedPerRecord = new LinkedHashMap<>(preparation.dispatchedPerRecord());
         Map<Long, Integer> scheduledPerRecord = initializedCounter(preparation.recordIds());
+        Map<Long, AppNotification> notificationsById = loadNotificationsByPlans(preparation.plans());
 
         for (DispatchPlan plan : preparation.plans()) {
-            AppNotification notification = appNotificationRepository.findById(plan.notificationId())
-                    .orElseThrow(() -> new IllegalStateException("AppNotification not found id=" + plan.notificationId()));
+            AppNotification notification = requireNotification(
+                    notificationsById,
+                    plan.notificationId()
+            );
 
             String to = plan.message().getTo();
             if (failedTos.contains(to)) {
@@ -197,6 +237,33 @@ public class NotifSendService {
         return finalizeAndAudit(preparation, dispatchedPerRecord, scheduledPerRecord, failedPerRecord, null, userPrincipal);
     }
 
+    private Map<Long, AppNotification> loadNotificationsByPlans(List<DispatchPlan> plans) {
+        List<Long> notificationIds = plans.stream()
+                .map(DispatchPlan::notificationId)
+                .distinct()
+                .toList();
+        return loadNotificationsById(notificationIds);
+    }
+
+    private Map<Long, AppNotification> loadNotificationsById(Collection<Long> notificationIds) {
+        if (notificationIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, AppNotification> notificationsById = new LinkedHashMap<>();
+        for (AppNotification notification : appNotificationRepository.findAllById(notificationIds)) {
+            notificationsById.put(notification.getId(), notification);
+        }
+        return notificationsById;
+    }
+
+    private AppNotification requireNotification(Map<Long, AppNotification> notificationsById, Long notificationId) {
+        AppNotification notification = notificationsById.get(notificationId);
+        if (notification == null) {
+            throw new IllegalStateException("AppNotification not found id=" + notificationId);
+        }
+        return notification;
+    }
+
     @Transactional
     public NotifSendResponse persistScheduledAndAudit(
             DispatchPreparation preparation,
@@ -210,10 +277,13 @@ public class NotifSendService {
         Map<Long, Integer> dispatchedPerRecord = initializedCounter(preparation.recordIds());
         Map<Long, Integer> scheduledPerRecord = new LinkedHashMap<>(preparation.dispatchedPerRecord());
         Map<Long, Integer> failedPerRecord = initializedCounter(preparation.recordIds());
+        Map<Long, AppNotification> notificationsById = loadNotificationsByPlans(preparation.plans());
 
         for (DispatchPlan plan : preparation.plans()) {
-            AppNotification notification = appNotificationRepository.findById(plan.notificationId())
-                    .orElseThrow(() -> new IllegalStateException("AppNotification not found id=" + plan.notificationId()));
+            AppNotification notification = requireNotification(
+                    notificationsById,
+                    plan.notificationId()
+            );
 
             String to = plan.message().getTo();
             if (failedTos.contains(to)) {
@@ -238,10 +308,13 @@ public class NotifSendService {
         Map<Long, Integer> failedPerRecord = initializedCounter(preparation.recordIds());
         Map<Long, Integer> dispatchedPerRecord = new LinkedHashMap<>(preparation.dispatchedPerRecord());
         Map<Long, Integer> scheduledPerRecord = initializedCounter(preparation.recordIds());
+        Map<Long, AppNotification> notificationsById = loadNotificationsByPlans(preparation.plans());
 
         for (DispatchPlan plan : preparation.plans()) {
-            AppNotification notification = appNotificationRepository.findById(plan.notificationId())
-                    .orElseThrow(() -> new IllegalStateException("AppNotification not found id=" + plan.notificationId()));
+            AppNotification notification = requireNotification(
+                    notificationsById,
+                    plan.notificationId()
+            );
             notification.markFailed(reason);
             failedPerRecord.merge(plan.refinedRecordId(), 1, Integer::sum);
             dispatchedPerRecord.merge(plan.refinedRecordId(), -1, Integer::sum);
@@ -328,12 +401,18 @@ public class NotifSendService {
         return PhoneNumbers.normalizeKorean(phone);
     }
 
-    private String buildGuardianDetailLink(RefinedRecord record) {
-        String detailLinkHost = normalizeDetailLinkHost(solapiProperties.getDetailLinkHost());
-        if (detailLinkHost.isBlank()) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "SOLAPI_DETAIL_LINK_HOST is required.");
-        }
+    private String resolveNormalizedPhone(Map<Long, String> normalizedPhoneByGuardianId, Guardian guardian) {
+        return normalizedPhoneByGuardianId.computeIfAbsent(
+                guardian.getId(),
+                ignored -> normalizePhone(guardian.getPhone())
+        );
+    }
 
+    private String buildGuardianDetailLink(RefinedRecord record) {
+        return buildGuardianDetailLink(resolveValidatedDetailLinkHost(), record);
+    }
+
+    private String buildGuardianDetailLink(String detailLinkHost, RefinedRecord record) {
         return detailLinkHost
                 + "/guardian/detail?residentId="
                 + record.getResident().getId()
@@ -341,6 +420,14 @@ public class NotifSendService {
                 + record.getId()
                 + "&facilityId="
                 + record.getResident().getFacilityId();
+    }
+
+    private String resolveValidatedDetailLinkHost() {
+        String detailLinkHost = normalizeDetailLinkHost(solapiProperties.getDetailLinkHost());
+        if (detailLinkHost.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "SOLAPI_DETAIL_LINK_HOST is required.");
+        }
+        return detailLinkHost;
     }
 
     private String normalizeDetailLinkHost(String host) {

@@ -13,8 +13,8 @@ import {
 import { AdminFooter } from "../components/admin-dashboard/admin-footer";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import {
-  getResidentDetail,
   listGuardians,
+  listResidentGuardianLinks,
   listResidents,
 } from "../lib/management-api";
 
@@ -43,6 +43,7 @@ type SearchItem = {
   icon: LucideIcon;
   tags: string[];
   locationTags: string[];
+  searchText: string;
 };
 
 type SortKey = "relevance" | "name" | "kind" | "recent";
@@ -158,14 +159,12 @@ function getSelectedFiltersByGroup(filters: string[], filterGroupByValue: Map<st
   }, new Map<FilterGroupId, string[]>());
 }
 
-function itemMatchesSelectedFilters(
+function itemMatchesSelectedFilterGroups(
   item: SearchItem,
-  filters: string[],
-  filterGroupByValue: Map<string, FilterGroupId>,
+  selectedByGroup: Map<FilterGroupId, string[]>,
 ) {
-  if (filters.length === 0) return true;
+  if (selectedByGroup.size === 0) return true;
 
-  const selectedByGroup = getSelectedFiltersByGroup(filters, filterGroupByValue);
   return Array.from(selectedByGroup.entries()).every(([groupId, values]) => {
     if (groupId === "kind") {
       return values.includes(item.kind);
@@ -177,6 +176,10 @@ function itemMatchesSelectedFilters(
 
     return values.some((value) => item.tags.includes(value));
   });
+}
+
+function buildSearchText(item: Omit<SearchItem, "searchText">) {
+  return [item.kind, item.title, item.description, item.meta, ...item.tags].join(" ").toLowerCase();
 }
 
 function relevanceScore(item: SearchItem, query: string, filters: string[]) {
@@ -199,40 +202,33 @@ function relevanceScore(item: SearchItem, query: string, filters: string[]) {
 }
 
 async function loadSearchItems(): Promise<SearchItem[]> {
-  const [residentsResult, guardiansResult] = await Promise.all([
+  const [residentsResult, guardiansResult, residentGuardianLinksResult] = await Promise.all([
     listResidents(),
     listGuardians(),
+    listResidentGuardianLinks(),
   ]);
 
-  // 보호자→연결 입소자 매핑을 위해 입소자 detail을 병렬 조회
-  const details = await Promise.all(
-    residentsResult.residents.map((r) =>
-      getResidentDetail(r.residentId).catch(() => null),
-    ),
-  );
-  const residentGuardianTags = new Map<number, string[]>();
+  const residentGuardianTagSets = new Map<number, Set<string>>();
   const guardianResidentMap = new Map<
     number,
     Array<{ name: string; room: string | null; relationship: string | null; consentStatus?: string }>
   >();
 
-  for (const detail of details) {
-    if (!detail) continue;
-    residentGuardianTags.set(
-      detail.residentId,
-      uniqueValues(detail.guardians.map((guardian) => guardian.relationship)),
-    );
-
-    for (const link of detail.guardians) {
-      const links = guardianResidentMap.get(link.guardianId) ?? [];
-      links.push({
-        name: detail.name,
-        room: detail.room,
-        relationship: link.relationship,
-        consentStatus: link.consentStatus,
-      });
-      guardianResidentMap.set(link.guardianId, links);
+  for (const link of residentGuardianLinksResult.links) {
+    if (link.relationship) {
+      const tags = residentGuardianTagSets.get(link.residentId) ?? new Set<string>();
+      tags.add(link.relationship);
+      residentGuardianTagSets.set(link.residentId, tags);
     }
+
+    const links = guardianResidentMap.get(link.guardianId) ?? [];
+    links.push({
+      name: link.residentName,
+      room: link.room,
+      relationship: link.relationship,
+      consentStatus: link.consentStatus,
+    });
+    guardianResidentMap.set(link.guardianId, links);
   }
 
   const residentItems: SearchItem[] = residentsResult.residents.map((resident) => {
@@ -240,7 +236,7 @@ async function loadSearchItems(): Promise<SearchItem[]> {
     const room = resident.room ?? "";
     const locations = locationFilterTags(resident.room);
     const admission = dotDate(resident.admittedAt);
-    return {
+    const baseItem: Omit<SearchItem, "searchText"> = {
       id: `resident-${resident.residentId}`,
       kind: "입소자",
       title: resident.name,
@@ -254,8 +250,14 @@ async function loadSearchItems(): Promise<SearchItem[]> {
         resident.name,
         ...locations,
         admission,
-        ...(residentGuardianTags.get(resident.residentId) ?? []),
+        ...(residentGuardianTagSets.has(resident.residentId)
+          ? Array.from(residentGuardianTagSets.get(resident.residentId) ?? [])
+          : []),
       ].filter(Boolean),
+    };
+    return {
+      ...baseItem,
+      searchText: buildSearchText(baseItem),
     };
   });
 
@@ -270,7 +272,7 @@ async function loadSearchItems(): Promise<SearchItem[]> {
         : [consentStatusFilterTag(undefined)],
     );
 
-    return {
+    const baseItem: Omit<SearchItem, "searchText"> = {
       id: `guardian-${guardian.guardianId}`,
       kind: "보호자",
       title: guardian.name,
@@ -290,6 +292,10 @@ async function loadSearchItems(): Promise<SearchItem[]> {
         ...statusTags,
         ...linkLocations,
       ].filter(Boolean),
+    };
+    return {
+      ...baseItem,
+      searchText: buildSearchText(baseItem),
     };
   });
 
@@ -311,6 +317,9 @@ export function AdminSearchPage() {
   const [selectedFilters, setSelectedFilters] = useState<string[]>([]);
   const [sortKey, setSortKey] = useState<SortKey>("relevance");
   const [items, setItems] = useState<SearchItem[]>([]);
+  const [itemsLoading, setItemsLoading] = useState(false);
+  const [hasLoadedItems, setHasLoadedItems] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const filterGroups = useMemo<FilterGroup[]>(() => {
     const locationValues = sortLocationValues(uniqueValues(items.flatMap((item) => item.locationTags)));
     return BASE_FILTER_GROUPS.map((group) =>
@@ -326,12 +335,6 @@ export function AdminSearchPage() {
   const statusFiltersEnabled = selectedFilters.includes("보호자");
 
   useEffect(() => {
-    void loadSearchItems()
-      .then(setItems)
-      .catch(() => setItems([]));
-  }, []);
-
-  useEffect(() => {
     setSelectedFilters((current) => {
       const next = current.filter((filter) => filterGroupByValue.has(filter));
       return next.length === current.length ? current : next;
@@ -339,16 +342,34 @@ export function AdminSearchPage() {
   }, [filterGroupByValue]);
 
   const searched = submittedQuery.length > 0 || selectedFilters.length > 0;
+
+  useEffect(() => {
+    if (!searched || hasLoadedItems || itemsLoading) return;
+    void (async () => {
+      setItemsLoading(true);
+      setLoadError(null);
+      try {
+        const loaded = await loadSearchItems();
+        setItems(loaded);
+      } catch {
+        setItems([]);
+        setLoadError("검색 데이터를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      } finally {
+        setHasLoadedItems(true);
+        setItemsLoading(false);
+      }
+    })();
+  }, [searched, hasLoadedItems, itemsLoading]);
+
   const normalizedQuery = submittedQuery.toLowerCase();
   const results = useMemo(() => {
     if (!searched) return [];
+    if (itemsLoading) return [];
 
+    const selectedByGroup = getSelectedFiltersByGroup(selectedFilters, filterGroupByValue);
     const filtered = items.filter((item) => {
-      const haystack = [item.kind, item.title, item.description, item.meta, ...item.tags]
-        .join(" ")
-        .toLowerCase();
-      const queryMatches = normalizedQuery.length === 0 || haystack.includes(normalizedQuery);
-      const filterMatches = itemMatchesSelectedFilters(item, selectedFilters, filterGroupByValue);
+      const queryMatches = normalizedQuery.length === 0 || item.searchText.includes(normalizedQuery);
+      const filterMatches = itemMatchesSelectedFilterGroups(item, selectedByGroup);
 
       return queryMatches && filterMatches;
     });
@@ -364,11 +385,14 @@ export function AdminSearchPage() {
         compareKoreanText(a.title, b.title)
       );
     });
-  }, [filterGroupByValue, items, normalizedQuery, searched, selectedFilters, sortKey]);
+  }, [filterGroupByValue, items, itemsLoading, normalizedQuery, searched, selectedFilters, sortKey]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextQuery = query.trim();
+    if (loadError) {
+      setHasLoadedItems(false);
+    }
     setSubmittedQuery(nextQuery);
     const nextPath = nextQuery ? `/admin/search?q=${encodeURIComponent(nextQuery)}` : "/admin/search";
     window.history.replaceState(null, "", nextPath);
@@ -542,7 +566,9 @@ export function AdminSearchPage() {
                     검색 결과
                   </h2>
                   {searched ? (
-                    <span className="text-[12.5px] tabular-nums text-[#718093]">{results.length}건</span>
+                    <span className="text-[12.5px] tabular-nums text-[#718093]">
+                      {itemsLoading ? "불러오는 중" : `${results.length}건`}
+                    </span>
                   ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -575,6 +601,17 @@ export function AdminSearchPage() {
               {!searched ? (
                 <div className="flex min-h-[360px] items-center justify-center border-y border-dashed border-[#D8E0EA] text-center text-[14px] text-[#7A8898]">
                   검색어와 필터를 기다리는 중
+                </div>
+              ) : itemsLoading ? (
+                <div className="flex min-h-[360px] items-center justify-center border-y border-[#DCE3EC] text-center text-[14px] text-[#7A8898]">
+                  검색 데이터를 불러오는 중입니다.
+                </div>
+              ) : loadError ? (
+                <div className="flex min-h-[360px] flex-col items-center justify-center border-y border-[#DCE3EC] text-center">
+                  <p className="text-[15px] text-[#172033]" style={{ fontWeight: 760 }}>
+                    검색 데이터를 불러오지 못했습니다.
+                  </p>
+                  <p className="mt-1 text-[13px] text-[#7A8898]">{loadError}</p>
                 </div>
               ) : results.length > 0 ? (
                 <div className="border-t border-[#DCE3EC]">

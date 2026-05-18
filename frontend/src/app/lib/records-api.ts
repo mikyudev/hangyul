@@ -1,4 +1,4 @@
-import { apiFetch } from "./api-client";
+import { ApiError, apiFetch } from "./api-client";
 import { API_PATH_FNS, API_PATHS } from "./api-paths";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
@@ -11,17 +11,6 @@ export type DraftSummary = {
   residentName: string;
   previewText: string;
   approvalStatus: string;
-  updatedAt: string;
-};
-
-export type DraftDetail = {
-  draftId: number;
-  residentId: number;
-  residentName: string;
-  originalText: string;
-  refinedText: string;
-  approvalStatus: string;
-  recordDate: string;
   updatedAt: string;
 };
 
@@ -48,7 +37,7 @@ export type EditResponse = {
   approvalStatus: string;
 };
 
-export type ApproveDuplicateTarget = {
+type ApproveDuplicateTarget = {
   draftId: number;
   residentId: number;
   residentName: string;
@@ -139,11 +128,6 @@ async function parseData<T>(response: Response): Promise<T> {
 
 export async function getDrafts(): Promise<{ drafts: DraftSummary[]; totalCount: number }> {
   const res = await apiFetch(API_PATHS.records.drafts);
-  return parseData(res);
-}
-
-export async function getDraftDetail(draftId: number): Promise<DraftDetail> {
-  const res = await apiFetch(API_PATH_FNS.draft(draftId));
   return parseData(res);
 }
 
@@ -243,7 +227,7 @@ export type ProgramListItem = {
   createdAt: string;
 };
 
-export type ProgramPhotoItem = {
+type ProgramPhotoItem = {
   photoId: number;
   photoUrl: string;
   uploadedAt: string;
@@ -258,6 +242,7 @@ export type ProgramPhotoUploadResult = {
 export type GuardianPortalPhotoItem = {
   photoId: number;
   programId: number;
+  targetDate?: string | null;
   photoUrl: string;
   uploadedAt: string;
 };
@@ -272,7 +257,7 @@ export type GuardianPortalPhotoPage = {
   photos: GuardianPortalPhotoItem[];
 };
 
-export type GuardianPortalProgramItem = {
+type GuardianPortalProgramItem = {
   programId: number;
   targetDate: string;
   attended: boolean | null;
@@ -306,7 +291,7 @@ export async function listPrograms(params?: {
   return parseData(res);
 }
 
-export type ProgramParticipantItem = {
+type ProgramParticipantItem = {
   participantId: number;
   residentId: number | null;
   residentName: string | null;
@@ -386,7 +371,7 @@ export type MonthlyProgramRawDay = {
   programs: MonthlyProgramRawProgram[];
 };
 
-export type MonthlyProgramRawData = {
+type MonthlyProgramRawData = {
   year: number;
   month: number;
   monthStartDate: string;
@@ -424,6 +409,30 @@ export async function getMonthlyProgram(month: string): Promise<MonthlyProgramDe
   return parseData(res);
 }
 
+export async function getGuardianMonthlyProgram(
+  month: string,
+  facilityId: number,
+): Promise<MonthlyProgramDetail> {
+  const search = new URLSearchParams({ month, facilityId: String(facilityId) });
+  const res = await apiFetch(`${API_PATHS.guardianPortal.monthlyPrograms}?${search.toString()}`);
+  return parseData(res);
+}
+
+export function isMonthlyProgramMissingError(error: unknown) {
+  return error instanceof ApiError && error.status === 404;
+}
+
+export async function listGuardianPrograms(
+  facilityId: number,
+  params?: { from?: string; to?: string },
+): Promise<{ programs: ProgramListItem[]; totalCount: number }> {
+  const search = new URLSearchParams({ facilityId: String(facilityId) });
+  if (params?.from) search.set("from", params.from);
+  if (params?.to) search.set("to", params.to);
+  const res = await apiFetch(`${API_PATHS.guardianPortal.programs}?${search.toString()}`);
+  return parseData(res);
+}
+
 export async function uploadMonthlyPrograms(file: File): Promise<MonthlyProgramUploadResult> {
   const form = new FormData();
   form.append("file", file);
@@ -441,17 +450,6 @@ export async function monthlyProgramDecision(
   const res = await apiFetch(API_PATH_FNS.monthlyProgramDecision(pendingUploadId), {
     method: "POST",
     body: { decision },
-  });
-  return parseData(res);
-}
-
-export async function updateMonthlyProgram(
-  monthlyProgramId: number,
-  rawData: MonthlyProgramRawData,
-): Promise<MonthlyProgramDetail> {
-  const res = await apiFetch(API_PATH_FNS.monthlyProgram(monthlyProgramId), {
-    method: "PATCH",
-    body: { rawData },
   });
   return parseData(res);
 }
@@ -489,6 +487,7 @@ export type GuardianPortalResident = {
   residentId: number;
   facilityId: number;
   residentName: string;
+  facilityName?: string | null;
   room: string | null;
 };
 
@@ -550,6 +549,21 @@ export async function listGuardianPortalDetailPhotos(
   const res = await apiFetch(
     `${API_PATH_FNS.guardianPortalDetailPhotos(residentId, detailId)}?${search.toString()}`,
   );
+  return parseData(res);
+}
+
+export async function listGuardianPortalResidentPhotos(
+  residentId: number,
+  facilityId: number,
+  page = 0,
+  size = 80,
+): Promise<GuardianPortalPhotoPage> {
+  const search = new URLSearchParams({
+    facilityId: String(facilityId),
+    page: String(page),
+    size: String(size),
+  });
+  const res = await apiFetch(`${API_PATH_FNS.guardianPortalResidentPhotos(residentId)}?${search.toString()}`);
   return parseData(res);
 }
 

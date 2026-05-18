@@ -3,7 +3,7 @@ const SEND_DATE_KEY = "hangyeol.notif.sendDate";
 const SEND_TIME_KEY = "hangyeol.notif.sendTime";
 const LAST_RESERVATION_KEY = "hangyeol.notif.lastReservation";
 
-export const DEFAULT_SEND_TIME = "18:00";
+const DEFAULT_SEND_TIME = "18:00";
 
 export type ScheduledSendSettings = {
   enabled: boolean;
@@ -83,7 +83,7 @@ export function getScheduledSendOffsetDateTime(settings: ScheduledSendSettings) 
   return `${normalized.sendDate}T${normalized.sendTime}:00+09:00`;
 }
 
-export function getScheduledSendDate(settings: ScheduledSendSettings) {
+function getScheduledSendDate(settings: ScheduledSendSettings) {
   const normalized = normalizeScheduledSendSettings(settings);
   return new Date(`${normalized.sendDate}T${normalized.sendTime}:00`);
 }

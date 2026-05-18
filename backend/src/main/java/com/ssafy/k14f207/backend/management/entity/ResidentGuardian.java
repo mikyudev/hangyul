@@ -7,6 +7,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.OffsetDateTime;
@@ -18,6 +19,11 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(
         name = "resident_guardian",
+        indexes = {
+                @Index(name = "idx_res_guardian_resident_consent", columnList = "resident_id, consent_status"),
+                @Index(name = "idx_res_guardian_guardian_consent", columnList = "guardian_id, consent_status"),
+                @Index(name = "idx_res_guardian_resident_guardian", columnList = "resident_id, guardian_id")
+        },
         uniqueConstraints = @UniqueConstraint(columnNames = {"resident_id", "guardian_id"})
 )
 @Getter

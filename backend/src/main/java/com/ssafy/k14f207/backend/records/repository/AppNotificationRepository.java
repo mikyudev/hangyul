@@ -178,6 +178,43 @@ public interface AppNotificationRepository extends JpaRepository<AppNotification
             @Param("uploadId") Long uploadId
     );
 
+    @Query("""
+            select new com.ssafy.k14f207.backend.records.repository.NotifResidentSummaryProjection(
+                n.id,
+                n.uploadHistory.id,
+                n.refinedRecord.id,
+                n.refinedRecord.resident.id,
+                n.refinedRecord.resident.name,
+                n.refinedRecord.resident.room,
+                n.guardian.id,
+                n.guardian.name,
+                n.templateCode,
+                n.targetDate,
+                n.status,
+                n.sentAt,
+                n.createdAt,
+                n.failReason
+            )
+            from AppNotification n
+            where n.facility.id = :facilityId
+              and (
+                    :startDate is null
+                    or n.targetDate is null
+                    or n.targetDate >= :startDate
+              )
+              and (
+                    :endDate is null
+                    or n.targetDate is null
+                    or n.targetDate <= :endDate
+              )
+            order by n.createdAt desc, n.id desc
+            """)
+    List<NotifResidentSummaryProjection> findResidentSummariesByFacilityIdAndTargetDateRange(
+            @Param("facilityId") Long facilityId,
+            @Param("startDate") java.time.LocalDate startDate,
+            @Param("endDate") java.time.LocalDate endDate
+    );
+
     boolean existsByFacility_IdAndUploadHistory_Id(Long facilityId, Long uploadId);
 
     @Query("""

@@ -37,11 +37,10 @@ import {
   getAge,
   handleInternalNavigation,
 } from "../components/admin-person-detail/person-detail-ui";
-import type { Guardian, Resident } from "../components/admin-residents/types";
+import type { GuardianProfile, ResidentProfile } from "../components/admin-person-detail/types";
 import {
   getGuardianDetail,
   getResidentDetail,
-  listResidents,
   updateGuardianConsent,
   type ConsentStatus,
 } from "../lib/management-api";
@@ -77,13 +76,13 @@ function ResidentDetail({
   onConsentChange,
   consentBusyGuardianId,
 }: {
-  resident: Resident;
-  linkedGuardians: Guardian[];
+  resident: ResidentProfile;
+  linkedGuardians: GuardianProfile[];
   consentByGuardianId: Record<string, ConsentStatus | undefined>;
   onConsentChange: (guardianId: string, next: ConsentStatus) => void;
   consentBusyGuardianId: string | null;
 }) {
-  const [draft, setDraft] = useState<Resident>(resident);
+  const [draft, setDraft] = useState<ResidentProfile>(resident);
   const [editing, setEditing] = useState(false);
   const guardians = linkedGuardians;
   const latestGuardian = guardians[0];
@@ -226,11 +225,11 @@ function GuardianDetail({
   linkedResident,
   allResidents,
 }: {
-  guardian: Guardian;
-  linkedResident: Resident | undefined;
-  allResidents: Resident[];
+  guardian: GuardianProfile;
+  linkedResident: ResidentProfile | undefined;
+  allResidents: ResidentProfile[];
 }) {
-  const [draft, setDraft] = useState<Guardian>(guardian);
+  const [draft, setDraft] = useState<GuardianProfile>(guardian);
   const [editing, setEditing] = useState(false);
   const resident = linkedResident;
 
@@ -355,13 +354,13 @@ export function AdminPersonDetailPage() {
   const isGuardianPage = window.location.pathname.startsWith("/admin/guardians/");
   const idNum = Number(entityId);
 
-  const [resident, setResident] = useState<Resident | undefined>();
-  const [linkedGuardians, setLinkedGuardians] = useState<Guardian[]>([]);
+  const [resident, setResident] = useState<ResidentProfile | undefined>();
+  const [linkedGuardians, setLinkedGuardians] = useState<GuardianProfile[]>([]);
   const [consentByGuardianId, setConsentByGuardianId] = useState<Record<string, ConsentStatus | undefined>>({});
   const [consentBusyGuardianId, setConsentBusyGuardianId] = useState<string | null>(null);
-  const [guardian, setGuardian] = useState<Guardian | undefined>();
-  const [linkedResident, setLinkedResident] = useState<Resident | undefined>();
-  const [allResidents, setAllResidents] = useState<Resident[]>([]);
+  const [guardian, setGuardian] = useState<GuardianProfile | undefined>();
+  const [linkedResident, setLinkedResident] = useState<ResidentProfile | undefined>();
+  const [allResidents, setAllResidents] = useState<ResidentProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -375,22 +374,18 @@ export function AdminPersonDetailPage() {
     void (async () => {
       try {
         if (isGuardianPage) {
-          const [detail, residentsList] = await Promise.all([
-            getGuardianDetail(idNum),
-            listResidents(),
-          ]);
+          const detail = await getGuardianDetail(idNum);
           if (cancelled) return;
-          // 입소자 단순 매핑(상세 호출 없이 summary만 기반)
-          const allMapped: Resident[] = residentsList.residents.map((r) => ({
-            id: String(r.residentId),
-            name: r.name,
-            floor: deriveFloor(r.room),
-            room: r.room ?? "",
-            birthDate: r.birthDate ? dotDate(r.birthDate) : "1900.01.01",
-            admissionDate: dotDate(r.admittedAt),
+          const allMapped: ResidentProfile[] = detail.residents.map((resident) => ({
+            id: String(resident.residentId),
+            name: resident.residentName,
+            floor: deriveFloor(resident.room),
+            room: resident.room ?? "",
+            birthDate: resident.birthDate ? dotDate(resident.birthDate) : "1900.01.01",
+            admissionDate: resident.admittedAt ? dotDate(resident.admittedAt) : "",
             careLevel: "장기요양 등급 미정",
             status: "일반",
-            guardianIds: [],
+            guardianIds: [String(detail.guardianId)],
           }));
           const firstLink = detail.residents[0];
           const linkedRes = firstLink
@@ -401,6 +396,7 @@ export function AdminPersonDetailPage() {
               detail,
               firstLink ? String(firstLink.residentId) : "",
               firstLink?.relationship ?? null,
+              firstLink?.consentStatus ?? null,
             ),
           );
           setLinkedResident(linkedRes);

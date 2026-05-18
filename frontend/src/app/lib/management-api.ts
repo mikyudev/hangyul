@@ -39,7 +39,7 @@ export type ResidentSummary = {
   guardianCount: number;
 };
 
-export type ResidentGuardianSummary = {
+type ResidentGuardianSummary = {
   guardianId: number;
   name: string;
   phone: string;
@@ -66,12 +66,24 @@ export type GuardianSummary = {
   residentCount: number;
 };
 
-export type GuardianResidentSummary = {
+export type ResidentGuardianLinkItem = {
   residentId: number;
-  name: string;
+  residentName: string;
   room: string | null;
+  guardianId: number;
+  guardianName: string;
   relationship: string | null;
-  consentStatus?: ConsentStatus;
+  consentStatus: ConsentStatus | null;
+};
+
+type GuardianResidentSummary = {
+  residentId: number;
+  residentName: string;
+  room: string | null;
+  birthDate: string | null;
+  admittedAt: string | null;
+  relationship: string | null;
+  consentStatus?: ConsentStatus | null;
 };
 
 export type GuardianDetail = {
@@ -83,15 +95,85 @@ export type GuardianDetail = {
   residentCount: number;
 };
 
-export type ManagementCareDetailSummary = {
-  detailId: number;
-  residentId: number;
-  residentName: string;
-  recordDate: string;
-  updatedAt: string | null;
+type ResidentManagementSummaryResidentGuardian = {
+  guardianId: number;
+  name: string;
+  birthDate: string | null;
+  phone: string;
+  relationship: string | null;
+  consentStatus: ConsentStatus | null;
 };
 
-export type ManagementCareProgram = {
+type ResidentManagementSummaryResident = {
+  residentId: number;
+  name: string;
+  birthDate: string | null;
+  room: string | null;
+  admittedAt: string;
+  dischargedAt: string | null;
+  guardianCount: number;
+  guardians: ResidentManagementSummaryResidentGuardian[];
+};
+
+export type ResidentManagementSummaryGuardian = {
+  guardianId: number;
+  name: string;
+  birthDate: string | null;
+  phone: string;
+  residentId: number | null;
+  residentName: string | null;
+  residentRoom: string | null;
+  relationship: string | null;
+  consentStatus: ConsentStatus | null;
+};
+
+export type ResidentManagementSummaryResponse = {
+  residents: ResidentManagementSummaryResident[];
+  guardians: ResidentManagementSummaryGuardian[];
+  totalCount: number;
+  totalElements: number;
+  page: number;
+  size: number;
+  totalPages: number;
+  hasNext: boolean;
+};
+
+type CareDetailsSummaryResidentRecord = {
+  detailId: number;
+  recordDate: string;
+  updatedAt: string | null;
+  status: "ready";
+};
+
+type CareDetailsSummaryResident = {
+  residentId: number;
+  name: string;
+  room: string | null;
+  details: CareDetailsSummaryResidentRecord[];
+};
+
+type CareDetailsSummarySendHistory = {
+  notificationId: number;
+  uploadId: number | null;
+  refinedRecordId: number;
+  residentId: number;
+  residentName: string;
+  guardianName: string;
+  templateCode: string;
+  targetDate: string | null;
+  status: "QUEUED" | "SCHEDULED" | "SENT" | "FAILED";
+  sentAt: string | null;
+  createdAt: string;
+  failReason: string | null;
+};
+
+export type CareDetailsSummaryResponse = {
+  residents: CareDetailsSummaryResident[];
+  sendHistories: CareDetailsSummarySendHistory[];
+  totalResidentCount: number;
+};
+
+type ManagementCareProgram = {
   programId: number;
   targetDate: string;
   attended: boolean | null;
@@ -164,11 +246,49 @@ async function parseData<T>(response: Response): Promise<T> {
 export async function listResidents(
   keyword?: string,
   options: ApiRequestOptions = {},
+  query: {
+    page?: number;
+    size?: number;
+    sort?: string;
+  } = {},
 ): Promise<{ residents: ResidentSummary[]; totalCount: number }> {
-  const url = keyword
-    ? `${API_PATHS.management.residents}?keyword=${encodeURIComponent(keyword)}`
-    : API_PATHS.management.residents;
+  const params = new URLSearchParams();
+  if (keyword) params.set("keyword", keyword);
+  if (query.page !== undefined) params.set("page", String(query.page));
+  if (query.size !== undefined) params.set("size", String(query.size));
+  if (query.sort) params.set("sort", query.sort);
+  const suffix = params.toString();
+  const url = suffix ? `${API_PATHS.management.residents}?${suffix}` : API_PATHS.management.residents;
   const res = await apiFetch(url, { signal: options.signal });
+  return parseData(res);
+}
+
+export async function listResidentManagementSummary(
+  params: {
+    page?: number;
+    size?: number;
+    keyword?: string;
+    sort?: string;
+  } = {},
+  options: ApiRequestOptions = {},
+): Promise<ResidentManagementSummaryResponse> {
+  const query = new URLSearchParams();
+  query.set("page", String(params.page ?? 0));
+  query.set("size", String(params.size ?? 20));
+  if (params.keyword) query.set("keyword", params.keyword);
+  query.set("sort", params.sort ?? "admittedAt,desc");
+  const res = await apiFetch(`${API_PATHS.management.residentSummary}?${query.toString()}`, {
+    signal: options.signal,
+  });
+  return parseData(res);
+}
+
+export async function getCareDetailsSummary(
+  options: ApiRequestOptions = {},
+): Promise<CareDetailsSummaryResponse> {
+  const res = await apiFetch(API_PATHS.management.careDetailsSummary, {
+    signal: options.signal,
+  });
   return parseData(res);
 }
 
@@ -177,23 +297,6 @@ export async function getResidentDetail(
   options: ApiRequestOptions = {},
 ): Promise<ResidentDetail> {
   const res = await apiFetch(API_PATH_FNS.resident(residentId), { signal: options.signal });
-  return parseData(res);
-}
-
-export async function listResidentCareDetails(
-  residentId: number,
-  params: { from?: string; to?: string } = {},
-  options: ApiRequestOptions = {},
-): Promise<{ details: ManagementCareDetailSummary[]; totalCount: number }> {
-  const query = new URLSearchParams();
-  if (params.from) query.set("from", params.from);
-  if (params.to) query.set("to", params.to);
-
-  const suffix = query.toString();
-  const url = suffix
-    ? `${API_PATH_FNS.managementResidentDetails(residentId)}?${suffix}`
-    : API_PATH_FNS.managementResidentDetails(residentId);
-  const res = await apiFetch(url, { signal: options.signal });
   return parseData(res);
 }
 
@@ -253,11 +356,29 @@ export async function deleteResident(residentId: number): Promise<void> {
 
 export async function listGuardians(
   keyword?: string,
+  query: {
+    page?: number;
+    size?: number;
+    sort?: string;
+  } = {},
 ): Promise<{ guardians: GuardianSummary[]; totalCount: number }> {
-  const url = keyword
-    ? `${API_PATHS.management.guardians}?keyword=${encodeURIComponent(keyword)}`
-    : API_PATHS.management.guardians;
+  const params = new URLSearchParams();
+  if (keyword) params.set("keyword", keyword);
+  if (query.page !== undefined) params.set("page", String(query.page));
+  if (query.size !== undefined) params.set("size", String(query.size));
+  if (query.sort) params.set("sort", query.sort);
+  const suffix = params.toString();
+  const url = suffix ? `${API_PATHS.management.guardians}?${suffix}` : API_PATHS.management.guardians;
   const res = await apiFetch(url);
+  return parseData(res);
+}
+
+export async function listResidentGuardianLinks(
+  options: ApiRequestOptions = {},
+): Promise<{ links: ResidentGuardianLinkItem[]; totalCount: number }> {
+  const res = await apiFetch(API_PATHS.management.residentGuardians, {
+    signal: options.signal,
+  });
   return parseData(res);
 }
 

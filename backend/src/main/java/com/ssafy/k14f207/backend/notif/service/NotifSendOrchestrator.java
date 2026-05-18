@@ -100,13 +100,14 @@ public class NotifSendOrchestrator {
     }
 
     private FailureSummary resolveFailures(SolapiSendManyResponse response) {
-        Set<String> failedTos = new HashSet<>();
-        Map<String, String> reasonByTo = new HashMap<>();
-        if (response.getFailedMessageList() == null) {
-            return new FailureSummary(failedTos, reasonByTo);
+        List<SolapiMessageResult> failedMessages = response.getFailedMessageList();
+        if (failedMessages == null || failedMessages.isEmpty()) {
+            return new FailureSummary(Set.of(), Map.of());
         }
+        Set<String> failedTos = new HashSet<>(failedMessages.size());
+        Map<String, String> reasonByTo = new HashMap<>(failedMessages.size());
 
-        for (SolapiMessageResult failed : response.getFailedMessageList()) {
+        for (SolapiMessageResult failed : failedMessages) {
             if (failed.getTo() == null) {
                 continue;
             }
@@ -120,11 +121,12 @@ public class NotifSendOrchestrator {
     }
 
     private Map<String, String> resolveMessageIds(SolapiSendManyResponse response) {
-        Map<String, String> messageIdByTo = new HashMap<>();
-        if (response.getMessageList() == null) {
-            return messageIdByTo;
+        List<SolapiMessageResult> messageResults = response.getMessageList();
+        if (messageResults == null || messageResults.isEmpty()) {
+            return Map.of();
         }
-        for (SolapiMessageResult result : response.getMessageList()) {
+        Map<String, String> messageIdByTo = new HashMap<>(messageResults.size());
+        for (SolapiMessageResult result : messageResults) {
             if (result.getTo() != null && result.getMessageId() != null) {
                 messageIdByTo.put(result.getTo(), result.getMessageId());
             }

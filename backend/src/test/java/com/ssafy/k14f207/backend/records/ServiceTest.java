@@ -340,7 +340,7 @@ class ServiceTest {
         given(draftRepository.findByIdInAndFacilityId(List.of(1001L, 1002L), 10L)).willReturn(List.of(record1, record2));
         given(appNotificationRepository.findDuplicateSendTargetsByFacilityAndDraftIds(
                 10L,
-                NotificationStatus.SENT,
+                List.of(NotificationStatus.SENT, NotificationStatus.SCHEDULED),
                 List.of(1001L, 1002L)
         )).willReturn(List.of());
 
@@ -367,7 +367,7 @@ class ServiceTest {
         given(draftRepository.findByIdInAndFacilityId(List.of(1001L, 1002L), 10L)).willReturn(List.of(record1, record2));
         given(appNotificationRepository.findDuplicateSendTargetsByFacilityAndDraftIds(
                 10L,
-                NotificationStatus.SENT,
+                List.of(NotificationStatus.SENT, NotificationStatus.SCHEDULED),
                 List.of(1001L, 1002L)
         )).willReturn(List.of(
                 new ApprovalDuplicateTargetProjection(

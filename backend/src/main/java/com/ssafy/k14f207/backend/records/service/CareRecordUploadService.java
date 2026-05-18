@@ -23,14 +23,22 @@ import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
 import com.ssafy.k14f207.backend.records.repository.Repository;
 import com.ssafy.k14f207.backend.records.repository.ResidentRepository;
 import com.ssafy.k14f207.backend.records.repository.UploadHistoryRepository;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -40,6 +48,14 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 public class CareRecordUploadService {
 
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX");
+    private static final Pattern WHITESPACE_PATTERN = Pattern.compile("\\s+");
+    private static final Pattern NAME_TRAILING_TITLE_PATTERN = Pattern.compile("(?:\\s*(?:어르신|님|씨))?");
+    private static final String RESIDENT_NAME_BOUNDARY_CLASS = "\\p{IsHangul}A-Za-z0-9";
+    private static final String SELF_RESIDENT_TOKEN = "어르신";
+    private static final String OTHER_RESIDENT_TOKEN = "다른 어르신";
+
+    private static final String HEALTH_BUNDLE_KEY = "healthBundle";
+    private static final String ACTIVITY_BUNDLE_KEY = "activityBundle";
 
     private final UploadHistoryRepository uploadHistoryRepository;
     private final RawRecordRepository rawRecordRepository;
@@ -304,12 +320,16 @@ public class CareRecordUploadService {
         int createdRawRecords = 0;
         int createdRefinedRecords = 0;
         List<RefineRequestItem> refineItems = new ArrayList<>();
+        List<Resident> facilityResidents = residentRepository.findByFacilityIdOrderByAdmittedAtDescIdDesc(facilityId);
+        Map<String, List<Resident>> residentsByName = loadResidentsByName(facilityResidents, parsedSheets);
+        Set<String> facilityResidentNames = extractResidentNames(facilityResidents);
+        Set<Long> residentIdsWithGuardian = loadResidentIdsWithGuardian(facilityId, flattenResidents(residentsByName.values()));
 
         for (CareRecordParsedSheet sheet : parsedSheets) {
-            Resident resident = residentRepository.findByFacilityIdAndName(facilityId, sheet.residentName()).orElse(null);
+            Resident resident = resolveResidentForSheet(sheet, residentsByName);
             boolean residentMatched = resident != null;
             boolean guardianMatched = residentMatched
-                    && guardianReferenceRepository.existsByFacilityIdAndResidentId(facilityId, resident.getId());
+                    && residentIdsWithGuardian.contains(resident.getId());
 
             Map<String, Object> rawData = cloneMap(sheet.rawData());
             rawData.put("match", Map.of(
@@ -360,7 +380,7 @@ public class CareRecordUploadService {
                         uploadHistory.getId(),
                         resident.getId(),
                         sheet.recordDate().toString(),
-                        buildRefinePayload(rawData)
+                        buildRefinePayload(rawData, resident.getName(), sheet.residentName(), facilityResidentNames)
                 ));
             } else {
                 unmatched++;
@@ -376,11 +396,247 @@ public class CareRecordUploadService {
         );
     }
 
-    private Map<String, Object> buildRefinePayload(Map<String, Object> rawData) {
+    private Map<String, List<Resident>> loadResidentsByName(
+            Collection<Resident> facilityResidents,
+            Collection<CareRecordParsedSheet> parsedSheets
+    ) {
+        Set<String> residentNameKeys = new LinkedHashSet<>();
+        for (CareRecordParsedSheet sheet : parsedSheets) {
+            String residentNameKey = normalizeResidentNameKey(sheet.residentName());
+            if (!residentNameKey.isEmpty()) {
+                residentNameKeys.add(residentNameKey);
+            }
+        }
+        if (residentNameKeys.isEmpty()) {
+            return Map.of();
+        }
+
+        Map<String, List<Resident>> residentsByName = new LinkedHashMap<>();
+        for (Resident resident : facilityResidents) {
+            String residentNameKey = normalizeResidentNameKey(resident.getName());
+            if (residentNameKey.isEmpty() || !residentNameKeys.contains(residentNameKey)) {
+                continue;
+            }
+            residentsByName.computeIfAbsent(residentNameKey, ignored -> new ArrayList<>()).add(resident);
+        }
+        for (List<Resident> candidates : residentsByName.values()) {
+            candidates.sort(Comparator.comparing(Resident::getId));
+        }
+        return residentsByName;
+    }
+
+    private List<Resident> flattenResidents(Collection<List<Resident>> groupedResidents) {
+        List<Resident> residents = new ArrayList<>();
+        for (List<Resident> group : groupedResidents) {
+            residents.addAll(group);
+        }
+        return residents;
+    }
+
+    private Resident resolveResidentForSheet(
+            CareRecordParsedSheet sheet,
+            Map<String, List<Resident>> residentsByName
+    ) {
+        String residentNameKey = normalizeResidentNameKey(sheet.residentName());
+        List<Resident> candidates = residentsByName.get(residentNameKey);
+        if (candidates == null || candidates.isEmpty()) {
+            return null;
+        }
+
+        LocalDate residentBirthDate = extractRawResidentBirthDate(sheet.rawData());
+        if (residentBirthDate != null) {
+            List<Resident> birthDateMatched = new ArrayList<>();
+            for (Resident candidate : candidates) {
+                if (residentBirthDate.equals(candidate.getBirthDate())) {
+                    birthDateMatched.add(candidate);
+                }
+            }
+            if (birthDateMatched.size() == 1) {
+                return birthDateMatched.getFirst();
+            }
+            if (birthDateMatched.size() > 1) {
+                return resolveResidentByRoom(sheet.rawData(), birthDateMatched);
+            }
+            return null;
+        }
+
+        if (candidates.size() == 1) {
+            return candidates.getFirst();
+        }
+        return resolveResidentByRoom(sheet.rawData(), candidates);
+    }
+
+    private Set<Long> loadResidentIdsWithGuardian(Long facilityId, Collection<Resident> residents) {
+        Set<Long> residentIds = new LinkedHashSet<>();
+        for (Resident resident : residents) {
+            residentIds.add(resident.getId());
+        }
+        if (residentIds.isEmpty()) {
+            return Set.of();
+        }
+        return new LinkedHashSet<>(guardianReferenceRepository.findResidentIdsWithGuardianByFacilityIdAndResidentIdIn(
+                facilityId,
+                residentIds
+        ));
+    }
+
+    private Set<String> extractResidentNames(Collection<Resident> residents) {
+        Set<String> names = new LinkedHashSet<>();
+        for (Resident resident : residents) {
+            if (resident == null || resident.getName() == null) {
+                continue;
+            }
+            String name = resident.getName().trim();
+            if (!name.isEmpty()) {
+                names.add(name);
+            }
+        }
+        return names;
+    }
+
+    private Map<String, Object> buildRefinePayload(
+            Map<String, Object> rawData,
+            String residentName,
+            String rawResidentName,
+            Set<String> facilityResidentNames
+    ) {
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("specialNotes", extractSpecialNotes(rawData));
-        payload.put("rawRecord", rawData);
+        Map<String, String> specialNotes = extractSpecialNotes(rawData);
+        Map<String, String> sanitizedSpecialNotes = sanitizeSpecialNotesForLlm(
+                specialNotes,
+                residentName,
+                rawResidentName,
+                facilityResidentNames
+        );
+        payload.put("specialNotes", buildBundledSpecialNotesForLlm(sanitizedSpecialNotes));
         return payload;
+    }
+
+    private Map<String, String> buildBundledSpecialNotesForLlm(Map<String, String> specialNotes) {
+        Map<String, String> bundled = new LinkedHashMap<>();
+
+        String healthBundle = combineSpecialNotes(
+                specialNotes.get("healthNursing"),
+                specialNotes.get("cognitiveCommunication")
+        );
+        if (!healthBundle.isBlank()) {
+            bundled.put(HEALTH_BUNDLE_KEY, healthBundle);
+        }
+
+        String activityBundle = combineSpecialNotes(
+                specialNotes.get("physicalSupport"),
+                specialNotes.get("functionalRecovery")
+        );
+        if (!activityBundle.isBlank()) {
+            bundled.put(ACTIVITY_BUNDLE_KEY, activityBundle);
+        }
+        return bundled;
+    }
+
+    private String combineSpecialNotes(String first, String second) {
+        String left = first == null ? "" : first.trim();
+        String right = second == null ? "" : second.trim();
+        if (left.isBlank()) {
+            return right;
+        }
+        if (right.isBlank()) {
+            return left;
+        }
+        if (left.equals(right)) {
+            return left;
+        }
+        return left + " " + right;
+    }
+
+    private Map<String, String> sanitizeSpecialNotesForLlm(
+            Map<String, String> specialNotes,
+            String residentName,
+            String rawResidentName,
+            Set<String> facilityResidentNames
+    ) {
+        if (specialNotes.isEmpty()) {
+            return specialNotes;
+        }
+
+        List<String> selfNames = resolveSelfNames(residentName, rawResidentName);
+        Set<String> selfKeys = new LinkedHashSet<>();
+        for (String selfName : selfNames) {
+            String key = normalizeResidentNameKey(selfName);
+            if (!key.isEmpty()) {
+                selfKeys.add(key);
+            }
+        }
+
+        List<String> otherNames = new ArrayList<>();
+        for (String name : facilityResidentNames) {
+            String key = normalizeResidentNameKey(name);
+            if (key.isEmpty() || selfKeys.contains(key)) {
+                continue;
+            }
+            otherNames.add(name);
+        }
+
+        selfNames.sort((a, b) -> Integer.compare(normalizeResidentNameKey(b).length(), normalizeResidentNameKey(a).length()));
+        otherNames.sort((a, b) -> Integer.compare(normalizeResidentNameKey(b).length(), normalizeResidentNameKey(a).length()));
+
+        Map<String, String> sanitized = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : specialNotes.entrySet()) {
+            String note = entry.getValue();
+            String replaced = replaceResidentNames(note, selfNames, SELF_RESIDENT_TOKEN);
+            replaced = replaceResidentNames(replaced, otherNames, OTHER_RESIDENT_TOKEN);
+            sanitized.put(entry.getKey(), replaced);
+        }
+        return sanitized;
+    }
+
+    private List<String> resolveSelfNames(String residentName, String rawResidentName) {
+        List<String> names = new ArrayList<>();
+        addNameIfPresent(names, residentName);
+        addNameIfPresent(names, rawResidentName);
+        return names;
+    }
+
+    private void addNameIfPresent(List<String> names, String name) {
+        if (name == null) {
+            return;
+        }
+        String trimmed = name.trim();
+        if (trimmed.isEmpty()) {
+            return;
+        }
+        String normalized = normalizeResidentNameKey(trimmed);
+        boolean exists = names.stream().anyMatch(existing -> normalizeResidentNameKey(existing).equals(normalized));
+        if (!exists) {
+            names.add(trimmed);
+        }
+    }
+
+    private String replaceResidentNames(String text, List<String> residentNames, String replacement) {
+        String replaced = text;
+        for (String residentName : residentNames) {
+            String normalized = normalizeResidentNameKey(residentName);
+            if (normalized.isEmpty()) {
+                continue;
+            }
+            Pattern pattern = buildResidentNamePattern(normalized);
+            replaced = pattern.matcher(replaced).replaceAll(replacement);
+        }
+        return replaced;
+    }
+
+    private Pattern buildResidentNamePattern(String normalizedResidentName) {
+        StringBuilder namePattern = new StringBuilder();
+        for (int i = 0; i < normalizedResidentName.length(); i++) {
+            if (i > 0) {
+                namePattern.append("\\s*");
+            }
+            namePattern.append(Pattern.quote(String.valueOf(normalizedResidentName.charAt(i))));
+        }
+
+        String regex = "(?<![" + RESIDENT_NAME_BOUNDARY_CLASS + "])"
+                + namePattern
+                + NAME_TRAILING_TITLE_PATTERN.pattern();
+        return Pattern.compile(regex, Pattern.CASE_INSENSITIVE);
     }
 
     private Map<String, String> extractSpecialNotes(Map<String, Object> rawData) {
@@ -423,6 +679,116 @@ public class CareRecordUploadService {
     private Map<String, Object> cloneMap(Map<String, Object> source) {
         return objectMapper.convertValue(source, new TypeReference<>() {
         });
+    }
+
+    private LocalDate extractRawResidentBirthDate(Map<String, Object> rawData) {
+        if (rawData == null) {
+            return null;
+        }
+        Object residentObj = rawData.get("resident");
+        if (!(residentObj instanceof Map<?, ?> residentMap)) {
+            return null;
+        }
+        Object birthDateObj = residentMap.get("birthDate");
+        if (birthDateObj == null) {
+            return null;
+        }
+        return parseBirthDateText(birthDateObj.toString());
+    }
+
+    private Resident resolveResidentByRoom(Map<String, Object> rawData, List<Resident> candidates) {
+        String roomKey = extractRawResidentRoomKey(rawData);
+        if (roomKey == null) {
+            return null;
+        }
+
+        List<Resident> roomMatched = new ArrayList<>();
+        for (Resident candidate : candidates) {
+            String candidateRoomKey = normalizeRoomKey(candidate.getRoom());
+            if (candidateRoomKey != null && candidateRoomKey.equals(roomKey)) {
+                roomMatched.add(candidate);
+            }
+        }
+        return roomMatched.size() == 1 ? roomMatched.getFirst() : null;
+    }
+
+    private String extractRawResidentRoomKey(Map<String, Object> rawData) {
+        if (rawData == null) {
+            return null;
+        }
+        Object residentObj = rawData.get("resident");
+        if (!(residentObj instanceof Map<?, ?> residentMap)) {
+            return null;
+        }
+        return normalizeRoomKey(residentMap.get("room"));
+    }
+
+    private LocalDate parseBirthDateText(String rawBirthDate) {
+        String normalized = normalizeBirthDateText(rawBirthDate);
+        if (normalized == null) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(normalized);
+        } catch (DateTimeParseException ignored) {
+            return null;
+        }
+    }
+
+    private String normalizeBirthDateText(String rawBirthDate) {
+        if (rawBirthDate == null) {
+            return null;
+        }
+        String compact = rawBirthDate.trim().replace(" ", "");
+        if (compact.isEmpty()) {
+            return null;
+        }
+
+        if (compact.matches("\\d{8}")) {
+            return compact.substring(0, 4) + "-" + compact.substring(4, 6) + "-" + compact.substring(6, 8);
+        }
+
+        String dashed = compact.replace('.', '-').replace('/', '-');
+        if (!dashed.matches("\\d{4}-\\d{1,2}-\\d{1,2}")) {
+            return null;
+        }
+
+        String[] parts = dashed.split("-");
+        return String.format("%s-%02d-%02d", parts[0], Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
+    }
+
+    private String normalizeResidentNameKey(String rawName) {
+        if (rawName == null) {
+            return "";
+        }
+        String normalized = Normalizer.normalize(rawName, Normalizer.Form.NFKC);
+        normalized = removeZeroWidthCharacters(normalized);
+        normalized = WHITESPACE_PATTERN.matcher(normalized.trim()).replaceAll("");
+        if (normalized.isEmpty()) {
+            return "";
+        }
+        return normalized.toLowerCase(Locale.ROOT);
+    }
+
+    private String normalizeRoomKey(Object rawRoom) {
+        if (rawRoom == null) {
+            return null;
+        }
+        String normalized = Normalizer.normalize(rawRoom.toString(), Normalizer.Form.NFKC);
+        normalized = removeZeroWidthCharacters(normalized);
+        normalized = WHITESPACE_PATTERN.matcher(normalized.trim()).replaceAll("");
+        if (normalized.isEmpty()) {
+            return null;
+        }
+        return normalized.toUpperCase(Locale.ROOT);
+    }
+
+    private String removeZeroWidthCharacters(String value) {
+        return value
+                .replace("\u200B", "")
+                .replace("\u200C", "")
+                .replace("\u200D", "")
+                .replace("\uFEFF", "");
     }
 
     private LocalDate validateAndResolveTargetDate(List<CareRecordParsedSheet> parsedSheets) {

@@ -1,6 +1,6 @@
-# API 명세서 (구현 동기화본)
+﻿# API 명세서 (구현 동기화본)
 
-- 기준 시각: 2026-05-06
+- 기준 시각: 2026-05-17
 - 기준 코드: `backend/` + `ai-refiner/`
 - 범위: 구현된 외부 호출 API 전체
   - 포함: Backend 컨트롤러 API, OAuth2 진입/콜백 경로, ai-refiner `/healthz`
@@ -87,6 +87,7 @@
 | GET | `/api/management/guardians` | listGuardians |
 | GET | `/api/management/guardians/{guardianId}` | getGuardianDetail |
 | GET | `/api/management/residents` | listResidents |
+| GET | `/api/management/resident-guardians` | listResidentGuardianLinks |
 | GET | `/api/management/residents/{residentId}` | getResidentDetail |
 | POST | `/api/management/residents` | createResident |
 | PATCH | `/api/management/residents/{residentId}` | updateResident |
@@ -160,9 +161,12 @@
 | Method | Path | Function |
 | --- | --- | --- |
 | GET | `/api/guardian/portal/residents` | 로그인 보호자와 연결된 어르신 목록 조회 |
+| GET | `/api/guardian/portal/monthly-programs` | 보호자 시설 월간 프로그램 일정 조회 |
+| GET | `/api/guardian/portal/programs` | 월간 일정 미존재 시 프로그램 일별 fallback 조회 |
 | GET | `/api/guardian/portal/residents/{residentId}/details` | 어르신 상세(일자별) 목록 조회 |
 | GET | `/api/guardian/portal/residents/{residentId}/details/{detailId}` | 어르신 상세 본문 조회 |
 | GET | `/api/guardian/portal/residents/{residentId}/details/{detailId}/photos` | 상세 연계 프로그램 사진 조회 (페이징) |
+| GET | `/api/guardian/portal/residents/{residentId}/photos` | 어르신 프로그램 사진 모아보기 조회 (페이징) |
 
 ---
 
@@ -251,7 +255,7 @@
 - Method/Path: `GET /api/management/guardians/{guardianId}`
 - 응답: `ApiResponse<GuardianDetailResponse>`
   - 상위: `guardianId`, `name`, `birthDate`, `phone`, `residentCount`
-  - `residents[]`: `residentId`, `residentName`, `room`, `relationship`, `consentStatus`, `interestTag`
+  - `residents[]`: `residentId`, `residentName`, `room`, `birthDate`, `admittedAt`, `relationship`, `consentStatus`, `interestTag`
 
 ### 3.4.3 어르신 목록 조회
 
@@ -261,51 +265,61 @@
   - `data.residents[]`: `residentId`, `name`, `birthDate`, `room`, `admittedAt`, `dischargedAt`, `guardianCount`
   - `data.totalCount`
 
-### 3.4.4 어르신 상세 조회
+### 3.4.4 입소자-보호자 연결 일괄 조회
+
+- Method/Path: `GET /api/management/resident-guardians`
+- 응답: `ApiResponse<ResidentGuardianLinkListResponse>`
+  - `data.links[]`: `residentId`, `residentName`, `room`, `guardianId`, `guardianName`, `relationship`, `consentStatus`
+  - `data.totalCount`
+- 동작:
+  - 로그인 시설 기준으로 해당 시설의 입소자와 연결된 보호자 링크를 일괄 반환
+  - 정렬: `residentId ASC`, `guardianId ASC`
+
+### 3.4.5 어르신 상세 조회
 
 - Method/Path: `GET /api/management/residents/{residentId}`
 - 응답: `ApiResponse<ResidentDetailResponse>`
   - 상위: `residentId`, `name`, `birthDate`, `room`, `admittedAt`, `dischargedAt`, `guardianCount`
   - `guardians[]`: `guardianId`, `name`, `birthDate`, `phone`, `relationship`, `consentStatus`, `interestTag`
 
-### 3.4.5 어르신 등록
+### 3.4.6 어르신 등록
 
 - Method/Path: `POST /api/management/residents`
 - 요청 DTO: `ResidentUpsertRequest`
   - `name`(필수), `birthDate`, `room`, `admittedAt`(필수), `dischargedAt`
 - 응답: `ApiResponse<ResidentDetailResponse>`
 
-### 3.4.6 어르신 수정
+### 3.4.7 어르신 수정
 
 - Method/Path: `PATCH /api/management/residents/{residentId}`
 - 요청 DTO: `ResidentUpsertRequest`
 - 응답: `ApiResponse<ResidentDetailResponse>`
 
-### 3.4.7 어르신 삭제
+### 3.4.8 어르신 삭제
 
 - Method/Path: `DELETE /api/management/residents/{residentId}`
 - 응답: `ApiResponse<Void>`
 
-### 3.4.8 보호자 등록
+### 3.4.9 보호자 등록
 
 - Method/Path: `POST /api/management/guardians`
 - 요청 DTO: `GuardianCreateRequest`
   - `name`(필수), `birthDate`, `phone`(필수), `residentId`, `relationship`
 - 응답: `ApiResponse<GuardianDetailResponse>`
 
-### 3.4.9 보호자 수정
+### 3.4.10 보호자 수정
 
 - Method/Path: `PATCH /api/management/guardians/{guardianId}`
 - 요청 DTO: `GuardianUpdateRequest`
   - `name`(필수), `birthDate`, `phone`(필수)
 - 응답: `ApiResponse<GuardianDetailResponse>`
 
-### 3.4.10 보호자 삭제
+### 3.4.11 보호자 삭제
 
 - Method/Path: `DELETE /api/management/guardians/{guardianId}`
 - 응답: `ApiResponse<Void>`
 
-### 3.4.11 보호자 수신 상태 수정
+### 3.4.12 보호자 수신 상태 수정
 
 - Method/Path: `PATCH /api/management/residents/{residentId}/guardians/{guardianId}/consent`
 - 요청 DTO: `GuardianConsentUpdateRequest`
@@ -571,7 +585,7 @@
 - Method/Path: `GET /api/guardian/portal/residents`
 - 권한: 보호자 계정
 - 응답: `ApiResponse<GuardianPortalResidentListResponse>`
-  - `residents[]`: `residentId`, `residentName`, `room`
+  - `residents[]`: `residentId`, `facilityId`, `residentName`, `facilityName`, `room`
   - `totalCount`
 - 조회 기준:
   - `guardian.user_id = 로그인 사용자`
@@ -609,7 +623,7 @@
 - 권한: 보호자 계정 + 해당 어르신 연결(`CONSENTED`) 필수
 - 응답: `ApiResponse<GuardianPortalPhotoPageResponse>`
   - `detailId`, `page`, `size`, `totalElements`, `totalPages`, `hasNext`
-  - `photos[]`: `photoId`, `programId`, `photoUrl`, `uploadedAt`
+  - `photos[]`: `photoId`, `programId`, `targetDate`, `photoUrl`, `uploadedAt`
 - 조회 기준:
   - `detailId(recordDate)` 날짜에
   - 해당 어르신이 `attended=true` 인 프로그램의 `program_photo`만 반환
@@ -620,6 +634,42 @@
 - 현재 정책:
   - 개인 사진(`personal_photo`)은 조회하지 않음
 
+### 3.11.5 보호자 월간 프로그램 일정 조회
+
+- Method/Path: `GET /api/guardian/portal/monthly-programs?facilityId={facilityId}&month=YYYY-MM`
+- 권한: 보호자 계정 + 해당 시설에 연결된(`CONSENTED`) 어르신 존재 필수
+- 응답: `ApiResponse<MonthlyProgramDetailResponse>`
+  - `monthlyProgramId`, `monthStartDate`, `rawData`, `updatedAt`
+- 조회 기준:
+  - `monthly_program.facility_id = facilityId`
+  - `monthly_program.month_start_date = month + '-01'`
+- 주요 실패:
+  - `404 UPLOAD_NOT_FOUND` - 해당 월 월간 일정 없음 (프론트 fallback 트리거 용도)
+  - `403 FORBIDDEN` - 보호자 계정이 해당 시설 접근 권한 없음
+
+### 3.11.6 보호자 프로그램 일별 fallback 조회
+
+- Method/Path: `GET /api/guardian/portal/programs?facilityId={facilityId}&from=YYYY-MM-DD&to=YYYY-MM-DD`
+- 권한: 보호자 계정 + 해당 시설에 연결된(`CONSENTED`) 어르신 존재 필수
+- 응답: `ApiResponse<ProgramListResponse>`
+  - `programs[]`: `programId`, `targetDate`, `programName`, `programGroup`, `participantCount`, `matchedParticipantCount`, `unmatchedParticipantCount`, `createdAt`
+  - `totalCount`
+- 조회 기준:
+  - `program.facility_id = facilityId`
+  - `program.target_date between from and to`
+
+### 3.11.7 어르신 프로그램 사진 모아보기 조회 (페이징)
+
+- Method/Path: `GET /api/guardian/portal/residents/{residentId}/photos?facilityId={facilityId}&page=0&size=50`
+- 권한: 보호자 계정 + 해당 어르신 연결(`CONSENTED`) 필수
+- 응답: `ApiResponse<GuardianPortalPhotoPageResponse>`
+  - `detailId`(resident 단위 조회이므로 `null`), `page`, `size`, `totalElements`, `totalPages`, `hasNext`
+  - `photos[]`: `photoId`, `programId`, `targetDate`, `photoUrl`, `uploadedAt`
+- 조회 기준:
+  - `residentId`가 `facilityId` 소속이어야 함
+  - 해당 어르신이 `attended=true` 인 프로그램의 `program_photo`만 반환
+  - 정렬: `uploadedAt DESC`, `id DESC`
+
 ---
 
 ## 4) 제거 반영 확인
@@ -628,3 +678,4 @@
 
 - `GET /api/records/uploads/care-records`
 - `GET /api/records/uploads/care-records/{uploadId}`
+

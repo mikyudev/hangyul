@@ -29,8 +29,8 @@ class _DelayedStubLLMClient:
 
 
 class RefineServiceTests(unittest.IsolatedAsyncioTestCase):
-    async def test_refine_calls_llm_with_special_notes_only(self):
-        llm = _StubLLMClient({"physicalSupport": "정제된 문장"})
+    async def test_refine_calls_llm_with_bundled_special_notes_only(self):
+        llm = _StubLLMClient({"healthBundle": "refined-health", "activityBundle": "refined-activity"})
         service = RefineService(llm)
 
         request = RefineRequestEnvelope.model_validate(
@@ -45,10 +45,10 @@ class RefineServiceTests(unittest.IsolatedAsyncioTestCase):
                         "record_date": "2026-05-01",
                         "raw_data": {
                             "specialNotes": {
-                                "physicalSupport": "  원문 특이사항  ",
-                                "healthNursing": "",
+                                "healthBundle": "  raw-health  ",
+                                "activityBundle": "raw-activity",
                             },
-                            "rawRecord": {"resident": {"name": "홍길동"}, "large": "x" * 1000},
+                            "rawRecord": {"resident": {"name": "Alice"}, "large": "x" * 1000},
                         },
                     }
                 ],
@@ -59,13 +59,16 @@ class RefineServiceTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(
             llm.calls,
-            [{"specialNotes": {"physicalSupport": "원문 특이사항"}}],
+            [{"specialNotes": {"healthBundle": "raw-health", "activityBundle": "raw-activity"}}],
         )
         self.assertEqual(result.items[0].status, "SUCCEEDED")
-        self.assertEqual(result.items[0].special_notes.physicalSupport, "정제된 문장")
+        self.assertEqual(result.items[0].special_notes.healthNursing, "refined-health")
+        self.assertEqual(result.items[0].special_notes.cognitiveCommunication, "refined-health")
+        self.assertEqual(result.items[0].special_notes.physicalSupport, "refined-activity")
+        self.assertEqual(result.items[0].special_notes.functionalRecovery, "refined-activity")
 
     async def test_refine_skips_llm_when_special_notes_empty(self):
-        llm = _StubLLMClient({"physicalSupport": "should-not-be-used"})
+        llm = _StubLLMClient({"healthBundle": "should-not-be-used"})
         service = RefineService(llm)
 
         request = RefineRequestEnvelope.model_validate(
@@ -80,10 +83,10 @@ class RefineServiceTests(unittest.IsolatedAsyncioTestCase):
                         "record_date": "2026-05-01",
                         "raw_data": {
                             "specialNotes": {
-                                "physicalSupport": "   ",
-                                "healthNursing": "",
+                                "healthBundle": "   ",
+                                "activityBundle": "",
                             },
-                            "rawRecord": {"resident": {"name": "임꺽정"}, "large": "y" * 1000},
+                            "rawRecord": {"resident": {"name": "Bob"}, "large": "y" * 1000},
                         },
                     }
                 ],
@@ -112,8 +115,8 @@ class RefineServiceTests(unittest.IsolatedAsyncioTestCase):
                         "resident_id": 100 + idx,
                         "record_date": "2026-05-01",
                         "raw_data": {
-                            "specialNotes": {"physicalSupport": f"원문-{idx}"},
-                            "rawRecord": {"resident": {"name": f"대상자-{idx}"}},
+                            "specialNotes": {"activityBundle": f"raw-{idx}"},
+                            "rawRecord": {"resident": {"name": f"User-{idx}"}},
                         },
                     }
                     for idx in range(1, 5)
@@ -127,8 +130,45 @@ class RefineServiceTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(len(llm.calls), 4)
         self.assertEqual([item.raw_record_id for item in result.items], [1, 2, 3, 4])
-        # 순차면 약 0.6초(0.15 * 4), 병렬(동시성4)이면 약 0.15~0.3초 수준
         self.assertLess(elapsed, 0.45)
+
+    async def test_refine_generalizes_sensitive_bowel_urine_details(self):
+        llm = _StubLLMClient(
+            {
+                "healthBundle": "식사 후 안정적이었습니다. 화장실 이용은 2회였습니다.",
+                "activityBundle": "대변 1회 확인.",
+            }
+        )
+        service = RefineService(llm)
+
+        request = RefineRequestEnvelope.model_validate(
+            {
+                "request_id": "req-103",
+                "items": [
+                    {
+                        "raw_record_id": 3,
+                        "facility_id": 1,
+                        "upload_id": 10,
+                        "resident_id": 22,
+                        "record_date": "2026-05-01",
+                        "raw_data": {
+                            "specialNotes": {
+                                "healthBundle": "raw-health",
+                                "activityBundle": "raw-activity",
+                            },
+                        },
+                    }
+                ],
+            }
+        )
+
+        result = await service.refine_envelope(request)
+
+        self.assertEqual(result.items[0].special_notes.healthNursing, "식사 후 안정적이었습니다.")
+        self.assertEqual(
+            result.items[0].special_notes.physicalSupport,
+            "신체 상태와 일상 지원은 당일 상태에 맞춰 안정적으로 진행되었습니다.",
+        )
 
 
 if __name__ == "__main__":
