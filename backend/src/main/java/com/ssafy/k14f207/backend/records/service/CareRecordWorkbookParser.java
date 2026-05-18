@@ -27,18 +27,18 @@ public class CareRecordWorkbookParser {
     private static final Pattern MONTH_DAY_PATTERN = Pattern.compile("(\\d{1,2})\\s*/\\s*(\\d{1,2})");
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.KOREA);
     private static final Set<Character> CHECKED_MARKERS = Set.of(
-            '■', '☑', '✓', '✔', '●', '◆', '▣', '◼', 'V', 'v', 'O', 'o'
+            '\u25A0', '\u2611', '\u2713', '\u2714', '\u25CF', '\u25C6', '\u25A3', '\u25FC', 'V', 'v', 'O', 'o'
     );
-    private static final Set<Character> UNCHECKED_MARKERS = Set.of('□', '☐');
-    private static final String MARKER_PATTERN = "[■☑✓✔●◆▣◼VvOo□☐]";
+    private static final Set<Character> UNCHECKED_MARKERS = Set.of('\u25A1', '\u2610');
+    private static final String MARKER_PATTERN = "[\\u25A0\\u2611\\u2713\\u2714\\u25CF\\u25C6\\u25A3\\u25FCVvOo\\u25A1\\u2610]";
     private final CheckboxFieldNormalizer checkboxFieldNormalizer = new CheckboxFieldNormalizer();
 
-    public List<CareRecordParsedSheet> parse(MultipartFile file) {
+    public List<CareRecordParsedSheet> parse(MultipartFile file, LocalDate selectedDate) {
         try (InputStream inputStream = file.getInputStream(); Workbook workbook = WorkbookFactory.create(inputStream)) {
             List<CareRecordParsedSheet> parsedSheets = new ArrayList<>();
             for (int i = 0; i < workbook.getNumberOfSheets(); i++) {
                 Sheet sheet = workbook.getSheetAt(i);
-                parsedSheets.add(parseSheet(sheet, i));
+                parsedSheets.add(parseSheet(sheet, i, selectedDate));
             }
             if (parsedSheets.isEmpty()) {
                 throw new BusinessException(ErrorCode.INVALID_REQUEST, "업로드 파일에 시트가 없습니다.");
@@ -51,23 +51,30 @@ public class CareRecordWorkbookParser {
         }
     }
 
-    private CareRecordParsedSheet parseSheet(Sheet sheet, int sheetIndex) {
+    private CareRecordParsedSheet parseSheet(Sheet sheet, int sheetIndex, LocalDate selectedDate) {
         String residentName = normalize(cellText(sheet, 3, 3));
         if (residentName.isBlank()) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "수급자명이 비어 있습니다. sheet=" + sheet.getSheetName());
         }
 
+        int targetColumn = resolveTargetColumn(sheet, selectedDate);
         String yearCell = cellText(sheet, 9, 0);
-        String monthDayCell = cellText(sheet, 9, 18);
+        String monthDayCell = cellText(sheet, 9, targetColumn);
         LocalDate recordDate = parseRecordDate(yearCell, monthDayCell, sheet.getSheetName());
+        if (!recordDate.equals(selectedDate)) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_REQUEST,
+                    "선택한 날짜에 해당하는 열을 찾을 수 없습니다. sheet=" + sheet.getSheetName()
+            );
+        }
 
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("sheetIndex", sheetIndex);
         root.put("sheetName", sheet.getSheetName());
         root.put("resident", buildResidentBlock(sheet, residentName));
         root.put("recordDate", recordDate.format(DATE_FORMATTER));
-        root.put("sections", buildSectionBlock(sheet));
-        root.put("inOuting", normalize(cellText(sheet, 37, 18)));
+        root.put("sections", buildSectionBlock(sheet, targetColumn));
+        root.put("inOuting", normalize(cellText(sheet, 37, targetColumn)));
 
         return new CareRecordParsedSheet(
                 sheetIndex,
@@ -93,70 +100,70 @@ public class CareRecordWorkbookParser {
         return resident;
     }
 
-    private Map<String, Object> buildSectionBlock(Sheet sheet) {
+    private Map<String, Object> buildSectionBlock(Sheet sheet, int targetColumn) {
         Map<String, Object> sections = new LinkedHashMap<>();
-        sections.put("physicalSupport", buildPhysicalSupportSection(sheet));
-        sections.put("cognitiveCommunication", buildCognitiveCommunicationSection(sheet));
-        sections.put("healthNursing", buildHealthNursingSection(sheet));
-        sections.put("functionalRecovery", buildFunctionalRecoverySection(sheet));
+        sections.put("physicalSupport", buildPhysicalSupportSection(sheet, targetColumn));
+        sections.put("cognitiveCommunication", buildCognitiveCommunicationSection(sheet, targetColumn));
+        sections.put("healthNursing", buildHealthNursingSection(sheet, targetColumn));
+        sections.put("functionalRecovery", buildFunctionalRecoverySection(sheet, targetColumn));
         return sections;
     }
 
-    private Map<String, Object> buildPhysicalSupportSection(Sheet sheet) {
+    private Map<String, Object> buildPhysicalSupportSection(Sheet sheet, int targetColumn) {
         Map<String, Object> section = new LinkedHashMap<>();
-        String breakfastMealAmount = normalize(cellText(sheet, 12, 18));
-        String lunchMealAmount = normalize(cellText(sheet, 13, 18));
-        String dinnerMealAmount = normalize(cellText(sheet, 14, 18));
+        String breakfastMealAmount = normalize(cellText(sheet, 12, targetColumn));
+        String lunchMealAmount = normalize(cellText(sheet, 13, targetColumn));
+        String dinnerMealAmount = normalize(cellText(sheet, 14, targetColumn));
 
-        section.put("hygieneSupport", parseCheckboxValue(cellText(sheet, 10, 18)));
-        section.put("bathingSupport", parseCheckboxValue(cellText(sheet, 11, 18)));
+        section.put("hygieneSupport", parseCheckboxValue(cellText(sheet, 10, targetColumn)));
+        section.put("bathingSupport", parseCheckboxValue(cellText(sheet, 11, targetColumn)));
         section.put("breakfastMealAmount", breakfastMealAmount);
         section.put("lunchMealAmount", lunchMealAmount);
         section.put("dinnerMealAmount", dinnerMealAmount);
         section.put("mealAmount", joinNonBlank(" / ", breakfastMealAmount, lunchMealAmount, dinnerMealAmount));
-        section.put("repositioning", parseCheckboxValue(cellText(sheet, 15, 18)));
-        section.put("toiletSupport", normalize(cellText(sheet, 16, 18)));
-        section.put("mobilitySupport", parseCheckboxValue(cellText(sheet, 17, 18)));
+        section.put("repositioning", parseCheckboxValue(cellText(sheet, 15, targetColumn)));
+        section.put("toiletSupport", normalize(cellText(sheet, 16, targetColumn)));
+        section.put("mobilitySupport", parseCheckboxValue(cellText(sheet, 17, targetColumn)));
 
-        String walkOutingRaw = normalize(cellText(sheet, 18, 18));
+        String walkOutingRaw = normalize(cellText(sheet, 18, targetColumn));
         section.put("walkCompanion", parseLabeledCheckboxValue(walkOutingRaw, "산책"));
         section.put("outingCompanion", parseLabeledCheckboxValue(walkOutingRaw, "외출"));
 
-        section.put("specialNote", normalize(cellText(sheet, 19, 18)));
-        section.put("writer", normalize(cellText(sheet, 20, 18)));
+        section.put("specialNote", normalize(cellText(sheet, 19, targetColumn)));
+        section.put("writer", normalize(cellText(sheet, 20, targetColumn)));
         return section;
     }
 
-    private Map<String, Object> buildCognitiveCommunicationSection(Sheet sheet) {
+    private Map<String, Object> buildCognitiveCommunicationSection(Sheet sheet, int targetColumn) {
         Map<String, Object> section = new LinkedHashMap<>();
-        section.put("cognitiveSupport", parseCheckboxValue(cellText(sheet, 21, 18)));
-        section.put("communicationSupport", parseCheckboxValue(cellText(sheet, 22, 18)));
+        section.put("cognitiveSupport", parseCheckboxValue(cellText(sheet, 21, targetColumn)));
+        section.put("communicationSupport", parseCheckboxValue(cellText(sheet, 22, targetColumn)));
         section.put("communicationMemo", "");
-        section.put("specialNote", normalize(cellText(sheet, 23, 18)));
-        section.put("writer", normalize(cellText(sheet, 24, 18)));
+        section.put("specialNote", normalize(cellText(sheet, 23, targetColumn)));
+        section.put("writer", normalize(cellText(sheet, 24, targetColumn)));
         return section;
     }
 
-    private Map<String, Object> buildHealthNursingSection(Sheet sheet) {
+    private Map<String, Object> buildHealthNursingSection(Sheet sheet, int targetColumn) {
         Map<String, Object> section = new LinkedHashMap<>();
-        section.put("bloodPressureTemperature", normalize(cellText(sheet, 25, 18)));
-        section.put("healthManagement", parseCheckboxValue(cellText(sheet, 26, 18)));
-        section.put("nursingManagement", parseCheckboxValue(cellText(sheet, 27, 18)));
-        section.put("emergencyService", parseCheckboxValue(cellText(sheet, 28, 18)));
-        section.put("specialNote", normalize(cellText(sheet, 29, 18)));
-        section.put("writer", normalize(cellText(sheet, 30, 18)));
+        section.put("bloodPressureTemperature", normalize(cellText(sheet, 25, targetColumn)));
+        section.put("healthManagement", parseCheckboxValue(cellText(sheet, 26, targetColumn)));
+        section.put("nursingManagement", parseCheckboxValue(cellText(sheet, 27, targetColumn)));
+        section.put("emergencyService", parseCheckboxValue(cellText(sheet, 28, targetColumn)));
+        section.put("specialNote", normalize(cellText(sheet, 29, targetColumn)));
+        section.put("writer", normalize(cellText(sheet, 30, targetColumn)));
         return section;
     }
 
-    private Map<String, Object> buildFunctionalRecoverySection(Sheet sheet) {
+    private Map<String, Object> buildFunctionalRecoverySection(Sheet sheet, int targetColumn) {
         Map<String, Object> section = new LinkedHashMap<>();
-        section.put("programParticipation", normalize(cellText(sheet, 31, 18)));
-        section.put("adlTraining", parseCheckboxValue(cellText(sheet, 32, 18)));
-        section.put("cognitiveTraining", parseCheckboxValue(cellText(sheet, 33, 18)));
-        section.put("physicalTherapy", parseCheckboxValue(cellText(sheet, 34, 18)));
+        section.put("programParticipation", normalize(cellText(sheet, 31, targetColumn)));
+        section.put("adlTraining", parseCheckboxValue(cellText(sheet, 32, targetColumn)));
+        section.put("cognitiveTraining", parseCheckboxValue(cellText(sheet, 33, targetColumn)));
+        section.put("physicalTherapy", parseCheckboxValue(cellText(sheet, 34, targetColumn)));
         section.put("activityNote", "");
-        section.put("specialNote", normalize(cellText(sheet, 35, 18)));
-        section.put("writer", normalize(cellText(sheet, 36, 18)));
+        section.put("specialNote", normalize(cellText(sheet, 35, targetColumn)));
+        section.put("writer", normalize(cellText(sheet, 36, targetColumn)));
         return section;
     }
 
@@ -201,6 +208,52 @@ public class CareRecordWorkbookParser {
             }
         }
         return String.join(delimiter, nonBlank);
+    }
+
+    private int resolveTargetColumn(Sheet sheet, LocalDate selectedDate) {
+        String yearCell = cellText(sheet, 9, 0);
+        Matcher yearMatcher = YEAR_PATTERN.matcher(yearCell);
+        if (!yearMatcher.find()) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_REQUEST,
+                    "선택한 날짜에 해당하는 열을 찾을 수 없습니다. sheet=" + sheet.getSheetName()
+            );
+        }
+        int year = Integer.parseInt(yearMatcher.group(1));
+        if (year != selectedDate.getYear()) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_REQUEST,
+                    "선택한 날짜에 해당하는 열을 찾을 수 없습니다. sheet=" + sheet.getSheetName()
+            );
+        }
+
+        Row dateRow = sheet.getRow(9);
+        if (dateRow == null) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_REQUEST,
+                    "선택한 날짜에 해당하는 열을 찾을 수 없습니다. sheet=" + sheet.getSheetName()
+            );
+        }
+
+        int firstColumn = Math.max(0, dateRow.getFirstCellNum());
+        int lastColumn = Math.max(firstColumn + 1, dateRow.getLastCellNum());
+        for (int columnIndex = firstColumn; columnIndex < lastColumn; columnIndex++) {
+            String monthDayCell = cellText(sheet, 9, columnIndex);
+            Matcher matcher = MONTH_DAY_PATTERN.matcher(monthDayCell);
+            if (!matcher.find()) {
+                continue;
+            }
+            int month = Integer.parseInt(matcher.group(1));
+            int day = Integer.parseInt(matcher.group(2));
+            if (month == selectedDate.getMonthValue() && day == selectedDate.getDayOfMonth()) {
+                return columnIndex;
+            }
+        }
+
+        throw new BusinessException(
+                ErrorCode.INVALID_REQUEST,
+                "선택한 날짜에 해당하는 열을 찾을 수 없습니다. sheet=" + sheet.getSheetName()
+        );
     }
 
     private LocalDate parseRecordDate(String yearCell, String monthDayCell, String sheetName) {

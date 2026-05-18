@@ -17,6 +17,7 @@ type ProgramDuplicateWarning = {
 
 type UseWorkflowProgramUploadArgs = {
   stage: WorkflowStage;
+  selectedUploadDate: string;
   setActivityFilter: Dispatch<SetStateAction<string>>;
   setProgramParticipantIds: Dispatch<SetStateAction<Set<number> | null>>;
   setProgramParticipantsLoading: Dispatch<SetStateAction<boolean>>;
@@ -24,6 +25,7 @@ type UseWorkflowProgramUploadArgs = {
 
 export function useWorkflowProgramUpload({
   stage,
+  selectedUploadDate,
   setActivityFilter,
   setProgramParticipantIds,
   setProgramParticipantsLoading,
@@ -103,6 +105,11 @@ export function useWorkflowProgramUpload({
 
   const uploadProgramFile = useCallback(
     async (file: File) => {
+      if (!selectedUploadDate) {
+        setProgramUploadError("날짜를 먼저 선택한 뒤 업로드해 주세요.");
+        return;
+      }
+
       if (!/\.(xlsx|xls)$/i.test(file.name)) {
         setProgramFileName(file.name);
         setProgramUploadResult(null);
@@ -123,7 +130,7 @@ export function useWorkflowProgramUpload({
       resetProgramSelectionState();
       setProgramDuplicateWarning(null);
       try {
-        const result = await uploadPrograms(file);
+        const result = await uploadPrograms(file, selectedUploadDate);
         if (result.requiresDecision) {
           setProgramDuplicateWarning({
             pendingFileName: file.name,
@@ -145,7 +152,7 @@ export function useWorkflowProgramUpload({
         setProgramUploading(false);
       }
     },
-    [completeProgramUpload, resetProgramSelectionState],
+    [completeProgramUpload, resetProgramSelectionState, selectedUploadDate],
   );
 
   const handleProgramFileChange = useCallback(

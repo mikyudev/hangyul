@@ -60,6 +60,7 @@ export function AdminWorkflowPage() {
   const [sortField, setSortField] = useState<SortField>("status");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [activityFilter, setActivityFilter] = useState("전체");
+  const [selectedUploadDate, setSelectedUploadDate] = useState("");
   const [selectedId, setSelectedId] = useState<string>();
   const [page, setPage] = useState(1);
   const {
@@ -99,6 +100,7 @@ export function AdminWorkflowPage() {
     cancelProgramDuplicateWarning,
   } = useWorkflowProgramUpload({
     stage,
+    selectedUploadDate,
     setActivityFilter,
     setProgramParticipantIds,
     setProgramParticipantsLoading,
@@ -239,6 +241,7 @@ export function AdminWorkflowPage() {
     closeCareRecordSse,
     persistWorkflowCache,
     subscribeToSse,
+    selectedUploadDate,
     setActiveCareRecordUploadId,
     setActivityFilter,
     setCareRecordDuplicateConfirmed,
@@ -370,6 +373,7 @@ export function AdminWorkflowPage() {
                     careRecordVerified={careRecordUploadReady}
                     inputRef={inputRef}
                     programInputRef={programUploadInputRef}
+                    selectedUploadDate={selectedUploadDate}
                     selectedCareRecordFileName={careRecordFileName}
                     programFileName={programFileName}
                     programUploading={programUploading}
@@ -408,6 +412,7 @@ export function AdminWorkflowPage() {
                       }
                     }}
                     onProgramInputChange={handleProgramFileChange}
+                    onSelectedUploadDateChange={setSelectedUploadDate}
                     onContinue={handleStartPreparedUpload}
                   />
                 </div>
