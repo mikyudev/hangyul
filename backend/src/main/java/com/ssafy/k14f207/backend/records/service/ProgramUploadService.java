@@ -48,12 +48,14 @@ public class ProgramUploadService {
     @Transactional
     public ProgramUploadResponse uploadPrograms(
             UserPrincipal userPrincipal,
-            MultipartFile file
+            MultipartFile file,
+            String targetDate
     ) {
         Facility facility = extractFacility(userPrincipal);
         validateFile(file);
+        LocalDate selectedDate = parseTargetDate(targetDate);
 
-        ProgramWorkbookParser.ProgramParseResult parseResult = programWorkbookParser.parse(file);
+        ProgramWorkbookParser.ProgramParseResult parseResult = programWorkbookParser.parse(file, selectedDate);
         List<LocalDate> overlappingDates = findOverlappingDates(facility.getId(), parseResult.targetDates());
         boolean duplicateDetected = !overlappingDates.isEmpty();
 
@@ -369,6 +371,17 @@ public class ProgramUploadService {
             return UploadDuplicateDecision.valueOf(decisionValue.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "decision 값은 ACCEPT 또는 REJECT만 허용됩니다.");
+        }
+    }
+
+    private LocalDate parseTargetDate(String targetDate) {
+        if (targetDate == null || targetDate.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "targetDate 형식은 YYYY-MM-DD 이어야 합니다.");
+        }
+        try {
+            return LocalDate.parse(targetDate);
+        } catch (Exception e) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "targetDate 형식은 YYYY-MM-DD 이어야 합니다.");
         }
     }
 
