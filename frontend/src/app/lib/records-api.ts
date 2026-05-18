@@ -165,9 +165,10 @@ export async function approveDecision(
 
 // ─── Upload API ──────────────────────────────────────────────────────────────
 
-export async function uploadCareRecords(file: File): Promise<CareRecordUploadResult> {
+export async function uploadCareRecords(file: File, targetDate: string): Promise<CareRecordUploadResult> {
   const form = new FormData();
   form.append("file", file);
+  form.append("targetDate", targetDate);
   const res = await apiFetch(API_PATHS.records.careRecordsUpload, {
     method: "POST",
     body: form,
@@ -331,9 +332,10 @@ export type ProgramUploadResult = {
   unmatchedParticipantCount: number;
 };
 
-export async function uploadPrograms(file: File): Promise<ProgramUploadResult> {
+export async function uploadPrograms(file: File, targetDate: string): Promise<ProgramUploadResult> {
   const form = new FormData();
   form.append("file", file);
+  form.append("targetDate", targetDate);
   const res = await apiFetch(API_PATHS.programs.uploads, {
     method: "POST",
     body: form,

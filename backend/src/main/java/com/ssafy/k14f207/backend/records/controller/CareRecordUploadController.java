@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -50,9 +51,10 @@ public class CareRecordUploadController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<CareRecordUploadResponse> uploadCareRecords(
             @CurrentUser UserPrincipal userPrincipal,
-            @RequestPart("file") MultipartFile file
+            @RequestPart("file") MultipartFile file,
+            @RequestParam("targetDate") String targetDate
     ) {
-        CareRecordUploadResponse response = careRecordUploadService.uploadCareRecords(userPrincipal, file);
+        CareRecordUploadResponse response = careRecordUploadService.uploadCareRecords(userPrincipal, file, targetDate);
         String message;
         if (response.isProcessed()) {
             message = "건강기록 업로드 처리가 완료되었습니다.";

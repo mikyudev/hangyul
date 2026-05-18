@@ -50,6 +50,7 @@ export function UploadHero({
   careRecordVerified,
   inputRef,
   programInputRef,
+  selectedUploadDate,
   selectedCareRecordFileName,
   programFileName,
   programUploading,
@@ -66,6 +67,7 @@ export function UploadHero({
   onInputChange,
   onProgramUploadClick,
   onProgramInputChange,
+  onSelectedUploadDateChange,
   onContinue,
 }: {
   isDragging: boolean;
@@ -74,6 +76,7 @@ export function UploadHero({
   careRecordVerified: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
   programInputRef: RefObject<HTMLInputElement | null>;
+  selectedUploadDate: string;
   selectedCareRecordFileName?: string;
   programFileName?: string;
   programUploading: boolean;
@@ -90,6 +93,7 @@ export function UploadHero({
   onInputChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onProgramUploadClick: () => void;
   onProgramInputChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onSelectedUploadDateChange: (value: string) => void;
   onContinue: () => void;
 }) {
   const careRecordSelected = Boolean(selectedCareRecordFileName);
@@ -133,6 +137,21 @@ export function UploadHero({
         className="sr-only"
         onChange={onProgramInputChange}
       />
+
+      <div className="mb-4 bg-white px-5 py-4 ring-1 ring-[#E1E7EF]">
+        <p className="text-[15px] text-[#172033]" style={{ fontWeight: 760 }}>
+          업로드 기준일
+        </p>
+        <p className="mt-1 text-[12px] leading-relaxed text-[#5F6B7A]">
+          장기요양급여 제공기록지와 프로그램 운영기록에서 이 날짜의 열 또는 시트를 찾아 등록합니다.
+        </p>
+        <input
+          type="date"
+          value={selectedUploadDate}
+          onChange={(event) => onSelectedUploadDateChange(event.target.value)}
+          className="mt-3 h-10 w-full max-w-[280px] border border-[#D5DDE8] bg-white px-3 text-[13px] text-[#172033] outline-none transition focus:border-[#263247] focus:ring-2 focus:ring-[#263247]/20"
+        />
+      </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
         <div

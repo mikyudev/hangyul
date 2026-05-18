@@ -28,6 +28,7 @@ type WorkflowCareRecordUploadHandlersArgs = {
   closeCareRecordSse: () => void;
   persistWorkflowCache: PersistWorkflowCache;
   subscribeToSse: (uploadId: number) => void;
+  selectedUploadDate: string;
   setActiveCareRecordUploadId: Dispatch<SetStateAction<number | null>>;
   setActivityFilter: Dispatch<SetStateAction<string>>;
   setCareRecordDuplicateConfirmed: Dispatch<SetStateAction<boolean>>;
@@ -60,6 +61,7 @@ export function createWorkflowCareRecordUploadHandlers({
   closeCareRecordSse,
   persistWorkflowCache,
   subscribeToSse,
+  selectedUploadDate,
   setActiveCareRecordUploadId,
   setActivityFilter,
   setCareRecordDuplicateConfirmed,
@@ -80,6 +82,11 @@ export function createWorkflowCareRecordUploadHandlers({
   setUploadError,
 }: WorkflowCareRecordUploadHandlersArgs) {
   const prepareCareRecordFile = async (file: File) => {
+    if (!selectedUploadDate) {
+      setUploadError("날짜를 먼저 선택한 뒤 업로드해 주세요.");
+      return;
+    }
+
     if (!/\.(xlsx|xls|pdf)$/i.test(file.name)) {
       setCareRecordFileName(undefined);
       setCareRecordPrecheckResult(null);
@@ -108,7 +115,7 @@ export function createWorkflowCareRecordUploadHandlers({
         return;
       }
 
-      const result = await uploadCareRecords(file);
+      const result = await uploadCareRecords(file, selectedUploadDate);
       setCareRecordPrecheckResult(result);
       setActiveCareRecordUploadId(result.uploadId ?? null);
       persistWorkflowCache({
