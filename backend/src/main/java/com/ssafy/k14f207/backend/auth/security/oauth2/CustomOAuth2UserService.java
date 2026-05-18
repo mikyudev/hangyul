@@ -91,13 +91,17 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                 .provider(provider)
                 .providerId(oAuth2UserInfo.getId())
                 .name(oAuth2UserInfo.getName())
-                .email(oAuth2UserInfo.getEmail())
+                .email(nullableText(oAuth2UserInfo.getEmail()))
                 .profileImageUrl(oAuth2UserInfo.getImageUrl())
                 .userType(UserType.GUARDIAN)
                 .phone(oAuth2UserInfo.getPhoneNumber())
                 .build();
 
         return userRepository.save(user);
+    }
+
+    private String nullableText(String value) {
+        return StringUtils.hasText(value) ? value : null;
     }
 
     private User updateExistingUser(User existingUser, OAuth2UserInfo oAuth2UserInfo) {

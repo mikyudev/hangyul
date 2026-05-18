@@ -81,7 +81,10 @@ public class UserPrincipal implements OAuth2User, UserDetails {
 
     @Override
     public String getUsername() {
-        return email;
+        if (email != null && !email.isBlank()) {
+            return email;
+        }
+        return String.valueOf(id);
     }
 
     @Override
