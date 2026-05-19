@@ -99,7 +99,7 @@ function formatWeekRange(days: WeekDayPoint[]) {
 }
 
 function parseVitalText(text: string) {
-  const pressure = text.match(/(\d{2,3})\s*[\/／]\s*(\d{2,3})/);
+  const pressure = text.match(/(\d{2,3})\s*(?:[\/／]|-)\s*(\d{2,3})/);
   const temperature = text.match(/(3[5-9](?:\.\d+)?)\s*(?:℃|도|c|C)/) ?? text.match(/\b(3[5-9](?:\.\d+)?)\b/);
   return {
     systolic: pressure ? Number(pressure[1]) : null,
