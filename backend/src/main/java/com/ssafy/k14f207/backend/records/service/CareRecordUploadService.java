@@ -125,14 +125,15 @@ public class CareRecordUploadService {
 
     public CareRecordUploadResponse uploadCareRecords(
             UserPrincipal userPrincipal,
-            MultipartFile file
+            MultipartFile file,
+            String targetDate
     ) {
         Long facilityId = extractFacilityId(userPrincipal);
         validateFile(file);
+        LocalDate selectedDate = parseTargetDate(targetDate);
 
-        List<CareRecordParsedSheet> parsedSheets = workbookParser.parse(file);
-        LocalDate targetDate = validateAndResolveTargetDate(parsedSheets);
-        String targetPeriod = targetDate.toString();
+        List<CareRecordParsedSheet> parsedSheets = workbookParser.parse(file, selectedDate);
+        String targetPeriod = selectedDate.toString();
 
         boolean duplicateDetected = uploadHistoryRepository.existsByFacilityIdAndKindAndTargetPeriod(
                 facilityId,
@@ -791,13 +792,15 @@ public class CareRecordUploadService {
                 .replace("\uFEFF", "");
     }
 
-    private LocalDate validateAndResolveTargetDate(List<CareRecordParsedSheet> parsedSheets) {
-        LocalDate firstDate = parsedSheets.get(0).recordDate();
-        boolean hasDifferentDate = parsedSheets.stream().anyMatch(sheet -> !firstDate.equals(sheet.recordDate()));
-        if (hasDifferentDate) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "하루 단위 파일만 업로드할 수 있습니다.");
+    private LocalDate parseTargetDate(String targetDate) {
+        if (targetDate == null || targetDate.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "targetDate 형식은 YYYY-MM-DD 이어야 합니다.");
         }
-        return firstDate;
+        try {
+            return LocalDate.parse(targetDate);
+        } catch (DateTimeParseException e) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "targetDate 형식은 YYYY-MM-DD 이어야 합니다.");
+        }
     }
 
     private String formatDateTime(OffsetDateTime dateTime) {

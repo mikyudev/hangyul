@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -26,9 +27,10 @@ public class ProgramUploadController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<ProgramUploadResponse> uploadPrograms(
             @CurrentUser UserPrincipal userPrincipal,
-            @RequestPart("file") MultipartFile file
+            @RequestPart("file") MultipartFile file,
+            @RequestParam("targetDate") String targetDate
     ) {
-        ProgramUploadResponse response = programUploadService.uploadPrograms(userPrincipal, file);
+        ProgramUploadResponse response = programUploadService.uploadPrograms(userPrincipal, file, targetDate);
         String message;
         if (response.isProcessed()) {
             message = "프로그램 운영기록 업로드 처리가 완료되었습니다.";
