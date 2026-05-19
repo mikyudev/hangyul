@@ -278,6 +278,29 @@ function normalizeDraftTimeInput(value: string) {
   return normalizeTime(`${hour}:${minute}`);
 }
 
+function timeToMinutes(value: string) {
+  const normalized = normalizeDraftTimeInput(value);
+  if (!normalized) return null;
+
+  const [hour, minute] = normalized.split(":").map(Number);
+  return hour * 60 + minute;
+}
+
+function getDraftTimeError(draft: CalendarDraft) {
+  if (!draft.hasTime) return null;
+
+  const startMinutes = timeToMinutes(draft.time);
+  const endMinutes = timeToMinutes(draft.endTime);
+
+  if (startMinutes === null || endMinutes === null) {
+    return "시간 형식은 HH:mm으로 입력해 주세요.";
+  }
+  if (startMinutes >= endMinutes) {
+    return "종료시간은 시작시간보다 늦어야 합니다.";
+  }
+  return null;
+}
+
 function formatEventTimeRange(event: CalendarEvent) {
   if (!event.time) return null;
   return event.endTime ? `${event.time}~${event.endTime}` : event.time;
@@ -385,6 +408,8 @@ export function MonthlyCalendar({
       }, {}),
     [events],
   );
+  const draftTimeError = getDraftTimeError(draft);
+  const canSaveDraft = Boolean(draft.title.trim()) && !draftTimeError;
 
   function openEventModal(date: Date) {
     setSelectedDate(date);
@@ -393,6 +418,7 @@ export function MonthlyCalendar({
 
   function handleSaveEvent() {
     if (!selectedDate || !draft.title.trim()) return;
+    if (getDraftTimeError(draft)) return;
 
     const startTime = draft.hasTime ? normalizeDraftTimeInput(draft.time) : undefined;
     const endTime = draft.hasTime ? normalizeDraftTimeInput(draft.endTime) : undefined;
@@ -695,12 +721,19 @@ export function MonthlyCalendar({
                 </label>
 
                 {draft.hasTime ? (
-                  <TimeRangePicker
-                    startValue={draft.time}
-                    endValue={draft.endTime}
-                    onStartChange={(next) => setDraft((current) => ({ ...current, time: next }))}
-                    onEndChange={(next) => setDraft((current) => ({ ...current, endTime: next }))}
-                  />
+                  <>
+                    <TimeRangePicker
+                      startValue={draft.time}
+                      endValue={draft.endTime}
+                      onStartChange={(next) => setDraft((current) => ({ ...current, time: next }))}
+                      onEndChange={(next) => setDraft((current) => ({ ...current, endTime: next }))}
+                    />
+                    {draftTimeError ? (
+                      <p className="text-[12px] font-semibold text-rose-600">
+                        {draftTimeError}
+                      </p>
+                    ) : null}
+                  </>
                 ) : (
                   <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">종일 일정으로 등록됩니다.</p>
                 )}
@@ -746,7 +779,7 @@ export function MonthlyCalendar({
               </button>
               <button
                 type="submit"
-                disabled={!draft.title.trim()}
+                disabled={!canSaveDraft}
                 className="h-10 rounded-md bg-slate-900 px-5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300"
               >
                 일정 추가

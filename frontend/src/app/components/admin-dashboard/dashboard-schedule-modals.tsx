@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { CalendarDays, Loader2, Trash2, X } from "lucide-react";
 export function ScheduleDuplicateDecisionModal({
   targetPeriod,
@@ -16,13 +17,13 @@ export function ScheduleDuplicateDecisionModal({
     return () => { document.body.style.overflow = ""; };
   }, []);
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(20,35,58,0.42)] p-4 sm:p-6"
+      className="fixed inset-0 z-[1000] grid place-items-center overflow-y-auto bg-[rgba(20,35,58,0.42)] p-4 sm:p-6"
       role="dialog"
       aria-modal="true"
     >
-      <div className="max-h-[calc(var(--app-vh)-2rem)] w-full max-w-[480px] overflow-y-auto rounded-xl bg-white shadow-[0_24px_60px_-24px_rgba(20,35,58,0.35)]">
+      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-[480px] overflow-y-auto rounded-xl bg-white shadow-[0_24px_60px_-24px_rgba(20,35,58,0.35)]">
         <header className="flex items-center justify-between bg-[#F4F6F8] px-5 py-4">
           <div className="flex items-center gap-2 text-[#374151]">
             <CalendarDays className="h-5 w-5" />
@@ -72,7 +73,8 @@ export function ScheduleDuplicateDecisionModal({
           </button>
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -92,13 +94,13 @@ export function ScheduleDeleteConfirmModal({
     return () => { document.body.style.overflow = ""; };
   }, []);
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(20,35,58,0.42)] p-4 sm:p-6"
+      className="fixed inset-0 z-[1000] grid place-items-center overflow-y-auto bg-[rgba(20,35,58,0.42)] p-4 sm:p-6"
       role="dialog"
       aria-modal="true"
     >
-      <div className="max-h-[calc(var(--app-vh)-2rem)] w-full max-w-[460px] overflow-y-auto rounded-xl bg-white shadow-[0_24px_60px_-24px_rgba(20,35,58,0.35)]">
+      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-[460px] overflow-y-auto rounded-xl bg-white shadow-[0_24px_60px_-24px_rgba(20,35,58,0.35)]">
         <header className="flex items-center justify-between bg-[#FFF5F5] px-5 py-4">
           <div className="flex items-center gap-2 text-[#9F3A3A]">
             <Trash2 className="h-5 w-5" />
@@ -147,6 +149,7 @@ export function ScheduleDeleteConfirmModal({
           </button>
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -1,6 +1,5 @@
 import {
   Activity,
-  ArrowLeft,
   Brain,
   CalendarDays,
   Camera,
@@ -22,7 +21,6 @@ import {
   SectionCard,
   StaffRow,
   SummaryCard,
-  TinyIconButton,
 } from "../components/guardian-care-detail/detail-ui";
 import { useGuardianCareDetail } from "../components/guardian-care-detail/use-guardian-care-detail";
 import { buildTelHref } from "../lib/guardian-contact-utils";
@@ -213,9 +211,14 @@ export function GuardianCareDetailPage({
     <div className="min-h-[var(--app-vh)] bg-[#F3F6F8] text-[#172033]">
       <header className="sticky top-0 z-20 border-b border-[#D8DEE8] bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-[72px] w-full max-w-[640px] items-center justify-between px-4">
-          <TinyIconButton label="뒤로가기" onClick={handleBack}>
-            <ArrowLeft className="h-5 w-5" />
-          </TinyIconButton>
+          <button
+            type="button"
+            onClick={handleBack}
+            className="flex h-11 shrink-0 items-center justify-center rounded-[8px] border border-[#D8DEE8] bg-white px-3 text-[14px] text-[#263247] shadow-[0_10px_26px_-22px_rgba(17,24,39,0.45)] transition hover:border-[#263247]"
+            style={{ fontWeight: 820 }}
+          >
+            {isAdminPreview ? "목록으로" : "홈으로"}
+          </button>
           <div className="min-w-0 flex-1 px-3 text-center">
             <p
               className={`truncate text-[#687386] ${largeText ? "text-[14px]" : "text-[13px]"}`}
