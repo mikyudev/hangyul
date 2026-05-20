@@ -1,11 +1,8 @@
 import {
   Activity,
-  ArrowLeft,
   Brain,
   CalendarDays,
   Camera,
-  CheckCircle2,
-  ChevronRight,
   Dumbbell,
   HeartPulse,
   Home,
@@ -15,529 +12,19 @@ import {
   Utensils,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
+import { type DetailSectionKey } from "../components/guardian-care-detail/detail-data";
 import {
-  getGuardianPortalDetail,
-  listGuardianPortalDetailPhotos,
-  type GuardianPortalDetail as GuardianPortalDetailResponse,
-  type GuardianPortalPhotoItem,
-  type GuardianPortalPhotoPage,
-} from "../lib/records-api";
-import {
-  getResidentCareDetail,
-  listResidentCareDetailPhotos,
-  type ManagementCareDetailPhoto,
-} from "../lib/management-api";
-import { ApiError } from "../lib/api-client";
-
-type MealRecord = {
-  label: string;
-  amount: string;
-};
-
-type PhysicalSupportSection = {
-  hygieneSupport: boolean;
-  bathingSupport: boolean;
-  repositioning: boolean;
-  mobilitySupport: boolean;
-  walkOuting: string;
-  toilet: string;
-  note: string;
-  writer: string;
-  meals: MealRecord[];
-};
-
-type CognitionSection = {
-  cognitionSupport: boolean;
-  communication: boolean;
-  note: string;
-  writer: string;
-};
-
-type HealthNursingSection = {
-  vital: string;
-  healthCare: boolean;
-  nursingCare: boolean;
-  emergency: boolean;
-  note: string;
-  writer: string;
-};
-
-type RecoveryTrainingSection = {
-  program: string;
-  dailyTraining: boolean;
-  cognitiveTraining: boolean;
-  physicalTherapy: boolean;
-  note: string;
-  writer: string;
-};
-
-type GuardianCareDetail = {
-  detailId: string;
-  residentId: string;
-  residentName: string;
-  guardianName: string;
-  recordDate: string;
-  facilityName: string;
-  resident: {
-    birthDate: string;
-    careGrade: string;
-    careNumber: string;
-    conditionTags: string[];
-    assistiveDeviceTags: string[];
-  };
-  sections: {
-    physicalSupport: PhysicalSupportSection;
-    cognition: CognitionSection;
-    healthNursing: HealthNursingSection;
-    recoveryTraining: RecoveryTrainingSection;
-  };
-  inOuting: string;
-};
-
-type DetailSectionKey =
-  | "basic"
-  | "activity"
-  | "health"
-  | "cognition"
-  | "training";
-
-function TinyIconButton({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      className="flex h-11 w-11 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#374151] shadow-[0_10px_26px_-22px_rgba(17,24,39,0.45)]"
-    >
-      {children}
-    </button>
-  );
-}
-
-function InfoChip({
-  children,
-  largeText = false,
-}: {
-  children: string;
-  largeText?: boolean;
-}) {
-  return (
-    <span
-      className={`inline-flex min-h-8 items-center rounded-full border border-[#E5E7EB] bg-white px-3 leading-none text-[#4B5563] ${
-        largeText ? "text-[15px]" : "text-[14px]"
-      }`}
-    >
-      {children}
-    </span>
-  );
-}
-
-function SummaryCard({
-  label,
-  value,
-  icon: Icon,
-  largeText = false,
-}: {
-  label: string;
-  value: string;
-  icon: LucideIcon;
-  largeText?: boolean;
-}) {
-  return (
-    <div className="rounded-[8px] border border-[#E5E7EB] bg-white p-4">
-      <div className="flex items-center gap-2 text-[#6B7280]">
-        <Icon className="h-4 w-4" />
-        <span className={largeText ? "text-[14px]" : "text-[13px]"}>
-          {label}
-        </span>
-      </div>
-      <p
-        className={`mt-2 break-keep leading-snug text-[#111827] ${
-          largeText ? "text-[17px]" : "text-[16px]"
-        }`}
-        style={{ fontWeight: 760 }}
-      >
-        {value}
-      </p>
-    </div>
-  );
-}
-
-function SectionCard({
-  eyebrow,
-  title,
-  icon: Icon,
-  children,
-  largeText = false,
-}: {
-  eyebrow: string;
-  title: string;
-  icon: LucideIcon;
-  children: ReactNode;
-  largeText?: boolean;
-}) {
-  return (
-    <section className="rounded-[8px] border border-[#E5E7EB] bg-white p-5 shadow-[0_18px_44px_-36px_rgba(17,24,39,0.24)]">
-      <div className="flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] bg-[#F3F4F6] text-[#374151]">
-          <Icon className="h-5 w-5" />
-        </span>
-        <div className="min-w-0">
-          <p
-            className={`text-[#6B7280] ${largeText ? "text-[14px]" : "text-[13px]"}`}
-          >
-            {eyebrow}
-          </p>
-          <h2
-            className={`mt-0.5 break-keep leading-snug text-[#111827] ${
-              largeText ? "text-[22px]" : "text-[20px]"
-            }`}
-            style={{ fontWeight: 800 }}
-          >
-            {title}
-          </h2>
-        </div>
-      </div>
-      <div className="mt-4">{children}</div>
-    </section>
-  );
-}
-
-function NoteList({
-  notes,
-  largeText = false,
-}: {
-  notes: string[];
-  largeText?: boolean;
-}) {
-  return (
-    <ul className="space-y-2.5">
-      {notes.filter(Boolean).map((note) => (
-        <li
-          key={note}
-          className={`flex gap-2 break-keep leading-relaxed text-[#374151] ${
-            largeText ? "text-[17px]" : "text-[15px]"
-          }`}
-        >
-          <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-[#4B5563]" />
-          <span>{note}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function CheckRow({
-  label,
-  checked,
-  largeText = false,
-}: {
-  label: string;
-  checked: boolean;
-  largeText?: boolean;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-[8px] bg-[#F4F4F5] px-3 py-2.5">
-      <span
-        className={`break-keep text-[#4B5563] ${largeText ? "text-[16px]" : "text-[14px]"}`}
-      >
-        {label}
-      </span>
-      <span
-        className={`shrink-0 rounded-full px-2.5 py-1 ${largeText ? "text-[14px]" : "text-[12px]"} ${
-          checked ? "bg-[#111827] text-white" : "bg-[#E5E7EB] text-[#6B7280]"
-        }`}
-        style={{ fontWeight: 760 }}
-      >
-        {checked ? "진행" : "미진행"}
-      </span>
-    </div>
-  );
-}
-
-function StaffRow({
-  label,
-  value,
-  largeText = false,
-}: {
-  label: string;
-  value: string;
-  largeText?: boolean;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <div className="min-w-0">
-        <p
-          className={`text-[#6B7280] ${largeText ? "text-[14px]" : "text-[13px]"}`}
-        >
-          {label}
-        </p>
-        <p
-          className={`mt-0.5 truncate text-[#111827] ${largeText ? "text-[17px]" : "text-[16px]"}`}
-          style={{ fontWeight: 760 }}
-        >
-          {value || "담당자 확인 중"}
-        </p>
-      </div>
-      <ChevronRight className="h-4 w-4 shrink-0 text-[#9CA3AF]" />
-    </div>
-  );
-}
-
-function parsePositiveIntegerParam(value: string): number | null {
-  if (!/^[1-9]\d*$/.test(value)) return null;
-  const parsed = Number(value);
-  return Number.isSafeInteger(parsed) ? parsed : null;
-}
-
-function parseNumericIdsFromUrl(): {
-  residentId: number | null;
-  detailId: number | null;
-  facilityId: number | null;
-} {
-  const pathParts = window.location.pathname.split("/").filter(Boolean);
-  const pathResidentRaw =
-    pathParts[0] === "guardian" &&
-    pathParts[1] === "portal" &&
-    pathParts[2] === "residents"
-      ? pathParts[3]
-      : "";
-  const pathDetailRaw =
-    pathParts[0] === "guardian" &&
-    pathParts[1] === "portal" &&
-    pathParts[2] === "residents" &&
-    pathParts[4] === "details"
-      ? pathParts[5]
-      : "";
-  const search = new URLSearchParams(window.location.search);
-  const queryResidentRaw = search.get("residentId") ?? "";
-  const queryDetailRaw = search.get("detailId") ?? "";
-  const queryFacilityRaw = search.get("facilityId") ?? "";
-  const residentRaw = queryResidentRaw || pathResidentRaw;
-  const detailRaw = queryDetailRaw || pathDetailRaw;
-
-  return {
-    residentId: parsePositiveIntegerParam(residentRaw),
-    detailId: parsePositiveIntegerParam(detailRaw),
-    facilityId: parsePositiveIntegerParam(queryFacilityRaw),
-  };
-}
-
-type DetailLoadStatus =
-  | "loading"
-  | "ready"
-  | "forbidden"
-  | "notFound"
-  | "invalid"
-  | "authFailed"
-  | "error";
-const DETAIL_PHOTO_PAGE_SIZE = 20;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value));
-}
-
-function child(record: unknown, key: string): unknown {
-  return isRecord(record) ? record[key] : undefined;
-}
-
-function textValue(value: unknown, fallback = "기록 없음"): string {
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    return trimmed || fallback;
-  }
-  if (typeof value === "number" || typeof value === "boolean") {
-    return String(value);
-  }
-  return fallback;
-}
-
-function boolValue(value: unknown): boolean {
-  if (typeof value === "boolean") return value;
-  if (typeof value === "string") {
-    const normalized = value.trim().toLowerCase();
-    return ["true", "y", "yes", "1", "진행", "있음", "완료"].includes(
-      normalized,
-    );
-  }
-  return false;
-}
-
-function tagsFrom(...values: unknown[]): string[] {
-  const tags = values.flatMap((value) => {
-    if (Array.isArray(value))
-      return value.map((item) => textValue(item, "")).filter(Boolean);
-    return textValue(value, "")
-      .split(/[,\s/·]+/)
-      .map((item) => item.trim())
-      .filter(Boolean);
-  });
-  return Array.from(new Set(tags));
-}
-
-function formatRecordDate(dateText: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText);
-  if (!match) return dateText || "기록일 확인 중";
-  const [, year, month, day] = match;
-  const date = new Date(Number(year), Number(month) - 1, Number(day));
-  const weekday = new Intl.DateTimeFormat("ko-KR", { weekday: "long" }).format(
-    date,
-  );
-  return `${year}년 ${month}월 ${day}일 ${weekday}`;
-}
-
-function resolveWalkOuting(physicalSupport: unknown, inOuting: string): string {
-  const direct = textValue(child(physicalSupport, "walkOuting"), "");
-  if (direct) return direct;
-
-  const walk = boolValue(child(physicalSupport, "walkCompanion"));
-  const outing = boolValue(child(physicalSupport, "outingCompanion"));
-  if (walk && outing) return "산책 및 외출 동행";
-  if (walk) return "산책 동행";
-  if (outing) return "외출 동행";
-  return inOuting || "외출 없음";
-}
-
-function programSummary(
-  programs: GuardianPortalDetailResponse["programs"],
-  fallback: string,
-): string {
-  const names = programs
-    .filter((program) => program.attended !== false)
-    .map((program) =>
-      textValue(child(program.programRawData, "programName"), ""),
-    )
-    .filter(Boolean);
-  return names.length > 0 ? names.join(", ") : fallback;
-}
-
-function mapGuardianPortalDetail(
-  response: GuardianPortalDetailResponse,
-): GuardianCareDetail {
-  const current = isRecord(response.currentText) ? response.currentText : {};
-  const raw = isRecord(response.rawData) ? response.rawData : {};
-  const source = Object.keys(current).length > 0 ? current : raw;
-  const resident = child(source, "resident");
-  const sections = child(source, "sections");
-  const physicalSupport = child(sections, "physicalSupport");
-  const cognition = child(sections, "cognitiveCommunication");
-  const healthNursing = child(sections, "healthNursing");
-  const recoveryTraining = child(sections, "functionalRecovery");
-  const inOuting = textValue(child(source, "inOuting"), "외출 없음");
-  const walkOuting = resolveWalkOuting(physicalSupport, inOuting);
-
-  return {
-    detailId: String(response.detailId),
-    residentId: String(response.residentId),
-    residentName: response.residentName,
-    guardianName: "보호자",
-    recordDate: formatRecordDate(response.recordDate),
-    facilityName: textValue(child(resident, "facilityName"), "시설"),
-    resident: {
-      birthDate: textValue(child(resident, "birthDate")),
-      careGrade: textValue(child(resident, "careGrade")),
-      careNumber: textValue(child(resident, "careNumber")),
-      conditionTags: tagsFrom(
-        child(resident, "status"),
-        child(resident, "condition"),
-      ),
-      assistiveDeviceTags: tagsFrom(child(resident, "assistiveDevices")),
-    },
-    sections: {
-      physicalSupport: {
-        hygieneSupport: boolValue(child(physicalSupport, "hygieneSupport")),
-        bathingSupport: boolValue(child(physicalSupport, "bathingSupport")),
-        repositioning: boolValue(child(physicalSupport, "repositioning")),
-        mobilitySupport: boolValue(child(physicalSupport, "mobilitySupport")),
-        walkOuting,
-        toilet: textValue(child(physicalSupport, "toiletSupport")),
-        note: textValue(
-          child(physicalSupport, "specialNote"),
-          "식사와 신체활동 기록을 확인했습니다.",
-        ),
-        writer: textValue(child(physicalSupport, "writer"), "담당자 확인 중"),
-        meals: [
-          {
-            label: "아침",
-            amount: textValue(child(physicalSupport, "breakfastMealAmount")),
-          },
-          {
-            label: "점심",
-            amount: textValue(child(physicalSupport, "lunchMealAmount")),
-          },
-          {
-            label: "저녁",
-            amount: textValue(child(physicalSupport, "dinnerMealAmount")),
-          },
-        ],
-      },
-      cognition: {
-        cognitionSupport: boolValue(child(cognition, "cognitiveSupport")),
-        communication: boolValue(child(cognition, "communicationSupport")),
-        note: textValue(
-          child(cognition, "specialNote"),
-          "인지·정서 지원 특이사항은 없습니다.",
-        ),
-        writer: textValue(child(cognition, "writer"), "담당자 확인 중"),
-      },
-      healthNursing: {
-        vital: textValue(child(healthNursing, "bloodPressureTemperature")),
-        healthCare: boolValue(child(healthNursing, "healthManagement")),
-        nursingCare: boolValue(child(healthNursing, "nursingManagement")),
-        emergency: boolValue(child(healthNursing, "emergencyService")),
-        note: textValue(
-          child(healthNursing, "specialNote"),
-          "건강 상태 특이사항은 없습니다.",
-        ),
-        writer: textValue(child(healthNursing, "writer"), "담당자 확인 중"),
-      },
-      recoveryTraining: {
-        program: programSummary(
-          response.programs,
-          textValue(
-            child(recoveryTraining, "programParticipation"),
-            "프로그램 기록 없음",
-          ),
-        ),
-        dailyTraining: boolValue(child(recoveryTraining, "adlTraining")),
-        cognitiveTraining: boolValue(
-          child(recoveryTraining, "cognitiveTraining"),
-        ),
-        physicalTherapy: boolValue(child(recoveryTraining, "physicalTherapy")),
-        note: textValue(
-          child(recoveryTraining, "specialNote"),
-          "기능회복훈련 특이사항은 없습니다.",
-        ),
-        writer: textValue(child(recoveryTraining, "writer"), "담당자 확인 중"),
-      },
-    },
-    inOuting,
-  };
-}
-
-function normalizeManagementPhotoPage(page: {
-  detailId: number;
-  page: number;
-  size: number;
-  totalElements: number;
-  totalPages: number;
-  hasNext: boolean;
-  photos: ManagementCareDetailPhoto[];
-}): GuardianPortalPhotoPage {
-  return {
-    ...page,
-    photos: page.photos.map((photo) => ({
-      ...photo,
-      uploadedAt: photo.uploadedAt ?? "",
-    })),
-  };
-}
+  CheckRow,
+  InfoChip,
+  NoteList,
+  SectionCard,
+  StaffRow,
+  SummaryCard,
+} from "../components/guardian-care-detail/detail-ui";
+import { useGuardianCareDetail } from "../components/guardian-care-detail/use-guardian-care-detail";
+import { buildTelHref } from "../lib/guardian-contact-utils";
+import { GUARDIAN_ROUTES } from "../lib/guardian-routes";
 
 type GuardianCareDetailPageProps = {
   routeKey: string;
@@ -554,172 +41,21 @@ export function GuardianCareDetailPage({
   );
   const [showAllSections, setShowAllSections] = useState(false);
   const [largeText, setLargeText] = useState(false);
-  const [detailStatus, setDetailStatus] = useState<DetailLoadStatus>("loading");
-  const [detailData, setDetailData] = useState<GuardianCareDetail | null>(null);
-  const [photos, setPhotos] = useState<GuardianPortalPhotoItem[]>([]);
-  const [photosLoading, setPhotosLoading] = useState(false);
-  const [photosLoadingMore, setPhotosLoadingMore] = useState(false);
-  const [photosError, setPhotosError] = useState(false);
-  const [photoPage, setPhotoPage] = useState(0);
-  const [photoTotalPages, setPhotoTotalPages] = useState(0);
-  const [photoHasNext, setPhotoHasNext] = useState(false);
-  const activeRouteKeyRef = useRef(routeKey);
+  const {
+    detailStatus,
+    detailData,
+    photos,
+    photosLoading,
+    photosLoadingMore,
+    photosError,
+    photoHasNext,
+    loadMorePhotos,
+  } = useGuardianCareDetail({ routeKey, isAdminPreview });
 
   useEffect(() => {
-    activeRouteKeyRef.current = routeKey;
-    const { residentId, detailId, facilityId } = parseNumericIdsFromUrl();
-    if (
-      residentId === null ||
-      detailId === null ||
-      (!isAdminPreview && facilityId === null)
-    ) {
-      setDetailStatus("invalid");
-      setDetailData(null);
-      setPhotos([]);
-      setPhotosLoading(false);
-      setPhotosLoadingMore(false);
-      setPhotosError(false);
-      setPhotoPage(0);
-      setPhotoTotalPages(0);
-      setPhotoHasNext(false);
-      return;
-    }
-
-    let cancelled = false;
     setActiveSection("activity");
     setShowAllSections(false);
-    setDetailStatus("loading");
-    setDetailData(null);
-    setPhotos([]);
-    setPhotosLoading(true);
-    setPhotosLoadingMore(false);
-    setPhotosError(false);
-    setPhotoPage(0);
-    setPhotoTotalPages(0);
-    setPhotoHasNext(false);
-
-    const detailRequest = isAdminPreview
-      ? getResidentCareDetail(residentId, detailId)
-      : getGuardianPortalDetail(residentId, detailId, facilityId);
-
-    detailRequest
-      .then((detail) => {
-        if (!cancelled) {
-          setDetailData(mapGuardianPortalDetail(detail));
-          setDetailStatus("ready");
-        }
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setDetailData(null);
-        if (err instanceof ApiError && err.status === 403) {
-          setDetailStatus("forbidden");
-        } else if (err instanceof ApiError && err.status === 404) {
-          setDetailStatus("notFound");
-        } else if (err instanceof ApiError && err.status === 400) {
-          setDetailStatus("invalid");
-        } else if (err instanceof ApiError && err.status === 401) {
-          setDetailStatus("authFailed");
-        } else {
-          setDetailStatus("error");
-        }
-      });
-
-    const photosRequest = isAdminPreview
-      ? listResidentCareDetailPhotos(
-          residentId,
-          detailId,
-          0,
-          DETAIL_PHOTO_PAGE_SIZE,
-        ).then(normalizeManagementPhotoPage)
-      : listGuardianPortalDetailPhotos(
-          residentId,
-          detailId,
-          facilityId,
-          0,
-          DETAIL_PHOTO_PAGE_SIZE,
-        );
-
-    photosRequest
-      .then((page) => {
-        if (!cancelled) {
-          setPhotos(page.photos);
-          setPhotoPage(page.page);
-          setPhotoTotalPages(page.totalPages);
-          setPhotoHasNext(page.hasNext && page.page + 1 < page.totalPages);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setPhotosError(true);
-      })
-      .finally(() => {
-        if (!cancelled) setPhotosLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isAdminPreview, routeKey]);
-
-  const loadMorePhotos = () => {
-    if (photosLoading || photosLoadingMore || !photoHasNext) return;
-
-    const { residentId, detailId, facilityId } = parseNumericIdsFromUrl();
-    if (
-      residentId === null ||
-      detailId === null ||
-      (!isAdminPreview && facilityId === null)
-    ) return;
-
-    const nextPage = photoPage + 1;
-    if (photoTotalPages > 0 && nextPage >= photoTotalPages) {
-      setPhotoHasNext(false);
-      return;
-    }
-
-    const requestRouteKey = routeKey;
-    setPhotosLoadingMore(true);
-    setPhotosError(false);
-
-    const photosRequest = isAdminPreview
-      ? listResidentCareDetailPhotos(
-          residentId,
-          detailId,
-          nextPage,
-          DETAIL_PHOTO_PAGE_SIZE,
-        ).then(normalizeManagementPhotoPage)
-      : listGuardianPortalDetailPhotos(
-          residentId,
-          detailId,
-          facilityId,
-          nextPage,
-          DETAIL_PHOTO_PAGE_SIZE,
-        );
-
-    photosRequest
-      .then((page) => {
-        if (activeRouteKeyRef.current !== requestRouteKey) return;
-
-        setPhotos((current) => {
-          const existingPhotoIds = new Set(current.map((photo) => photo.photoId));
-          const nextPhotos = page.photos.filter((photo) => !existingPhotoIds.has(photo.photoId));
-          return [...current, ...nextPhotos];
-        });
-        setPhotoPage(page.page);
-        setPhotoTotalPages(page.totalPages);
-        setPhotoHasNext(page.hasNext && page.page + 1 < page.totalPages);
-      })
-      .catch(() => {
-        if (activeRouteKeyRef.current === requestRouteKey) {
-          setPhotosError(true);
-        }
-      })
-      .finally(() => {
-        if (activeRouteKeyRef.current === requestRouteKey) {
-          setPhotosLoadingMore(false);
-        }
-      });
-  };
+  }, [routeKey]);
 
   if (detailStatus === "loading") {
     return (
@@ -861,25 +197,39 @@ export function GuardianCareDetailPage({
   );
   const shouldShowSection = (key: DetailSectionKey) =>
     showAllSections || activeSection === key;
+  const inquiryTelHref = buildTelHref(detailData.facilityContactPhone);
+  const inquiryDisabled = isAdminPreview || !inquiryTelHref;
+  const handleBack = () => {
+    window.location.href = isAdminPreview ? "/admin/care-details" : GUARDIAN_ROUTES.home;
+  };
+  const primaryNote =
+    physical.note && physical.note !== "기록 없음"
+      ? physical.note
+      : "오늘 어르신의 케어 기록을 확인했습니다.";
 
   return (
-    <div className="min-h-[var(--app-vh)] bg-[#F7F7F8] text-[#111827]">
-      <header className="sticky top-0 z-20 border-b border-[#E5E7EB] bg-[#F7F7F8]/95 backdrop-blur">
-        <div className="mx-auto flex h-16 w-full max-w-[520px] items-center justify-between px-4">
-          <TinyIconButton label="뒤로가기">
-            <ArrowLeft className="h-5 w-5" />
-          </TinyIconButton>
-          <div className="min-w-0 flex-1 px-2 text-center">
+    <div className="min-h-[var(--app-vh)] bg-[#F3F6F8] text-[#172033]">
+      <header className="sticky top-0 z-20 border-b border-[#D8DEE8] bg-white/95 backdrop-blur">
+        <div className="mx-auto flex h-[72px] w-full max-w-[640px] items-center justify-between px-4">
+          <button
+            type="button"
+            onClick={handleBack}
+            className="flex h-11 shrink-0 items-center justify-center rounded-[8px] border border-[#D8DEE8] bg-white px-3 text-[14px] text-[#263247] shadow-[0_10px_26px_-22px_rgba(17,24,39,0.45)] transition hover:border-[#263247]"
+            style={{ fontWeight: 820 }}
+          >
+            {isAdminPreview ? "목록으로" : "홈으로"}
+          </button>
+          <div className="min-w-0 flex-1 px-3 text-center">
             <p
-              className={`truncate text-[#6B7280] ${largeText ? "text-[13px]" : "text-[12px]"}`}
+              className={`truncate text-[#687386] ${largeText ? "text-[14px]" : "text-[13px]"}`}
             >
-              한결 알림톡 상세 정보
+              한결 어르신 안부톡
             </p>
             <p
-              className={`truncate text-[#111827] ${largeText ? "text-[17px]" : "text-[16px]"}`}
-              style={{ fontWeight: 800 }}
+              className={`truncate text-[#172033] ${largeText ? "text-[18px]" : "text-[17px]"}`}
+              style={{ fontWeight: 840 }}
             >
-              오늘 어르신 소식
+              {detailData.residentName} 어르신 소식
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
@@ -888,10 +238,10 @@ export function GuardianCareDetailPage({
               onClick={() => setLargeText((current) => !current)}
               aria-label={largeText ? "기본 글자 크기" : "큰 글자 크기"}
               aria-pressed={largeText}
-              className={`flex h-10 w-10 items-center justify-center rounded-full border text-[14px] transition ${
+              className={`flex h-11 w-11 items-center justify-center rounded-[8px] border text-[14px] transition ${
                 largeText
-                  ? "border-[#111827] bg-[#111827] text-white"
-                  : "border-[#E5E7EB] bg-white text-[#374151]"
+                  ? "border-[#263247] bg-[#263247] text-white"
+                  : "border-[#D8DEE8] bg-white text-[#263247]"
               }`}
               style={{ fontWeight: 840 }}
             >
@@ -900,10 +250,10 @@ export function GuardianCareDetailPage({
             <button
               type="button"
               onClick={() => setShowAllSections((current) => !current)}
-              className={`flex h-10 items-center justify-center rounded-full border px-3 text-[12px] transition ${
+              className={`flex h-11 items-center justify-center rounded-[8px] border px-3 text-[13px] transition ${
                 showAllSections
-                  ? "border-[#111827] bg-[#111827] text-white"
-                  : "border-[#E5E7EB] bg-white text-[#374151]"
+                  ? "border-[#263247] bg-[#263247] text-white"
+                  : "border-[#D8DEE8] bg-white text-[#263247]"
               }`}
               style={{ fontWeight: 780 }}
             >
@@ -913,47 +263,51 @@ export function GuardianCareDetailPage({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[520px] px-4 pb-10 pt-4">
-        <section className="overflow-hidden rounded-[8px] bg-[#1F2937] text-white shadow-[0_24px_60px_-40px_rgba(17,24,39,0.72)]">
-          <div className="p-5">
-            <div className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1.5 text-[13px] text-[#E5E7EB]">
+      <main className="mx-auto w-full max-w-[640px] px-4 pb-24 pt-4">
+        <section className="overflow-hidden rounded-[8px] border border-[#D8DEE8] bg-white shadow-[0_24px_58px_-44px_rgba(17,24,39,0.42)]">
+          <div className="border-b border-[#E1E6ED] bg-[#263247] p-5 text-white">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-white/12 px-3 py-1.5 text-[14px] text-white">
                 <CalendarDays className="h-3.5 w-3.5" />
                 {detailData.recordDate}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-white/12 px-3 py-1.5 text-[14px] text-white">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                시설 승인 기록
               </span>
             </div>
 
             <h1
-              className={`mt-4 break-keep leading-tight text-white ${largeText ? "text-[31px]" : "text-[28px]"}`}
-              style={{ fontWeight: 860 }}
+              className={`mt-5 break-keep leading-tight text-white ${largeText ? "text-[32px]" : "text-[29px]"}`}
+              style={{ fontWeight: 880 }}
             >
-              {detailData.guardianName}님,
-              <br />
-              {detailData.residentName} 어르신의 오늘 케어 기록입니다.
+              오늘 {detailData.residentName} 어르신은
+              <br className="hidden min-[430px]:block" />
+              이렇게 지내셨어요.
             </h1>
 
             <p
-              className={`mt-4 break-keep leading-relaxed text-[#D1D5DB] ${largeText ? "text-[16px]" : "text-[15px]"}`}
+              className={`mt-4 break-keep leading-relaxed text-[#E6EBF1] ${largeText ? "text-[18px]" : "text-[16px]"}`}
             >
-              {physical.note}
+              {primaryNote}
             </p>
           </div>
 
-          <div className="grid grid-cols-2 border-t border-white/10">
+          <div className="grid grid-cols-2 bg-white min-[520px]:grid-cols-4">
             {statusItems.map((item) => (
               <div
                 key={item.label}
-                className="border-r border-t border-white/10 p-4 first:border-t-0 even:border-r-0"
+                className="min-h-[108px] border-r border-t border-[#E1E6ED] p-4 first:border-t-0 even:border-r-0 min-[520px]:border-t-0"
               >
                 <div
-                  className={`flex items-center gap-2 text-[#D1D5DB] ${largeText ? "text-[13px]" : "text-[12px]"}`}
+                  className={`flex items-center gap-2 text-[#687386] ${largeText ? "text-[14px]" : "text-[13px]"}`}
                 >
-                  <item.icon className="h-4 w-4" />
+                  <item.icon className="h-5 w-5" />
                   {item.label}
                 </div>
                 <p
-                  className={`mt-1 break-keep text-white ${largeText ? "text-[15px]" : "text-[14px]"}`}
-                  style={{ fontWeight: 760 }}
+                  className={`mt-2 break-keep leading-snug text-[#172033] ${largeText ? "text-[17px]" : "text-[16px]"}`}
+                  style={{ fontWeight: 820 }}
                 >
                   {item.value}
                 </p>
@@ -962,23 +316,23 @@ export function GuardianCareDetailPage({
           </div>
         </section>
 
-        <section className="mt-4 rounded-[8px] border border-[#E5E7EB] bg-white p-4 shadow-[0_18px_44px_-38px_rgba(17,24,39,0.22)]">
+        <section className="mt-4 rounded-[8px] border border-[#D8DEE8] bg-white p-4 shadow-[0_18px_44px_-38px_rgba(17,24,39,0.22)]">
           <div className="flex items-end justify-between gap-3">
             <div>
               <p
-                className={`text-[#6B7280] ${largeText ? "text-[13px]" : "text-[12px]"}`}
+                className={`text-[#687386] ${largeText ? "text-[14px]" : "text-[13px]"}`}
               >
-                오늘 기록 요약
+                자세히 볼 내용
               </p>
               <h2
-                className={`mt-1 text-[#111827] ${largeText ? "text-[21px]" : "text-[20px]"}`}
-                style={{ fontWeight: 820 }}
+                className={`mt-1 text-[#172033] ${largeText ? "text-[22px]" : "text-[21px]"}`}
+                style={{ fontWeight: 860 }}
               >
-                확인가능 항목
+                궁금한 항목을 눌러 주세요
               </h2>
             </div>
             <span
-              className={`shrink-0 rounded-full bg-[#F3F4F6] px-3 py-1.5 text-[#4B5563] ${largeText ? "text-[13px]" : "text-[12px]"}`}
+              className={`shrink-0 rounded-[8px] bg-[#EEF6F1] px-3 py-1.5 text-[#3F7251] ${largeText ? "text-[14px]" : "text-[13px]"}`}
               style={{ fontWeight: 760 }}
             >
               {showAllSections ? "전체" : (selectedSection?.label ?? "선택 전")}
@@ -996,24 +350,22 @@ export function GuardianCareDetailPage({
                   key={section.key}
                   type="button"
                   onClick={() => {
-                    setActiveSection((current) =>
-                      current === section.key ? null : section.key,
-                    );
+                    setActiveSection(section.key);
                     setShowAllSections(false);
                   }}
                   aria-pressed={selected}
-                  className={`min-h-[84px] rounded-[8px] border p-3 text-left transition ${
+                  className={`min-h-[96px] rounded-[8px] border p-3 text-left transition ${
                     selected
-                      ? "border-[#111827] bg-[#F3F4F6] text-[#111827] shadow-[0_12px_30px_-26px_rgba(17,24,39,0.5)]"
-                      : "border-[#E5E7EB] bg-white text-[#4B5563]"
+                      ? "border-[#263247] bg-[#F4F7FA] text-[#172033] shadow-[0_12px_30px_-26px_rgba(17,24,39,0.5)]"
+                      : "border-[#D8DEE8] bg-white text-[#4E5866] hover:border-[#263247]"
                   }`}
                 >
                   <div className="flex items-center gap-2">
                     <span
                       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] ${
                         selected
-                          ? "bg-[#111827] text-white"
-                          : "bg-[#F3F4F6] text-[#6B7280]"
+                          ? "bg-[#263247] text-white"
+                          : "bg-[#F4F7FA] text-[#687386]"
                       }`}
                     >
                       <Icon className="h-4 w-4" />
@@ -1026,7 +378,7 @@ export function GuardianCareDetailPage({
                     </span>
                   </div>
                   <p
-                    className={`mt-2 line-clamp-2 break-keep leading-snug text-[#6B7280] ${largeText ? "text-[13px]" : "text-[12px]"}`}
+                    className={`mt-2 line-clamp-2 break-keep leading-snug text-[#687386] ${largeText ? "text-[14px]" : "text-[13px]"}`}
                   >
                     {section.summary}
                   </p>
@@ -1372,16 +724,39 @@ export function GuardianCareDetailPage({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            className={`mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-[8px] bg-white text-[#111827] ${
-              largeText ? "text-[16px]" : "text-[15px]"
-            }`}
-            style={{ fontWeight: 800 }}
-          >
-            <Phone className="h-4 w-4" />
-            시설에 문의하기
-          </button>
+          {inquiryDisabled ? (
+            <button
+              type="button"
+              disabled
+              className={`mt-5 flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-[8px] bg-white/65 text-[#6B7280] ${
+                largeText ? "text-[16px]" : "text-[15px]"
+              }`}
+              style={{ fontWeight: 800 }}
+            >
+              <Phone className="h-4 w-4" />
+              시설에 문의하기
+            </button>
+          ) : (
+            <a
+              href={inquiryTelHref ?? "#"}
+              className={`mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-[8px] bg-white text-[#111827] ${
+                largeText ? "text-[16px]" : "text-[15px]"
+              }`}
+              style={{ fontWeight: 800 }}
+            >
+              <Phone className="h-4 w-4" />
+              시설에 문의하기
+            </a>
+          )}
+          {inquiryDisabled ? (
+            <p
+              className={`mt-2 text-center text-[#D1D5DB] ${largeText ? "text-[13px]" : "text-[12px]"}`}
+            >
+              {isAdminPreview
+                ? "관리자 미리보기에서는 문의 기능이 비활성화됩니다."
+                : "시설 연락처가 등록되지 않아 문의하기를 사용할 수 없습니다."}
+            </p>
+          ) : null}
         </section>
 
         <p

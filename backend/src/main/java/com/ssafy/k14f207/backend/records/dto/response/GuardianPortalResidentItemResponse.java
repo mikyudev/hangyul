@@ -12,7 +12,9 @@ import lombok.NoArgsConstructor;
 public class GuardianPortalResidentItemResponse {
 
     private Long residentId;
+    private Long facilityId;
     private String residentName;
+    private String facilityName;
     private String room;
 }
 

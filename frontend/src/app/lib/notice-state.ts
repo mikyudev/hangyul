@@ -12,7 +12,7 @@ export function getReadNoticeIds(): Set<string> {
   }
 }
 
-export function saveReadNoticeIds(ids: Set<string>) {
+function saveReadNoticeIds(ids: Set<string>) {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(READ_NOTICES_KEY, JSON.stringify([...ids]));
 }

@@ -5,13 +5,14 @@ import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
 import com.ssafy.k14f207.backend.global.response.ApiResponse;
 import com.ssafy.k14f207.backend.notif.dto.request.NotifSendRequest;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifItemDetailResponse;
+import com.ssafy.k14f207.backend.notif.dto.response.NotifResidentSummaryListResponse;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifSendResponse;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifUploadItemListResponse;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifUploadListResponse;
 import com.ssafy.k14f207.backend.notif.service.NotifHistoryQueryService;
 import com.ssafy.k14f207.backend.notif.service.NotifSendOrchestrator;
-import java.time.LocalDate;
 import jakarta.validation.Valid;
+import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -37,38 +38,61 @@ public class NotifController {
             @CurrentUser UserPrincipal userPrincipal,
             @Valid @RequestBody NotifSendRequest request
     ) {
-        NotifSendResponse response = notifSendOrchestrator.send(userPrincipal, request.getRefinedRecordIds());
-        return ApiResponse.success("알림톡 발송 처리 완료", response);
+        NotifSendResponse response = notifSendOrchestrator.send(userPrincipal, request);
+        return ApiResponse.success("Notification send request accepted.", response);
     }
 
     @PreAuthorize("hasRole('FACILITY')")
     @GetMapping("/uploads")
     public ApiResponse<NotifUploadListResponse> listUploads(
             @CurrentUser UserPrincipal userPrincipal,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+            @RequestParam(name = "startDate", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate startDate,
+            @RequestParam(name = "endDate", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate endDate
     ) {
         NotifUploadListResponse response = notifHistoryQueryService.listUploads(userPrincipal, startDate, endDate);
-        return ApiResponse.success("발송 업로드 리스트 조회 성공", response);
+        return ApiResponse.success("Notification uploads fetched successfully.", response);
+    }
+
+    @PreAuthorize("hasRole('FACILITY')")
+    @GetMapping("/residents/summary")
+    public ApiResponse<NotifResidentSummaryListResponse> listResidentSummaries(
+            @CurrentUser UserPrincipal userPrincipal,
+            @RequestParam(name = "startDate", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate startDate,
+            @RequestParam(name = "endDate", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate endDate
+    ) {
+        NotifResidentSummaryListResponse response = notifHistoryQueryService.listResidentSummaries(
+                userPrincipal,
+                startDate,
+                endDate
+        );
+        return ApiResponse.success("Resident send summaries fetched successfully.", response);
     }
 
     @PreAuthorize("hasRole('FACILITY')")
     @GetMapping("/uploads/{uploadId}/items")
     public ApiResponse<NotifUploadItemListResponse> listUploadItems(
             @CurrentUser UserPrincipal userPrincipal,
-            @PathVariable Long uploadId
+            @PathVariable("uploadId") Long uploadId
     ) {
         NotifUploadItemListResponse response = notifHistoryQueryService.listUploadItems(userPrincipal, uploadId);
-        return ApiResponse.success("업로드별 발송 건 리스트 조회 성공", response);
+        return ApiResponse.success("Notification upload items fetched successfully.", response);
     }
 
     @PreAuthorize("hasRole('FACILITY')")
     @GetMapping("/items/{notificationId}")
     public ApiResponse<NotifItemDetailResponse> getItemDetail(
             @CurrentUser UserPrincipal userPrincipal,
-            @PathVariable Long notificationId
+            @PathVariable("notificationId") Long notificationId
     ) {
         NotifItemDetailResponse response = notifHistoryQueryService.getItemDetail(userPrincipal, notificationId);
-        return ApiResponse.success("발송 건 상세 조회 성공", response);
+        return ApiResponse.success("Notification item detail fetched successfully.", response);
     }
 }

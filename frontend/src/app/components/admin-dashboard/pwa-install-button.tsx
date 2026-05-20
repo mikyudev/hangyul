@@ -124,8 +124,8 @@ export function PwaInstallButton() {
   return (
     <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#EEF6F1]">
-          <img src="/icons/hangyeol-app-192.png" alt="" className="h-full w-full object-cover" />
+        <span className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#EEF6F1]">
+          <img src="/icons/hangyeol-app-192.png" alt="" className="h-[112%] w-[112%] object-contain" />
         </span>
         <div className="min-w-0">
           <p className="text-[15px] text-[#172033]" style={{ fontWeight: 780 }}>

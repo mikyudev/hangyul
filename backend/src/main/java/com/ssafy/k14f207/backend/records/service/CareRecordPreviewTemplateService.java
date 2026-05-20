@@ -37,13 +37,12 @@ public class CareRecordPreviewTemplateService {
     );
 
     private static final List<String> SENSITIVE_DETAIL_KEYWORDS = List.of(
-            "식사",
-            "아침 식사",
-            "점심 식사",
-            "저녁 식사",
+            "배설",
             "대변",
             "소변",
             "배변",
+            "배뇨",
+            "용변",
             "화장실"
     );
 
@@ -290,14 +289,14 @@ public class CareRecordPreviewTemplateService {
 
     @SafeVarargs
     private List<String> extractSpecialNotes(Map<String, Object>... sectionMaps) {
-        List<String> notes = new ArrayList<>();
+        LinkedHashSet<String> deduplicated = new LinkedHashSet<>();
         for (Map<String, Object> section : sectionMaps) {
             String specialNote = ensureSentenceEnding(getString(section, "specialNote"));
             if (!specialNote.isBlank()) {
-                notes.add(specialNote);
+                deduplicated.add(specialNote);
             }
         }
-        return notes;
+        return new ArrayList<>(deduplicated);
     }
 
     private String normalizeDetailValue(Object rawValue) {

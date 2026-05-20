@@ -1,10 +1,13 @@
 package com.ssafy.k14f207.backend.notif.service;
 
 import com.ssafy.k14f207.backend.auth.security.UserPrincipal;
+import com.ssafy.k14f207.backend.global.common.KoreaTime;
 import com.ssafy.k14f207.backend.global.exception.BusinessException;
 import com.ssafy.k14f207.backend.global.exception.ErrorCode;
 import com.ssafy.k14f207.backend.management.repository.FacilityRepository;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifItemDetailResponse;
+import com.ssafy.k14f207.backend.notif.dto.response.NotifResidentSummaryItemResponse;
+import com.ssafy.k14f207.backend.notif.dto.response.NotifResidentSummaryListResponse;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifUploadItemListResponse;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifUploadItemResponse;
 import com.ssafy.k14f207.backend.notif.dto.response.NotifUploadListResponse;
@@ -13,7 +16,6 @@ import com.ssafy.k14f207.backend.records.domain.AppNotification;
 import com.ssafy.k14f207.backend.records.repository.AppNotificationRepository;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -31,16 +33,32 @@ public class NotifHistoryQueryService {
         Long facilityId = resolveFacilityId(userPrincipal);
         validateDateRange(startDate, endDate);
 
-        ZoneId zoneId = ZoneId.systemDefault();
-        OffsetDateTime startAt = startDate == null ? null : startDate.atStartOfDay(zoneId).toOffsetDateTime();
+        OffsetDateTime startAt = startDate == null ? null : startDate.atStartOfDay(KoreaTime.ZONE_ID).toOffsetDateTime();
         OffsetDateTime endExclusive = endDate == null
                 ? null
-                : endDate.plusDays(1).atStartOfDay(zoneId).toOffsetDateTime();
+                : endDate.plusDays(1).atStartOfDay(KoreaTime.ZONE_ID).toOffsetDateTime();
 
         List<NotifUploadSummaryResponse> uploads = findUploadSummaries(facilityId, startAt, endExclusive).stream()
                 .map(NotifUploadSummaryResponse::from)
                 .toList();
         return NotifUploadListResponse.from(uploads);
+    }
+
+    @Transactional(readOnly = true)
+    public NotifResidentSummaryListResponse listResidentSummaries(
+            UserPrincipal userPrincipal,
+            LocalDate startDate,
+            LocalDate endDate
+    ) {
+        Long facilityId = resolveFacilityId(userPrincipal);
+        validateDateRange(startDate, endDate);
+
+        List<NotifResidentSummaryItemResponse> items = appNotificationRepository
+                .findResidentSummariesByFacilityIdAndTargetDateRange(facilityId, startDate, endDate)
+                .stream()
+                .map(NotifResidentSummaryItemResponse::from)
+                .toList();
+        return NotifResidentSummaryListResponse.from(items);
     }
 
     @Transactional(readOnly = true)

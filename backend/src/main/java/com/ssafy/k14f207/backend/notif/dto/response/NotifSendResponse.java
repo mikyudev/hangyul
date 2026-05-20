@@ -9,8 +9,10 @@ import lombok.Getter;
 public class NotifSendResponse {
 
     private final int dispatched;
+    private final int scheduled;
     private final int skipped;
     private final int failed;
+    private final String scheduledAt;
     private final List<RecordResult> perRecord;
 
     @Getter
@@ -19,6 +21,7 @@ public class NotifSendResponse {
         private final Long refinedRecordId;
         private final Long residentId;
         private final int dispatched;
+        private final int scheduled;
         private final int skipped;
         private final int failed;
     }

@@ -26,8 +26,6 @@ frontend/
 ├── vite.config.ts
 ├── nginx.conf
 ├── Dockerfile
-├── postcss.config.mjs
-├── default_shadcn_theme.css
 ├── guidelines/
 │   └── Guidelines.md
 └── src/
@@ -41,6 +39,17 @@ frontend/
     └── app/
         ├── App.tsx             # 라우팅 진입점
         ├── components/         # 화면 단위 UI 구성 컴포넌트
+        │   ├── admin-care-details/
+        │   ├── admin-dashboard/
+        │   ├── admin-login/
+        │   ├── admin-mypage/
+        │   ├── admin-person-detail/
+        │   ├── admin-residents/
+        │   ├── admin-sends/
+        │   ├── admin-setup/
+        │   ├── admin-workflow/
+        │   ├── guardian-care-detail/
+        │   └── guardian-portal/
         ├── pages/              # 페이지 단위 컴포넌트
         ├── hooks/              # 커스텀 훅
         └── lib/                # 공통 상태/유틸 헬퍼
@@ -54,30 +63,46 @@ frontend/
 
 라우팅은 `src/app/App.tsx`에서 진입 경로(pathname)에 따라 명시적으로 분기한다.
 
-| 경로                     | 화면                    | 진입 조건                             |
-| ------------------------ | ----------------------- | ------------------------------------- |
-| `/`                      | 랜딩 페이지             | 제한 없음                             |
-| `/admin/login`           | 시설 관리자 로그인      | 제한 없음                             |
-| `/admin/setup/residents` | 최초 설정 - 어르신 등록 | 초기 설정이 완료되지 않은 경우만 진입 |
-| `/admin/setup/guardians` | 최초 설정 - 보호자 등록 | 어르신 설정 완료 이후만 진입          |
-| `/admin/dashboard`       | 관리자 대시보드         | 초기 설정 완료 이후만 진입            |
-| `/admin/workflow`        | 관리자 워크플로우       | 초기 설정 완료 이후만 진입            |
-| `/admin/residents`       | 어르신 관리             | 초기 설정 완료 이후만 진입            |
-| `/admin/care-details/preview?residentId={residentId}&detailId={detailId}` | 보호자 상세 화면 관리자 미리보기 | 초기 설정 완료 이후만 진입 |
-| `/guardian/signup`       | 보호자 카카오 OAuth 동의·회원가입 (검수용 정적 예시) | 제한 없음                |
-| `/guardian/portal/residents/{residentId}/details/{detailId}` | 보호자 돌봄 상세보기 | 카카오 OAuth2 인증 완료 후 진입 |
-| `/guardian/detail?residentId={residentId}&detailId={detailId}&facilityId={facilityId}` | 보호자 돌봄 상세보기 (알림톡 링크 진입용) | 카카오 OAuth2 인증 완료 후 진입 |
-| `/care-report`           | 보호자 돌봄 상세보기 (검수용 정적 예시) | 제한 없음                             |
+| 경로 | 화면 | 진입 조건 |
+| --- | --- | --- |
+| `/` | 랜딩 페이지 | 제한 없음 |
+| `/privacy-policy` | 개인정보처리방침 | 제한 없음 |
+| `/admin/login` | 시설 관리자 로그인 | 제한 없음 |
+| `/admin/setup/residents` | 최초 설정 - 어르신 등록 | 시설 관리자 인증 후 진입 |
+| `/admin/setup/guardians` | 최초 설정 - 보호자 등록 | 시설 관리자 인증 후 진입 |
+| `/admin/dashboard` | 관리자 대시보드 | 시설 관리자 인증 및 시설 정보 등록 후 진입 |
+| `/admin/workflow` | 관리자 워크플로우 | 시설 관리자 인증 및 시설 정보 등록 후 진입 |
+| `/admin/residents` | 어르신 관리 | 시설 관리자 인증 및 시설 정보 등록 후 진입 |
+| `/admin/residents/{id}` | 어르신 상세 | 시설 관리자 인증 및 시설 정보 등록 후 진입 |
+| `/admin/guardians/{id}` | 보호자 상세 | 시설 관리자 인증 및 시설 정보 등록 후 진입 |
+| `/admin/sends` | 알림 발송 관리 | 시설 관리자 인증 및 시설 정보 등록 후 진입 |
+| `/admin/care-details` | 돌봄 상세 관리 | 시설 관리자 인증 및 시설 정보 등록 후 진입 |
+| `/admin/care-details/preview?residentId={residentId}&detailId={detailId}` | 보호자 상세 화면 관리자 미리보기 | 시설 관리자 인증 및 시설 정보 등록 후 진입 |
+| `/admin/mypage` | 시설 마이페이지 | 시설 관리자 인증 후 진입 |
+| `/admin/notices` | 공지사항 | 시설 관리자 인증 및 시설 정보 등록 후 진입 |
+| `/admin/inquiry` | 문의 | 시설 관리자 인증 및 시설 정보 등록 후 진입 |
+| `/admin/search` | 관리자 통합 검색 | 시설 관리자 인증 및 시설 정보 등록 후 진입 |
+| `/guardian/signup` | 보호자 카카오 OAuth 동의·회원가입 | 제한 없음 |
+| `/guardian/portal` | 보호자 포털 홈 | 보호자 인증 완료 후 진입 |
+| `/guardian/portal/records` | 보호자 기록 목록 | 보호자 인증 완료 후 진입 |
+| `/guardian/portal/photos` | 보호자 사진 모아보기 | 보호자 인증 완료 후 진입 |
+| `/guardian/portal/support` | 보호자 지원/문의 | 보호자 인증 완료 후 진입 |
+| `/guardian/portal/programs` | 보호자 프로그램 일정 | 보호자 인증 완료 후 진입 |
+| `/guardian/portal/mypage` | 보호자 마이페이지 | 보호자 인증 완료 후 진입 |
+| `/guardian/portal/insights` | 보호자 인사이트 | 보호자 인증 완료 후 진입 |
+| `/guardian/portal/residents/{residentId}/details/{detailId}` | 보호자 돌봄 상세보기 | 보호자 인증 완료 후 진입 |
+| `/guardian/detail?residentId={residentId}&detailId={detailId}&facilityId={facilityId}` | 보호자 돌봄 상세보기 (알림톡 링크 진입용) | 보호자 인증 완료 후 진입 |
 
 초기 설정 상태는 `src/app/lib/setup-state.ts`의 헬퍼를 통해 확인한다.
-보호자 화면 라우팅은 별도로 추가될 때 시설 직원 라우트와 명확히 분리해 둔다.
+시설 정보 등록 완료 상태는 `src/app/lib/facility-profile.ts`의 헬퍼를 통해 확인하며, 시설명·대표 연락처·계약 시작일이 모두 있어야 관리자 주요 화면에 진입할 수 있다.
+보호자 화면 라우팅은 시설 직원 라우트와 분리되어 있으며, 보호자 보호 경로는 `isGuardianProtectedPath()`에서 관리한다.
 
 ---
 
 ## 4. 화면 분리 기준
 
 - 페이지 단위 컴포넌트는 `src/app/pages/`에 둔다.
-- 페이지를 구성하는 하위 컴포넌트는 `src/app/components/`의 화면별 폴더(`admin-dashboard`, `admin-login`, `admin-residents`, `admin-setup`, `admin-workflow`)에 둔다.
+- 페이지를 구성하는 하위 컴포넌트는 `src/app/components/`의 화면별 폴더(`admin-dashboard`, `admin-login`, `admin-residents`, `admin-setup`, `admin-workflow`, `admin-sends`, `admin-care-details`, `admin-mypage`, `admin-person-detail`, `guardian-portal`, `guardian-care-detail`)에 둔다.
 - 랜딩 페이지를 구성하는 컴포넌트는 `src/app/components/` 직하의 컴포넌트 파일로 둔다.
 - 재사용 가능한 일반 UI 컴포넌트는 `src/app/components/ui/`에 둔다.
 

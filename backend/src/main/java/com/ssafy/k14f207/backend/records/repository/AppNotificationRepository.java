@@ -41,7 +41,7 @@ public interface AppNotificationRepository extends JpaRepository<AppNotification
             )
             from AppNotification n
             where n.facility.id = :facilityId
-              and n.status = :status
+              and n.status in :statuses
               and n.refinedRecord.id in :draftIds
             group by
                 n.refinedRecord.id,
@@ -55,7 +55,7 @@ public interface AppNotificationRepository extends JpaRepository<AppNotification
             """)
     List<ApprovalDuplicateTargetProjection> findDuplicateSendTargetsByFacilityAndDraftIds(
             @Param("facilityId") Long facilityId,
-            @Param("status") NotificationStatus status,
+            @Param("statuses") Collection<NotificationStatus> statuses,
             @Param("draftIds") Collection<Long> draftIds
     );
 
@@ -68,7 +68,7 @@ public interface AppNotificationRepository extends JpaRepository<AppNotification
                 count(n.id),
                 sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.SENT then 1 else 0 end),
                 sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.FAILED then 1 else 0 end),
-                sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.QUEUED then 1 else 0 end),
+                sum(case when n.status in (com.ssafy.k14f207.backend.records.domain.NotificationStatus.QUEUED, com.ssafy.k14f207.backend.records.domain.NotificationStatus.SCHEDULED) then 1 else 0 end),
                 max(n.sentAt)
             )
             from AppNotification n
@@ -88,7 +88,7 @@ public interface AppNotificationRepository extends JpaRepository<AppNotification
                 count(n.id),
                 sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.SENT then 1 else 0 end),
                 sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.FAILED then 1 else 0 end),
-                sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.QUEUED then 1 else 0 end),
+                sum(case when n.status in (com.ssafy.k14f207.backend.records.domain.NotificationStatus.QUEUED, com.ssafy.k14f207.backend.records.domain.NotificationStatus.SCHEDULED) then 1 else 0 end),
                 max(n.sentAt)
             )
             from AppNotification n
@@ -112,7 +112,7 @@ public interface AppNotificationRepository extends JpaRepository<AppNotification
                 count(n.id),
                 sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.SENT then 1 else 0 end),
                 sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.FAILED then 1 else 0 end),
-                sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.QUEUED then 1 else 0 end),
+                sum(case when n.status in (com.ssafy.k14f207.backend.records.domain.NotificationStatus.QUEUED, com.ssafy.k14f207.backend.records.domain.NotificationStatus.SCHEDULED) then 1 else 0 end),
                 max(n.sentAt)
             )
             from AppNotification n
@@ -136,7 +136,7 @@ public interface AppNotificationRepository extends JpaRepository<AppNotification
                 count(n.id),
                 sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.SENT then 1 else 0 end),
                 sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.FAILED then 1 else 0 end),
-                sum(case when n.status = com.ssafy.k14f207.backend.records.domain.NotificationStatus.QUEUED then 1 else 0 end),
+                sum(case when n.status in (com.ssafy.k14f207.backend.records.domain.NotificationStatus.QUEUED, com.ssafy.k14f207.backend.records.domain.NotificationStatus.SCHEDULED) then 1 else 0 end),
                 max(n.sentAt)
             )
             from AppNotification n
@@ -176,6 +176,43 @@ public interface AppNotificationRepository extends JpaRepository<AppNotification
     List<NotifUploadItemProjection> findUploadItemsByFacilityIdAndUploadId(
             @Param("facilityId") Long facilityId,
             @Param("uploadId") Long uploadId
+    );
+
+    @Query("""
+            select new com.ssafy.k14f207.backend.records.repository.NotifResidentSummaryProjection(
+                n.id,
+                n.uploadHistory.id,
+                n.refinedRecord.id,
+                n.refinedRecord.resident.id,
+                n.refinedRecord.resident.name,
+                n.refinedRecord.resident.room,
+                n.guardian.id,
+                n.guardian.name,
+                n.templateCode,
+                n.targetDate,
+                n.status,
+                n.sentAt,
+                n.createdAt,
+                n.failReason
+            )
+            from AppNotification n
+            where n.facility.id = :facilityId
+              and (
+                    :startDate is null
+                    or n.targetDate is null
+                    or n.targetDate >= :startDate
+              )
+              and (
+                    :endDate is null
+                    or n.targetDate is null
+                    or n.targetDate <= :endDate
+              )
+            order by n.createdAt desc, n.id desc
+            """)
+    List<NotifResidentSummaryProjection> findResidentSummariesByFacilityIdAndTargetDateRange(
+            @Param("facilityId") Long facilityId,
+            @Param("startDate") java.time.LocalDate startDate,
+            @Param("endDate") java.time.LocalDate endDate
     );
 
     boolean existsByFacility_IdAndUploadHistory_Id(Long facilityId, Long uploadId);

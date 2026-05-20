@@ -13,8 +13,8 @@ import {
 import { AdminFooter } from "../components/admin-dashboard/admin-footer";
 import { AdminSidebar } from "../components/admin-dashboard/admin-sidebar";
 import {
-  getResidentDetail,
   listGuardians,
+  listResidentGuardianLinks,
   listResidents,
 } from "../lib/management-api";
 
@@ -42,11 +42,20 @@ type SearchItem = {
   href: string;
   icon: LucideIcon;
   tags: string[];
+  locationTags: string[];
+  searchText: string;
 };
 
 type SortKey = "relevance" | "name" | "kind" | "recent";
+type FilterGroupId = "kind" | "status" | "location" | "relationship" | "careLevel";
+type FilterGroup = {
+  id: FilterGroupId;
+  label: string;
+  values: string[];
+};
 
 const ADMIN_NAVIGATION_EVENT = "hangyeol:admin-navigate";
+const STATUS_FILTER_VALUES = ["알림톡 승인", "알림톡 미승인"];
 
 const sortOptions: Array<{ key: SortKey; label: string }> = [
   { key: "relevance", label: "관련도순" },
@@ -55,24 +64,29 @@ const sortOptions: Array<{ key: SortKey; label: string }> = [
   { key: "recent", label: "최근순" },
 ];
 
-const filterGroups = [
+const BASE_FILTER_GROUPS: FilterGroup[] = [
   {
+    id: "kind",
     label: "구분",
     values: ["입소자", "보호자"],
   },
   {
+    id: "status",
     label: "상태",
-    values: ["수신 가능", "확인 필요", "일반", "특이사항", "검토 필요"],
+    values: STATUS_FILTER_VALUES,
   },
   {
+    id: "location",
     label: "위치",
-    values: ["2층", "3층", "4층", "치매안심"],
+    values: [],
   },
   {
+    id: "relationship",
     label: "관계",
     values: ["딸", "아들", "사위", "며느리", "손녀"],
   },
   {
+    id: "careLevel",
     label: "등급",
     values: ["장기요양 1등급", "장기요양 2등급", "장기요양 3등급", "장기요양 4등급", "인지지원"],
   },
@@ -103,6 +117,71 @@ function itemFreshness(item: SearchItem) {
   return 0;
 }
 
+function consentStatusFilterTag(status: string | null | undefined): string {
+  return status === "CONSENTED" ? "알림톡 승인" : "알림톡 미승인";
+}
+
+function uniqueValues(values: Array<string | null | undefined>): string[] {
+  return Array.from(new Set(values.map((value) => value?.trim()).filter((value): value is string => Boolean(value))));
+}
+
+function locationFilterTags(room: string | null | undefined): string[] {
+  const trimmed = room?.trim();
+  if (!trimmed) return [];
+  return uniqueValues([deriveFloor(trimmed), trimmed]);
+}
+
+function sortLocationValues(values: string[]): string[] {
+  return [...values].sort((a, b) => {
+    const floorA = a.match(/^(\d+)층$/);
+    const floorB = b.match(/^(\d+)층$/);
+    if (floorA && floorB) return Number(floorA[1]) - Number(floorB[1]);
+    if (floorA) return -1;
+    if (floorB) return 1;
+    return compareKoreanText(a, b);
+  });
+}
+
+function createFilterGroupByValue(groups: FilterGroup[]) {
+  return new Map<string, FilterGroupId>(
+    groups.flatMap((group) => group.values.map((value) => [value, group.id] as const)),
+  );
+}
+
+function getSelectedFiltersByGroup(filters: string[], filterGroupByValue: Map<string, FilterGroupId>) {
+  return filters.reduce((groups, filter) => {
+    const groupId = filterGroupByValue.get(filter);
+    if (!groupId) return groups;
+
+    const values = groups.get(groupId) ?? [];
+    groups.set(groupId, [...values, filter]);
+    return groups;
+  }, new Map<FilterGroupId, string[]>());
+}
+
+function itemMatchesSelectedFilterGroups(
+  item: SearchItem,
+  selectedByGroup: Map<FilterGroupId, string[]>,
+) {
+  if (selectedByGroup.size === 0) return true;
+
+  return Array.from(selectedByGroup.entries()).every(([groupId, values]) => {
+    if (groupId === "kind") {
+      return values.includes(item.kind);
+    }
+
+    if (groupId === "status") {
+      return item.kind === "보호자" && values.some((value) => item.tags.includes(value));
+    }
+
+    return values.some((value) => item.tags.includes(value));
+  });
+}
+
+function buildSearchText(item: Omit<SearchItem, "searchText">) {
+  return [item.kind, item.title, item.description, item.meta, ...item.tags].join(" ").toLowerCase();
+}
+
 function relevanceScore(item: SearchItem, query: string, filters: string[]) {
   let score = 0;
 
@@ -123,36 +202,41 @@ function relevanceScore(item: SearchItem, query: string, filters: string[]) {
 }
 
 async function loadSearchItems(): Promise<SearchItem[]> {
-  const [residentsResult, guardiansResult] = await Promise.all([
+  const [residentsResult, guardiansResult, residentGuardianLinksResult] = await Promise.all([
     listResidents(),
     listGuardians(),
+    listResidentGuardianLinks(),
   ]);
 
-  // 보호자→연결 입소자 매핑을 위해 입소자 detail을 병렬 조회
-  const details = await Promise.all(
-    residentsResult.residents.map((r) =>
-      getResidentDetail(r.residentId).catch(() => null),
-    ),
-  );
-  const guardianResidentMap = new Map<number, { name: string; room: string | null; relationship: string | null }>();
-  for (const detail of details) {
-    if (!detail) continue;
-    for (const link of detail.guardians) {
-      if (!guardianResidentMap.has(link.guardianId)) {
-        guardianResidentMap.set(link.guardianId, {
-          name: detail.name,
-          room: detail.room,
-          relationship: link.relationship,
-        });
-      }
+  const residentGuardianTagSets = new Map<number, Set<string>>();
+  const guardianResidentMap = new Map<
+    number,
+    Array<{ name: string; room: string | null; relationship: string | null; consentStatus?: string }>
+  >();
+
+  for (const link of residentGuardianLinksResult.links) {
+    if (link.relationship) {
+      const tags = residentGuardianTagSets.get(link.residentId) ?? new Set<string>();
+      tags.add(link.relationship);
+      residentGuardianTagSets.set(link.residentId, tags);
     }
+
+    const links = guardianResidentMap.get(link.guardianId) ?? [];
+    links.push({
+      name: link.residentName,
+      room: link.room,
+      relationship: link.relationship,
+      consentStatus: link.consentStatus,
+    });
+    guardianResidentMap.set(link.guardianId, links);
   }
 
   const residentItems: SearchItem[] = residentsResult.residents.map((resident) => {
     const floor = deriveFloor(resident.room);
     const room = resident.room ?? "";
+    const locations = locationFilterTags(resident.room);
     const admission = dotDate(resident.admittedAt);
-    return {
+    const baseItem: Omit<SearchItem, "searchText"> = {
       id: `resident-${resident.residentId}`,
       kind: "입소자",
       title: resident.name,
@@ -160,14 +244,35 @@ async function loadSearchItems(): Promise<SearchItem[]> {
       meta: admission ? `${admission} 입소` : "",
       href: `/admin/residents/${resident.residentId}`,
       icon: UserRound,
-      tags: ["입소자", resident.name, floor, room, admission].filter(Boolean),
+      locationTags: locations,
+      tags: [
+        "입소자",
+        resident.name,
+        ...locations,
+        admission,
+        ...(residentGuardianTagSets.has(resident.residentId)
+          ? Array.from(residentGuardianTagSets.get(resident.residentId) ?? [])
+          : []),
+      ].filter(Boolean),
+    };
+    return {
+      ...baseItem,
+      searchText: buildSearchText(baseItem),
     };
   });
 
   const guardianItems: SearchItem[] = guardiansResult.guardians.map((guardian) => {
-    const link = guardianResidentMap.get(guardian.guardianId);
-    const floor = deriveFloor(link?.room);
-    return {
+    const links = guardianResidentMap.get(guardian.guardianId) ?? [];
+    const link = links[0];
+    const linkLocations = uniqueValues(links.flatMap((item) => locationFilterTags(item.room)));
+    const relationshipTags = uniqueValues(links.map((item) => item.relationship));
+    const statusTags = uniqueValues(
+      links.length > 0
+        ? links.map((item) => consentStatusFilterTag(item.consentStatus))
+        : [consentStatusFilterTag(undefined)],
+    );
+
+    const baseItem: Omit<SearchItem, "searchText"> = {
       id: `guardian-${guardian.guardianId}`,
       kind: "보호자",
       title: guardian.name,
@@ -177,14 +282,20 @@ async function loadSearchItems(): Promise<SearchItem[]> {
       meta: guardian.phone,
       href: `/admin/guardians/${guardian.guardianId}`,
       icon: UsersRound,
+      locationTags: linkLocations,
       tags: [
         "보호자",
         guardian.name,
         guardian.phone,
-        link?.relationship ?? "",
-        link?.name ?? "",
-        floor,
+        ...relationshipTags,
+        ...links.map((item) => item.name),
+        ...statusTags,
+        ...linkLocations,
       ].filter(Boolean),
+    };
+    return {
+      ...baseItem,
+      searchText: buildSearchText(baseItem),
     };
   });
 
@@ -206,25 +317,59 @@ export function AdminSearchPage() {
   const [selectedFilters, setSelectedFilters] = useState<string[]>([]);
   const [sortKey, setSortKey] = useState<SortKey>("relevance");
   const [items, setItems] = useState<SearchItem[]>([]);
+  const [itemsLoading, setItemsLoading] = useState(false);
+  const [hasLoadedItems, setHasLoadedItems] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const filterGroups = useMemo<FilterGroup[]>(() => {
+    const locationValues = sortLocationValues(uniqueValues(items.flatMap((item) => item.locationTags)));
+    return BASE_FILTER_GROUPS.map((group) =>
+      group.id === "location"
+        ? {
+            ...group,
+            values: locationValues,
+          }
+        : group,
+    );
+  }, [items]);
+  const filterGroupByValue = useMemo(() => createFilterGroupByValue(filterGroups), [filterGroups]);
+  const statusFiltersEnabled = selectedFilters.includes("보호자");
 
   useEffect(() => {
-    void loadSearchItems()
-      .then(setItems)
-      .catch(() => setItems([]));
-  }, []);
+    setSelectedFilters((current) => {
+      const next = current.filter((filter) => filterGroupByValue.has(filter));
+      return next.length === current.length ? current : next;
+    });
+  }, [filterGroupByValue]);
 
   const searched = submittedQuery.length > 0 || selectedFilters.length > 0;
+
+  useEffect(() => {
+    if (!searched || hasLoadedItems || itemsLoading) return;
+    void (async () => {
+      setItemsLoading(true);
+      setLoadError(null);
+      try {
+        const loaded = await loadSearchItems();
+        setItems(loaded);
+      } catch {
+        setItems([]);
+        setLoadError("검색 데이터를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      } finally {
+        setHasLoadedItems(true);
+        setItemsLoading(false);
+      }
+    })();
+  }, [searched, hasLoadedItems, itemsLoading]);
+
   const normalizedQuery = submittedQuery.toLowerCase();
   const results = useMemo(() => {
     if (!searched) return [];
+    if (itemsLoading) return [];
 
+    const selectedByGroup = getSelectedFiltersByGroup(selectedFilters, filterGroupByValue);
     const filtered = items.filter((item) => {
-      const haystack = [item.kind, item.title, item.description, item.meta, ...item.tags]
-        .join(" ")
-        .toLowerCase();
-      const queryMatches = normalizedQuery.length === 0 || haystack.includes(normalizedQuery);
-      const filterMatches =
-        selectedFilters.length === 0 || selectedFilters.every((filter) => item.tags.includes(filter) || item.kind === filter);
+      const queryMatches = normalizedQuery.length === 0 || item.searchText.includes(normalizedQuery);
+      const filterMatches = itemMatchesSelectedFilterGroups(item, selectedByGroup);
 
       return queryMatches && filterMatches;
     });
@@ -240,22 +385,36 @@ export function AdminSearchPage() {
         compareKoreanText(a.title, b.title)
       );
     });
-  }, [items, normalizedQuery, searched, selectedFilters, sortKey]);
+  }, [filterGroupByValue, items, itemsLoading, normalizedQuery, searched, selectedFilters, sortKey]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextQuery = query.trim();
+    if (loadError) {
+      setHasLoadedItems(false);
+    }
     setSubmittedQuery(nextQuery);
     const nextPath = nextQuery ? `/admin/search?q=${encodeURIComponent(nextQuery)}` : "/admin/search";
     window.history.replaceState(null, "", nextPath);
   }
 
   function toggleFilter(value: string) {
-    setSelectedFilters((current) =>
-      current.includes(value)
+    setSelectedFilters((current) => {
+      const selected = current.includes(value);
+      const next = selected
         ? current.filter((item) => item !== value)
-        : [...current, value],
-    );
+        : [...current, value];
+
+      if (STATUS_FILTER_VALUES.includes(value) && !current.includes("보호자")) {
+        return current;
+      }
+
+      if (value === "보호자" && selected) {
+        return next.filter((item) => !STATUS_FILTER_VALUES.includes(item));
+      }
+
+      return next;
+    });
   }
 
   function handleResultClick(event: ReactMouseEvent<HTMLAnchorElement>, href: string) {
@@ -350,20 +509,24 @@ export function AdminSearchPage() {
               {filtersOpen ? (
                 <div className="mx-auto mt-5 max-w-[920px] border-t border-[#EAF0F6] pt-5">
                   <div className="grid gap-3">
-                    {filterGroups.map((group) => (
+                    {filterGroups.filter((group) => group.values.length > 0).map((group) => (
                       <div key={group.label} className="flex flex-wrap items-center gap-2">
                         <span className="mr-2 w-12 shrink-0 text-[11px] text-[#A0AAB6]" style={{ fontWeight: 780 }}>
                           {group.label}
                         </span>
                         {group.values.map((value) => {
                           const active = selectedFilters.includes(value);
+                          const disabled = group.id === "status" && !statusFiltersEnabled;
                           return (
                             <button
                               key={value}
                               type="button"
+                              disabled={disabled}
                               onClick={() => toggleFilter(value)}
                               className={`inline-flex h-8 items-center justify-center rounded-full border px-3 text-[13px] transition ${
-                                active
+                                disabled
+                                  ? "cursor-not-allowed border-[#E4E9F0] bg-[#F7F9FC] text-[#B4BFCC]"
+                                  : active
                                   ? "border-[#496EB3] bg-[#557FE5] text-white shadow-[0_8px_20px_-16px_rgba(55,89,170,0.65)]"
                                   : "border-[#D8E0EA] bg-white text-[#3E4B5B] hover:border-[#B9C8D8] hover:bg-[#F8FAFC]"
                               }`}
@@ -403,7 +566,9 @@ export function AdminSearchPage() {
                     검색 결과
                   </h2>
                   {searched ? (
-                    <span className="text-[12.5px] tabular-nums text-[#718093]">{results.length}건</span>
+                    <span className="text-[12.5px] tabular-nums text-[#718093]">
+                      {itemsLoading ? "불러오는 중" : `${results.length}건`}
+                    </span>
                   ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -436,6 +601,17 @@ export function AdminSearchPage() {
               {!searched ? (
                 <div className="flex min-h-[360px] items-center justify-center border-y border-dashed border-[#D8E0EA] text-center text-[14px] text-[#7A8898]">
                   검색어와 필터를 기다리는 중
+                </div>
+              ) : itemsLoading ? (
+                <div className="flex min-h-[360px] items-center justify-center border-y border-[#DCE3EC] text-center text-[14px] text-[#7A8898]">
+                  검색 데이터를 불러오는 중입니다.
+                </div>
+              ) : loadError ? (
+                <div className="flex min-h-[360px] flex-col items-center justify-center border-y border-[#DCE3EC] text-center">
+                  <p className="text-[15px] text-[#172033]" style={{ fontWeight: 760 }}>
+                    검색 데이터를 불러오지 못했습니다.
+                  </p>
+                  <p className="mt-1 text-[13px] text-[#7A8898]">{loadError}</p>
                 </div>
               ) : results.length > 0 ? (
                 <div className="border-t border-[#DCE3EC]">

@@ -2,6 +2,7 @@ package com.ssafy.k14f207.backend.records.domain;
 
 import com.ssafy.k14f207.backend.management.entity.Facility;
 import com.ssafy.k14f207.backend.management.entity.Guardian;
+import com.ssafy.k14f207.backend.global.common.KoreaTime;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -10,6 +11,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -21,7 +23,14 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "notification")
+@Table(
+        name = "notification",
+        indexes = {
+                @Index(name = "idx_notification_facility_upload_created_id", columnList = "facility_id, upload_id, created_at, id"),
+                @Index(name = "idx_notification_upload_status", columnList = "upload_id, status"),
+                @Index(name = "idx_notification_guardian_sent_at", columnList = "guardian_id, sent_at")
+        }
+)
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class AppNotification {
@@ -64,6 +73,15 @@ public class AppNotification {
 
     @Column(name = "sent_at")
     private OffsetDateTime sentAt;
+
+    @Column(name = "scheduled_at")
+    private OffsetDateTime scheduledAt;
+
+    @Column(name = "solapi_group_id", length = 64)
+    private String solapiGroupId;
+
+    @Column(name = "solapi_message_id", length = 64)
+    private String solapiMessageId;
 
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
@@ -109,19 +127,41 @@ public class AppNotification {
                 .targetDate(targetDate)
                 .status(NotificationStatus.QUEUED)
                 .sentTextSnapshot(truncateSnapshot(sentTextSnapshot))
-                .createdAt(OffsetDateTime.now())
+                .createdAt(KoreaTime.now())
                 .build();
     }
 
     public void markSent(OffsetDateTime sentAt) {
+        markSent(sentAt, null, null);
+    }
+
+    public void markSent(OffsetDateTime sentAt, String solapiGroupId, String solapiMessageId) {
         this.status = NotificationStatus.SENT;
         this.sentAt = sentAt;
+        this.scheduledAt = null;
+        this.solapiGroupId = truncateProviderId(solapiGroupId);
+        this.solapiMessageId = truncateProviderId(solapiMessageId);
+        this.failReason = null;
+    }
+
+    public void markScheduled(OffsetDateTime scheduledAt, String solapiGroupId, String solapiMessageId) {
+        this.status = NotificationStatus.SCHEDULED;
+        this.scheduledAt = scheduledAt;
+        this.solapiGroupId = truncateProviderId(solapiGroupId);
+        this.solapiMessageId = truncateProviderId(solapiMessageId);
         this.failReason = null;
     }
 
     public void markFailed(String failReason) {
         this.status = NotificationStatus.FAILED;
         this.failReason = truncateReason(failReason);
+    }
+
+    private static String truncateProviderId(String value) {
+        if (value == null) {
+            return null;
+        }
+        return value.length() > 64 ? value.substring(0, 64) : value;
     }
 
     private static String truncateReason(String reason) {

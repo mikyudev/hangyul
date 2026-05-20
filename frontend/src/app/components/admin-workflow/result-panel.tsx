@@ -1,0 +1,351 @@
+import { type ChangeEvent, type RefObject } from "react";
+import {
+  Camera,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ListChecks,
+  Loader2,
+  Trash2,
+  X,
+} from "lucide-react";
+import { type SortDirection, type SortField, type WorkflowPhotoUploadSnapshot } from "./workflow-cache";
+import { Pagination, SectionCell, SortableHeader, StatusBadge } from "./review-table-parts";
+import { derivedStatus, type ProgramFilterOption, type UploadRow } from "./workflow-row-utils";
+
+export function ResultPanel({
+  filteredCount,
+  pagedRows,
+  selectedId,
+  sortField,
+  sortDirection,
+  page,
+  pageCount,
+  bulkPhotoTargetCount,
+  bulkPhotoInputRef,
+  photoUploadHistory,
+  photoHistoryOpen,
+  expandedPhotoUploadIds,
+  photoDeletingIds,
+  photoUploading,
+  activityFilter,
+  activityOptions,
+  selectedCount,
+  sendableCount,
+  programParticipantsLoading,
+  onActivityChange,
+  onSelectRow,
+  onToggleRowChecked,
+  onToggleAllChecked,
+  onSort,
+  onPageChange,
+  onBulkPhotoClick,
+  onBulkPhotoChange,
+  onTogglePhotoHistory,
+  onTogglePhotoUpload,
+  onDeletePhotoUpload,
+  onDeletePhotoFile,
+  photoUploadEnabled,
+  photoError,
+  onDismissPhotoError,
+}: {
+  filteredCount: number;
+  pagedRows: UploadRow[];
+  selectedId?: string;
+  sortField: SortField;
+  sortDirection: SortDirection;
+  page: number;
+  pageCount: number;
+  bulkPhotoTargetCount: number;
+  bulkPhotoInputRef: RefObject<HTMLInputElement | null>;
+  photoUploadHistory: WorkflowPhotoUploadSnapshot[];
+  photoHistoryOpen: boolean;
+  expandedPhotoUploadIds: Set<string>;
+  photoDeletingIds: Set<string>;
+  photoUploading: boolean;
+  activityFilter: string;
+  activityOptions: ProgramFilterOption[];
+  selectedCount: number;
+  sendableCount: number;
+  programParticipantsLoading: boolean;
+  onActivityChange: (value: string) => void;
+  onSelectRow: (id: string) => void;
+  onToggleRowChecked: (id: string) => void;
+  onToggleAllChecked: () => void;
+  onSort: (field: SortField) => void;
+  onPageChange: (page: number) => void;
+  onBulkPhotoClick: () => void;
+  onBulkPhotoChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onTogglePhotoHistory: () => void;
+  onTogglePhotoUpload: (uploadId: string) => void;
+  onDeletePhotoUpload: (uploadId: string) => void;
+  onDeletePhotoFile: (uploadId: string, fileId: string) => void;
+  photoUploadEnabled: boolean;
+  photoError: string | null;
+  onDismissPhotoError: () => void;
+}) {
+  const bulkButtonDisabled = programParticipantsLoading || bulkPhotoTargetCount === 0 || !photoUploadEnabled;
+  const bulkButtonTitle =
+    activityFilter === "전체"
+      ? "먼저 프로그램을 선택해 주세요"
+      : programParticipantsLoading
+        ? "프로그램 참가자 정보를 확인하는 중입니다"
+        : bulkPhotoTargetCount === 0
+          ? "선택한 프로그램의 사진 첨부 대상이 없습니다"
+          : undefined;
+  return (
+    <section className="flex flex-col border border-[#D8DEE8] bg-white shadow-[0_14px_30px_-28px_rgba(20,35,58,0.55)]">
+      <header className="flex min-h-[56px] items-center gap-2 border-b border-[#D8DEE8] bg-[#FAFBFC] px-5 py-2">
+        <ListChecks className="h-5 w-5 shrink-0 text-[#263247]" />
+        <h2 className="truncate text-[17px] text-[#172033]" style={{ fontWeight: 780 }}>
+          입소자별 결과
+        </h2>
+        <span className="text-[13px] text-[#687383]">
+          · 총 <span className="text-[#172033]" style={{ fontWeight: 720 }}>{filteredCount}명</span>
+        </span>
+      </header>
+
+      <div className="flex items-center justify-between gap-3 border-b border-[#E3E7EE] bg-white px-5 py-3">
+        <label className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="shrink-0 whitespace-nowrap text-[11.5px] text-[#707A89]" style={{ fontWeight: 720 }}>
+            프로그램
+          </span>
+          <select
+            value={activityFilter}
+            onChange={(event) => onActivityChange(event.target.value)}
+            className="h-9 min-w-0 flex-1 appearance-none border border-[#CAD3DF] bg-white px-2.5 pr-7 text-[12.5px] text-[#182235] outline-none transition focus:border-[#586A91] focus:ring-2 focus:ring-[#586A91]/12"
+          >
+            {activityOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          onClick={onBulkPhotoClick}
+          disabled={bulkButtonDisabled}
+          title={bulkButtonTitle}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap bg-[#263247] px-3 text-[12.5px] text-white transition hover:bg-[#172033] disabled:cursor-not-allowed disabled:opacity-50"
+          style={{ fontWeight: 720 }}
+        >
+          <Camera className="h-4 w-4" />
+          {photoUploading ? "사진 첨부 중" : programParticipantsLoading ? "참가자 확인 중" : `${bulkPhotoTargetCount}명에게 사진 첨부`}
+        </button>
+        <input
+          ref={bulkPhotoInputRef}
+          type="file"
+          multiple
+          accept="image/*"
+          onChange={onBulkPhotoChange}
+          className="hidden"
+        />
+      </div>
+
+      {photoError ? (
+        <div className="flex items-center justify-between gap-2 border-b border-[#F5C6CB] bg-[#FEF2F2] px-3 py-2">
+          <p className="text-[12.5px] text-[#B91C1C]">{photoError}</p>
+          <button
+            type="button"
+            onClick={onDismissPhotoError}
+            aria-label="닫기"
+            className="flex h-5 w-5 items-center justify-center text-[#B91C1C] hover:opacity-70"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      ) : null}
+
+      {photoUploadHistory.length > 0 ? (
+        <div className="border-b border-[#D8DEE8] bg-[#F3F5F8]">
+          <button
+            type="button"
+            onClick={onTogglePhotoHistory}
+            className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left transition hover:bg-[#E8EDF4]"
+            aria-expanded={photoHistoryOpen}
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#263247]" />
+              <span className="min-w-0 truncate text-[12px] text-[#263247]" style={{ fontWeight: 760 }}>
+                사진 첨부 내역 {photoUploadHistory.length}건
+              </span>
+            </span>
+            {photoHistoryOpen ? (
+              <ChevronUp className="h-3.5 w-3.5 shrink-0 text-[#687383]" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#687383]" />
+            )}
+          </button>
+          {photoHistoryOpen ? (
+            <ul className="border-t border-[#D8DEE8] bg-white">
+              {photoUploadHistory.map((upload) => {
+                const uploadFiles = upload.files ?? [];
+                const visiblePhotoCount = uploadFiles.length || upload.photoCount;
+                const uploadOpen = expandedPhotoUploadIds.has(upload.id);
+                const uploadDeleting = uploadFiles.some((file) => photoDeletingIds.has(`${upload.id}:${file.id}`));
+                return (
+                  <li key={upload.id} className="border-b border-[#E3E7EE] last:border-b-0 text-[12px] text-[#263247]">
+                    <div className="flex items-center gap-1 px-3 py-1.5 transition hover:bg-[#F7FAFE]">
+                      <button
+                        type="button"
+                        onClick={() => onTogglePhotoUpload(upload.id)}
+                        className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 text-left"
+                        aria-expanded={uploadOpen}
+                      >
+                        <span className="min-w-0 truncate" style={{ fontWeight: 720 }}>
+                          {upload.programName}
+                        </span>
+                        <span className="shrink-0 whitespace-nowrap text-[#687383]">
+                          {upload.targetCount}명 · 사진 {visiblePhotoCount}장
+                        </span>
+                        {uploadOpen ? (
+                          <ChevronUp className="h-3 w-3 shrink-0 text-[#7A8898]" />
+                        ) : (
+                          <ChevronDown className="h-3 w-3 shrink-0 text-[#7A8898]" />
+                        )}
+                      </button>
+                    </div>
+                    {uploadOpen ? (
+                      <div className="border-t border-[#EEF1F5] bg-[#FAFBFC] px-3 py-1.5">
+                        {uploadFiles.length > 1 ? (
+                          <div className="mb-1 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => onDeletePhotoUpload(upload.id)}
+                              disabled={uploadDeleting}
+                              className="inline-flex h-5 items-center gap-1 border border-[#E5B8B8] bg-white px-1.5 text-[10.5px] text-[#B23A3A] transition hover:bg-[#FFF5F5] disabled:cursor-not-allowed disabled:opacity-50"
+                              title="이 첨부 내역의 사진 전체 삭제"
+                            >
+                              {uploadDeleting ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <Trash2 className="h-2.5 w-2.5" />}
+                              전체삭제
+                            </button>
+                          </div>
+                        ) : null}
+                        <ul className="flex flex-wrap gap-1.5">
+                          {uploadFiles.map((file) => {
+                            const deletingKey = `${upload.id}:${file.id}`;
+                            const deleting = photoDeletingIds.has(deletingKey);
+                            return (
+                              <li
+                                key={file.id}
+                                className="inline-flex h-6 max-w-full items-center gap-1 border border-[#D8DEE8] bg-white pl-2 pr-1 text-[11.5px] text-[#4E5866]"
+                              >
+                                <span className="max-w-[180px] truncate" title={file.fileName}>
+                                  {file.fileName}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => onDeletePhotoFile(upload.id, file.id)}
+                                  disabled={deleting}
+                                  className="inline-flex h-4 w-4 items-center justify-center text-[#B23A3A] transition hover:bg-[#FFF5F5] disabled:cursor-not-allowed disabled:opacity-50"
+                                  aria-label={`${file.fileName} 삭제`}
+                                  title="첨부 사진 삭제"
+                                >
+                                  {deleting ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3" />}
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="overflow-x-hidden">
+        {pagedRows.length > 0 ? (
+          <table className="w-full table-fixed border-collapse text-left">
+            <thead className="sticky top-0 z-10 bg-[#EEF1F5] text-[13px] text-[#4F5968]">
+              <tr>
+                <th className="w-[40px] border-r border-[#D8DEE8] px-1 py-3 text-center">
+                  <input
+                    type="checkbox"
+                    aria-label="전체 선택"
+                    checked={sendableCount > 0 && selectedCount === sendableCount}
+                    ref={(node) => {
+                      if (node) node.indeterminate = selectedCount > 0 && selectedCount < sendableCount;
+                    }}
+                    onChange={onToggleAllChecked}
+                    disabled={sendableCount === 0}
+                    className="h-4 w-4 cursor-pointer accent-[#263247] disabled:cursor-not-allowed"
+                  />
+                </th>
+                <SortableHeader label="이름 / 호실" field="name" activeField={sortField} direction={sortDirection} onSort={onSort} className="w-auto" />
+                <th className="w-[44px] border-r border-[#D8DEE8] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
+                  건강
+                </th>
+                <th className="w-[60px] border-r border-[#D8DEE8] px-1 py-3 text-center text-[11.5px] text-[#4F5968]" style={{ fontWeight: 760 }}>
+                  식사·활동
+                </th>
+                <SortableHeader label="발송" field="status" activeField={sortField} direction={sortDirection} onSort={onSort} className="w-[56px]" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E3E7EE] border-t border-[#E3E7EE]">
+              {pagedRows.map((row) => {
+                const isError = row.status === "오류";
+                return (
+                  <tr
+                    key={row.id}
+                    onClick={() => onSelectRow(row.id)}
+                    className={`cursor-pointer text-[14px] transition hover:bg-[#F7FAFE] ${
+                      selectedId === row.id ? "bg-[#EEF4FF]" : "bg-white"
+                    }`}
+                  >
+                    <td
+                      className="border-r border-[#E3E7EE] px-1 py-2.5 text-center"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <input
+                        type="checkbox"
+                        aria-label={`${row.name} 선택`}
+                        checked={row.selected}
+                        onChange={() => onToggleRowChecked(row.id)}
+                        disabled={isError}
+                        className="h-4 w-4 cursor-pointer accent-[#263247] disabled:cursor-not-allowed disabled:opacity-40"
+                      />
+                    </td>
+                    <td className="border-r border-[#E3E7EE] px-3 py-2.5">
+                      <p className="truncate text-[15px] text-[#172033]" style={{ fontWeight: 800 }}>
+                        {row.name}
+                      </p>
+                      {(row.floor || row.room) ? (
+                        <p className="mt-0.5 truncate text-[12px] text-[#687383]">
+                          {[row.floor, row.room].filter(Boolean).join(" · ")}
+                        </p>
+                      ) : null}
+                    </td>
+                    <td className="border-r border-[#E3E7EE] px-1 py-1.5 text-center">
+                      <SectionCell section={row.sections.health} disabled={isError} />
+                    </td>
+                    <td className="border-r border-[#E3E7EE] px-1 py-1.5 text-center">
+                      <SectionCell section={row.sections.activity} disabled={isError} />
+                    </td>
+                    <td className="px-1 py-1.5 text-center">
+                      <StatusBadge status={derivedStatus(row)} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        ) : (
+          <div className="flex h-full items-center justify-center p-10 text-center text-[14px] text-[#687383]">
+            {programParticipantsLoading
+              ? "프로그램 참가자를 불러오는 중입니다."
+              : "조건에 맞는 결과가 없습니다. 필터를 조정해 주세요."}
+          </div>
+        )}
+      </div>
+
+      {pagedRows.length > 0 ? (
+        <Pagination page={page} pageCount={pageCount} onPageChange={onPageChange} />
+      ) : null}
+    </section>
+  );
+}
