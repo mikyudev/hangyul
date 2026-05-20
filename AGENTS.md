@@ -20,32 +20,39 @@
 ```text
 S14P31F207/
 ├── AGENTS.md                       # 전체 프로젝트 네비게이터 (이 문서)
-├── .Codex/
+├── CLAUDE.md                       # Claude용 전체 프로젝트 네비게이터
+├── .claude/
 │   └── rules/
 │       ├── frontend.md             # 프런트엔드 공통 개발 규칙
 │       ├── backend.md              # 백엔드 공통 개발 규칙
 │       └── ai.md                   # AI 서버 공통 개발 규칙
+├── .gitlab/                        # GitLab 이슈/머지 리퀘스트 템플릿
 ├── docs/
 │   ├── requirements.md             # 요구사항 및 기능 명세
 │   ├── api-spec.md                 # 백엔드/AI 워커 HTTP API 명세서
 │   └── sql/
 │       ├── README.md               # SQL 참고 자료 안내 (실행용 아님)
 │       └── schema.sql              # 스키마 참고용 SQL (사용자 직접 추가/관리)
-├── frontend/                       # React 19 기반 프런트엔드
-│   └── AGENTS.md                   # 프런트엔드 영역 폴더 안내 (WHERE)
+├── exec/                           # 포팅 매뉴얼, 외부 서비스 정보, DB DDL, 시연 시나리오 산출물
+├── db/                             # 데이터베이스 초기화/운영 참고 자료
+├── frontend/                       # React 18.3.1 기반 프런트엔드
+│   └── CLAUDE.md                   # 프런트엔드 영역 폴더 안내 (WHERE)
 ├── backend/                        # Spring Boot 3.5.13 / Java 21 기반 백엔드
-│   ├── AGENTS.md                   # 백엔드 영역 폴더 안내 (WHERE)
+│   ├── CLAUDE.md                   # 백엔드 영역 폴더 안내 (WHERE)
 │   └── src/main/java/com/ssafy/k14f207/backend/
-│       ├── management/             # 어르신/보호자/프로그램 관리
-│       ├── records/                # 돌봄기록/엑셀/AI 정제 요청/편집·승인
-│       ├── nursing/                # 간호사 근무/라운딩 일정 관리
+│       ├── management/             # 시설/어르신/보호자 기준 정보 관리
+│       ├── records/                # 돌봄기록/엑셀/AI 정제/프로그램/보호자 포털 조회
+│       ├── nursing/                # 간호사 일정 도메인 엔티티
 │       ├── auth/                   # 인증/인가
 │       ├── notif/                  # 알림톡 발송/이력
-│       ├── portal/                 # 보호자 상세페이지
 │       ├── user/                   # 시설 직원 사용자 계정
-│       └── global/                 # 공통 설정/응답/예외/Kafka/감사로그
-└── ai-refiner/                     # FastAPI 기반 AI 정제 워커
-    └── AGENTS.md                   # AI 정제 워커 폴더 안내 (WHERE)
+│       └── global/                 # 공통 설정/응답/예외/Security/Kafka
+├── ai-refiner/                     # FastAPI 기반 AI 정제 워커
+│   └── CLAUDE.md                   # AI 정제 워커 폴더 안내 (WHERE)
+├── nginx/                          # Nginx 리버스 프록시 설정
+├── monitoring/                     # Prometheus/Grafana 모니터링 구성
+├── docker-compose*.yml             # 로컬/개발/운영/테스트 Docker Compose 구성
+└── Jenkinsfile                     # Jenkins CI/CD 파이프라인
 ```
 
 ---
@@ -68,8 +75,8 @@ AI Agent와 팀원은 작업 시 작업 영역에 필요한 문서만 선택적�
 기본 참조 순서는 다음과 같다.
 
 1. **요구사항 확인** → `docs/requirements.md`
-2. **기술별 공통 규칙 확인** → 작업 영역에 맞는 `.Codex/rules/*.md`
-3. **작업 영역 문서 확인** → 작업 영역에 해당하는 `frontend/AGENTS.md`, `backend/AGENTS.md`, `ai-refiner/AGENTS.md` 중 하나에서 폴더 위치를 파악한다 (백엔드 작업은 도메인 위치까지 확인)
+2. **기술별 공통 규칙 확인** → 작업 영역에 맞는 `.claude/rules/*.md`
+3. **작업 영역 문서 확인** → 작업 영역에 해당하는 `frontend/CLAUDE.md`, `backend/CLAUDE.md`, `ai-refiner/CLAUDE.md` 중 하나에서 폴더 위치를 파악한다 (백엔드 작업은 도메인 위치까지 확인)
 
 ---
 
@@ -78,33 +85,33 @@ AI Agent와 팀원은 작업 시 작업 영역에 필요한 문서만 선택적�
 ### 5-1. 프런트엔드 작업
 
 - `docs/requirements.md`
-- `.Codex/rules/frontend.md`
-- `frontend/AGENTS.md`
+- `.claude/rules/frontend.md`
+- `frontend/CLAUDE.md`
 
 ### 5-2. 백엔드 작업
 
 - `docs/requirements.md`
-- `.Codex/rules/backend.md`
-- `backend/AGENTS.md`
+- `.claude/rules/backend.md`
+- `backend/CLAUDE.md`
 
-도메인 위치, 도메인 간 의존 방향, 작업 유형별 진입 패키지는 `backend/AGENTS.md`에서 안내한다.
+도메인 위치, 도메인 간 의존 방향, 작업 유형별 진입 패키지는 `backend/CLAUDE.md`에서 안내한다.
 
 ### 5-3. AI 정제 워커 작업
 
 - `docs/requirements.md`
-- `.Codex/rules/ai.md`
-- `ai-refiner/AGENTS.md`
+- `.claude/rules/ai.md`
+- `ai-refiner/CLAUDE.md`
 
 ### 5-4. 영역 간 연결 작업
 
 현재 작업이 다른 영역과 연결되는 경우 해당 영역 문서도 함께 확인한다.
-예: 백엔드 API 변경이 프런트엔드 화면에 영향을 주는 경우 `frontend/AGENTS.md`도 함께 확인한다.
+예: 백엔드 API 변경이 프런트엔드 화면에 영향을 주는 경우 `frontend/CLAUDE.md`도 함께 확인한다.
 
 ---
 
 ## 6. 문서 갱신 원칙
 
-이 프로젝트의 모든 `AGENTS.md`와 `docs/requirements.md`는 고정 문서가 아니라 AI Agent와 팀원이 함께 관리하는 작업 기준 문서이며, 요구사항·구조·책임·규칙이 바뀌면 AI Agent가 갱신한다.
+이 프로젝트의 최상단 `AGENTS.md`, 모든 `CLAUDE.md`, `docs/requirements.md`는 고정 문서가 아니라 AI Agent와 팀원이 함께 관리하는 작업 기준 문서이며, 요구사항·구조·책임·규칙이 바뀌면 AI Agent가 갱신한다.
 
 ### 작업 완료 조건
 
@@ -112,7 +119,7 @@ AI Agent와 팀원은 작업 시 작업 영역에 필요한 문서만 선택적�
 
 점검 대상 문서:
 
-- 모든 `AGENTS.md` (최상단, `frontend/`, `backend/`, `ai-refiner/`)와 `.Codex/rules/*.md`는 각 문서의 수정 기준에 해당하는 변경이 있었는지 점검한다.
+- 최상단 `AGENTS.md`, 모든 `CLAUDE.md` (최상단, `frontend/`, `backend/`, `ai-refiner/`)와 `.claude/rules/*.md`는 각 문서의 수정 기준에 해당하는 변경이 있었는지 점검한다.
 - `docs/requirements.md`는 문서 관리 원칙에 따라 점검한다. 
 
 점검 결과 처리:
