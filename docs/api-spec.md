@@ -623,7 +623,7 @@
 - 권한: 보호자 계정 + 해당 어르신 연결(`CONSENTED`) 필수
 - 응답: `ApiResponse<GuardianPortalPhotoPageResponse>`
   - `detailId`, `page`, `size`, `totalElements`, `totalPages`, `hasNext`
-  - `photos[]`: `photoId`, `programId`, `targetDate`, `photoUrl`, `uploadedAt`
+  - `photos[]`: `photoId`, `programId`, `targetDate`, `photoUrl`, `thumbnailUrl`, `uploadedAt`
 - 조회 기준:
   - `detailId(recordDate)` 날짜에
   - 해당 어르신이 `attended=true` 인 프로그램의 `program_photo`만 반환
@@ -664,7 +664,7 @@
 - 권한: 보호자 계정 + 해당 어르신 연결(`CONSENTED`) 필수
 - 응답: `ApiResponse<GuardianPortalPhotoPageResponse>`
   - `detailId`(resident 단위 조회이므로 `null`), `page`, `size`, `totalElements`, `totalPages`, `hasNext`
-  - `photos[]`: `photoId`, `programId`, `targetDate`, `photoUrl`, `uploadedAt`
+  - `photos[]`: `photoId`, `programId`, `targetDate`, `photoUrl`, `thumbnailUrl`, `uploadedAt`
 - 조회 기준:
   - `residentId`가 `facilityId` 소속이어야 함
   - 해당 어르신이 `attended=true` 인 프로그램의 `program_photo`만 반환

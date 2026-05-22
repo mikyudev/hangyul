@@ -9,4 +9,6 @@ public interface ObjectStorageService {
     void deleteProgramPhoto(String storedPhotoPath);
 
     String createProgramPhotoAccessUrl(String storedPhotoPath);
+
+    String createProgramPhotoThumbnailAccessUrl(String storedPhotoPath);
 }

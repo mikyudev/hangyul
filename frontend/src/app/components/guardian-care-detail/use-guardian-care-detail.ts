@@ -59,6 +59,7 @@ export function useGuardianCareDetail({
     }
 
     let cancelled = false;
+    const abortController = new AbortController();
     setDetailStatus("loading");
     setDetailData(null);
     setPhotos([]);
@@ -102,6 +103,7 @@ export function useGuardianCareDetail({
           detailId,
           0,
           DETAIL_PHOTO_PAGE_SIZE,
+          { signal: abortController.signal },
         ).then(normalizeManagementPhotoPage)
       : listGuardianPortalDetailPhotos(
           residentId,
@@ -109,6 +111,7 @@ export function useGuardianCareDetail({
           facilityId,
           0,
           DETAIL_PHOTO_PAGE_SIZE,
+          { signal: abortController.signal },
         );
 
     photosRequest
@@ -129,6 +132,7 @@ export function useGuardianCareDetail({
 
     return () => {
       cancelled = true;
+      abortController.abort();
     };
   }, [isAdminPreview, routeKey]);
 

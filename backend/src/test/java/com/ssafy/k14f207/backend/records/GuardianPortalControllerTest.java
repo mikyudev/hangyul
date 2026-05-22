@@ -150,6 +150,7 @@ class GuardianPortalControllerTest {
                                 .programId(201L)
                                 .targetDate("2026-05-15")
                                 .photoUrl("https://example.com/photo.jpg")
+                                .thumbnailUrl("https://example.com/photo-thumb.jpg")
                                 .uploadedAt("2026-05-16T10:00:00+09:00")
                                 .build()
                 ))
@@ -171,6 +172,7 @@ class GuardianPortalControllerTest {
                 .andExpect(jsonPath("$.status").value(200))
                 .andExpect(jsonPath("$.data.totalElements").value(1))
                 .andExpect(jsonPath("$.data.photos[0].photoId").value(901))
-                .andExpect(jsonPath("$.data.photos[0].targetDate").value("2026-05-15"));
+                .andExpect(jsonPath("$.data.photos[0].targetDate").value("2026-05-15"))
+                .andExpect(jsonPath("$.data.photos[0].thumbnailUrl").value("https://example.com/photo-thumb.jpg"));
     }
 }

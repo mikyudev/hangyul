@@ -6,7 +6,7 @@ import {
   Image as ImageIcon,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { GuardianBottomNav } from "../components/guardian-bottom-nav";
 import { GuardianErrorAlert } from "../components/guardian-alert";
 import { GuardianHeader } from "../components/guardian-header";
@@ -19,7 +19,6 @@ import { GUARDIAN_ROUTES } from "../lib/guardian-routes";
 import { buildGuardianDetailHref } from "../lib/guardian-resident-utils";
 import type { GuardianLoadState as LoadState } from "../lib/guardian-ui-types";
 import {
-  listGuardianPortalDetailPhotos,
   listGuardianPortalResidentPhotos,
   type GuardianPortalDetailSummary,
   type GuardianPortalPhotoItem,
@@ -32,6 +31,15 @@ type GalleryPhoto = GuardianPortalPhotoItem & {
   residentName: string;
   recordDate: string;
   detailHref: string | null;
+};
+
+const PHOTO_PAGE_SIZE = 20;
+
+type PhotoPageCacheEntry = {
+  photos: GalleryPhoto[];
+  page: number;
+  totalPages: number;
+  hasNext: boolean;
 };
 
 function sortPhotos(photos: GalleryPhoto[]) {
@@ -47,41 +55,34 @@ function sortPhotos(photos: GalleryPhoto[]) {
 async function loadResidentGalleryPhotos(
   resident: GuardianPortalResident,
   details: GuardianPortalDetailSummary[],
-): Promise<GalleryPhoto[]> {
-  try {
-    const page = await listGuardianPortalResidentPhotos(resident.residentId, resident.facilityId, 0, 50);
-    return page.photos.map((photo) => {
-      const recordDate = photo.targetDate ?? photo.uploadedAt?.slice(0, 10) ?? "";
-      const detail = details.find((item) => item.recordDate === recordDate) ?? null;
-      return {
-        ...photo,
-        detailId: detail?.detailId ?? null,
-        residentId: resident.residentId,
-        residentName: resident.residentName,
-        recordDate,
-        detailHref: detail ? buildGuardianDetailHref(resident, detail) : null,
-      };
-    });
-  } catch {
-    const photoGroups = await Promise.all(
-      details.map((detail) =>
-        listGuardianPortalDetailPhotos(resident.residentId, detail.detailId, resident.facilityId, 0, 50)
-          .then((page) =>
-            page.photos.map((photo) => ({
-              ...photo,
-              detailId: detail.detailId,
-              residentId: detail.residentId,
-              residentName: detail.residentName,
-              recordDate: detail.recordDate,
-              detailHref: buildGuardianDetailHref(resident, detail),
-            })),
-          )
-          .catch(() => [] as GalleryPhoto[]),
-      ),
-    );
-
-    return photoGroups.flat();
-  }
+  pageNumber: number,
+  signal?: AbortSignal,
+): Promise<PhotoPageCacheEntry> {
+  const page = await listGuardianPortalResidentPhotos(
+    resident.residentId,
+    resident.facilityId,
+    pageNumber,
+    PHOTO_PAGE_SIZE,
+    { signal },
+  );
+  const photos = page.photos.map((photo) => {
+    const recordDate = photo.targetDate ?? photo.uploadedAt?.slice(0, 10) ?? "";
+    const detail = details.find((item) => item.recordDate === recordDate) ?? null;
+    return {
+      ...photo,
+      detailId: detail?.detailId ?? null,
+      residentId: resident.residentId,
+      residentName: resident.residentName,
+      recordDate,
+      detailHref: detail ? buildGuardianDetailHref(resident, detail) : null,
+    };
+  });
+  return {
+    photos,
+    page: page.page,
+    totalPages: page.totalPages,
+    hasNext: page.hasNext && page.page + 1 < page.totalPages,
+  };
 }
 
 function GalleryEmpty({ state }: { state: LoadState }) {
@@ -107,7 +108,12 @@ export function GuardianPhotosPage() {
   const [photoState, setPhotoState] = useState<LoadState>("idle");
   const [photoErrorMessage, setPhotoErrorMessage] = useState("");
   const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
+  const [photoPage, setPhotoPage] = useState(0);
+  const [photoTotalPages, setPhotoTotalPages] = useState(0);
+  const [photoHasNext, setPhotoHasNext] = useState(false);
+  const [photosLoadingMore, setPhotosLoadingMore] = useState(false);
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number | null>(null);
+  const photoCacheRef = useRef(new Map<string, PhotoPageCacheEntry>());
   const {
     guardianName,
     residents,
@@ -115,6 +121,7 @@ export function GuardianPhotosPage() {
     selectedResidentId,
     selectedDetails,
     residentState,
+    detailState,
     errorMessage: residentErrorMessage,
     setSelectedResidentId,
   } = useGuardianResidentDetails({
@@ -125,37 +132,61 @@ export function GuardianPhotosPage() {
     if (!selectedResident) {
       setPhotos([]);
       setPhotoState(residentState === "ready" ? "ready" : "idle");
+      setPhotoHasNext(false);
       return;
     }
 
-    if (residentState !== "ready") {
+    if (residentState !== "ready" || detailState !== "ready") {
       setPhotos([]);
-      setPhotoState("idle");
+      setPhotoState(residentState === "error" || detailState === "error" ? "error" : "loading");
+      setPhotoHasNext(false);
       return;
     }
 
-    let cancelled = false;
+    const cacheKey = `${selectedResident.residentId}:${selectedResident.facilityId}`;
+    const cached = photoCacheRef.current.get(cacheKey);
+    if (cached) {
+      setPhotos(cached.photos);
+      setPhotoPage(cached.page);
+      setPhotoTotalPages(cached.totalPages);
+      setPhotoHasNext(cached.hasNext);
+      setPhotoState("ready");
+      setPhotoErrorMessage("");
+      setSelectedPhotoIndex(null);
+      return;
+    }
+
+    const abortController = new AbortController();
     setPhotoState("loading");
     setPhotoErrorMessage("");
     setPhotos([]);
+    setPhotoPage(0);
+    setPhotoTotalPages(0);
+    setPhotoHasNext(false);
+    setPhotosLoadingMore(false);
     setSelectedPhotoIndex(null);
 
-    loadResidentGalleryPhotos(selectedResident, selectedDetails)
-      .then((galleryPhotos) => {
-        if (cancelled) return;
-        setPhotos(sortPhotos(galleryPhotos));
+    loadResidentGalleryPhotos(selectedResident, selectedDetails, 0, abortController.signal)
+      .then((entry) => {
+        const sortedPhotos = sortPhotos(entry.photos);
+        const cachedEntry = { ...entry, photos: sortedPhotos };
+        photoCacheRef.current.set(cacheKey, cachedEntry);
+        setPhotos(sortedPhotos);
+        setPhotoPage(entry.page);
+        setPhotoTotalPages(entry.totalPages);
+        setPhotoHasNext(entry.hasNext);
         setPhotoState("ready");
       })
-      .catch(() => {
-        if (cancelled) return;
+      .catch((error) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
         setPhotoState("error");
         setPhotoErrorMessage("사진 목록을 불러오지 못했습니다.");
       });
 
     return () => {
-      cancelled = true;
+      abortController.abort();
     };
-  }, [residentState, selectedDetails, selectedResident]);
+  }, [detailState, residentState, selectedDetails, selectedResident]);
 
   const groupedPhotos = useMemo(() => {
     const groups = new Map<string, GalleryPhoto[]>();
@@ -169,7 +200,7 @@ export function GuardianPhotosPage() {
 
   const selectedPhoto = selectedPhotoIndex === null ? null : photos[selectedPhotoIndex] ?? null;
   const selectedUploadedTime = formatTimeLabel(selectedPhoto?.uploadedAt);
-  const errorMessage = residentState === "error" ? residentErrorMessage : photoErrorMessage;
+  const errorMessage = residentState === "error" || detailState === "error" ? residentErrorMessage : photoErrorMessage;
 
   const showPreviousPhoto = () => {
     setSelectedPhotoIndex((current) => {
@@ -185,7 +216,44 @@ export function GuardianPhotosPage() {
     });
   };
 
-  const isLoading = residentState === "loading" || photoState === "loading";
+  const loadMorePhotos = () => {
+    if (!selectedResident || photosLoadingMore || photoState !== "ready" || !photoHasNext) return;
+
+    const nextPage = photoPage + 1;
+    if (photoTotalPages > 0 && nextPage >= photoTotalPages) {
+      setPhotoHasNext(false);
+      return;
+    }
+
+    const cacheKey = `${selectedResident.residentId}:${selectedResident.facilityId}`;
+    setPhotosLoadingMore(true);
+    setPhotoErrorMessage("");
+
+    loadResidentGalleryPhotos(selectedResident, selectedDetails, nextPage)
+      .then((entry) => {
+        setPhotos((current) => {
+          const existingPhotoIds = new Set(current.map((photo) => photo.photoId));
+          const nextPhotos = entry.photos.filter((photo) => !existingPhotoIds.has(photo.photoId));
+          const mergedPhotos = sortPhotos([...current, ...nextPhotos]);
+          photoCacheRef.current.set(cacheKey, {
+            photos: mergedPhotos,
+            page: entry.page,
+            totalPages: entry.totalPages,
+            hasNext: entry.hasNext,
+          });
+          return mergedPhotos;
+        });
+        setPhotoPage(entry.page);
+        setPhotoTotalPages(entry.totalPages);
+        setPhotoHasNext(entry.hasNext);
+      })
+      .catch(() => {
+        setPhotoErrorMessage("사진을 추가로 불러오지 못했습니다.");
+      })
+      .finally(() => setPhotosLoadingMore(false));
+  };
+
+  const isLoading = residentState === "loading" || detailState === "loading" || photoState === "loading";
 
   return (
     <div className="min-h-[var(--app-vh)] bg-[#F5F8FB] text-[#101A2E]">
@@ -243,7 +311,18 @@ export function GuardianPhotosPage() {
                           index === 0 && group.items.length >= 4 ? "col-span-2 row-span-2" : ""
                         }`}
                       >
-                        <img src={photo.photoUrl} alt={`${formatDateLabel(photo.recordDate)} 활동 사진`} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.035]" />
+                        <img
+                          src={photo.thumbnailUrl ?? photo.photoUrl}
+                          alt={`${formatDateLabel(photo.recordDate)} 활동 사진`}
+                          loading="lazy"
+                          decoding="async"
+                          onError={(event) => {
+                            if (event.currentTarget.src !== photo.photoUrl) {
+                              event.currentTarget.src = photo.photoUrl;
+                            }
+                          }}
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.035]"
+                        />
                         <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/62 to-transparent px-3 pb-3 pt-9 text-white opacity-0 transition group-hover:opacity-100">
                           <span className="block text-[14px]" style={{ fontWeight: 820 }}>
                             {formatDateLabel(photo.recordDate)}
@@ -256,6 +335,17 @@ export function GuardianPhotosPage() {
                 </div>
               </section>
             ))}
+            {photoHasNext ? (
+              <button
+                type="button"
+                onClick={loadMorePhotos}
+                disabled={photosLoadingMore}
+                className="flex h-12 w-full items-center justify-center rounded-[8px] border border-[#C8D3DF] bg-white text-[15px] text-[#263247] shadow-[0_14px_28px_-28px_rgba(15,34,62,0.45)] disabled:cursor-not-allowed disabled:opacity-55"
+                style={{ fontWeight: 840 }}
+              >
+                {photosLoadingMore ? "사진을 불러오는 중입니다" : "사진 더 보기"}
+              </button>
+            ) : null}
           </div>
         )}
       </GuardianPageMain>
@@ -279,7 +369,7 @@ export function GuardianPhotosPage() {
           ) : null}
           <div className="w-full max-w-[980px]">
             <div className="overflow-hidden rounded-[12px] bg-black">
-              <img src={selectedPhoto.photoUrl} alt={`${formatDateLabel(selectedPhoto.recordDate)} 활동 사진 크게 보기`} className="max-h-[78vh] w-full object-contain" />
+              <img src={selectedPhoto.photoUrl} alt={`${formatDateLabel(selectedPhoto.recordDate)} 활동 사진 크게 보기`} decoding="async" className="max-h-[78vh] w-full object-contain" />
             </div>
             <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>

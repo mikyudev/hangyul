@@ -13,5 +13,6 @@ public class ProgramPhotoItemResponse {
 
     private Long photoId;
     private String photoUrl;
+    private String thumbnailUrl;
     private String uploadedAt;
 }

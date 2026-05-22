@@ -196,6 +196,7 @@ class ManagementQueryControllerTest {
                                 .photoId(8801L)
                                 .programId(77L)
                                 .photoUrl("https://cdn.example.com/program/77/photo.png")
+                                .thumbnailUrl("https://cdn.example.com/program/77/photo-thumb.png")
                                 .uploadedAt("2026-05-10T21:00:00+09:00")
                                 .build()
                 ))
@@ -218,7 +219,9 @@ class ManagementQueryControllerTest {
                 .andExpect(jsonPath("$.data.totalElements").value(1))
                 .andExpect(jsonPath("$.data.photos[0].photoId").value(8801))
                 .andExpect(jsonPath("$.data.photos[0].programId").value(77))
-                .andExpect(jsonPath("$.data.photos[0].photoUrl").value("https://cdn.example.com/program/77/photo.png"));
+                .andExpect(jsonPath("$.data.photos[0].photoUrl").value("https://cdn.example.com/program/77/photo.png"))
+                .andExpect(jsonPath("$.data.photos[0].thumbnailUrl")
+                        .value("https://cdn.example.com/program/77/photo-thumb.png"));
     }
 
     @Test
