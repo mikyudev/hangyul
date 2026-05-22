@@ -404,9 +404,15 @@ export function GuardianCareDetailPage({
                           className="block aspect-square overflow-hidden bg-[#F3F4F6]"
                         >
                           <img
-                            src={photo.photoUrl}
+                            src={photo.thumbnailUrl ?? photo.photoUrl}
                             alt="활동 사진"
                             loading="lazy"
+                            decoding="async"
+                            onError={(event) => {
+                              if (event.currentTarget.src !== photo.photoUrl) {
+                                event.currentTarget.src = photo.photoUrl;
+                              }
+                            }}
                             className="h-full w-full object-cover"
                           />
                         </a>

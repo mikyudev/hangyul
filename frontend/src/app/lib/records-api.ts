@@ -3,6 +3,10 @@ import { API_PATH_FNS, API_PATHS } from "./api-paths";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 
+type ApiRequestOptions = {
+  signal?: AbortSignal;
+};
+
 // ─── Response types ──────────────────────────────────────────────────────────
 
 export type DraftSummary = {
@@ -231,6 +235,7 @@ export type ProgramListItem = {
 type ProgramPhotoItem = {
   photoId: number;
   photoUrl: string;
+  thumbnailUrl?: string | null;
   uploadedAt: string;
 };
 
@@ -245,6 +250,7 @@ export type GuardianPortalPhotoItem = {
   programId: number;
   targetDate?: string | null;
   photoUrl: string;
+  thumbnailUrl?: string | null;
   uploadedAt: string;
 };
 
@@ -542,6 +548,7 @@ export async function listGuardianPortalDetailPhotos(
   facilityId: number,
   page = 0,
   size = 20,
+  options: ApiRequestOptions = {},
 ): Promise<GuardianPortalPhotoPage> {
   const search = new URLSearchParams({
     facilityId: String(facilityId),
@@ -550,6 +557,7 @@ export async function listGuardianPortalDetailPhotos(
   });
   const res = await apiFetch(
     `${API_PATH_FNS.guardianPortalDetailPhotos(residentId, detailId)}?${search.toString()}`,
+    { signal: options.signal },
   );
   return parseData(res);
 }
@@ -558,14 +566,17 @@ export async function listGuardianPortalResidentPhotos(
   residentId: number,
   facilityId: number,
   page = 0,
-  size = 80,
+  size = 20,
+  options: ApiRequestOptions = {},
 ): Promise<GuardianPortalPhotoPage> {
   const search = new URLSearchParams({
     facilityId: String(facilityId),
     page: String(page),
     size: String(size),
   });
-  const res = await apiFetch(`${API_PATH_FNS.guardianPortalResidentPhotos(residentId)}?${search.toString()}`);
+  const res = await apiFetch(`${API_PATH_FNS.guardianPortalResidentPhotos(residentId)}?${search.toString()}`, {
+    signal: options.signal,
+  });
   return parseData(res);
 }
 

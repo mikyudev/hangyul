@@ -445,10 +445,16 @@ export function CareDetailRecordsPanel({
                             className="block aspect-[4/3] overflow-hidden border border-[#E1E6ED] bg-[#F4F6F8]"
                           >
                             <img
-                              src={photo.photoUrl}
+                              src={photo.thumbnailUrl ?? photo.photoUrl}
                               alt=""
                               className="h-full w-full object-cover"
                               loading="lazy"
+                              decoding="async"
+                              onError={(event) => {
+                                if (event.currentTarget.src !== photo.photoUrl) {
+                                  event.currentTarget.src = photo.photoUrl;
+                                }
+                              }}
                             />
                           </a>
                         ))}

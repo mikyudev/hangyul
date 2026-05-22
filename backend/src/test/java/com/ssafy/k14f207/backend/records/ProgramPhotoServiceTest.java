@@ -75,6 +75,10 @@ class ProgramPhotoServiceTest {
         given(multipartFile.getSize()).willReturn(1024L);
         given(objectStorageService.uploadProgramPhoto(100L, multipartFile))
                 .willReturn("http://minio:9000/program-photos/programs/100/photo.jpg");
+        given(objectStorageService.createProgramPhotoAccessUrl("http://minio:9000/program-photos/programs/100/photo.jpg"))
+                .willReturn("https://cdn.example.com/programs/100/photo.jpg");
+        given(objectStorageService.createProgramPhotoThumbnailAccessUrl("http://minio:9000/program-photos/programs/100/photo.jpg"))
+                .willReturn("https://cdn.example.com/programs/100/photo-thumb.jpg");
         given(programPhotoRepository.save(any(ProgramPhoto.class))).willAnswer(invocation -> {
             ProgramPhoto photo = invocation.getArgument(0);
             ReflectionTestUtils.setField(photo, "id", 3001L);
@@ -92,6 +96,10 @@ class ProgramPhotoServiceTest {
         assertThat(response.getUploadedCount()).isEqualTo(1);
         assertThat(response.getPhotos()).hasSize(1);
         assertThat(response.getPhotos().getFirst().getPhotoId()).isEqualTo(3001L);
+        assertThat(response.getPhotos().getFirst().getPhotoUrl())
+                .isEqualTo("https://cdn.example.com/programs/100/photo.jpg");
+        assertThat(response.getPhotos().getFirst().getThumbnailUrl())
+                .isEqualTo("https://cdn.example.com/programs/100/photo-thumb.jpg");
     }
 
     @Test
@@ -140,13 +148,25 @@ class ProgramPhotoServiceTest {
         given(programRepository.findByIdAndFacility_Id(100L, 10L)).willReturn(Optional.of(program));
         given(programPhotoRepository.findByProgram_IdOrderByUploadedAtDescIdDesc(100L))
                 .willReturn(List.of(newer, older));
+        given(objectStorageService.createProgramPhotoAccessUrl("http://minio:9000/program-photos/programs/100/new.jpg"))
+                .willReturn("https://cdn.example.com/programs/100/new.jpg");
+        given(objectStorageService.createProgramPhotoThumbnailAccessUrl("http://minio:9000/program-photos/programs/100/new.jpg"))
+                .willReturn("https://cdn.example.com/programs/100/new-thumb.jpg");
+        given(objectStorageService.createProgramPhotoAccessUrl("http://minio:9000/program-photos/programs/100/old.jpg"))
+                .willReturn("https://cdn.example.com/programs/100/old.jpg");
+        given(objectStorageService.createProgramPhotoThumbnailAccessUrl("http://minio:9000/program-photos/programs/100/old.jpg"))
+                .willReturn("https://cdn.example.com/programs/100/old-thumb.jpg");
 
         var response = service.listProgramPhotos(UserPrincipal.create(10L), 100L);
 
         assertThat(response.getProgramId()).isEqualTo(100L);
         assertThat(response.getTotalCount()).isEqualTo(2);
         assertThat(response.getPhotos().get(0).getPhotoId()).isEqualTo(5002L);
+        assertThat(response.getPhotos().get(0).getThumbnailUrl())
+                .isEqualTo("https://cdn.example.com/programs/100/new-thumb.jpg");
         assertThat(response.getPhotos().get(1).getPhotoId()).isEqualTo(5001L);
+        assertThat(response.getPhotos().get(1).getThumbnailUrl())
+                .isEqualTo("https://cdn.example.com/programs/100/old-thumb.jpg");
         then(programPhotoRepository).should().findByProgram_IdOrderByUploadedAtDescIdDesc(100L);
     }
 

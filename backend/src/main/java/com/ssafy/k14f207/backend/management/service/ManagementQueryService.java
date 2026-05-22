@@ -486,6 +486,7 @@ public class ManagementQueryService {
                         .photoId(photo.getId())
                         .programId(photo.getProgram().getId())
                         .photoUrl(objectStorageService.createProgramPhotoAccessUrl(photo.getPhotoUrl()))
+                        .thumbnailUrl(objectStorageService.createProgramPhotoThumbnailAccessUrl(photo.getPhotoUrl()))
                         .uploadedAt(photo.getUploadedAt() == null ? null : photo.getUploadedAt().toString())
                         .build())
                 .toList();

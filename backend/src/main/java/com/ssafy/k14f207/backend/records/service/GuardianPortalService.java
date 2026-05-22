@@ -306,6 +306,7 @@ public class GuardianPortalService {
                         .programId(photo.getProgram().getId())
                         .targetDate(photo.getProgram().getTargetDate().toString())
                         .photoUrl(objectStorageService.createProgramPhotoAccessUrl(photo.getPhotoUrl()))
+                        .thumbnailUrl(objectStorageService.createProgramPhotoThumbnailAccessUrl(photo.getPhotoUrl()))
                         .uploadedAt(formatDateTime(photo.getUploadedAt()))
                         .build())
                 .toList();
@@ -353,6 +354,7 @@ public class GuardianPortalService {
                         .programId(photo.getProgram().getId())
                         .targetDate(photo.getProgram().getTargetDate().toString())
                         .photoUrl(objectStorageService.createProgramPhotoAccessUrl(photo.getPhotoUrl()))
+                        .thumbnailUrl(objectStorageService.createProgramPhotoThumbnailAccessUrl(photo.getPhotoUrl()))
                         .uploadedAt(formatDateTime(photo.getUploadedAt()))
                         .build())
                 .toList();

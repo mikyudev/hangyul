@@ -298,6 +298,8 @@ class ManagementQueryServiceTest {
                 .willReturn(new PageImpl<>(List.of(photo), PageRequest.of(0, 20), 1));
         given(objectStorageService.createProgramPhotoAccessUrl("program/77/photo.png"))
                 .willReturn("https://cdn.example.com/program/77/photo.png");
+        given(objectStorageService.createProgramPhotoThumbnailAccessUrl("program/77/photo.png"))
+                .willReturn("https://cdn.example.com/program/77/photo-thumb.png");
 
         GuardianPortalPhotoPageResponse response = managementQueryService.getResidentRecordDetailPhotos(
                 UserPrincipal.create(10L),
@@ -315,6 +317,8 @@ class ManagementQueryServiceTest {
         assertThat(response.getPhotos().get(0).getPhotoId()).isEqualTo(8801L);
         assertThat(response.getPhotos().get(0).getProgramId()).isEqualTo(77L);
         assertThat(response.getPhotos().get(0).getPhotoUrl()).isEqualTo("https://cdn.example.com/program/77/photo.png");
+        assertThat(response.getPhotos().get(0).getThumbnailUrl())
+                .isEqualTo("https://cdn.example.com/program/77/photo-thumb.png");
     }
 
     @Test
