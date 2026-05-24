@@ -78,7 +78,7 @@ export function AdminWorkflowPage() {
     photoUploading,
     photoError,
     setPhotoError,
-    clearLastPhotoUpload,
+    clearPhotoUploads,
     restorePhotoUploads,
     togglePhotoHistory,
     togglePhotoUpload,
@@ -247,7 +247,7 @@ export function AdminWorkflowPage() {
     careRecordDuplicateConfirmed,
     duplicateWarning,
     programUploadResult,
-    clearLastPhotoUpload,
+    clearPhotoUploads,
     closeCareRecordSse,
     persistWorkflowCache,
     subscribeToSse,
@@ -298,7 +298,7 @@ export function AdminWorkflowPage() {
     resetProgramUpload();
     setRows([]);
     setSelectedId(undefined);
-    clearLastPhotoUpload();
+    clearPhotoUploads();
     setPage(1);
     resetSendFlow();
     setActivityFilter("전체");
