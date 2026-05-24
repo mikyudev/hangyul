@@ -2,6 +2,7 @@ import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } 
 import type { CareRecordUploadResult } from "../../lib/records-api";
 import {
   clearWorkflowResultCache,
+  getWorkflowResultCacheDraftScope,
   readWorkflowResultCache,
   writeWorkflowResultCache,
   type ProgramUploadSnapshot,
@@ -137,7 +138,12 @@ export function useWorkflowResultCache({
 
     const cache = readWorkflowResultCache();
     if (!cache) return;
-    const restoredUploadId = cache.careRecordUploadId ?? cache.careRecordPrecheckResult?.uploadId ?? null;
+    const { uploadId: restoredUploadId, targetDate: restoredTargetDate } = getWorkflowResultCacheDraftScope(cache);
+    if (cache.stage === "results" && restoredUploadId == null && !restoredTargetDate) {
+      clearWorkflowResultCache();
+      setStage("idle");
+      return;
+    }
 
     setFileName(cache.fileName);
     setCareRecordFileName(cache.careRecordFileName ?? cache.fileName);
@@ -160,7 +166,7 @@ export function useWorkflowResultCache({
         selectedId: cache.selectedId,
         page: cache.page,
         uploadId: restoredUploadId,
-        targetDate: cache.careRecordPrecheckResult?.targetPeriod ?? null,
+        targetDate: restoredTargetDate,
       });
       return;
     }
