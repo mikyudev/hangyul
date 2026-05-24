@@ -281,9 +281,9 @@ export function GuardianCareDetailPage({
               className={`mt-5 break-keep leading-tight text-white ${largeText ? "text-[32px]" : "text-[29px]"}`}
               style={{ fontWeight: 880 }}
             >
-              오늘 {detailData.residentName} 어르신은
+              <span>오늘 {detailData.residentName} 어르신은 </span>
               <br className="hidden min-[430px]:block" />
-              이렇게 지내셨어요.
+              <span>이렇게 지내셨어요.</span>
             </h1>
 
             <p
