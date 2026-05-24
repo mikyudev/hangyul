@@ -106,28 +106,52 @@ class ServiceTest {
     }
 
     @Test
-    @DisplayName("list drafts")
-    void listDrafts_success() {
+    @DisplayName("list drafts rejects unscoped request")
+    void listDrafts_badRequest_whenNoUploadIdAndNoTargetDate() {
         authenticateUser();
 
-        given(draftRepository.findDraftSummariesByFacilityId(10L, ApprovalStatus.DRAFT))
-                .willReturn(List.of(
-                        new SummaryProjection(
-                                1001L,
-                                501L,
-                                "Hong Gil Dong",
-                                "draft preview",
-                                ApprovalStatus.DRAFT,
-                                OffsetDateTime.parse("2026-04-29T09:00:00+09:00")
-                        )
-                ));
+        assertThatThrownBy(() -> draftService.listDrafts(UserPrincipal.create(10L)))
+                .isInstanceOfSatisfying(BusinessException.class, exception ->
+                        assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.INVALID_REQUEST));
+        then(draftRepository).should(never()).findDraftSummariesByFacilityId(10L, ApprovalStatus.DRAFT);
+    }
 
-        ListResponse result = draftService.listDrafts(UserPrincipal.create(10L));
+    @Test
+    @DisplayName("list drafts with upload and target date skips upload history lookup")
+    void listDrafts_withUploadIdAndTargetDate_skipsUploadHistoryLookup() {
+        authenticateUser();
+        LocalDate targetDate = LocalDate.parse("2026-04-29");
+
+        given(draftRepository.findDraftSummariesByFacilityIdAndUploadIdAndRecordDate(
+                10L,
+                ApprovalStatus.DRAFT,
+                9001L,
+                UploadKind.CARE_RECORD,
+                targetDate
+        )).willReturn(List.of(
+                new SummaryProjection(
+                        1003L,
+                        501L,
+                        "Hong Gil Dong",
+                        "current upload date draft",
+                        ApprovalStatus.DRAFT,
+                        OffsetDateTime.parse("2026-04-29T11:00:00+09:00")
+                )
+        ));
+
+        ListResponse result = draftService.listDrafts(UserPrincipal.create(10L), 9001L, targetDate);
 
         assertThat(result.getTotalCount()).isEqualTo(1);
-        assertThat(result.getDrafts()).hasSize(1);
-        assertThat(result.getDrafts().get(0).getApprovalStatus()).isEqualTo("DRAFT");
-        then(draftRepository).should().findDraftSummariesByFacilityId(10L, ApprovalStatus.DRAFT);
+        assertThat(result.getDrafts()).extracting(SummaryResponse::getDraftId).containsExactly(1003L);
+        then(uploadHistoryRepository).shouldHaveNoInteractions();
+        then(draftRepository).should().findDraftSummariesByFacilityIdAndUploadIdAndRecordDate(
+                10L,
+                ApprovalStatus.DRAFT,
+                9001L,
+                UploadKind.CARE_RECORD,
+                targetDate
+        );
+        then(draftRepository).should(never()).findDraftSummariesByFacilityId(10L, ApprovalStatus.DRAFT);
     }
 
     @Test
@@ -137,7 +161,12 @@ class ServiceTest {
 
         given(uploadHistoryRepository.findByIdAndFacilityIdAndKind(9001L, 10L, UploadKind.CARE_RECORD))
                 .willReturn(Optional.of(mock(UploadHistory.class)));
-        given(draftRepository.findDraftSummariesByFacilityIdAndUploadId(10L, ApprovalStatus.DRAFT, 9001L))
+        given(draftRepository.findDraftSummariesByFacilityIdAndUploadId(
+                10L,
+                ApprovalStatus.DRAFT,
+                9001L,
+                UploadKind.CARE_RECORD
+        ))
                 .willReturn(List.of(
                         new SummaryProjection(
                                 1002L,
@@ -154,7 +183,12 @@ class ServiceTest {
         assertThat(result.getTotalCount()).isEqualTo(1);
         assertThat(result.getDrafts()).extracting(SummaryResponse::getDraftId).containsExactly(1002L);
         then(uploadHistoryRepository).should().findByIdAndFacilityIdAndKind(9001L, 10L, UploadKind.CARE_RECORD);
-        then(draftRepository).should().findDraftSummariesByFacilityIdAndUploadId(10L, ApprovalStatus.DRAFT, 9001L);
+        then(draftRepository).should().findDraftSummariesByFacilityIdAndUploadId(
+                10L,
+                ApprovalStatus.DRAFT,
+                9001L,
+                UploadKind.CARE_RECORD
+        );
         then(draftRepository).should(never()).findDraftSummariesByFacilityId(10L, ApprovalStatus.DRAFT);
     }
 

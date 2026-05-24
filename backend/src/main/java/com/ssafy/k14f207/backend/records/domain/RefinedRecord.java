@@ -29,8 +29,8 @@ import org.hibernate.type.SqlTypes;
                         columnList = "resident_id, approval_status, record_date, id"
                 ),
                 @Index(
-                        name = "idx_refined_record_facility_status_updated",
-                        columnList = "facility_id, approval_status, updated_at"
+                        name = "idx_refined_record_facility_status_date_raw",
+                        columnList = "facility_id, approval_status, record_date, raw_record_id"
                 )
         },
         uniqueConstraints = @UniqueConstraint(columnNames = {"resident_id", "record_date"})
