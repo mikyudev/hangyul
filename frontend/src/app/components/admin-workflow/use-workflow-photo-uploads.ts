@@ -33,8 +33,14 @@ export function useWorkflowPhotoUploads() {
     [],
   );
 
-  const clearLastPhotoUpload = useCallback(() => {
+  const clearPhotoUploads = useCallback(() => {
     setLastPhotoUpload(null);
+    setPhotoUploadHistory([]);
+    setPhotoHistoryOpen(false);
+    setExpandedPhotoUploadIds(new Set());
+    setPhotoDeletingIds(new Set());
+    setPhotoUploading(false);
+    setPhotoError(null);
   }, []);
 
   const togglePhotoHistory = useCallback(() => {
@@ -265,7 +271,7 @@ export function useWorkflowPhotoUploads() {
     photoUploading,
     photoError,
     setPhotoError,
-    clearLastPhotoUpload,
+    clearPhotoUploads,
     restorePhotoUploads,
     togglePhotoHistory,
     togglePhotoUpload,

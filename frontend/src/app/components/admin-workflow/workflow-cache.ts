@@ -4,7 +4,7 @@ export type SortField = "name" | "status" | "updatedAt";
 export type SortDirection = "asc" | "desc";
 export type WorkflowStage = "idle" | "loading" | "results" | "completed";
 
-const WORKFLOW_RESULT_CACHE_VERSION = 2;
+const WORKFLOW_RESULT_CACHE_VERSION = 3;
 
 export type ProgramUploadSnapshot = {
   createdCount: number;
