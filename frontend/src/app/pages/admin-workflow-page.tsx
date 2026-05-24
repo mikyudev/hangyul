@@ -168,6 +168,7 @@ export function AdminWorkflowPage() {
     updateRowSection,
   } = useWorkflowDraftReview({
     careRecordUploadId: activeCareRecordUploadId,
+    careRecordTargetDate: careRecordPrecheckResult?.targetPeriod ?? (selectedUploadDate || null),
     rows,
     selectedId,
     setActivityFilter,

@@ -12,7 +12,9 @@ import com.ssafy.k14f207.backend.records.dto.response.EditResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.PreviewResponse;
 import com.ssafy.k14f207.backend.records.service.Service;
+import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,9 +34,12 @@ public class Controller {
     @GetMapping
     public ApiResponse<ListResponse> listDrafts(
             @CurrentUser UserPrincipal userPrincipal,
-            @RequestParam(required = false) Long uploadId
+            @RequestParam(required = false) Long uploadId,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate targetDate
     ) {
-        ListResponse response = service.listDrafts(userPrincipal, uploadId);
+        ListResponse response = service.listDrafts(userPrincipal, uploadId, targetDate);
         return ApiResponse.success("초안 리스트 조회 성공", response);
     }
 

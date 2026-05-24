@@ -23,6 +23,7 @@ type FetchDraftsAndSetRows = (restore?: {
   selectedId?: string;
   page?: number;
   uploadId?: number | null;
+  targetDate?: string | null;
 }) => Promise<void>;
 
 type UseWorkflowResultCacheArgs = {
@@ -159,6 +160,7 @@ export function useWorkflowResultCache({
         selectedId: cache.selectedId,
         page: cache.page,
         uploadId: restoredUploadId,
+        targetDate: cache.careRecordPrecheckResult?.targetPeriod ?? null,
       });
       return;
     }
