@@ -167,6 +167,7 @@ export function AdminWorkflowPage() {
     totalNotable,
     updateRowSection,
   } = useWorkflowDraftReview({
+    careRecordUploadId: activeCareRecordUploadId,
     rows,
     selectedId,
     setActivityFilter,

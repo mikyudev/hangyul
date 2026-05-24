@@ -101,7 +101,7 @@
 
 | Method | Path | Function |
 | --- | --- | --- |
-| GET | `/api/records/drafts` | listDrafts |
+| GET | `/api/records/drafts?uploadId={uploadId}` | listDrafts |
 | GET | `/api/records/drafts/{draftId}` | getDraftDetail |
 | GET | `/api/records/drafts/{draftId}/preview` | getDraftPreview |
 | PATCH | `/api/records/drafts/{draftId}/text` | editDraftText |
@@ -338,6 +338,8 @@
 ### 3.5.1 초안 목록
 
 - Method/Path: `GET /api/records/drafts`
+- Query
+  - `uploadId` (optional): 특정 돌봄기록 업로드에서 생성·갱신된 DRAFT 초안만 조회한다. 생략하면 시설의 전체 DRAFT 초안을 조회한다.
 - 응답: `ApiResponse<ListResponse>`
   - `data.drafts[]`: `draftId`, `residentId`, `residentName`, `previewText`, `approvalStatus`, `updatedAt`
   - `data.totalCount`

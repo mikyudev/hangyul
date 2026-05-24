@@ -40,7 +40,7 @@ type QueueItem = {
 };
 
 type UseWorkflowCareRecordSseArgs = {
-  fetchDraftsAndSetRows: () => void | Promise<void>;
+  fetchDraftsAndSetRows: (restore?: { uploadId?: number | null }) => void | Promise<void>;
   setActiveCareRecordUploadId: Dispatch<SetStateAction<number | null>>;
   setProgress: Dispatch<SetStateAction<number>>;
   setStage: Dispatch<SetStateAction<WorkflowStage>>;
@@ -208,7 +208,7 @@ export function useWorkflowCareRecordSse({
         requestStep("completed", () => {
           // 완료 단계도 최소 2초간 사용자에게 보여준 뒤 검수 화면으로 전환한다.
           window.setTimeout(() => {
-            void fetchDraftsRef.current();
+            void fetchDraftsRef.current({ uploadId });
           }, MIN_STEP_DWELL_MS);
         });
       });
@@ -234,7 +234,7 @@ export function useWorkflowCareRecordSse({
         sse.close();
         sseRef.current = null;
         window.setTimeout(() => {
-          void fetchDraftsRef.current();
+          void fetchDraftsRef.current({ uploadId });
         }, 3000);
       };
     },

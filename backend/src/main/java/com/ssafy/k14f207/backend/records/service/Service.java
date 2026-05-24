@@ -8,6 +8,7 @@ import com.ssafy.k14f207.backend.records.domain.ApprovalStatus;
 import com.ssafy.k14f207.backend.records.domain.NotificationStatus;
 import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
 import com.ssafy.k14f207.backend.records.domain.UploadDuplicateDecision;
+import com.ssafy.k14f207.backend.records.domain.UploadKind;
 import com.ssafy.k14f207.backend.records.dto.response.ApproveDuplicateTargetResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ApproveResponse;
 import com.ssafy.k14f207.backend.records.dto.response.DetailResponse;
@@ -21,6 +22,7 @@ import com.ssafy.k14f207.backend.records.repository.FacilityReferenceRepository;
 import com.ssafy.k14f207.backend.records.repository.GuardianReferenceRepository;
 import com.ssafy.k14f207.backend.records.repository.Repository;
 import com.ssafy.k14f207.backend.records.repository.SummaryProjection;
+import com.ssafy.k14f207.backend.records.repository.UploadHistoryRepository;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,18 +41,35 @@ public class Service {
     private final CareRecordPreviewTemplateService previewTemplateService;
     private final CareRecordJsonEditMergeService jsonEditMergeService;
     private final AppNotificationRepository appNotificationRepository;
+    private final UploadHistoryRepository uploadHistoryRepository;
     private final ApprovalPendingDecisionStore approvalPendingDecisionStore;
 
     @Transactional(readOnly = true)
-    public ListResponse listDrafts(UserPrincipal userPrincipal) {
+    public ListResponse listDrafts(UserPrincipal userPrincipal, Long uploadId) {
         Long facilityId = resolveFacilityId(userPrincipal);
 
-        List<SummaryProjection> rows = repository.findDraftSummariesByFacilityId(facilityId, ApprovalStatus.DRAFT);
+        List<SummaryProjection> rows;
+        if (uploadId == null) {
+            rows = repository.findDraftSummariesByFacilityId(facilityId, ApprovalStatus.DRAFT);
+        } else {
+            uploadHistoryRepository.findByIdAndFacilityIdAndKind(uploadId, facilityId, UploadKind.CARE_RECORD)
+                    .orElseThrow(() -> new BusinessException(
+                            ErrorCode.DRAFT_NOT_FOUND,
+                            "Upload history not found. uploadId=" + uploadId
+                    ));
+            rows = repository.findDraftSummariesByFacilityIdAndUploadId(facilityId, ApprovalStatus.DRAFT, uploadId);
+        }
+
         List<SummaryResponse> summaries = rows.stream()
                 .map(SummaryResponse::from)
                 .toList();
 
         return ListResponse.from(summaries);
+    }
+
+    @Transactional(readOnly = true)
+    public ListResponse listDrafts(UserPrincipal userPrincipal) {
+        return listDrafts(userPrincipal, null);
     }
 
     @Transactional(readOnly = true)

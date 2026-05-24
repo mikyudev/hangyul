@@ -24,7 +24,8 @@ import org.hibernate.type.SqlTypes;
         name = "raw_record",
         indexes = {
                 @Index(name = "idx_raw_record_resident_record_date", columnList = "resident_id, record_date"),
-                @Index(name = "idx_raw_record_facility_record_date", columnList = "facility_id, record_date")
+                @Index(name = "idx_raw_record_facility_record_date", columnList = "facility_id, record_date"),
+                @Index(name = "idx_raw_record_upload_id", columnList = "upload_id")
         }
 )
 @Getter
