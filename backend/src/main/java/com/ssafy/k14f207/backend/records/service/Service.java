@@ -52,36 +52,50 @@ public class Service {
         Long facilityId = resolveFacilityId(userPrincipal);
 
         List<SummaryProjection> rows;
-        UploadHistory uploadHistory = null;
-        if (uploadId != null) {
-            uploadHistory = uploadHistoryRepository.findByIdAndFacilityIdAndKind(uploadId, facilityId, UploadKind.CARE_RECORD)
-                    .orElseThrow(() -> new BusinessException(
-                            ErrorCode.DRAFT_NOT_FOUND,
-                            "Upload history not found. uploadId=" + uploadId
-                    ));
-        }
 
-        LocalDate effectiveTargetDate = targetDate != null
-                ? targetDate
-                : parseCareRecordTargetDate(uploadHistory);
-
-        if (uploadId != null && effectiveTargetDate != null) {
+        if (uploadId != null && targetDate != null) {
             rows = repository.findDraftSummariesByFacilityIdAndUploadIdAndRecordDate(
                     facilityId,
                     ApprovalStatus.DRAFT,
                     uploadId,
-                    effectiveTargetDate
+                    UploadKind.CARE_RECORD,
+                    targetDate
             );
         } else if (uploadId != null) {
-            rows = repository.findDraftSummariesByFacilityIdAndUploadId(facilityId, ApprovalStatus.DRAFT, uploadId);
-        } else if (effectiveTargetDate != null) {
+            UploadHistory uploadHistory = uploadHistoryRepository.findByIdAndFacilityIdAndKind(
+                            uploadId,
+                            facilityId,
+                            UploadKind.CARE_RECORD
+                    )
+                    .orElseThrow(() -> new BusinessException(
+                            ErrorCode.DRAFT_NOT_FOUND,
+                            "Upload history not found. uploadId=" + uploadId
+                    ));
+            LocalDate effectiveTargetDate = parseCareRecordTargetDate(uploadHistory);
+            if (effectiveTargetDate != null) {
+                rows = repository.findDraftSummariesByFacilityIdAndUploadIdAndRecordDate(
+                        facilityId,
+                        ApprovalStatus.DRAFT,
+                        uploadId,
+                        UploadKind.CARE_RECORD,
+                        effectiveTargetDate
+                );
+            } else {
+                rows = repository.findDraftSummariesByFacilityIdAndUploadId(
+                        facilityId,
+                        ApprovalStatus.DRAFT,
+                        uploadId,
+                        UploadKind.CARE_RECORD
+                );
+            }
+        } else if (targetDate != null) {
             rows = repository.findDraftSummariesByFacilityIdAndRecordDate(
                     facilityId,
                     ApprovalStatus.DRAFT,
-                    effectiveTargetDate
+                    targetDate
             );
         } else {
-            rows = repository.findDraftSummariesByFacilityId(facilityId, ApprovalStatus.DRAFT);
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "uploadId or targetDate is required.");
         }
 
         List<SummaryResponse> summaries = rows.stream()

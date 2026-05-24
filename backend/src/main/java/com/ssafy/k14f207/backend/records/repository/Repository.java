@@ -2,6 +2,7 @@ package com.ssafy.k14f207.backend.records.repository;
 
 import com.ssafy.k14f207.backend.records.domain.ApprovalStatus;
 import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
+import com.ssafy.k14f207.backend.records.domain.UploadKind;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -59,20 +60,22 @@ public interface Repository extends JpaRepository<RefinedRecord, Long> {
                 rr.approvalStatus,
                 rr.updatedAt
             )
-            from RefinedRecord rr
+            from RefinedRecord rr, RawRecord rawRecord
+            join rawRecord.uploadHistory uploadHistory
             where rr.facilityId = :facilityId
               and rr.approvalStatus = :approvalStatus
-              and rr.rawRecordId in (
-                  select rawRecord.id
-                  from RawRecord rawRecord
-                  where rawRecord.uploadHistory.id = :uploadId
-              )
+              and rr.rawRecordId = rawRecord.id
+              and rawRecord.facilityId = :facilityId
+              and uploadHistory.id = :uploadId
+              and uploadHistory.facilityId = :facilityId
+              and uploadHistory.kind = :uploadKind
             order by rr.updatedAt desc
             """)
     List<SummaryProjection> findDraftSummariesByFacilityIdAndUploadId(
             @Param("facilityId") Long facilityId,
             @Param("approvalStatus") ApprovalStatus approvalStatus,
-            @Param("uploadId") Long uploadId
+            @Param("uploadId") Long uploadId,
+            @Param("uploadKind") UploadKind uploadKind
     );
 
     @Query("""
@@ -84,21 +87,23 @@ public interface Repository extends JpaRepository<RefinedRecord, Long> {
                 rr.approvalStatus,
                 rr.updatedAt
             )
-            from RefinedRecord rr
+            from RefinedRecord rr, RawRecord rawRecord
+            join rawRecord.uploadHistory uploadHistory
             where rr.facilityId = :facilityId
               and rr.approvalStatus = :approvalStatus
               and rr.recordDate = :recordDate
-              and rr.rawRecordId in (
-                  select rawRecord.id
-                  from RawRecord rawRecord
-                  where rawRecord.uploadHistory.id = :uploadId
-              )
+              and rr.rawRecordId = rawRecord.id
+              and rawRecord.facilityId = :facilityId
+              and uploadHistory.id = :uploadId
+              and uploadHistory.facilityId = :facilityId
+              and uploadHistory.kind = :uploadKind
             order by rr.updatedAt desc
             """)
     List<SummaryProjection> findDraftSummariesByFacilityIdAndUploadIdAndRecordDate(
             @Param("facilityId") Long facilityId,
             @Param("approvalStatus") ApprovalStatus approvalStatus,
             @Param("uploadId") Long uploadId,
+            @Param("uploadKind") UploadKind uploadKind,
             @Param("recordDate") LocalDate recordDate
     );
 
