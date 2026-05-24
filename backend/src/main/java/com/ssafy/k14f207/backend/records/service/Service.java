@@ -8,6 +8,7 @@ import com.ssafy.k14f207.backend.records.domain.ApprovalStatus;
 import com.ssafy.k14f207.backend.records.domain.NotificationStatus;
 import com.ssafy.k14f207.backend.records.domain.RefinedRecord;
 import com.ssafy.k14f207.backend.records.domain.UploadDuplicateDecision;
+import com.ssafy.k14f207.backend.records.domain.UploadHistory;
 import com.ssafy.k14f207.backend.records.domain.UploadKind;
 import com.ssafy.k14f207.backend.records.dto.response.ApproveDuplicateTargetResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ApproveResponse;
@@ -23,6 +24,8 @@ import com.ssafy.k14f207.backend.records.repository.GuardianReferenceRepository;
 import com.ssafy.k14f207.backend.records.repository.Repository;
 import com.ssafy.k14f207.backend.records.repository.SummaryProjection;
 import com.ssafy.k14f207.backend.records.repository.UploadHistoryRepository;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,19 +48,54 @@ public class Service {
     private final ApprovalPendingDecisionStore approvalPendingDecisionStore;
 
     @Transactional(readOnly = true)
-    public ListResponse listDrafts(UserPrincipal userPrincipal, Long uploadId) {
+    public ListResponse listDrafts(UserPrincipal userPrincipal, Long uploadId, LocalDate targetDate) {
         Long facilityId = resolveFacilityId(userPrincipal);
 
         List<SummaryProjection> rows;
-        if (uploadId == null) {
-            rows = repository.findDraftSummariesByFacilityId(facilityId, ApprovalStatus.DRAFT);
-        } else {
-            uploadHistoryRepository.findByIdAndFacilityIdAndKind(uploadId, facilityId, UploadKind.CARE_RECORD)
+
+        if (uploadId != null && targetDate != null) {
+            rows = repository.findDraftSummariesByFacilityIdAndUploadIdAndRecordDate(
+                    facilityId,
+                    ApprovalStatus.DRAFT,
+                    uploadId,
+                    UploadKind.CARE_RECORD,
+                    targetDate
+            );
+        } else if (uploadId != null) {
+            UploadHistory uploadHistory = uploadHistoryRepository.findByIdAndFacilityIdAndKind(
+                            uploadId,
+                            facilityId,
+                            UploadKind.CARE_RECORD
+                    )
                     .orElseThrow(() -> new BusinessException(
                             ErrorCode.DRAFT_NOT_FOUND,
                             "Upload history not found. uploadId=" + uploadId
                     ));
-            rows = repository.findDraftSummariesByFacilityIdAndUploadId(facilityId, ApprovalStatus.DRAFT, uploadId);
+            LocalDate effectiveTargetDate = parseCareRecordTargetDate(uploadHistory);
+            if (effectiveTargetDate != null) {
+                rows = repository.findDraftSummariesByFacilityIdAndUploadIdAndRecordDate(
+                        facilityId,
+                        ApprovalStatus.DRAFT,
+                        uploadId,
+                        UploadKind.CARE_RECORD,
+                        effectiveTargetDate
+                );
+            } else {
+                rows = repository.findDraftSummariesByFacilityIdAndUploadId(
+                        facilityId,
+                        ApprovalStatus.DRAFT,
+                        uploadId,
+                        UploadKind.CARE_RECORD
+                );
+            }
+        } else if (targetDate != null) {
+            rows = repository.findDraftSummariesByFacilityIdAndRecordDate(
+                    facilityId,
+                    ApprovalStatus.DRAFT,
+                    targetDate
+            );
+        } else {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "uploadId or targetDate is required.");
         }
 
         List<SummaryResponse> summaries = rows.stream()
@@ -68,8 +106,24 @@ public class Service {
     }
 
     @Transactional(readOnly = true)
+    public ListResponse listDrafts(UserPrincipal userPrincipal, Long uploadId) {
+        return listDrafts(userPrincipal, uploadId, null);
+    }
+
+    @Transactional(readOnly = true)
     public ListResponse listDrafts(UserPrincipal userPrincipal) {
-        return listDrafts(userPrincipal, null);
+        return listDrafts(userPrincipal, null, null);
+    }
+
+    private LocalDate parseCareRecordTargetDate(UploadHistory uploadHistory) {
+        if (uploadHistory == null || uploadHistory.getTargetPeriod() == null || uploadHistory.getTargetPeriod().isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(uploadHistory.getTargetPeriod());
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     @Transactional(readOnly = true)

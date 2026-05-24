@@ -40,7 +40,7 @@ type QueueItem = {
 };
 
 type UseWorkflowCareRecordSseArgs = {
-  fetchDraftsAndSetRows: (restore?: { uploadId?: number | null }) => void | Promise<void>;
+  fetchDraftsAndSetRows: (restore?: { uploadId?: number | null; targetDate?: string | null }) => void | Promise<void>;
   setActiveCareRecordUploadId: Dispatch<SetStateAction<number | null>>;
   setProgress: Dispatch<SetStateAction<number>>;
   setStage: Dispatch<SetStateAction<WorkflowStage>>;

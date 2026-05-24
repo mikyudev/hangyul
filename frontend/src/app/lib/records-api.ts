@@ -132,10 +132,14 @@ async function parseData<T>(response: Response): Promise<T> {
 
 export async function getDrafts(params?: {
   uploadId?: number | null;
+  targetDate?: string | null;
 }): Promise<{ drafts: DraftSummary[]; totalCount: number }> {
   const search = new URLSearchParams();
   if (params?.uploadId != null) {
     search.set("uploadId", String(params.uploadId));
+  }
+  if (params?.targetDate) {
+    search.set("targetDate", params.targetDate);
   }
 
   const qs = search.toString();
