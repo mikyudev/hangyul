@@ -130,8 +130,16 @@ async function parseData<T>(response: Response): Promise<T> {
 
 // ─── Draft API ───────────────────────────────────────────────────────────────
 
-export async function getDrafts(): Promise<{ drafts: DraftSummary[]; totalCount: number }> {
-  const res = await apiFetch(API_PATHS.records.drafts);
+export async function getDrafts(params?: {
+  uploadId?: number | null;
+}): Promise<{ drafts: DraftSummary[]; totalCount: number }> {
+  const search = new URLSearchParams();
+  if (params?.uploadId != null) {
+    search.set("uploadId", String(params.uploadId));
+  }
+
+  const qs = search.toString();
+  const res = await apiFetch(`${API_PATHS.records.drafts}${qs ? `?${qs}` : ""}`);
   return parseData(res);
 }
 

@@ -30,6 +30,31 @@ public interface Repository extends JpaRepository<RefinedRecord, Long> {
     List<SummaryProjection> findDraftSummariesByFacilityId(Long facilityId, ApprovalStatus approvalStatus);
 
     @Query("""
+            select new com.ssafy.k14f207.backend.records.repository.SummaryProjection(
+                rr.id,
+                rr.resident.id,
+                rr.resident.name,
+                rr.currentText,
+                rr.approvalStatus,
+                rr.updatedAt
+            )
+            from RefinedRecord rr
+            where rr.facilityId = :facilityId
+              and rr.approvalStatus = :approvalStatus
+              and rr.rawRecordId in (
+                  select rawRecord.id
+                  from RawRecord rawRecord
+                  where rawRecord.uploadHistory.id = :uploadId
+              )
+            order by rr.updatedAt desc
+            """)
+    List<SummaryProjection> findDraftSummariesByFacilityIdAndUploadId(
+            @Param("facilityId") Long facilityId,
+            @Param("approvalStatus") ApprovalStatus approvalStatus,
+            @Param("uploadId") Long uploadId
+    );
+
+    @Query("""
             select new com.ssafy.k14f207.backend.records.repository.ManagementCareDetailSummaryProjection(
                 rr.id,
                 rr.resident.id,

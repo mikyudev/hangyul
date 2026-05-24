@@ -55,7 +55,8 @@ class ControllerTest {
                 ))
                 .totalCount(1)
                 .build();
-        given(service.listDrafts(nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class))).willReturn(response);
+        given(service.listDrafts(nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class), isNull()))
+                .willReturn(response);
 
         mockMvc.perform(get("/api/records/drafts"))
                 .andExpect(status().isOk())
@@ -65,9 +66,35 @@ class ControllerTest {
     }
 
     @Test
+    @DisplayName("list drafts by upload")
+    void listDrafts_byUploadId_success() throws Exception {
+        ListResponse response = ListResponse.builder()
+                .drafts(List.of(
+                        SummaryResponse.builder()
+                                .draftId(101L)
+                                .residentId(11L)
+                                .residentName("Hong Gil Dong")
+                                .previewText("preview text")
+                                .approvalStatus("DRAFT")
+                                .updatedAt("2026-04-29T09:00:00+09:00")
+                                .build()
+                ))
+                .totalCount(1)
+                .build();
+        given(service.listDrafts(nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class), eq(9001L)))
+                .willReturn(response);
+
+        mockMvc.perform(get("/api/records/drafts").param("uploadId", "9001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.drafts[0].draftId").value(101))
+                .andExpect(jsonPath("$.data.totalCount").value(1));
+    }
+
+    @Test
     @DisplayName("list drafts unauthorized")
     void listDrafts_unauthorized_whenUnauthenticated() throws Exception {
-        given(service.listDrafts(nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class)))
+        given(service.listDrafts(nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class), isNull()))
                 .willThrow(new BusinessException(ErrorCode.UNAUTHORIZED));
 
         mockMvc.perform(get("/api/records/drafts"))

@@ -22,6 +22,7 @@ type FetchDraftsAndSetRows = (restore?: {
   activityFilter?: string;
   selectedId?: string;
   page?: number;
+  uploadId?: number | null;
 }) => Promise<void>;
 
 type UseWorkflowResultCacheArgs = {
@@ -157,6 +158,7 @@ export function useWorkflowResultCache({
         activityFilter: cache.activityFilter,
         selectedId: cache.selectedId,
         page: cache.page,
+        uploadId: restoredUploadId,
       });
       return;
     }
