@@ -163,7 +163,7 @@ export function GuardianCareDetailPage({
   }> = [
     {
       key: "basic",
-      label: "기본",
+      label: "사진",
       summary: `${detailData.resident.careGrade} · ${detailData.inOuting}`,
       icon: Camera,
     },
