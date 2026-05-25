@@ -204,6 +204,8 @@ export function AdminWorkflowPage() {
     careRecordUploadId: activeCareRecordUploadId,
     fileName,
     progress,
+    loadingStep,
+    refineCounts,
     programFileName,
     programUploadResult,
     uploadedProgramDates,
