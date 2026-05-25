@@ -3,8 +3,9 @@ import type { CareRecordUploadResult } from "../../lib/records-api";
 export type SortField = "name" | "status" | "updatedAt";
 export type SortDirection = "asc" | "desc";
 export type WorkflowStage = "idle" | "loading" | "results" | "completed";
+export type CachedLoadingStep = "uploading" | "received" | "refine-requested" | "refining" | "completed";
 
-const WORKFLOW_RESULT_CACHE_VERSION = 3;
+const WORKFLOW_RESULT_CACHE_VERSION = 4;
 
 export type ProgramUploadSnapshot = {
   createdCount: number;
@@ -50,6 +51,8 @@ export type WorkflowResultCache = {
   page: number;
   sortField: SortField;
   sortDirection: SortDirection;
+  loadingStep?: CachedLoadingStep;
+  refineCounts?: { processed: number; expected: number };
 };
 
 const WORKFLOW_RESULT_CACHE_KEY = "hangyeol:admin-workflow-result";
