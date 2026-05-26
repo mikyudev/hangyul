@@ -414,7 +414,8 @@ public class ManagementQueryService {
             Long residentId,
             Long detailId
     ) {
-        Long facilityId = resolveFacilityId(userPrincipal);
+        Facility facility = resolveFacility(userPrincipal);
+        Long facilityId = facility.getId();
         residentRepository.findByIdAndFacilityId(residentId, facilityId)
                 .orElseThrow(() -> new BusinessException(
                         ErrorCode.RESIDENT_NOT_FOUND,
@@ -431,6 +432,8 @@ public class ManagementQueryService {
                 .residentId(residentId)
                 .residentName(detail.getResident().getName())
                 .recordDate(detail.getRecordDate().toString())
+                .facilityName(facility.getName())
+                .facilityContactPhone(facility.getContactPhone())
                 .currentText(toJsonNode(detail.getCurrentText()))
                 .rawData(rawData)
                 .programs(buildProgramItems(residentId, detail.getRecordDate()))
@@ -526,13 +529,16 @@ public class ManagementQueryService {
     }
 
     private Long resolveFacilityId(UserPrincipal userPrincipal) {
+        return resolveFacility(userPrincipal).getId();
+    }
+
+    private Facility resolveFacility(UserPrincipal userPrincipal) {
         if (userPrincipal == null || userPrincipal.getId() == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
 
         return facilityRepository.findByUserId(userPrincipal.getId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "시설 계정이 아닙니다."))
-                .getId();
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "시설 계정이 아닙니다."));
     }
 
     private Map<Long, Integer> countGuardiansByResidentIds(List<Long> residentIds) {

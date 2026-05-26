@@ -3,7 +3,6 @@ import type {
   GuardianPortalPhotoPage,
 } from "../../lib/records-api";
 import type { ManagementCareDetailPhoto } from "../../lib/management-api";
-import { getSavedFacilityProfile } from "../../lib/facility-profile";
 
 type MealRecord = {
   label: string;
@@ -219,7 +218,6 @@ export function mapGuardianPortalDetail(
   const recoveryTraining = child(sections, "functionalRecovery");
   const inOuting = textValue(child(source, "inOuting"), "외출 없음");
   const walkOuting = resolveWalkOuting(physicalSupport, inOuting);
-  const savedFacility = getSavedFacilityProfile();
 
   return {
     detailId: String(response.detailId),
@@ -228,7 +226,6 @@ export function mapGuardianPortalDetail(
     guardianName: "보호자",
     recordDate: formatRecordDate(response.recordDate),
     facilityName:
-      savedFacility?.name ??
       textValue(
         response.facilityName ??
           child(source, "facilityName") ??
@@ -237,15 +234,14 @@ export function mapGuardianPortalDetail(
         "시설",
       ),
     facilityContactPhone:
-      savedFacility?.contactPhone ??
-      (textValue(
+      textValue(
         response.facilityContactPhone ??
           child(source, "facilityContactPhone") ??
           child(source, "contactPhone") ??
           child(raw, "facilityContactPhone") ??
           child(raw, "contactPhone"),
         "",
-      ) || null),
+      ) || null,
     resident: {
       birthDate: textValue(child(resident, "birthDate")),
       careGrade: textValue(child(resident, "careGrade")),
