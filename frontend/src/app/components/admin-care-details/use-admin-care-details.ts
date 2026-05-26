@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   getCareDetailsSummary,
   getResidentCareDetail,
+  getResidentCareDetailPhotoUrl,
   listResidentCareDetailPhotos,
 } from "../../lib/management-api";
 import { getNotifItemDetail } from "../../lib/notif-history-api";
@@ -495,6 +496,19 @@ export function useAdminCareDetails() {
     [createTrackedController, detailStates, releaseTrackedController],
   );
 
+  const resolvePhotoUrl = useCallback(
+    async (residentIdValue: string, detailIdValue: string, photoId: number) => {
+      const residentId = parsePositiveId(residentIdValue);
+      const detailId = parsePositiveId(detailIdValue);
+      if (!residentId || !detailId) {
+        throw new Error("Invalid management detail photo URL context");
+      }
+      const response = await getResidentCareDetailPhotoUrl(residentId, detailId, photoId);
+      return response.photoUrl;
+    },
+    [],
+  );
+
   useEffect(() => {
     setCurrentPage(1);
   }, [query, statusFilter]);
@@ -562,6 +576,7 @@ export function useAdminCareDetails() {
     activeDetailId,
     setActiveDetailId,
     loadMorePhotos,
+    resolvePhotoUrl,
     loadSendDetail,
   };
 }

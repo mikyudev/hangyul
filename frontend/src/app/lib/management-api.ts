@@ -194,7 +194,7 @@ export type ManagementCareDetail = {
 export type ManagementCareDetailPhoto = {
   photoId: number;
   programId: number;
-  photoUrl: string;
+  photoUrl?: string | null;
   thumbnailUrl?: string | null;
   uploadedAt: string | null;
 };
@@ -207,6 +207,11 @@ export type ManagementCareDetailPhotoPage = {
   totalPages: number;
   hasNext: boolean;
   photos: ManagementCareDetailPhoto[];
+};
+
+export type PhotoAccessUrlResponse = {
+  photoId: number;
+  photoUrl: string;
 };
 
 // 요청 DTO
@@ -327,6 +332,18 @@ export async function listResidentCareDetailPhotos(
     `${API_PATH_FNS.managementResidentDetailPhotos(residentId, detailId)}?${query.toString()}`,
     { signal: options.signal },
   );
+  return parseData(res);
+}
+
+export async function getResidentCareDetailPhotoUrl(
+  residentId: number,
+  detailId: number,
+  photoId: number,
+  options: ApiRequestOptions = {},
+): Promise<PhotoAccessUrlResponse> {
+  const res = await apiFetch(API_PATH_FNS.managementResidentDetailPhotoUrl(residentId, detailId, photoId), {
+    signal: options.signal,
+  });
   return parseData(res);
 }
 

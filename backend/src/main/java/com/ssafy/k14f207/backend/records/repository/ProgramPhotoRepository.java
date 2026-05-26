@@ -67,4 +67,6 @@ public interface ProgramPhotoRepository extends JpaRepository<ProgramPhoto, Long
     );
 
     Optional<ProgramPhoto> findByIdAndProgram_Id(Long id, Long programId);
+
+    Optional<ProgramPhoto> findByIdAndProgram_IdIn(Long id, Collection<Long> programIds);
 }

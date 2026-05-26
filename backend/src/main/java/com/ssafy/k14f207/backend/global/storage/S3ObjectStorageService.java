@@ -29,7 +29,7 @@ import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignReques
 @ConditionalOnProperty(prefix = "app.s3", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class S3ObjectStorageService implements ObjectStorageService {
 
-    private static final int THUMBNAIL_MAX_SIDE = 1024;
+    private static final int THUMBNAIL_MAX_SIDE = 480;
     private static final long PRESIGN_CACHE_SAFETY_MARGIN_MILLIS = 60_000L;
     private static final String PROGRAM_PHOTO_PREFIX = "program-photos/";
     private static final String PROGRAM_PHOTO_THUMBNAIL_PREFIX = "program-photo-thumbnails/";

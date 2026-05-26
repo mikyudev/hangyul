@@ -30,6 +30,7 @@ import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalProgramItemR
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalResidentItemResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalResidentListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.MonthlyProgramDetailResponse;
+import com.ssafy.k14f207.backend.records.dto.response.PhotoAccessUrlResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramListItemResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramListResponse;
 import com.ssafy.k14f207.backend.records.repository.MonthlyProgramRepository;
@@ -305,7 +306,6 @@ public class GuardianPortalService {
                         .photoId(photo.getId())
                         .programId(photo.getProgram().getId())
                         .targetDate(photo.getProgram().getTargetDate().toString())
-                        .photoUrl(objectStorageService.createProgramPhotoAccessUrl(photo.getPhotoUrl()))
                         .thumbnailUrl(objectStorageService.createProgramPhotoThumbnailAccessUrl(photo.getPhotoUrl()))
                         .uploadedAt(formatDateTime(photo.getUploadedAt()))
                         .build())
@@ -370,6 +370,26 @@ public class GuardianPortalService {
                 .build();
     }
 
+    @Transactional(readOnly = true)
+    public PhotoAccessUrlResponse getResidentDetailPhotoUrl(
+            UserPrincipal userPrincipal,
+            Long residentId,
+            Long detailId,
+            Long facilityId,
+            Long photoId
+    ) {
+        validateResidentFacility(residentId, facilityId);
+        validateAccessByNameAndPhone(userPrincipal, residentId);
+        RefinedRecord detail = resolveApprovedDetail(residentId, detailId);
+        List<Long> programIds = findAttendedProgramIds(residentId, detail.getRecordDate());
+        ProgramPhoto photo = findPhotoInPrograms(photoId, programIds);
+
+        return PhotoAccessUrlResponse.builder()
+                .photoId(photo.getId())
+                .photoUrl(objectStorageService.createProgramPhotoAccessUrl(photo.getPhotoUrl()))
+                .build();
+    }
+
     private List<GuardianPortalProgramItemResponse> buildProgramItems(Long residentId, LocalDate targetDate) {
         Map<Long, ProgramParticipant> byProgramId = new LinkedHashMap<>();
         for (ProgramParticipant participant : programParticipantRepository
@@ -388,6 +408,22 @@ public class GuardianPortalService {
                     .build());
         }
         return items;
+    }
+
+    private List<Long> findAttendedProgramIds(Long residentId, LocalDate targetDate) {
+        return programParticipantRepository.findAttendedWithProgramByResidentIdAndTargetDate(residentId, targetDate)
+                .stream()
+                .map(participant -> participant.getProgram().getId())
+                .distinct()
+                .toList();
+    }
+
+    private ProgramPhoto findPhotoInPrograms(Long photoId, List<Long> programIds) {
+        if (programIds.isEmpty()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "사진 정보를 찾을 수 없습니다.");
+        }
+        return programPhotoRepository.findByIdAndProgram_IdIn(photoId, programIds)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REQUEST, "사진 정보를 찾을 수 없습니다."));
     }
 
     private User loadAuthenticatedUser(UserPrincipal userPrincipal) {

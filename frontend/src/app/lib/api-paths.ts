@@ -75,6 +75,8 @@ export const API_PATH_FNS = {
     `/api/management/residents/${residentId}/details/${detailId}`,
   managementResidentDetailPhotos: (residentId: number, detailId: number) =>
     `/api/management/residents/${residentId}/details/${detailId}/photos`,
+  managementResidentDetailPhotoUrl: (residentId: number, detailId: number, photoId: number) =>
+    `/api/management/residents/${residentId}/details/${detailId}/photos/${photoId}/url`,
   notifUploadItems: (uploadId: number) => `/api/notif/uploads/${uploadId}/items`,
   notifItemDetail: (notificationId: number) => `/api/notif/items/${notificationId}`,
   programPhotos: (programId: number) => `/api/programs/${programId}/photos`,
@@ -84,6 +86,8 @@ export const API_PATH_FNS = {
     `/api/guardian/portal/residents/${residentId}/details/${detailId}`,
   guardianPortalDetailPhotos: (residentId: number, detailId: number) =>
     `/api/guardian/portal/residents/${residentId}/details/${detailId}/photos`,
+  guardianPortalDetailPhotoUrl: (residentId: number, detailId: number, photoId: number) =>
+    `/api/guardian/portal/residents/${residentId}/details/${detailId}/photos/${photoId}/url`,
   guardianPortalResidentPhotos: (residentId: number) =>
     `/api/guardian/portal/residents/${residentId}/photos`,
   monthlyProgramDecision: (pendingUploadId: number) =>

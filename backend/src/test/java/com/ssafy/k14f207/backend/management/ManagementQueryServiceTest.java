@@ -25,6 +25,7 @@ import com.ssafy.k14f207.backend.management.dto.response.FacilityDetailResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalPhotoPageResponse;
+import com.ssafy.k14f207.backend.records.dto.response.PhotoAccessUrlResponse;
 import com.ssafy.k14f207.backend.records.repository.ProgramParticipantRepository;
 import com.ssafy.k14f207.backend.records.repository.ProgramPhotoRepository;
 import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
@@ -296,8 +297,6 @@ class ManagementQueryServiceTest {
         )).willReturn(List.of(participant));
         given(programPhotoRepository.findPageByProgramIds(anyCollection(), any(org.springframework.data.domain.Pageable.class)))
                 .willReturn(new PageImpl<>(List.of(photo), PageRequest.of(0, 20), 1));
-        given(objectStorageService.createProgramPhotoAccessUrl("program/77/photo.png"))
-                .willReturn("https://cdn.example.com/program/77/photo.png");
         given(objectStorageService.createProgramPhotoThumbnailAccessUrl("program/77/photo.png"))
                 .willReturn("https://cdn.example.com/program/77/photo-thumb.png");
 
@@ -316,9 +315,53 @@ class ManagementQueryServiceTest {
         assertThat(response.getPhotos()).hasSize(1);
         assertThat(response.getPhotos().get(0).getPhotoId()).isEqualTo(8801L);
         assertThat(response.getPhotos().get(0).getProgramId()).isEqualTo(77L);
-        assertThat(response.getPhotos().get(0).getPhotoUrl()).isEqualTo("https://cdn.example.com/program/77/photo.png");
+        assertThat(response.getPhotos().get(0).getPhotoUrl()).isNull();
         assertThat(response.getPhotos().get(0).getThumbnailUrl())
                 .isEqualTo("https://cdn.example.com/program/77/photo-thumb.png");
+        then(objectStorageService).should(never()).createProgramPhotoAccessUrl("program/77/photo.png");
+    }
+
+    @Test
+    @DisplayName("facility resident detail photo original url query succeeds")
+    void getResidentRecordDetailPhotoUrl_success() {
+        Facility facility = mockFacility(10L, 50L);
+        Resident resident = mockResident(50L, 101L, "Hong Gil Dong");
+
+        RefinedRecord detail = org.mockito.Mockito.mock(RefinedRecord.class);
+        given(detail.getResident()).willReturn(resident);
+        given(detail.getApprovalStatus()).willReturn(ApprovalStatus.APPROVED);
+        given(detail.getRecordDate()).willReturn(LocalDate.of(2026, 5, 10));
+
+        Program program = org.mockito.Mockito.mock(Program.class);
+        given(program.getId()).willReturn(77L);
+
+        ProgramParticipant participant = org.mockito.Mockito.mock(ProgramParticipant.class);
+        given(participant.getProgram()).willReturn(program);
+
+        ProgramPhoto photo = org.mockito.Mockito.mock(ProgramPhoto.class);
+        given(photo.getId()).willReturn(8801L);
+        given(photo.getPhotoUrl()).willReturn("program/77/photo.png");
+
+        given(facilityRepository.findByUserId(10L)).willReturn(Optional.of(facility));
+        given(residentRepository.findByIdAndFacilityId(101L, 50L)).willReturn(Optional.of(resident));
+        given(refinedRecordRepository.findByIdAndFacilityId(3001L, 50L)).willReturn(Optional.of(detail));
+        given(programParticipantRepository.findAttendedWithProgramByResidentIdAndTargetDate(
+                101L,
+                LocalDate.of(2026, 5, 10)
+        )).willReturn(List.of(participant));
+        given(programPhotoRepository.findByIdAndProgram_IdIn(8801L, List.of(77L))).willReturn(Optional.of(photo));
+        given(objectStorageService.createProgramPhotoAccessUrl("program/77/photo.png"))
+                .willReturn("https://cdn.example.com/program/77/photo.png");
+
+        PhotoAccessUrlResponse response = managementQueryService.getResidentRecordDetailPhotoUrl(
+                UserPrincipal.create(10L),
+                101L,
+                3001L,
+                8801L
+        );
+
+        assertThat(response.getPhotoId()).isEqualTo(8801L);
+        assertThat(response.getPhotoUrl()).isEqualTo("https://cdn.example.com/program/77/photo.png");
     }
 
     @Test
