@@ -42,6 +42,7 @@ import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailListRe
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalPhotoItemResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalPhotoPageResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalProgramItemResponse;
+import com.ssafy.k14f207.backend.records.dto.response.PhotoAccessUrlResponse;
 import com.ssafy.k14f207.backend.records.repository.ProgramParticipantRepository;
 import com.ssafy.k14f207.backend.records.repository.ProgramPhotoRepository;
 import com.ssafy.k14f207.backend.records.repository.RawRecordRepository;
@@ -413,7 +414,8 @@ public class ManagementQueryService {
             Long residentId,
             Long detailId
     ) {
-        Long facilityId = resolveFacilityId(userPrincipal);
+        Facility facility = resolveFacility(userPrincipal);
+        Long facilityId = facility.getId();
         residentRepository.findByIdAndFacilityId(residentId, facilityId)
                 .orElseThrow(() -> new BusinessException(
                         ErrorCode.RESIDENT_NOT_FOUND,
@@ -430,6 +432,8 @@ public class ManagementQueryService {
                 .residentId(residentId)
                 .residentName(detail.getResident().getName())
                 .recordDate(detail.getRecordDate().toString())
+                .facilityName(facility.getName())
+                .facilityContactPhone(facility.getContactPhone())
                 .currentText(toJsonNode(detail.getCurrentText()))
                 .rawData(rawData)
                 .programs(buildProgramItems(residentId, detail.getRecordDate()))
@@ -485,7 +489,6 @@ public class ManagementQueryService {
                 .map(photo -> GuardianPortalPhotoItemResponse.builder()
                         .photoId(photo.getId())
                         .programId(photo.getProgram().getId())
-                        .photoUrl(objectStorageService.createProgramPhotoAccessUrl(photo.getPhotoUrl()))
                         .thumbnailUrl(objectStorageService.createProgramPhotoThumbnailAccessUrl(photo.getPhotoUrl()))
                         .uploadedAt(photo.getUploadedAt() == null ? null : photo.getUploadedAt().toString())
                         .build())
@@ -502,14 +505,40 @@ public class ManagementQueryService {
                 .build();
     }
 
+    @Transactional(readOnly = true)
+    public PhotoAccessUrlResponse getResidentRecordDetailPhotoUrl(
+            UserPrincipal userPrincipal,
+            Long residentId,
+            Long detailId,
+            Long photoId
+    ) {
+        Long facilityId = resolveFacilityId(userPrincipal);
+        residentRepository.findByIdAndFacilityId(residentId, facilityId)
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.RESIDENT_NOT_FOUND,
+                        "Resident not found. residentId=" + residentId
+                ));
+        RefinedRecord detail = resolveApprovedResidentRecordDetail(facilityId, residentId, detailId);
+        List<Long> programIds = findAttendedProgramIds(residentId, detail.getRecordDate());
+        ProgramPhoto photo = findPhotoInPrograms(photoId, programIds);
+
+        return PhotoAccessUrlResponse.builder()
+                .photoId(photo.getId())
+                .photoUrl(objectStorageService.createProgramPhotoAccessUrl(photo.getPhotoUrl()))
+                .build();
+    }
+
     private Long resolveFacilityId(UserPrincipal userPrincipal) {
+        return resolveFacility(userPrincipal).getId();
+    }
+
+    private Facility resolveFacility(UserPrincipal userPrincipal) {
         if (userPrincipal == null || userPrincipal.getId() == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
 
         return facilityRepository.findByUserId(userPrincipal.getId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "시설 계정이 아닙니다."))
-                .getId();
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN, "시설 계정이 아닙니다."));
     }
 
     private Map<Long, Integer> countGuardiansByResidentIds(List<Long> residentIds) {
@@ -741,6 +770,22 @@ public class ManagementQueryService {
                         .participantRawData(toJsonNode(participant.getRawData()))
                         .build())
                 .toList();
+    }
+
+    private List<Long> findAttendedProgramIds(Long residentId, LocalDate targetDate) {
+        return programParticipantRepository.findAttendedWithProgramByResidentIdAndTargetDate(residentId, targetDate)
+                .stream()
+                .map(participant -> participant.getProgram().getId())
+                .distinct()
+                .toList();
+    }
+
+    private ProgramPhoto findPhotoInPrograms(Long photoId, List<Long> programIds) {
+        if (programIds.isEmpty()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "사진 정보를 찾을 수 없습니다.");
+        }
+        return programPhotoRepository.findByIdAndProgram_IdIn(photoId, programIds)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REQUEST, "사진 정보를 찾을 수 없습니다."));
     }
 
     private JsonNode toJsonNode(String value) {

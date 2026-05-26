@@ -8,6 +8,7 @@ import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalPhotoPageRes
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalResidentItemResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalResidentListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.MonthlyProgramDetailResponse;
+import com.ssafy.k14f207.backend.records.dto.response.PhotoAccessUrlResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramListItemResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramListResponse;
 import com.ssafy.k14f207.backend.records.service.GuardianPortalService;
@@ -173,6 +174,32 @@ class GuardianPortalControllerTest {
                 .andExpect(jsonPath("$.data.totalElements").value(1))
                 .andExpect(jsonPath("$.data.photos[0].photoId").value(901))
                 .andExpect(jsonPath("$.data.photos[0].targetDate").value("2026-05-15"))
+                .andExpect(jsonPath("$.data.photos[0].photoUrl").value("https://example.com/photo.jpg"))
                 .andExpect(jsonPath("$.data.photos[0].thumbnailUrl").value("https://example.com/photo-thumb.jpg"));
     }
+
+    @Test
+    @DisplayName("보호자 상세 사진 원본 URL 조회")
+    void getResidentDetailPhotoUrl_success() throws Exception {
+        PhotoAccessUrlResponse response = PhotoAccessUrlResponse.builder()
+                .photoId(901L)
+                .photoUrl("https://example.com/photo.jpg")
+                .build();
+
+        given(guardianPortalService.getResidentDetailPhotoUrl(
+                nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class),
+                nullable(Long.class),
+                nullable(Long.class),
+                nullable(Long.class),
+                nullable(Long.class)
+        )).willReturn(response);
+
+        mockMvc.perform(get("/api/guardian/portal/residents/101/details/3001/photos/901/url")
+                        .param("facilityId", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.photoId").value(901))
+                .andExpect(jsonPath("$.data.photoUrl").value("https://example.com/photo.jpg"));
+    }
+
 }

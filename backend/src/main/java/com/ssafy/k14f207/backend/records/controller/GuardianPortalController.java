@@ -8,6 +8,7 @@ import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailRespon
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalPhotoPageResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalResidentListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.MonthlyProgramDetailResponse;
+import com.ssafy.k14f207.backend.records.dto.response.PhotoAccessUrlResponse;
 import com.ssafy.k14f207.backend.records.dto.response.ProgramListResponse;
 import com.ssafy.k14f207.backend.records.service.GuardianPortalService;
 import lombok.RequiredArgsConstructor;
@@ -131,5 +132,23 @@ public class GuardianPortalController {
         );
         return ApiResponse.success("Guardian resident photos fetched successfully.", response);
     }
-}
 
+    @GetMapping("/residents/{residentId}/details/{detailId}/photos/{photoId}/url")
+    public ApiResponse<PhotoAccessUrlResponse> getResidentDetailPhotoUrl(
+            @CurrentUser UserPrincipal userPrincipal,
+            @PathVariable Long residentId,
+            @PathVariable Long detailId,
+            @PathVariable Long photoId,
+            @RequestParam Long facilityId
+    ) {
+        PhotoAccessUrlResponse response = guardianPortalService.getResidentDetailPhotoUrl(
+                userPrincipal,
+                residentId,
+                detailId,
+                facilityId,
+                photoId
+        );
+        return ApiResponse.success("Guardian detail photo URL fetched successfully.", response);
+    }
+
+}

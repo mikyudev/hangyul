@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../../lib/api-client";
 import {
   getResidentCareDetail,
+  getResidentCareDetailPhotoUrl,
   listResidentCareDetailPhotos,
 } from "../../lib/management-api";
 import {
+  getGuardianPortalDetailPhotoUrl,
   getGuardianPortalDetail,
   listGuardianPortalDetailPhotos,
   type GuardianPortalPhotoItem,
@@ -22,6 +24,17 @@ type UseGuardianCareDetailParams = {
   routeKey: string;
   isAdminPreview: boolean;
 };
+
+function preloadPhotoThumbnails(photos: Array<{ thumbnailUrl?: string | null }>) {
+  if (typeof Image === "undefined") return;
+
+  photos.forEach((photo) => {
+    if (!photo.thumbnailUrl) return;
+    const image = new Image();
+    image.decoding = "async";
+    image.src = photo.thumbnailUrl;
+  });
+}
 
 export function useGuardianCareDetail({
   routeKey,
@@ -117,6 +130,7 @@ export function useGuardianCareDetail({
     photosRequest
       .then((page) => {
         if (!cancelled) {
+          preloadPhotoThumbnails(page.photos);
           setPhotos(page.photos);
           setPhotoPage(page.page);
           setPhotoTotalPages(page.totalPages);
@@ -196,6 +210,22 @@ export function useGuardianCareDetail({
       });
   };
 
+  const resolvePhotoUrl = async (photoId: number) => {
+    const { residentId, detailId, facilityId } = parseNumericIdsFromUrl();
+    if (
+      residentId === null ||
+      detailId === null ||
+      (!isAdminPreview && facilityId === null)
+    ) {
+      throw new Error("Invalid detail photo URL context");
+    }
+
+    const response = isAdminPreview
+      ? await getResidentCareDetailPhotoUrl(residentId, detailId, photoId)
+      : await getGuardianPortalDetailPhotoUrl(residentId, detailId, photoId, facilityId);
+    return response.photoUrl;
+  };
+
   return {
     detailStatus,
     detailData,
@@ -205,5 +235,6 @@ export function useGuardianCareDetail({
     photosError,
     photoHasNext,
     loadMorePhotos,
+    resolvePhotoUrl,
   };
 }

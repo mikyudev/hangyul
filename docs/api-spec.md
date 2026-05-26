@@ -89,6 +89,9 @@
 | GET | `/api/management/residents` | listResidents |
 | GET | `/api/management/resident-guardians` | listResidentGuardianLinks |
 | GET | `/api/management/residents/{residentId}` | getResidentDetail |
+| GET | `/api/management/residents/{residentId}/details/{detailId}` | 관리자 어르신 상세 본문 조회 |
+| GET | `/api/management/residents/{residentId}/details/{detailId}/photos` | 관리자 상세 연계 프로그램 사진 조회 (페이징) |
+| GET | `/api/management/residents/{residentId}/details/{detailId}/photos/{photoId}/url` | 관리자 상세 사진 원본 URL 발급 |
 | POST | `/api/management/residents` | createResident |
 | PATCH | `/api/management/residents/{residentId}` | updateResident |
 | DELETE | `/api/management/residents/{residentId}` | deleteResident |
@@ -166,6 +169,7 @@
 | GET | `/api/guardian/portal/residents/{residentId}/details` | 어르신 상세(일자별) 목록 조회 |
 | GET | `/api/guardian/portal/residents/{residentId}/details/{detailId}` | 어르신 상세 본문 조회 |
 | GET | `/api/guardian/portal/residents/{residentId}/details/{detailId}/photos` | 상세 연계 프로그램 사진 조회 (페이징) |
+| GET | `/api/guardian/portal/residents/{residentId}/details/{detailId}/photos/{photoId}/url` | 상세 사진 원본 URL 발급 |
 | GET | `/api/guardian/portal/residents/{residentId}/photos` | 어르신 프로그램 사진 모아보기 조회 (페이징) |
 
 ---
@@ -281,6 +285,41 @@
 - 응답: `ApiResponse<ResidentDetailResponse>`
   - 상위: `residentId`, `name`, `birthDate`, `room`, `admittedAt`, `dischargedAt`, `guardianCount`
   - `guardians[]`: `guardianId`, `name`, `birthDate`, `phone`, `relationship`, `consentStatus`, `interestTag`
+
+### 3.4.5-1 관리자 어르신 상세 본문 조회
+
+- Method/Path: `GET /api/management/residents/{residentId}/details/{detailId}`
+- 권한: 시설 직원 계정 + 해당 시설 소속 어르신 필수
+- 응답: `ApiResponse<GuardianPortalDetailResponse>`
+  - `detailId`, `residentId`, `residentName`, `recordDate`
+  - `facilityName`, `facilityContactPhone`: 상세를 보낸 시설명과 문의 연락처
+  - `currentText`: 승인된 정제 본문(JSON)
+  - `rawData`: 원본 건강기록 파싱 데이터(JSON)
+  - `programs[]`:
+    - `programId`, `targetDate`, `attended`
+    - `programRawData`, `participantRawData`
+
+### 3.4.5-2 관리자 상세 연계 프로그램 사진 조회 (페이징)
+
+- Method/Path: `GET /api/management/residents/{residentId}/details/{detailId}/photos?page=0&size=20`
+- 권한: 시설 직원 계정 + 해당 시설 소속 어르신 필수
+- 응답: `ApiResponse<GuardianPortalPhotoPageResponse>`
+  - `detailId`, `page`, `size`, `totalElements`, `totalPages`, `hasNext`
+  - `photos[]`: `photoId`, `programId`, `targetDate`, `thumbnailUrl`, `uploadedAt`
+- 조회 기준:
+  - `detailId(recordDate)` 날짜에 해당 어르신이 `attended=true` 인 프로그램 사진만 반환
+  - 정렬: `uploadedAt DESC`, `id DESC`
+- 목록 응답은 초기 로딩 속도를 위해 썸네일 URL만 포함한다. 원본 사진 URL은 아래 원본 URL 발급 API로 별도 조회한다.
+
+### 3.4.5-3 관리자 상세 사진 원본 URL 발급
+
+- Method/Path: `GET /api/management/residents/{residentId}/details/{detailId}/photos/{photoId}/url`
+- 권한: 시설 직원 계정 + 해당 시설 소속 어르신 필수
+- 응답: `ApiResponse<PhotoAccessUrlResponse>`
+  - `photoId`, `photoUrl`
+- 조회 기준:
+  - `detailId(recordDate)` 날짜에 해당 어르신이 `attended=true` 인 프로그램 사진만 허용
+  - `photoUrl`은 제한 시간 있는 원본 사진 접근 URL
 
 ### 3.4.6 어르신 등록
 
@@ -611,6 +650,7 @@
 - 권한: 보호자 계정 + 해당 어르신 연결(`CONSENTED`) 필수
 - 응답: `ApiResponse<GuardianPortalDetailResponse>`
   - `detailId`, `residentId`, `residentName`, `recordDate`
+  - `facilityName`, `facilityContactPhone`: 상세를 보낸 시설명과 문의 연락처
   - `currentText`: 승인된 정제 본문(JSON)
   - `rawData`: 원본 건강기록 파싱 데이터(JSON)
   - `programs[]`:
@@ -626,7 +666,7 @@
 - 권한: 보호자 계정 + 해당 어르신 연결(`CONSENTED`) 필수
 - 응답: `ApiResponse<GuardianPortalPhotoPageResponse>`
   - `detailId`, `page`, `size`, `totalElements`, `totalPages`, `hasNext`
-  - `photos[]`: `photoId`, `programId`, `targetDate`, `photoUrl`, `thumbnailUrl`, `uploadedAt`
+  - `photos[]`: `photoId`, `programId`, `targetDate`, `thumbnailUrl`, `uploadedAt`
 - 조회 기준:
   - `detailId(recordDate)` 날짜에
   - 해당 어르신이 `attended=true` 인 프로그램의 `program_photo`만 반환
@@ -636,6 +676,17 @@
   - `1 <= size <= 50`
 - 현재 정책:
   - 개인 사진(`personal_photo`)은 조회하지 않음
+  - 목록 응답은 초기 로딩 속도를 위해 썸네일 URL만 포함한다. 원본 사진 URL은 아래 원본 URL 발급 API로 별도 조회한다.
+
+### 3.11.4-1 상세 사진 원본 URL 발급
+
+- Method/Path: `GET /api/guardian/portal/residents/{residentId}/details/{detailId}/photos/{photoId}/url?facilityId={facilityId}`
+- 권한: 보호자 계정 + 해당 어르신 연결(`CONSENTED`) 필수
+- 응답: `ApiResponse<PhotoAccessUrlResponse>`
+  - `photoId`, `photoUrl`
+- 조회 기준:
+  - `detailId(recordDate)` 날짜에 해당 어르신이 `attended=true` 인 프로그램 사진만 허용
+  - `photoUrl`은 제한 시간 있는 원본 사진 접근 URL
 
 ### 3.11.5 보호자 월간 프로그램 일정 조회
 
@@ -671,7 +722,7 @@
 - 조회 기준:
   - `residentId`가 `facilityId` 소속이어야 함
   - 해당 어르신이 `attended=true` 인 프로그램의 `program_photo`만 반환
-  - 정렬: `uploadedAt DESC`, `id DESC`
+- 정렬: `uploadedAt DESC`, `id DESC`
 
 ---
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   getCareDetailsSummary,
   getResidentCareDetail,
+  getResidentCareDetailPhotoUrl,
   listResidentCareDetailPhotos,
 } from "../../lib/management-api";
 import { getNotifItemDetail } from "../../lib/notif-history-api";
@@ -26,6 +27,36 @@ import {
 } from "./utils";
 
 const READY_STATUS = "ready" as const;
+
+function preloadPhotoThumbnails(photos: Array<{ thumbnailUrl?: string | null }>) {
+  if (typeof Image === "undefined") return;
+
+  photos.forEach((photo) => {
+    if (!photo.thumbnailUrl) return;
+    const image = new Image();
+    image.decoding = "async";
+    image.src = photo.thumbnailUrl;
+  });
+}
+
+function buildDetailLoadState(
+  existing: DetailLoadState | undefined,
+  overrides: Partial<DetailLoadState>,
+): DetailLoadState {
+  return {
+    isLoading: existing?.isLoading ?? false,
+    error: existing?.error ?? null,
+    detail: existing?.detail,
+    photos: existing?.photos ?? [],
+    photoPage: existing?.photoPage ?? 0,
+    photoTotalPages: existing?.photoTotalPages ?? 0,
+    photoHasNext: existing?.photoHasNext ?? false,
+    totalPhotos: existing?.totalPhotos ?? 0,
+    isLoadingPhotos: existing?.isLoadingPhotos ?? false,
+    photosError: existing?.photosError ?? null,
+    ...overrides,
+  };
+}
 
 function toResidentFromSummary(resident: {
   residentId: number;
@@ -149,6 +180,7 @@ export function useAdminCareDetails() {
   const [sendHistoryError, setSendHistoryError] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const requestControllersRef = useRef<Set<AbortController>>(new Set());
+  const photoPreloadKeysRef = useRef<Set<string>>(new Set());
 
   const createTrackedController = useCallback(() => {
     const controller = new AbortController();
@@ -336,6 +368,74 @@ export function useAdminCareDetails() {
   const totalDetails = residentsWithHistory.reduce((sum, resident) => sum + resident.details.length, 0);
   const readyCount = totalDetails;
 
+  useEffect(() => {
+    if (!selectedResident) return;
+
+    const residentId = parsePositiveId(selectedResident.residentId);
+    if (!residentId) return;
+
+    const controllers: AbortController[] = [];
+
+    selectedResident.details.forEach((detail) => {
+      if (detail.source === "history") return;
+
+      const detailId = parsePositiveId(detail.detailId);
+      if (!detailId) return;
+
+      const key = getRecordKey(selectedResident.residentId, detail.detailId);
+      if (photoPreloadKeysRef.current.has(key)) return;
+      photoPreloadKeysRef.current.add(key);
+
+      setDetailStates((current) => ({
+        ...current,
+        [key]: buildDetailLoadState(current[key], {
+          isLoadingPhotos: true,
+          photosError: null,
+        }),
+      }));
+
+      const controller = createTrackedController();
+      controllers.push(controller);
+
+      void listResidentCareDetailPhotos(residentId, detailId, 0, PHOTOS_PER_PAGE, {
+        signal: controller.signal,
+      })
+        .then((photoPage) => {
+          if (controller.signal.aborted) return;
+          preloadPhotoThumbnails(photoPage.photos);
+          setDetailStates((current) => ({
+            ...current,
+            [key]: buildDetailLoadState(current[key], {
+              photos: photoPage.photos,
+              photoPage: photoPage.page,
+              photoTotalPages: photoPage.totalPages,
+              photoHasNext: photoPage.hasNext,
+              totalPhotos: photoPage.totalElements,
+              isLoadingPhotos: false,
+              photosError: null,
+            }),
+          }));
+        })
+        .catch((error) => {
+          if (isAbortError(error)) return;
+          setDetailStates((current) => ({
+            ...current,
+            [key]: buildDetailLoadState(current[key], {
+              isLoadingPhotos: false,
+              photosError: "사진 목록을 불러오지 못했습니다.",
+            }),
+          }));
+        })
+        .finally(() => {
+          releaseTrackedController(controller);
+        });
+    });
+
+    return () => {
+      controllers.forEach((controller) => controller.abort());
+    };
+  }, [createTrackedController, releaseTrackedController, selectedResident]);
+
   const loadDetail = useCallback(
     (residentIdValue: string, detailIdValue: string) => {
       const key = getRecordKey(residentIdValue, detailIdValue);
@@ -364,60 +464,71 @@ export function useAdminCareDetails() {
 
       setDetailStates((current) => ({
         ...current,
-        [key]: {
+        [key]: buildDetailLoadState(current[key], {
           isLoading: true,
           error: null,
-          photos: [],
-          photoPage: 0,
-          photoTotalPages: 0,
-          photoHasNext: false,
-          totalPhotos: 0,
-          isLoadingPhotos: false,
           photosError: null,
-        },
+        }),
       }));
+
+      const shouldFetchPhotos = !photoPreloadKeysRef.current.has(key);
+      if (shouldFetchPhotos) {
+        photoPreloadKeysRef.current.add(key);
+      }
 
       const controller = createTrackedController();
       void (async () => {
         try {
-          const [detail, photoPage] = await Promise.all([
-            getResidentCareDetail(residentId, detailId, { signal: controller.signal }),
-            listResidentCareDetailPhotos(residentId, detailId, 0, PHOTOS_PER_PAGE, {
-              signal: controller.signal,
-            }),
-          ]);
+          if (shouldFetchPhotos) {
+            const [detail, photoPage] = await Promise.all([
+              getResidentCareDetail(residentId, detailId, { signal: controller.signal }),
+              listResidentCareDetailPhotos(residentId, detailId, 0, PHOTOS_PER_PAGE, {
+                signal: controller.signal,
+              }).then((page) => {
+                preloadPhotoThumbnails(page.photos);
+                return page;
+              }),
+            ]);
+
+            if (controller.signal.aborted) return;
+            setDetailStates((current) => ({
+              ...current,
+              [key]: buildDetailLoadState(current[key], {
+                isLoading: false,
+                error: null,
+                detail,
+                photos: photoPage.photos,
+                photoPage: photoPage.page,
+                photoTotalPages: photoPage.totalPages,
+                photoHasNext: photoPage.hasNext,
+                totalPhotos: photoPage.totalElements,
+                isLoadingPhotos: false,
+                photosError: null,
+              }),
+            }));
+            return;
+          }
+
+          const detail = await getResidentCareDetail(residentId, detailId, { signal: controller.signal });
 
           if (controller.signal.aborted) return;
           setDetailStates((current) => ({
             ...current,
-            [key]: {
+            [key]: buildDetailLoadState(current[key], {
               isLoading: false,
               error: null,
               detail,
-              photos: photoPage.photos,
-              photoPage: photoPage.page,
-              photoTotalPages: photoPage.totalPages,
-              photoHasNext: photoPage.hasNext,
-              totalPhotos: photoPage.totalElements,
-              isLoadingPhotos: false,
-              photosError: null,
-            },
+            }),
           }));
         } catch (error) {
           if (isAbortError(error)) return;
           setDetailStates((current) => ({
             ...current,
-            [key]: {
+            [key]: buildDetailLoadState(current[key], {
               isLoading: false,
               error: "상세 기록을 불러오지 못했습니다.",
-              photos: [],
-              photoPage: 0,
-              photoTotalPages: 0,
-              photoHasNext: false,
-              totalPhotos: 0,
               isLoadingPhotos: false,
-              photosError: null,
-            },
+            }),
           }));
         } finally {
           releaseTrackedController(controller);
@@ -495,6 +606,19 @@ export function useAdminCareDetails() {
     [createTrackedController, detailStates, releaseTrackedController],
   );
 
+  const resolvePhotoUrl = useCallback(
+    async (residentIdValue: string, detailIdValue: string, photoId: number) => {
+      const residentId = parsePositiveId(residentIdValue);
+      const detailId = parsePositiveId(detailIdValue);
+      if (!residentId || !detailId) {
+        throw new Error("Invalid management detail photo URL context");
+      }
+      const response = await getResidentCareDetailPhotoUrl(residentId, detailId, photoId);
+      return response.photoUrl;
+    },
+    [],
+  );
+
   useEffect(() => {
     setCurrentPage(1);
   }, [query, statusFilter]);
@@ -562,6 +686,7 @@ export function useAdminCareDetails() {
     activeDetailId,
     setActiveDetailId,
     loadMorePhotos,
+    resolvePhotoUrl,
     loadSendDetail,
   };
 }

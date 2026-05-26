@@ -42,6 +42,7 @@ export function AdminCareDetailsPage() {
     activeDetailId,
     setActiveDetailId,
     loadMorePhotos,
+    resolvePhotoUrl,
     loadSendDetail,
   } = useAdminCareDetails();
 
@@ -110,6 +111,7 @@ export function AdminCareDetailsPage() {
                 sendHistoryError={sendHistoryError}
                 loadSendDetail={loadSendDetail}
                 loadMorePhotos={loadMorePhotos}
+                resolvePhotoUrl={resolvePhotoUrl}
               />
             </div>
           </div>

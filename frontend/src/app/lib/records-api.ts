@@ -261,19 +261,24 @@ export type GuardianPortalPhotoItem = {
   photoId: number;
   programId: number;
   targetDate?: string | null;
-  photoUrl: string;
+  photoUrl?: string | null;
   thumbnailUrl?: string | null;
   uploadedAt: string;
 };
 
 export type GuardianPortalPhotoPage = {
-  detailId: number;
+  detailId: number | null;
   page: number;
   size: number;
   totalElements: number;
   totalPages: number;
   hasNext: boolean;
   photos: GuardianPortalPhotoItem[];
+};
+
+export type PhotoAccessUrlResponse = {
+  photoId: number;
+  photoUrl: string;
 };
 
 type GuardianPortalProgramItem = {
@@ -569,6 +574,21 @@ export async function listGuardianPortalDetailPhotos(
   });
   const res = await apiFetch(
     `${API_PATH_FNS.guardianPortalDetailPhotos(residentId, detailId)}?${search.toString()}`,
+    { signal: options.signal },
+  );
+  return parseData(res);
+}
+
+export async function getGuardianPortalDetailPhotoUrl(
+  residentId: number,
+  detailId: number,
+  photoId: number,
+  facilityId: number,
+  options: ApiRequestOptions = {},
+): Promise<PhotoAccessUrlResponse> {
+  const search = new URLSearchParams({ facilityId: String(facilityId) });
+  const res = await apiFetch(
+    `${API_PATH_FNS.guardianPortalDetailPhotoUrl(residentId, detailId, photoId)}?${search.toString()}`,
     { signal: options.signal },
   );
   return parseData(res);

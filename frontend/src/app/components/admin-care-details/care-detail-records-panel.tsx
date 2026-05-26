@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import {
   Activity,
   CalendarDays,
@@ -44,6 +44,7 @@ type CareDetailRecordsPanelProps = {
   sendHistoryError: string;
   loadSendDetail: (notificationId: string) => void;
   loadMorePhotos: (residentId: string, detailId: string) => void;
+  resolvePhotoUrl: (residentId: string, detailId: string, photoId: number) => Promise<string>;
 };
 
 export function CareDetailRecordsPanel({
@@ -62,7 +63,34 @@ export function CareDetailRecordsPanel({
   sendHistoryError,
   loadSendDetail,
   loadMorePhotos,
+  resolvePhotoUrl,
 }: CareDetailRecordsPanelProps) {
+  const [openingPhotoId, setOpeningPhotoId] = useState<number | null>(null);
+
+  const openPhoto = (residentId: string, detailId: string, photoId: number) => {
+    const popup = window.open("", "_blank");
+    if (popup) {
+      popup.opener = null;
+      popup.document.write("사진을 불러오는 중입니다.");
+    }
+
+    setOpeningPhotoId(photoId);
+    resolvePhotoUrl(residentId, detailId, photoId)
+      .then((photoUrl) => {
+        if (popup) {
+          popup.location.href = photoUrl;
+          return;
+        }
+        window.location.href = photoUrl;
+      })
+      .catch(() => {
+        if (popup) {
+          popup.close();
+        }
+      })
+      .finally(() => setOpeningPhotoId(null));
+  };
+
   return (
     <section className="border border-[#D8DEE8] bg-white">
       <div className="border-b border-[#E1E6ED] p-5">
@@ -437,26 +465,21 @@ export function CareDetailRecordsPanel({
                     {state?.photos.length ? (
                       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                         {state.photos.map((photo) => (
-                          <a
+                          <button
                             key={photo.photoId}
-                            href={photo.photoUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="block aspect-[4/3] overflow-hidden border border-[#E1E6ED] bg-[#F4F6F8]"
+                            type="button"
+                            onClick={() => selectedResident && openPhoto(selectedResident.residentId, detail.detailId, photo.photoId)}
+                            disabled={openingPhotoId === photo.photoId}
+                            className="block aspect-[4/3] overflow-hidden border border-[#E1E6ED] bg-[#F4F6F8] disabled:cursor-wait disabled:opacity-70"
                           >
                             <img
-                              src={photo.thumbnailUrl ?? photo.photoUrl}
+                              src={photo.thumbnailUrl ?? ""}
                               alt=""
                               className="h-full w-full object-cover"
-                              loading="lazy"
+                              loading="eager"
                               decoding="async"
-                              onError={(event) => {
-                                if (event.currentTarget.src !== photo.photoUrl) {
-                                  event.currentTarget.src = photo.photoUrl;
-                                }
-                              }}
                             />
-                          </a>
+                          </button>
                         ))}
                       </div>
                     ) : (
