@@ -28,6 +28,17 @@ import {
 
 const READY_STATUS = "ready" as const;
 
+function preloadPhotoThumbnails(photos: Array<{ thumbnailUrl?: string | null }>) {
+  if (typeof Image === "undefined") return;
+
+  photos.forEach((photo) => {
+    if (!photo.thumbnailUrl) return;
+    const image = new Image();
+    image.decoding = "async";
+    image.src = photo.thumbnailUrl;
+  });
+}
+
 function toResidentFromSummary(resident: {
   residentId: number;
   name: string;
@@ -385,6 +396,9 @@ export function useAdminCareDetails() {
             getResidentCareDetail(residentId, detailId, { signal: controller.signal }),
             listResidentCareDetailPhotos(residentId, detailId, 0, PHOTOS_PER_PAGE, {
               signal: controller.signal,
+            }).then((page) => {
+              preloadPhotoThumbnails(page.photos);
+              return page;
             }),
           ]);
 
