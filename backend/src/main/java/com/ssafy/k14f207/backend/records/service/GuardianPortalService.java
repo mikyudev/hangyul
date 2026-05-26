@@ -243,16 +243,15 @@ public class GuardianPortalService {
                 .orElseGet(() -> toJsonNode("{}"));
 
         List<GuardianPortalProgramItemResponse> programs = buildProgramItems(residentId, detail.getRecordDate());
-        String facilityContactPhone = facilityRepository.findById(detail.getResident().getFacilityId())
-                .map(facility -> facility.getContactPhone())
-                .orElse(null);
+        Facility facility = facilityRepository.findById(detail.getResident().getFacilityId()).orElse(null);
 
         return GuardianPortalDetailResponse.builder()
                 .detailId(detail.getId())
                 .residentId(detail.getResident().getId())
                 .residentName(detail.getResident().getName())
                 .recordDate(detail.getRecordDate().toString())
-                .facilityContactPhone(facilityContactPhone)
+                .facilityName(facility == null ? null : facility.getName())
+                .facilityContactPhone(facility == null ? null : facility.getContactPhone())
                 .currentText(toJsonNode(detail.getCurrentText()))
                 .rawData(rawData)
                 .programs(programs)

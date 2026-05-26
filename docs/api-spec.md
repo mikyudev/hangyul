@@ -89,6 +89,7 @@
 | GET | `/api/management/residents` | listResidents |
 | GET | `/api/management/resident-guardians` | listResidentGuardianLinks |
 | GET | `/api/management/residents/{residentId}` | getResidentDetail |
+| GET | `/api/management/residents/{residentId}/details/{detailId}` | 관리자 어르신 상세 본문 조회 |
 | GET | `/api/management/residents/{residentId}/details/{detailId}/photos` | 관리자 상세 연계 프로그램 사진 조회 (페이징) |
 | GET | `/api/management/residents/{residentId}/details/{detailId}/photos/{photoId}/url` | 관리자 상세 사진 원본 URL 발급 |
 | POST | `/api/management/residents` | createResident |
@@ -285,7 +286,20 @@
   - 상위: `residentId`, `name`, `birthDate`, `room`, `admittedAt`, `dischargedAt`, `guardianCount`
   - `guardians[]`: `guardianId`, `name`, `birthDate`, `phone`, `relationship`, `consentStatus`, `interestTag`
 
-### 3.4.5-1 관리자 상세 연계 프로그램 사진 조회 (페이징)
+### 3.4.5-1 관리자 어르신 상세 본문 조회
+
+- Method/Path: `GET /api/management/residents/{residentId}/details/{detailId}`
+- 권한: 시설 직원 계정 + 해당 시설 소속 어르신 필수
+- 응답: `ApiResponse<GuardianPortalDetailResponse>`
+  - `detailId`, `residentId`, `residentName`, `recordDate`
+  - `facilityName`, `facilityContactPhone`: 상세를 보낸 시설명과 문의 연락처
+  - `currentText`: 승인된 정제 본문(JSON)
+  - `rawData`: 원본 건강기록 파싱 데이터(JSON)
+  - `programs[]`:
+    - `programId`, `targetDate`, `attended`
+    - `programRawData`, `participantRawData`
+
+### 3.4.5-2 관리자 상세 연계 프로그램 사진 조회 (페이징)
 
 - Method/Path: `GET /api/management/residents/{residentId}/details/{detailId}/photos?page=0&size=20`
 - 권한: 시설 직원 계정 + 해당 시설 소속 어르신 필수
@@ -297,7 +311,7 @@
   - 정렬: `uploadedAt DESC`, `id DESC`
 - 목록 응답은 초기 로딩 속도를 위해 썸네일 URL만 포함한다. 원본 사진 URL은 아래 원본 URL 발급 API로 별도 조회한다.
 
-### 3.4.5-2 관리자 상세 사진 원본 URL 발급
+### 3.4.5-3 관리자 상세 사진 원본 URL 발급
 
 - Method/Path: `GET /api/management/residents/{residentId}/details/{detailId}/photos/{photoId}/url`
 - 권한: 시설 직원 계정 + 해당 시설 소속 어르신 필수
@@ -636,6 +650,7 @@
 - 권한: 보호자 계정 + 해당 어르신 연결(`CONSENTED`) 필수
 - 응답: `ApiResponse<GuardianPortalDetailResponse>`
   - `detailId`, `residentId`, `residentName`, `recordDate`
+  - `facilityName`, `facilityContactPhone`: 상세를 보낸 시설명과 문의 연락처
   - `currentText`: 승인된 정제 본문(JSON)
   - `rawData`: 원본 건강기록 파싱 데이터(JSON)
   - `programs[]`:

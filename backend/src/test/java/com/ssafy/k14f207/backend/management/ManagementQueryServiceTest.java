@@ -258,6 +258,7 @@ class ManagementQueryServiceTest {
         assertThat(response.getDetailId()).isEqualTo(3001L);
         assertThat(response.getResidentId()).isEqualTo(101L);
         assertThat(response.getResidentName()).isEqualTo("Hong Gil Dong");
+        assertThat(response.getFacilityName()).isEqualTo("Test Facility");
         assertThat(response.getCurrentText().get("health").asText()).isEqualTo("stable");
         assertThat(response.getRawData().get("rawKey").asText()).isEqualTo("rawValue");
         assertThat(response.getPrograms()).hasSize(1);
