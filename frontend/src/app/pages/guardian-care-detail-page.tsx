@@ -431,7 +431,7 @@ export function GuardianCareDetailPage({
                           <img
                             src={photo.thumbnailUrl ?? ""}
                             alt="활동 사진"
-                            loading="lazy"
+                            loading="eager"
                             decoding="async"
                             className="h-full w-full object-cover"
                           />

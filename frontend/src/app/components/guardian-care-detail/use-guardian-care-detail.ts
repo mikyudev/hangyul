@@ -25,6 +25,17 @@ type UseGuardianCareDetailParams = {
   isAdminPreview: boolean;
 };
 
+function preloadPhotoThumbnails(photos: Array<{ thumbnailUrl?: string | null }>) {
+  if (typeof Image === "undefined") return;
+
+  photos.forEach((photo) => {
+    if (!photo.thumbnailUrl) return;
+    const image = new Image();
+    image.decoding = "async";
+    image.src = photo.thumbnailUrl;
+  });
+}
+
 export function useGuardianCareDetail({
   routeKey,
   isAdminPreview,
@@ -119,6 +130,7 @@ export function useGuardianCareDetail({
     photosRequest
       .then((page) => {
         if (!cancelled) {
+          preloadPhotoThumbnails(page.photos);
           setPhotos(page.photos);
           setPhotoPage(page.page);
           setPhotoTotalPages(page.totalPages);

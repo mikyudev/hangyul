@@ -476,7 +476,7 @@ export function CareDetailRecordsPanel({
                               src={photo.thumbnailUrl ?? ""}
                               alt=""
                               className="h-full w-full object-cover"
-                              loading="lazy"
+                              loading="eager"
                               decoding="async"
                             />
                           </button>
