@@ -15,6 +15,7 @@ import com.ssafy.k14f207.backend.management.service.ManagementQueryService;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailListResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalPhotoPageResponse;
+import com.ssafy.k14f207.backend.records.dto.response.PhotoAccessUrlResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -159,5 +160,21 @@ public class ManagementQueryController {
                 size
         );
         return ApiResponse.success("Facility resident detail photos fetched successfully.", response);
+    }
+
+    @GetMapping("/residents/{residentId}/details/{detailId}/photos/{photoId}/url")
+    public ApiResponse<PhotoAccessUrlResponse> getResidentRecordDetailPhotoUrl(
+            @CurrentUser UserPrincipal userPrincipal,
+            @PathVariable Long residentId,
+            @PathVariable Long detailId,
+            @PathVariable Long photoId
+    ) {
+        PhotoAccessUrlResponse response = managementQueryService.getResidentRecordDetailPhotoUrl(
+                userPrincipal,
+                residentId,
+                detailId,
+                photoId
+        );
+        return ApiResponse.success("Facility resident detail photo URL fetched successfully.", response);
     }
 }

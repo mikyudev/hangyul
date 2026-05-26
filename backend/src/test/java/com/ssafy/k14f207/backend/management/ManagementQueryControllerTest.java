@@ -20,6 +20,7 @@ import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalDetailRespon
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalPhotoItemResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalPhotoPageResponse;
 import com.ssafy.k14f207.backend.records.dto.response.GuardianPortalProgramItemResponse;
+import com.ssafy.k14f207.backend.records.dto.response.PhotoAccessUrlResponse;
 import java.util.List;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -195,7 +196,6 @@ class ManagementQueryControllerTest {
                         GuardianPortalPhotoItemResponse.builder()
                                 .photoId(8801L)
                                 .programId(77L)
-                                .photoUrl("https://cdn.example.com/program/77/photo.png")
                                 .thumbnailUrl("https://cdn.example.com/program/77/photo-thumb.png")
                                 .uploadedAt("2026-05-10T21:00:00+09:00")
                                 .build()
@@ -219,9 +219,31 @@ class ManagementQueryControllerTest {
                 .andExpect(jsonPath("$.data.totalElements").value(1))
                 .andExpect(jsonPath("$.data.photos[0].photoId").value(8801))
                 .andExpect(jsonPath("$.data.photos[0].programId").value(77))
-                .andExpect(jsonPath("$.data.photos[0].photoUrl").value("https://cdn.example.com/program/77/photo.png"))
+                .andExpect(jsonPath("$.data.photos[0].photoUrl").doesNotExist())
                 .andExpect(jsonPath("$.data.photos[0].thumbnailUrl")
                         .value("https://cdn.example.com/program/77/photo-thumb.png"));
+    }
+
+    @Test
+    @DisplayName("facility resident detail photo original url endpoint works")
+    void getResidentRecordDetailPhotoUrl_success() throws Exception {
+        PhotoAccessUrlResponse response = PhotoAccessUrlResponse.builder()
+                .photoId(8801L)
+                .photoUrl("https://cdn.example.com/program/77/photo.png")
+                .build();
+
+        given(managementQueryService.getResidentRecordDetailPhotoUrl(
+                nullable(com.ssafy.k14f207.backend.auth.security.UserPrincipal.class),
+                eq(101L),
+                eq(3001L),
+                eq(8801L)
+        )).willReturn(response);
+
+        mockMvc.perform(get("/api/management/residents/101/details/3001/photos/8801/url"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(200))
+                .andExpect(jsonPath("$.data.photoId").value(8801))
+                .andExpect(jsonPath("$.data.photoUrl").value("https://cdn.example.com/program/77/photo.png"));
     }
 
     @Test

@@ -50,7 +50,9 @@ export function GuardianCareDetailPage({
     photosError,
     photoHasNext,
     loadMorePhotos,
+    resolvePhotoUrl,
   } = useGuardianCareDetail({ routeKey, isAdminPreview });
+  const [openingPhotoId, setOpeningPhotoId] = useState<number | null>(null);
 
   useEffect(() => {
     setActiveSection("activity");
@@ -206,6 +208,29 @@ export function GuardianCareDetailPage({
     physical.note && physical.note !== "기록 없음"
       ? physical.note
       : "오늘 어르신의 케어 기록을 확인했습니다.";
+  const openPhoto = (photoId: number) => {
+    const popup = window.open("", "_blank");
+    if (popup) {
+      popup.opener = null;
+      popup.document.write("사진을 불러오는 중입니다.");
+    }
+
+    setOpeningPhotoId(photoId);
+    resolvePhotoUrl(photoId)
+      .then((photoUrl) => {
+        if (popup) {
+          popup.location.href = photoUrl;
+          return;
+        }
+        window.location.href = photoUrl;
+      })
+      .catch(() => {
+        if (popup) {
+          popup.close();
+        }
+      })
+      .finally(() => setOpeningPhotoId(null));
+  };
 
   return (
     <div className="min-h-[var(--app-vh)] bg-[#F3F6F8] text-[#172033]">
@@ -396,26 +421,21 @@ export function GuardianCareDetailPage({
                   <>
                     <div className="grid grid-cols-2 gap-1 p-1">
                       {photos.map((photo) => (
-                        <a
+                        <button
                           key={photo.photoId}
-                          href={photo.photoUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="block aspect-square overflow-hidden bg-[#F3F4F6]"
+                          type="button"
+                          onClick={() => openPhoto(photo.photoId)}
+                          disabled={openingPhotoId === photo.photoId}
+                          className="block aspect-square overflow-hidden bg-[#F3F4F6] disabled:cursor-wait disabled:opacity-70"
                         >
                           <img
-                            src={photo.thumbnailUrl ?? photo.photoUrl}
+                            src={photo.thumbnailUrl ?? ""}
                             alt="활동 사진"
                             loading="lazy"
                             decoding="async"
-                            onError={(event) => {
-                              if (event.currentTarget.src !== photo.photoUrl) {
-                                event.currentTarget.src = photo.photoUrl;
-                              }
-                            }}
                             className="h-full w-full object-cover"
                           />
-                        </a>
+                        </button>
                       ))}
                     </div>
                     {photoHasNext ? (

@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../../lib/api-client";
 import {
   getResidentCareDetail,
+  getResidentCareDetailPhotoUrl,
   listResidentCareDetailPhotos,
 } from "../../lib/management-api";
 import {
+  getGuardianPortalDetailPhotoUrl,
   getGuardianPortalDetail,
   listGuardianPortalDetailPhotos,
   type GuardianPortalPhotoItem,
@@ -196,6 +198,22 @@ export function useGuardianCareDetail({
       });
   };
 
+  const resolvePhotoUrl = async (photoId: number) => {
+    const { residentId, detailId, facilityId } = parseNumericIdsFromUrl();
+    if (
+      residentId === null ||
+      detailId === null ||
+      (!isAdminPreview && facilityId === null)
+    ) {
+      throw new Error("Invalid detail photo URL context");
+    }
+
+    const response = isAdminPreview
+      ? await getResidentCareDetailPhotoUrl(residentId, detailId, photoId)
+      : await getGuardianPortalDetailPhotoUrl(residentId, detailId, photoId, facilityId);
+    return response.photoUrl;
+  };
+
   return {
     detailStatus,
     detailData,
@@ -205,5 +223,6 @@ export function useGuardianCareDetail({
     photosError,
     photoHasNext,
     loadMorePhotos,
+    resolvePhotoUrl,
   };
 }

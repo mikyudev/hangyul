@@ -312,12 +312,12 @@ export function GuardianPhotosPage() {
                         }`}
                       >
                         <img
-                          src={photo.thumbnailUrl ?? photo.photoUrl}
+                          src={photo.thumbnailUrl ?? photo.photoUrl ?? ""}
                           alt={`${formatDateLabel(photo.recordDate)} 활동 사진`}
                           loading="lazy"
                           decoding="async"
                           onError={(event) => {
-                            if (event.currentTarget.src !== photo.photoUrl) {
+                            if (photo.photoUrl && event.currentTarget.src !== photo.photoUrl) {
                               event.currentTarget.src = photo.photoUrl;
                             }
                           }}
@@ -369,7 +369,7 @@ export function GuardianPhotosPage() {
           ) : null}
           <div className="w-full max-w-[980px]">
             <div className="overflow-hidden rounded-[12px] bg-black">
-              <img src={selectedPhoto.photoUrl} alt={`${formatDateLabel(selectedPhoto.recordDate)} 활동 사진 크게 보기`} decoding="async" className="max-h-[78vh] w-full object-contain" />
+              <img src={selectedPhoto.photoUrl ?? ""} alt={`${formatDateLabel(selectedPhoto.recordDate)} 활동 사진 크게 보기`} decoding="async" className="max-h-[78vh] w-full object-contain" />
             </div>
             <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
