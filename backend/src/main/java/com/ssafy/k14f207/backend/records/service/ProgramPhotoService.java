@@ -174,6 +174,7 @@ public class ProgramPhotoService {
         return ProgramPhotoItemResponse.builder()
                 .photoId(photo.getId())
                 .photoUrl(objectStorageService.createProgramPhotoAccessUrl(photo.getPhotoUrl()))
+                .thumbnailUrl(objectStorageService.createProgramPhotoThumbnailAccessUrl(photo.getPhotoUrl()))
                 .uploadedAt(KoreaTime.format(photo.getUploadedAt()))
                 .build();
     }

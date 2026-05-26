@@ -101,7 +101,7 @@
 
 | Method | Path | Function |
 | --- | --- | --- |
-| GET | `/api/records/drafts` | listDrafts |
+| GET | `/api/records/drafts?uploadId={uploadId}&targetDate={targetDate}` | listDrafts |
 | GET | `/api/records/drafts/{draftId}` | getDraftDetail |
 | GET | `/api/records/drafts/{draftId}/preview` | getDraftPreview |
 | PATCH | `/api/records/drafts/{draftId}/text` | editDraftText |
@@ -338,6 +338,9 @@
 ### 3.5.1 초안 목록
 
 - Method/Path: `GET /api/records/drafts`
+- Query
+  - `uploadId` (optional): 특정 돌봄기록 업로드에서 생성·갱신된 DRAFT 초안만 조회한다. 생략하면 시설의 전체 DRAFT 초안을 조회한다.
+  - `targetDate` (optional, `YYYY-MM-DD`): 특정 기록일자의 DRAFT 초안만 조회한다. 미리보기/수정 화면에서는 현재 업로드 대상 날짜를 함께 전달해 다른 날짜의 DRAFT가 섞이지 않게 한다.
 - 응답: `ApiResponse<ListResponse>`
   - `data.drafts[]`: `draftId`, `residentId`, `residentName`, `previewText`, `approvalStatus`, `updatedAt`
   - `data.totalCount`
@@ -623,7 +626,7 @@
 - 권한: 보호자 계정 + 해당 어르신 연결(`CONSENTED`) 필수
 - 응답: `ApiResponse<GuardianPortalPhotoPageResponse>`
   - `detailId`, `page`, `size`, `totalElements`, `totalPages`, `hasNext`
-  - `photos[]`: `photoId`, `programId`, `targetDate`, `photoUrl`, `uploadedAt`
+  - `photos[]`: `photoId`, `programId`, `targetDate`, `photoUrl`, `thumbnailUrl`, `uploadedAt`
 - 조회 기준:
   - `detailId(recordDate)` 날짜에
   - 해당 어르신이 `attended=true` 인 프로그램의 `program_photo`만 반환
@@ -664,7 +667,7 @@
 - 권한: 보호자 계정 + 해당 어르신 연결(`CONSENTED`) 필수
 - 응답: `ApiResponse<GuardianPortalPhotoPageResponse>`
   - `detailId`(resident 단위 조회이므로 `null`), `page`, `size`, `totalElements`, `totalPages`, `hasNext`
-  - `photos[]`: `photoId`, `programId`, `targetDate`, `photoUrl`, `uploadedAt`
+  - `photos[]`: `photoId`, `programId`, `targetDate`, `photoUrl`, `thumbnailUrl`, `uploadedAt`
 - 조회 기준:
   - `residentId`가 `facilityId` 소속이어야 함
   - 해당 어르신이 `attended=true` 인 프로그램의 `program_photo`만 반환

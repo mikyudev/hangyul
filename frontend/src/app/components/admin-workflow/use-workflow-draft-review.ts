@@ -13,9 +13,13 @@ type FetchDraftRestore = {
   activityFilter?: string;
   selectedId?: string;
   page?: number;
+  uploadId?: number | null;
+  targetDate?: string | null;
 };
 
 type UseWorkflowDraftReviewArgs = {
+  careRecordUploadId: number | null;
+  careRecordTargetDate: string | null;
   rows: UploadRow[];
   selectedId?: string;
   setActivityFilter: Dispatch<SetStateAction<string>>;
@@ -46,6 +50,8 @@ function applyPreview(row: UploadRow, preview: Awaited<ReturnType<typeof getDraf
 }
 
 export function useWorkflowDraftReview({
+  careRecordUploadId,
+  careRecordTargetDate,
   rows,
   selectedId,
   setActivityFilter,
@@ -129,7 +135,10 @@ export function useWorkflowDraftReview({
       setProgramParticipantIds(null);
       setProgramParticipantsLoading(false);
       setPage(restore?.page ?? 1);
-      const { drafts } = await getDrafts();
+      const { drafts } = await getDrafts({
+        uploadId: restore?.uploadId ?? careRecordUploadId,
+        targetDate: restore?.targetDate ?? careRecordTargetDate,
+      });
       loadedDraftIds.current.clear();
 
       const initialRows = drafts.map(mapDraftToRow);

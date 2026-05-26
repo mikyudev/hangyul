@@ -195,6 +195,7 @@ export type ManagementCareDetailPhoto = {
   photoId: number;
   programId: number;
   photoUrl: string;
+  thumbnailUrl?: string | null;
   uploadedAt: string | null;
 };
 

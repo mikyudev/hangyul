@@ -1,7 +1,9 @@
 import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type { CareRecordUploadResult } from "../../lib/records-api";
+import type { CareRecordLoadingStep, RefineCounts } from "./use-workflow-care-record-sse";
 import {
   clearWorkflowResultCache,
+  getWorkflowResultCacheDraftScope,
   readWorkflowResultCache,
   writeWorkflowResultCache,
   type ProgramUploadSnapshot,
@@ -22,6 +24,8 @@ type FetchDraftsAndSetRows = (restore?: {
   activityFilter?: string;
   selectedId?: string;
   page?: number;
+  uploadId?: number | null;
+  targetDate?: string | null;
 }) => Promise<void>;
 
 type UseWorkflowResultCacheArgs = {
@@ -51,7 +55,9 @@ type UseWorkflowResultCacheArgs = {
     uploadResult: ProgramUploadSnapshot | null,
     dates: string[],
   ) => void;
-  subscribeToSse: (uploadId: number) => void;
+  loadingStep: CareRecordLoadingStep;
+  refineCounts: RefineCounts;
+  subscribeToSse: (uploadId: number, resume?: { step: CareRecordLoadingStep; refineCounts: RefineCounts }) => void;
   setActiveCareRecordUploadId: Dispatch<SetStateAction<number | null>>;
   setActivityFilter: Dispatch<SetStateAction<string>>;
   setCareRecordDuplicateConfirmed: Dispatch<SetStateAction<boolean>>;
@@ -77,6 +83,8 @@ export function useWorkflowResultCache({
   careRecordUploadId,
   fileName,
   progress,
+  loadingStep,
+  refineCounts,
   programFileName,
   programUploadResult,
   uploadedProgramDates,
@@ -115,6 +123,8 @@ export function useWorkflowResultCache({
       careRecordUploadId,
       fileName,
       progress,
+      loadingStep,
+      refineCounts,
       programFileName,
       programUploadResult,
       uploadedProgramDates,
@@ -135,7 +145,12 @@ export function useWorkflowResultCache({
 
     const cache = readWorkflowResultCache();
     if (!cache) return;
-    const restoredUploadId = cache.careRecordUploadId ?? cache.careRecordPrecheckResult?.uploadId ?? null;
+    const { uploadId: restoredUploadId, targetDate: restoredTargetDate } = getWorkflowResultCacheDraftScope(cache);
+    if (cache.stage === "results" && restoredUploadId == null && !restoredTargetDate) {
+      clearWorkflowResultCache();
+      setStage("idle");
+      return;
+    }
 
     setFileName(cache.fileName);
     setCareRecordFileName(cache.careRecordFileName ?? cache.fileName);
@@ -157,13 +172,18 @@ export function useWorkflowResultCache({
         activityFilter: cache.activityFilter,
         selectedId: cache.selectedId,
         page: cache.page,
+        uploadId: restoredUploadId,
+        targetDate: restoredTargetDate,
       });
       return;
     }
 
     if (cache.stage === "loading" && restoredUploadId != null) {
       setStage("loading");
-      subscribeToSse(restoredUploadId);
+      subscribeToSse(restoredUploadId, {
+        step: cache.loadingStep ?? "uploading",
+        refineCounts: cache.refineCounts ?? { processed: 0, expected: 0 },
+      });
       return;
     }
 
@@ -207,11 +227,13 @@ export function useWorkflowResultCache({
     careRecordUploadId,
     fileName,
     lastPhotoUpload,
+    loadingStep,
     page,
     photoUploadHistory,
     progress,
     programFileName,
     programUploadResult,
+    refineCounts,
     selectedId,
     sortDirection,
     sortField,

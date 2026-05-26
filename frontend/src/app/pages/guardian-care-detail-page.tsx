@@ -163,7 +163,7 @@ export function GuardianCareDetailPage({
   }> = [
     {
       key: "basic",
-      label: "기본",
+      label: "사진",
       summary: `${detailData.resident.careGrade} · ${detailData.inOuting}`,
       icon: Camera,
     },
@@ -281,9 +281,9 @@ export function GuardianCareDetailPage({
               className={`mt-5 break-keep leading-tight text-white ${largeText ? "text-[32px]" : "text-[29px]"}`}
               style={{ fontWeight: 880 }}
             >
-              오늘 {detailData.residentName} 어르신은
+              <span>오늘 {detailData.residentName} 어르신은 </span>
               <br className="hidden min-[430px]:block" />
-              이렇게 지내셨어요.
+              <span>이렇게 지내셨어요.</span>
             </h1>
 
             <p
@@ -404,9 +404,15 @@ export function GuardianCareDetailPage({
                           className="block aspect-square overflow-hidden bg-[#F3F4F6]"
                         >
                           <img
-                            src={photo.photoUrl}
+                            src={photo.thumbnailUrl ?? photo.photoUrl}
                             alt="활동 사진"
                             loading="lazy"
+                            decoding="async"
+                            onError={(event) => {
+                              if (event.currentTarget.src !== photo.photoUrl) {
+                                event.currentTarget.src = photo.photoUrl;
+                              }
+                            }}
                             className="h-full w-full object-cover"
                           />
                         </a>

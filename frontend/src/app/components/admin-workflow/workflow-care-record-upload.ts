@@ -24,7 +24,7 @@ type WorkflowCareRecordUploadHandlersArgs = {
   careRecordDuplicateConfirmed: boolean;
   duplicateWarning: DuplicateWarningState;
   programUploadResult: ProgramUploadSnapshot | null;
-  clearLastPhotoUpload: () => void;
+  clearPhotoUploads: () => void;
   closeCareRecordSse: () => void;
   persistWorkflowCache: PersistWorkflowCache;
   subscribeToSse: (uploadId: number) => void;
@@ -57,7 +57,7 @@ export function createWorkflowCareRecordUploadHandlers({
   careRecordDuplicateConfirmed,
   duplicateWarning,
   programUploadResult,
-  clearLastPhotoUpload,
+  clearPhotoUploads,
   closeCareRecordSse,
   persistWorkflowCache,
   subscribeToSse,
@@ -104,6 +104,7 @@ export function createWorkflowCareRecordUploadHandlers({
     setActiveCareRecordUploadId(null);
     setDuplicateWarning(null);
     setUploadError(null);
+    clearPhotoUploads();
     try {
       const [resResult, guaResult] = await Promise.all([listResidents(), listGuardians()]);
       if (resResult.totalCount === 0 || guaResult.totalCount === 0) {
@@ -124,6 +125,8 @@ export function createWorkflowCareRecordUploadHandlers({
         careRecordPrecheckResult: result,
         careRecordDuplicateConfirmed: false,
         careRecordUploadId: result.uploadId ?? null,
+        lastPhotoUpload: null,
+        photoUploadHistory: [],
       });
       if (result.requiresDecision && result.pendingUploadId != null) {
         setCareRecordPrecheckResult(result);
@@ -203,7 +206,7 @@ export function createWorkflowCareRecordUploadHandlers({
     setActivityFilter("전체");
     setProgramParticipantIds(null);
     setProgramParticipantsLoading(false);
-    clearLastPhotoUpload();
+    clearPhotoUploads();
     setUploadError(null);
 
     try {
@@ -229,6 +232,8 @@ export function createWorkflowCareRecordUploadHandlers({
         careRecordUploadId: result.uploadId,
         fileName: pendingFileName,
         progress: 8,
+        lastPhotoUpload: null,
+        photoUploadHistory: [],
       });
       subscribeToSse(result.uploadId);
     } catch (err) {
@@ -285,7 +290,7 @@ export function createWorkflowCareRecordUploadHandlers({
     setActivityFilter("전체");
     setProgramParticipantIds(null);
     setProgramParticipantsLoading(false);
-    clearLastPhotoUpload();
+    clearPhotoUploads();
     setUploadError(null);
     setActiveCareRecordUploadId(careRecordPrecheckResult.uploadId);
     persistWorkflowCache({
@@ -294,6 +299,8 @@ export function createWorkflowCareRecordUploadHandlers({
       careRecordUploadId: careRecordPrecheckResult.uploadId,
       fileName: preparedCareRecordFileName,
       progress: 8,
+      lastPhotoUpload: null,
+      photoUploadHistory: [],
     });
     subscribeToSse(careRecordPrecheckResult.uploadId);
   };

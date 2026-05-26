@@ -3,6 +3,9 @@ import type { CareRecordUploadResult } from "../../lib/records-api";
 export type SortField = "name" | "status" | "updatedAt";
 export type SortDirection = "asc" | "desc";
 export type WorkflowStage = "idle" | "loading" | "results" | "completed";
+export type CachedLoadingStep = "uploading" | "received" | "refine-requested" | "refining" | "completed";
+
+const WORKFLOW_RESULT_CACHE_VERSION = 4;
 
 export type ProgramUploadSnapshot = {
   createdCount: number;
@@ -29,7 +32,7 @@ type WorkflowPhotoFileSnapshot = {
 };
 
 export type WorkflowResultCache = {
-  version: 1;
+  version: typeof WORKFLOW_RESULT_CACHE_VERSION;
   stage: Exclude<WorkflowStage, "completed">;
   savedAt: number;
   careRecordFileName?: string;
@@ -48,11 +51,22 @@ export type WorkflowResultCache = {
   page: number;
   sortField: SortField;
   sortDirection: SortDirection;
+  loadingStep?: CachedLoadingStep;
+  refineCounts?: { processed: number; expected: number };
 };
 
 const WORKFLOW_RESULT_CACHE_KEY = "hangyeol:admin-workflow-result";
 const WORKFLOW_RESULT_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 const VALID_CACHE_STAGES: WorkflowResultCache["stage"][] = ["idle", "loading", "results"];
+
+export function getWorkflowResultCacheDraftScope(
+  cache: Pick<WorkflowResultCache, "careRecordUploadId" | "careRecordPrecheckResult">,
+) {
+  return {
+    uploadId: cache.careRecordUploadId ?? cache.careRecordPrecheckResult?.uploadId ?? null,
+    targetDate: cache.careRecordPrecheckResult?.targetPeriod ?? null,
+  };
+}
 
 function isPhotoUploadSnapshot(value: unknown): value is WorkflowPhotoUploadSnapshot {
   if (!value || typeof value !== "object") return false;
@@ -123,10 +137,15 @@ export function readWorkflowResultCache(): WorkflowResultCache | null {
     if (!raw) return null;
     const cache = JSON.parse(raw) as WorkflowResultCache;
     if (
-      cache.version !== 1 ||
+      cache.version !== WORKFLOW_RESULT_CACHE_VERSION ||
       !VALID_CACHE_STAGES.includes(cache.stage) ||
       Date.now() - cache.savedAt > WORKFLOW_RESULT_CACHE_MAX_AGE_MS
     ) {
+      window.sessionStorage.removeItem(WORKFLOW_RESULT_CACHE_KEY);
+      return null;
+    }
+    const draftScope = getWorkflowResultCacheDraftScope(cache);
+    if (cache.stage === "results" && draftScope.uploadId == null && !draftScope.targetDate) {
       window.sessionStorage.removeItem(WORKFLOW_RESULT_CACHE_KEY);
       return null;
     }
@@ -157,7 +176,7 @@ export function writeWorkflowResultCache(cache: Omit<WorkflowResultCache, "versi
     window.sessionStorage.setItem(
       WORKFLOW_RESULT_CACHE_KEY,
       JSON.stringify({
-        version: 1,
+        version: WORKFLOW_RESULT_CACHE_VERSION,
         savedAt: Date.now(),
         ...cache,
       } satisfies WorkflowResultCache),

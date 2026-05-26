@@ -23,7 +23,11 @@ import {
   WorkflowSetupRequiredModal,
   WorkflowUploadErrorBanner,
 } from "../components/admin-workflow/workflow-page-shell";
-import { useWorkflowCareRecordSse } from "../components/admin-workflow/use-workflow-care-record-sse";
+import {
+  useWorkflowCareRecordSse,
+  type CareRecordLoadingStep,
+  type RefineCounts,
+} from "../components/admin-workflow/use-workflow-care-record-sse";
 import { useWorkflowDraftReview } from "../components/admin-workflow/use-workflow-draft-review";
 import { useWorkflowPhotoUploads } from "../components/admin-workflow/use-workflow-photo-uploads";
 import { useWorkflowProgramFilter } from "../components/admin-workflow/use-workflow-program-filter";
@@ -56,6 +60,8 @@ export function AdminWorkflowPage() {
   const [careRecordFileName, setCareRecordFileName] = useState<string>();
   const [activeCareRecordUploadId, setActiveCareRecordUploadId] = useState<number | null>(null);
   const [progress, setProgress] = useState(0);
+  const [loadingStep, setLoadingStep] = useState<CareRecordLoadingStep>("uploading");
+  const [refineCounts, setRefineCounts] = useState<RefineCounts>({ processed: 0, expected: 0 });
   const [fileName, setFileName] = useState<string>();
   const [sortField, setSortField] = useState<SortField>("status");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
@@ -72,7 +78,7 @@ export function AdminWorkflowPage() {
     photoUploading,
     photoError,
     setPhotoError,
-    clearLastPhotoUpload,
+    clearPhotoUploads,
     restorePhotoUploads,
     togglePhotoHistory,
     togglePhotoUpload,
@@ -161,6 +167,8 @@ export function AdminWorkflowPage() {
     totalNotable,
     updateRowSection,
   } = useWorkflowDraftReview({
+    careRecordUploadId: activeCareRecordUploadId,
+    careRecordTargetDate: careRecordPrecheckResult?.targetPeriod ?? (selectedUploadDate || null),
     rows,
     selectedId,
     setActivityFilter,
@@ -182,6 +190,8 @@ export function AdminWorkflowPage() {
     setProgress,
     setStage,
     setUploadError,
+    setLoadingStep,
+    setRefineCounts,
   });
 
   const { persistWorkflowCache } = useWorkflowResultCache({
@@ -194,6 +204,8 @@ export function AdminWorkflowPage() {
     careRecordUploadId: activeCareRecordUploadId,
     fileName,
     progress,
+    loadingStep,
+    refineCounts,
     programFileName,
     programUploadResult,
     uploadedProgramDates,
@@ -237,7 +249,7 @@ export function AdminWorkflowPage() {
     careRecordDuplicateConfirmed,
     duplicateWarning,
     programUploadResult,
-    clearLastPhotoUpload,
+    clearPhotoUploads,
     closeCareRecordSse,
     persistWorkflowCache,
     subscribeToSse,
@@ -277,6 +289,8 @@ export function AdminWorkflowPage() {
     closeCareRecordSse();
     setStage("idle");
     setProgress(0);
+    setLoadingStep("uploading");
+    setRefineCounts({ processed: 0, expected: 0 });
     setFileName(undefined);
     setCareRecordFileName(undefined);
     setCareRecordPrecheckResult(null);
@@ -286,7 +300,7 @@ export function AdminWorkflowPage() {
     resetProgramUpload();
     setRows([]);
     setSelectedId(undefined);
-    clearLastPhotoUpload();
+    clearPhotoUploads();
     setPage(1);
     resetSendFlow();
     setActivityFilter("전체");
@@ -422,7 +436,13 @@ export function AdminWorkflowPage() {
             {stage === "loading" ? (
               <div className="flex flex-1 items-center justify-center">
                 <div className="w-full max-w-[760px]">
-                  <LoadingStage fileName={fileName} progress={progress} />
+                  <LoadingStage
+                    fileName={fileName}
+                    progress={progress}
+                    step={loadingStep}
+                    processedCount={refineCounts.processed}
+                    expectedCount={refineCounts.expected}
+                  />
                 </div>
               </div>
             ) : null}

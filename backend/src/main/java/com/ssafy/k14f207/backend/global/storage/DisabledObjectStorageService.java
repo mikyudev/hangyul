@@ -24,4 +24,9 @@ public class DisabledObjectStorageService implements ObjectStorageService {
     public String createProgramPhotoAccessUrl(String storedPhotoPath) {
         throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "S3 storage is disabled.");
     }
+
+    @Override
+    public String createProgramPhotoThumbnailAccessUrl(String storedPhotoPath) {
+        throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "S3 storage is disabled.");
+    }
 }

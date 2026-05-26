@@ -57,6 +57,7 @@ class ProgramPhotoControllerTest {
                         ProgramPhotoItemResponse.builder()
                                 .photoId(3001L)
                                 .photoUrl("http://minio:9000/program-photos/programs/100/abc.jpg")
+                                .thumbnailUrl("http://minio:9000/program-photo-thumbnails/programs/100/abc.jpg")
                                 .uploadedAt("2026-05-08T12:00:00+09:00")
                                 .build()
                 ))
@@ -74,7 +75,9 @@ class ProgramPhotoControllerTest {
                 .andExpect(jsonPath("$.status").value(200))
                 .andExpect(jsonPath("$.data.programId").value(100))
                 .andExpect(jsonPath("$.data.uploadedCount").value(1))
-                .andExpect(jsonPath("$.data.photos[0].photoId").value(3001));
+                .andExpect(jsonPath("$.data.photos[0].photoId").value(3001))
+                .andExpect(jsonPath("$.data.photos[0].thumbnailUrl")
+                        .value("http://minio:9000/program-photo-thumbnails/programs/100/abc.jpg"));
     }
 
     @Test
@@ -87,11 +90,13 @@ class ProgramPhotoControllerTest {
                         ProgramPhotoItemResponse.builder()
                                 .photoId(3002L)
                                 .photoUrl("http://minio:9000/program-photos/programs/100/b.jpg")
+                                .thumbnailUrl("http://minio:9000/program-photo-thumbnails/programs/100/b.jpg")
                                 .uploadedAt("2026-05-08T12:01:00+09:00")
                                 .build(),
                         ProgramPhotoItemResponse.builder()
                                 .photoId(3001L)
                                 .photoUrl("http://minio:9000/program-photos/programs/100/a.jpg")
+                                .thumbnailUrl("http://minio:9000/program-photo-thumbnails/programs/100/a.jpg")
                                 .uploadedAt("2026-05-08T12:00:00+09:00")
                                 .build()
                 ))
@@ -107,7 +112,9 @@ class ProgramPhotoControllerTest {
                 .andExpect(jsonPath("$.status").value(200))
                 .andExpect(jsonPath("$.data.programId").value(100))
                 .andExpect(jsonPath("$.data.totalCount").value(2))
-                .andExpect(jsonPath("$.data.photos[0].photoId").value(3002));
+                .andExpect(jsonPath("$.data.photos[0].photoId").value(3002))
+                .andExpect(jsonPath("$.data.photos[0].thumbnailUrl")
+                        .value("http://minio:9000/program-photo-thumbnails/programs/100/b.jpg"));
     }
 
     @Test
